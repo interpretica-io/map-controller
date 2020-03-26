@@ -1,0 +1,132 @@
+/*
+ * cntlr.h - wificontroller header
+ *
+ * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ */
+
+#ifndef CNTLR_H
+#define CNTLR_H
+
+#include "data.h"
+
+#define cntlr_dbg(...)     dbg(green "CNTLR: " nocl __VA_ARGS__)
+#define cntlr_warn(...)    warn(red "CNTLR: " __VA_ARGS__)
+#define cntlr_info(...)    info(blue "CNTLR: " nocl __VA_ARGS__)
+
+extern const char *ubus_socket;
+
+typedef uint32_t ubus_object_t;
+#define WIFI_OBJECT_INVALID	((uint32_t)-1)
+
+/* This struct maps to fronthaul AP-BSS interface
+ * of neighboring nodes.
+ */
+struct netif_fhbss {
+	char ifname[16];
+	char ssid[33];
+	uint32_t bssid_info;
+	unsigned char bssid[6];
+	uint8_t reg;
+	uint8_t phy;
+	int channel;
+	int capacity;
+	struct timespec tsp;
+	struct list_head list;
+};
+
+/* cut-down version of what agents have */
+/* TODO - refine this struct */
+struct netif_link {
+	char name[16];
+	unsigned char hwaddr[6];
+	int channel;
+#define NETIF_LINK_ETH	1
+#define NETIF_LINK_WIFI	2
+	/* int type; */
+	/* bool active; */
+	int capacity;
+	struct list_head list;
+};
+
+enum nodetype {
+	NODE_WIFI_EXTENDER,
+	NODE_WIFI_REPEATER,
+	NODE_ETH_EXTENDER,
+};
+
+enum uplink_type {
+	UL_UNSPEC,
+	UL_ETH,
+	UL_WIFI,
+	UL_DSL,
+};
+
+struct uobj_struct {
+	ubus_object_t id;
+	int (*req)(int argc, char **argv);
+	void (*resp)(struct ubus_request *r, int t, struct blob_attr *m);
+};
+
+struct watchnode {
+	unsigned char hwaddr[6];
+	struct in_addr ipaddr;
+	/* char fh_ifname[16]; */
+	unsigned char fh_bssid[6];
+	char fh_ssid[33];
+	struct timeval tv;
+#define WATCHNODE_SCAN_RETRY_MAX   5
+	unsigned int scan_retry;
+	struct uloop_timeout scan_timer;
+	struct uloop_timeout scanres_timer;
+	struct controller *cntlr;
+	struct list_head list;
+};
+
+struct node {
+	unsigned char hwaddr[6];
+	struct in_addr ipaddr;
+	enum nodetype type;
+	int depth;                         /** >= 0 or -1 for unknown */
+	int ul_type;                       /** uplink type */
+	bool scan_supported;               /** whether scanning supported */
+	struct controller *cntlr;
+#define MAX_UOBJECTS	8
+	ubus_object_t uobj[MAX_UOBJECTS];
+	/* struct uobj_struct uobj[MAX_UOBJECTS]; */
+	struct uloop_timeout refresh_timer;
+	struct ubus_event_handler evh;
+	struct list_head backhaul_iflist;  /** list of netif_links */
+	struct list_head fronthaul_iflist; /** list of netif_fhbss */
+	struct list_head stalist;
+	struct list_head list;
+	void *data;                        /** points to data */
+	int datalen;                       /** length of data */
+	unsigned char mobility_domain[2];
+	unsigned char oui0[32];
+	int ouis;
+};
+
+#define NODE_STATS_INTERVAL		30000       /** 30 secs */
+
+struct controller {
+	void *comm;
+	struct ubus_context *ubus_ctx;
+	/* struct ubus_event_handler ubus_ev; */  /** for local events */
+	struct ubus_event_handler ubusx_ev; /** for events from remote objs */
+	struct uloop_timeout heartbeat;
+	ubus_object_t topology;
+	int num_nodes;
+	struct list_head nodelist;
+	struct list_head watchlist;
+	struct uloop_timeout radar_timer;
+	struct hlist_head *as_table; /** active sta hash table */
+};
+
+#define COMM_HANDLE(c)	((struct controller *)(c))->ubus_ctx
+
+extern int start_controller(void);
+
+#endif /* CNTLR_H */
