@@ -2,7 +2,7 @@
  * cntlr.c
  * wifi controller core
  *
- * Copyright (C) 2019 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
  *
  * Author: anjan.chanda@iopsys.eu
  *
@@ -27,7 +27,7 @@
 #include <libubus.h>
 
 #include <easy/easy.h>
-#include <wifi.h>
+#include <wifi.h>	// FIXME: should not be included
 
 #include "debug.h"
 #include "utils.h"
@@ -36,6 +36,7 @@
 #include "hlist.h"
 #include "allsta.h"
 #include "cntlr_ubus.h"
+#include "cntlr_map.h"
 
 
 static int update_fronthaul_bsslist(struct node *n, struct netif_fhbss *fh);
@@ -129,7 +130,7 @@ static int forall_node_update_neighbors(struct controller *c)
 		btostr((unsigned char *)nbrmac, sizeof(nbrmac), nbrstr);
 		cntlr_dbg("Sending DEL_NEIGHBOR Async to node (%p:%p)---->\n",
 						n, n->uobj[4]);
-		CMD(c->comm, c, (void *)n->uobj[4],
+		CMD(c->comm, c, (void *)(uintptr_t)n->uobj[4],
 				CMD_DEL_NEIGHBOR,
 				nbrstr, sizeof(nbrstr),
 				NULL, NULL);
@@ -1722,7 +1723,7 @@ static void cntlr_event_handler(struct ubus_context *ctx,
 	}
 }
 
-static int register_wifiagent_events(struct controller *c)
+static int register_bus_events(struct controller *c)
 {
 #if 0
 	if (c->topology != UBUS_OBJECT_INVALID) {
@@ -1730,11 +1731,121 @@ static int register_wifiagent_events(struct controller *c)
 		ubus_register_event_handler(c->ubus_ctx, &c->ubus_ev, "topology.*");
 	}
 #endif
-	cntlr_dbg("Setting up event handlers for 'wifi.agent' nodes...\n");
+	cntlr_dbg("Setting up bus event handlers...\n");
 	ubus_register_event_handler(c->ubus_ctx, &c->ubusx_ev, "ubus.object.add");
 	ubus_register_event_handler(c->ubus_ctx, &c->ubusx_ev, "ubus.object.remove");
+	ubus_register_event_handler(c->ubus_ctx, &c->ieee1905_evh, "ieee1905.*");
 
 	return 0;
+}
+
+static void ieee1905_cmdu_event_handler(void *e, struct blob_attr *msg)
+{
+#define MAX_TLV_BUF	1500		/* FIXME */
+
+	struct controller *c = (struct controller *)e;
+	uint8_t tlvlist[MAX_TLV_BUF] = { 0 };
+	char in_ifname[16] = {0};
+	struct blob_attr *attr;
+	char src[18] = { 0 };
+	uint8_t srcmac[6];
+	int pos = 0;
+	uint16_t type;
+	int mid = 0;
+	struct blob_attr *tb[5];
+	static const struct blobmsg_policy cmdu_attrs[5] = {
+		[0] = { .name = "cmdu_type", .type = BLOBMSG_TYPE_INT32 },
+		[1] = { .name = "mid", .type = BLOBMSG_TYPE_INT32 },
+		[2] = { .name = "recv_intf", .type = BLOBMSG_TYPE_STRING },
+		[3] = { .name = "origin", .type = BLOBMSG_TYPE_STRING },
+		[4] = { .name = "streams", .type = BLOBMSG_TYPE_ARRAY },
+	};
+
+
+	trace("%s: ------------>\n", __func__);
+
+	blobmsg_parse(cmdu_attrs, 5, tb, blob_data(msg), blob_len(msg));
+
+	if (!tb[0] || !tb[1])
+		return;
+
+	if (tb[0]) {
+		type = (uint16_t)blobmsg_get_u32(tb[0]);
+		if (type < 0 || !is_cmdu_for_us(c, type))
+			return;
+	}
+
+	if (tb[1])
+		mid = blobmsg_get_u32(tb[1]);
+
+
+	if (tb[2]) {
+		strncpy(in_ifname, blobmsg_data(tb[2]), 15);
+	}
+
+	if (tb[3]) {
+		strncpy(src, blobmsg_data(tb[3]), 17);
+		hwaddr_aton(src, srcmac);
+
+	}
+
+
+	if (tb[4]) {
+		int rem;
+		int len;
+
+		blobmsg_for_each_attr(attr, tb[4], rem) {
+			char tlvstr[513] = { 0 };
+			uint8_t tlv[256] = { 0 };
+
+			if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+				continue;
+
+			len = blobmsg_data_len(attr);
+			memcpy(tlvstr, blobmsg_data(attr), len);
+
+			len = (len - 1) / 2;
+			if (pos + len > MAX_TLV_BUF)
+				break;
+
+			strtob(tlvstr, len, tlv);
+			memcpy(&tlvlist[pos], tlv, len);
+			pos += len;
+		}
+	}
+
+	cntlr_handle_map_event(c, type, mid, tlvlist, pos);
+
+}
+
+static void ubus_1905_event_handler(struct ubus_context *ctx,
+					struct ubus_event_handler *ev,
+					const char *type,
+					struct blob_attr *msg)
+{
+	int i;
+	char *str;
+	struct controller *c = container_of(ev, struct controller, ieee1905_evh);
+	struct wifi_ev_handler {
+		const char *ev_type;
+		void (*handler)(void *ctx, struct blob_attr *ev_data);
+	} evs[] = {	{"ieee1905.data",     ieee1905_cmdu_event_handler} };
+
+	str = blobmsg_format_json(msg, true);
+	if (!str)
+		return;
+
+	info("[ &agent = %p ] Received [event = %s]  [val = %s]\n",
+				c, type, str);
+
+	for (i = 0; i < sizeof(evs)/sizeof(evs[0]); i++) {
+		if (!strcmp(type, evs[i].ev_type)) {
+			evs[i].handler(c, msg);
+			break;
+		}
+	}
+
+	free(str);
 }
 
 /* This function will also be called from topology change event */
@@ -1843,6 +1954,7 @@ int start_controller(void)
 	/* ev = &c->ubus_ev; */
 	/* ev->cb = cntlr_event_handler_local; */
 	c->ubusx_ev.cb = cntlr_event_handler;
+	c->ieee1905_evh.cb = ubus_1905_event_handler;
 	c->topology = WIFI_OBJECT_INVALID;
 	INIT_LIST_HEAD(&c->nodelist);
 	INIT_LIST_HEAD(&c->watchlist);
@@ -1862,12 +1974,14 @@ int start_controller(void)
 		enumerate_topology_indirect(c);
 	}
 	perform_tasks_topology_init(c);
-	register_wifiagent_events(c);
+	register_bus_events(c);
 	c->heartbeat.cb = cntlr_periodic_run;
 	c->radar_timer.cb = cntlr_radar_exit;
 	uloop_timeout_set(&c->heartbeat, 2 * 1000);
 
 	cntlr_publish_object(c);
+
+	cntlr_register_module(c);
 
 	uloop_run();
 

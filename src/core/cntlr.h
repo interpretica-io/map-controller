@@ -1,5 +1,5 @@
 /*
- * cntlr.h - wificontroller header
+ * cntlr.h - MAP controller header file
  *
  * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
  *
@@ -9,8 +9,6 @@
 
 #ifndef CNTLR_H
 #define CNTLR_H
-
-#include "data.h"
 
 #define cntlr_dbg(...)     dbg(green "CNTLR: " nocl __VA_ARGS__)
 #define cntlr_warn(...)    warn(red "CNTLR: " __VA_ARGS__)
@@ -85,6 +83,7 @@ struct watchnode {
 	struct list_head list;
 };
 
+/* struct node - maps to a 1905 device */
 struct node {
 	unsigned char hwaddr[6];
 	struct in_addr ipaddr;
@@ -116,6 +115,7 @@ struct controller {
 	struct ubus_context *ubus_ctx;
 	/* struct ubus_event_handler ubus_ev; */  /** for local events */
 	struct ubus_event_handler ubusx_ev; /** for events from remote objs */
+	struct ubus_event_handler ieee1905_evh;
 	struct uloop_timeout heartbeat;
 	ubus_object_t topology;
 	int num_nodes;

@@ -1,7 +1,7 @@
 /*
  * alloctrace.h - trace heap memory alloc and free
  *
- * Copyright (C) 2019 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
  *
  * Author: anjan.chanda@iopsys.eu
  *
@@ -30,9 +30,14 @@ static inline void init_alloctrace(const char *progname)
 {
 }
 
-static void exit_alloctrace(void)
+static inline void exit_alloctrace(void)
 {
 }
+
+#define dbg_malloc
+#define dbg_free
+#define dbg_calloc
+
 #endif /* TRACE_ALLOC */
 
 #endif /* ALLOCTRACE_H */

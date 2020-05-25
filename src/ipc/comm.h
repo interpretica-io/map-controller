@@ -35,8 +35,11 @@ enum {
 	CMD_GET_MOBID,
 	CMD_GET_OUI,
 	CMD_FLUSH_ARP,
-	CMD_DISCONNECT_STA,
+	CMD_DISCONNECT_STA = 20,
+
+	CMD_MAP_CMDU,
 	/* .. others as needed */
+
 	CMD_MAX,
 };
 
@@ -62,6 +65,8 @@ static char *_CMDSTRING[] = {
 	[CMD_GET_OUI] =			"GET_OUI",
 	[CMD_FLUSH_ARP] =		"FLUSH_ARP",
 	[CMD_DISCONNECT_STA] =		"CMD_DISCONNECT_STA",
+
+	[CMD_MAP_CMDU] =                "CMD_MAP_CMDU",
 };
 
 static inline char *CMDSTRING(int m)
@@ -130,36 +135,6 @@ struct msg {
 	struct list_head list;
 };
 
-/* shared msg queue */
-struct msg_queue {
-	struct list_head mq;
-	pthread_mutex_t lock;
-	pthread_cond_t empty;
-};
-
-int mq_init(struct msg_queue *q);
-int mq_destroy(struct msg_queue *q);
-void mq_flush(struct msg_queue *q);
-struct msg *mq_alloc_msg(int sizeof_ipc);
-void mq_free_msg(struct msg *m);
-
-#define msg_ipc(__m)	__m->msg.ipc
-
-extern void mq_wait_for_msg(struct msg_queue *q);
-extern void mq_signal_msg(struct msg_queue *q);
-extern void mq_enqueue_msg(struct msg_queue *q, struct msg *m);
-extern struct msg *mq_dequeue_msg(struct msg_queue *q);
-
-/* worker thread */
-struct worker {
-	pthread_t id;
-	void *data;
-	int (*func)(void *data);
-};
-
-extern int worker_init(struct worker *w);
-extern void worker_exit(struct worker *w);
-//extern void *worker_run(void *data);
 
 //TODO: following structs will be deprecated in favour of TLVs
 

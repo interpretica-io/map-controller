@@ -1,5 +1,5 @@
 /*
- * cntlr_ubus.c - provides cntlr's object
+ * cntlr_ubus.c - provides map controller management object
  *
  * Copyright (C) 2019 IOPSYS Software Solutions AB. All rights reserved.
  *
@@ -20,7 +20,7 @@
 #include <uci.h>
 
 #include <easy/easy.h>
-#include <wifi.h>
+//#include <wifi.h>
 #include "utils.h"
 #include "debug.h"
 #include "config.h"
@@ -28,6 +28,8 @@
 #include "hlist.h"
 #include "allsta.h"
 #include "cntlr_ubus.h"
+
+#include "map_module.h"
 
 
 static struct controller *this_cntlr;
@@ -123,10 +125,10 @@ struct ubus_method wificntlr_methods[] = {
 };
 
 struct ubus_object_type wificntlr_type =
-	UBUS_OBJECT_TYPE("wifi.cntlr", wificntlr_methods);
+	UBUS_OBJECT_TYPE("map.controller", wificntlr_methods);
 
 struct ubus_object wificntlr_object = {
-	.name = "wifi.cntlr",
+	.name = "map.controller",
 	.type = &wificntlr_type,
 	.methods = wificntlr_methods,
 	.n_methods = ARRAY_SIZE(wificntlr_methods),
@@ -140,7 +142,7 @@ void cntlr_publish_object(struct controller *c)
 	this_cntlr = c;
 	ret = ubus_add_object(ctx, &wificntlr_object);
 	if (ret)
-		err("Failed to add 'wifi.cntlr' ubus object: %s\n",
+		err("Failed to add 'map.controller' ubus object: %s\n",
 				ubus_strerror(ret));
 }
 
@@ -154,3 +156,67 @@ void cntlr_remove_object(struct controller *c)
 	this_cntlr = NULL;
 }
 
+int cntlr_register_module(struct controller *c)
+{
+#define cntlr_sign		"f6dfa346957f45cb8d82dc6b77e2df61"
+	uint8_t cntlr_sig[16];
+	char data[2 * sizeof(struct map_module) + 1] = {0};
+	int ret;
+	uint32_t map_id;
+	struct blob_buf bb = {};
+	struct map_module m = {
+		.role = MAP_ROLE_CONTROLLER,
+		.profile = MAP_PROFILE_2,
+	};
+	const char *map_plugin = "map.1905";
+	struct ubus_context *ctx = c->ubus_ctx;
+
+	strtob(cntlr_sign, strlen(cntlr_sign) / 2, cntlr_sig);
+	memcpy(&m.sign, cntlr_sig, 16);
+
+	/* register with map.1905 plugin */
+	ret = ubus_lookup_id(ctx, map_plugin, &map_id);
+	if (ret) {
+		/* TODO: if map plugin is not installed, wait for it to appear.
+		 * Retry after some time.
+		 */
+		dbg("plugin '%s' lookup failed. %s\n", map_plugin,
+						ubus_strerror(ret));
+		return -1;
+	}
+
+	blob_buf_init(&bb, 0);
+	blobmsg_add_u32(&bb, "module", wificntlr_object.id);
+	btostr((unsigned char *)&m, sizeof(struct map_module), data);
+	blobmsg_add_string(&bb, "data", data);
+	ret = ubus_invoke(ctx, map_id, "register", bb.head, NULL, 0, 3000);
+	if (ret) {
+		warn("Failed to 'register' with %s (err = %s)\n",
+				map_plugin, ubus_strerror(ret));
+	}
+
+	blob_buf_free(&bb);
+
+#if 1	// testing notify event
+	blob_buf_init(&bb, 0);
+	blobmsg_add_u32(&bb, "module", wificntlr_object.id);
+	blobmsg_add_string(&bb, "data", "Hello World");
+	ret = ubus_notify(ctx, &wificntlr_object, "1905-NOTIFICATION", bb.head, -1);
+	if (ret)
+		warn("Failed to notify 1905-NOTIFICATION\n");
+
+	blob_buf_free(&bb);
+
+	// testing send
+	blob_buf_init(&bb, 0);
+	blobmsg_add_u32(&bb, "type", 0x800a);
+	blobmsg_add_string(&bb, "data", "aabbccddeeff00112233445566778899");
+	ret = ubus_invoke(ctx, map_id, "send", bb.head, NULL, 0, 1000);
+	if (ret)
+		warn("map.1905 plugin 'send' ret (%s)\n", ubus_strerror(ret));
+
+	blob_buf_free(&bb);
+#endif
+
+	return 0;
+}

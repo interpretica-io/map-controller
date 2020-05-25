@@ -1,7 +1,7 @@
 /*
  * cntlr_ubus.h - cntlr's ubus object header
  *
- * Copyright (C) 2019 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
  *
  * Author: anjan.chanda@iopsys.eu
  *
@@ -10,7 +10,11 @@
 #ifndef CNTLR_UBUS_H
 #define CNTLR_UBUS_H
 
-void cntlr_publish_object(struct controller *c);
-void cntlr_remove_object(struct controller *c);
+extern void cntlr_publish_object(struct controller *c);
+extern void cntlr_remove_object(struct controller *c);
+
+
+extern int cntlr_register_module(struct controller *c);
+
 
 #endif /* CNTLR_UBUS_H */
