@@ -10,7 +10,7 @@
 #ifndef CNTLR_UBUS_H
 #define CNTLR_UBUS_H
 
-extern void cntlr_publish_object(struct controller *c);
+extern int cntlr_publish_object(struct controller *c, const char *objname);
 extern void cntlr_remove_object(struct controller *c);
 
 

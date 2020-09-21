@@ -16,8 +16,8 @@
 
 extern const char *ubus_socket;
 
-typedef uint32_t ubus_object_t;
-#define WIFI_OBJECT_INVALID	((uint32_t)-1)
+typedef uint32_t object_t;
+#define OBJECT_INVALID	((uint32_t)-1)
 
 /* This struct maps to fronthaul AP-BSS interface
  * of neighboring nodes.
@@ -63,7 +63,7 @@ enum uplink_type {
 };
 
 struct uobj_struct {
-	ubus_object_t id;
+	object_t id;
 	int (*req)(int argc, char **argv);
 	void (*resp)(struct ubus_request *r, int t, struct blob_attr *m);
 };
@@ -93,7 +93,7 @@ struct node {
 	bool scan_supported;               /** whether scanning supported */
 	struct controller *cntlr;
 #define MAX_UOBJECTS	8
-	ubus_object_t uobj[MAX_UOBJECTS];
+	object_t uobj[MAX_UOBJECTS];
 	/* struct uobj_struct uobj[MAX_UOBJECTS]; */
 	struct uloop_timeout refresh_timer;
 	struct ubus_event_handler evh;
@@ -112,12 +112,13 @@ struct node {
 
 struct controller {
 	void *comm;
+	struct ubus_object obj;
 	struct ubus_context *ubus_ctx;
 	/* struct ubus_event_handler ubus_ev; */  /** for local events */
 	struct ubus_event_handler ubusx_ev; /** for events from remote objs */
 	struct ubus_event_handler ieee1905_evh;
 	struct uloop_timeout heartbeat;
-	ubus_object_t topology;
+	object_t topology;
 	int num_nodes;
 	struct list_head nodelist;
 	struct list_head watchlist;

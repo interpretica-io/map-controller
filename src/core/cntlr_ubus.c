@@ -32,17 +32,15 @@
 #include "map_module.h"
 
 
-static struct controller *this_cntlr;
-
 static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
-		struct ubus_request_data *req, const char *method,
-		struct blob_attr *msg)
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
 {
-	struct controller *c = this_cntlr;
+	struct controller *c = container_of(obj, struct controller, obj);
 	struct hlist_head *stalist = c->as_table;
-	struct node *n;
 	struct netif_fhbss *p;
 	struct blob_buf bb;
+	struct node *n;
 	void *a, *b;
 	int i;
 
@@ -120,40 +118,57 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 	return UBUS_STATUS_OK;
 }
 
-struct ubus_method wificntlr_methods[] = {
-	UBUS_METHOD_NOARG("status", cntlr_status),
-};
-
-struct ubus_object_type wificntlr_type =
-	UBUS_OBJECT_TYPE("map.controller", wificntlr_methods);
-
-struct ubus_object wificntlr_object = {
-	.name = "map.controller",
-	.type = &wificntlr_type,
-	.methods = wificntlr_methods,
-	.n_methods = ARRAY_SIZE(wificntlr_methods),
-};
-
-void cntlr_publish_object(struct controller *c)
+int cntlr_publish_object(struct controller *c, const char *objname)
 {
-	struct ubus_context *ctx = c->ubus_ctx;
+	struct ubus_object *obj;
+	struct ubus_object_type *obj_type;
+	struct ubus_method *obj_methods;
+	struct ubus_method m[2] = {
+		UBUS_METHOD_NOARG("status", cntlr_status),
+	};
+	int num_methods = ARRAY_SIZE(m);
 	int ret;
 
-	this_cntlr = c;
-	ret = ubus_add_object(ctx, &wificntlr_object);
-	if (ret)
-		err("Failed to add 'map.controller' ubus object: %s\n",
-				ubus_strerror(ret));
+	obj = &c->obj;
+	memset(obj, 0, sizeof(*obj));
+
+	obj_type = calloc(1, sizeof(struct ubus_object_type));
+	if (!obj_type)
+		return -1;
+
+	obj_methods = calloc(num_methods, sizeof(struct ubus_method));
+	if (!obj_methods) {
+		free(obj_type);
+		return -1;
+	}
+
+	obj->name = objname;
+	memcpy(obj_methods, m, num_methods * sizeof(struct ubus_method));
+	obj->methods = obj_methods;
+	obj->n_methods = num_methods;
+
+	obj_type->name = obj->name;
+	obj_type->n_methods = obj->n_methods;
+	obj_type->methods = obj->methods;
+	obj->type = obj_type;
+
+	ret = ubus_add_object(c->ubus_ctx, obj);
+	if (ret) {
+		err("Failed to add '%s' err = %s\n", objname, ubus_strerror(ret));
+		free(obj_methods);
+		free(obj_type);
+		return ret;
+	}
+
+	info("Published '%s' object\n", objname);
+
+	return 0;
 }
 
 void cntlr_remove_object(struct controller *c)
 {
-	struct ubus_context *ctx = c->ubus_ctx;
-
-	if (ctx && wificntlr_object.id)
-		ubus_remove_object(ctx, &wificntlr_object);
-
-	this_cntlr = NULL;
+	if (c->ubus_ctx && c->obj.id != OBJECT_INVALID)
+		ubus_remove_object(c->ubus_ctx, &c->obj);
 }
 
 int cntlr_register_module(struct controller *c)
@@ -186,7 +201,7 @@ int cntlr_register_module(struct controller *c)
 	}
 
 	blob_buf_init(&bb, 0);
-	blobmsg_add_u32(&bb, "module", wificntlr_object.id);
+	blobmsg_add_u32(&bb, "module", c->obj.id);
 	btostr((unsigned char *)&m, sizeof(struct map_module), data);
 	blobmsg_add_string(&bb, "data", data);
 	ret = ubus_invoke(ctx, map_id, "register", bb.head, NULL, 0, 3000);
@@ -197,11 +212,11 @@ int cntlr_register_module(struct controller *c)
 
 	blob_buf_free(&bb);
 
-#if 1	// testing notify event
+#if 0	// testing notify event
 	blob_buf_init(&bb, 0);
-	blobmsg_add_u32(&bb, "module", wificntlr_object.id);
+	blobmsg_add_u32(&bb, "module", c->obj.id);
 	blobmsg_add_string(&bb, "data", "Hello World");
-	ret = ubus_notify(ctx, &wificntlr_object, "1905-NOTIFICATION", bb.head, -1);
+	ret = ubus_notify(ctx, &c->obj, "1905-NOTIFICATION", bb.head, -1);
 	if (ret)
 		warn("Failed to notify 1905-NOTIFICATION\n");
 

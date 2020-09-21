@@ -38,6 +38,8 @@
 #include "worker.h"
 #include "cntlr.h"
 
+#include <map1905/map2.h>
+#include <map1905/maputils.h>
 
 #define for_each_tlv(e, _buf, _len)					  \
 for ((e) = (struct tlv *)(_buf);					  \
@@ -51,134 +53,133 @@ struct tlv {
 } __attribute__ ((packed));
 
 
-typedef int (*map_cmdu_handler_t)(void *cntlr, uint16_t mid, uint8_t *tlvs,
-								int len);
+typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_cstruct *cmdu);
 
 
-int handle_topology_notification(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
+int handle_topology_notification(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	return 0;
 }
 
-int handle_topology_response(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
+int handle_topology_response(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	return 0;
 }
 
-int handle_ap_autoconfig_search(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
+int handle_ap_autoconfig_search(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	return 0;
 }
 
-int handle_ap_autoconfig_response(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
+int handle_ap_autoconfig_response(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	return 0;
 }
 
-int handle_ap_autoconfig_wsc(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-
-int handle_1905_ack(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-
-	return 0;
-}
-
-int handle_ap_caps_report(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-
-	return 0;
-}
-
-
-int handle_channel_pref_report(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-
-	return 0;
-}
-
-int handle_channel_sel_response(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-
-	return 0;
-}
-
-int handle_oper_channel_report(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-
-	return 0;
-}
-
-int handle_sta_caps_report(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_ap_metrics_response(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_sta_link_metrics_response(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_unassoc_sta_link_metrics_response(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_beacon_metrics_response(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_sta_steer_btm_report(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_sta_steer_complete(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_backhaul_sta_steer_response(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_channel_scan_report(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_sta_disassoc_stats(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_assoc_status_notification(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_tunneled_message(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
-{
-	return 0;
-}
-
-int handle_backhaul_sta_caps_report(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
+int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	return 0;
 }
 
 
-int handle_failed_connection_msg(void *cntlr, uint16_t mid, uint8_t *tlvs, int len)
+int handle_1905_ack(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+
+	return 0;
+}
+
+int handle_ap_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+
+	return 0;
+}
+
+
+int handle_channel_pref_report(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+
+	return 0;
+}
+
+int handle_channel_sel_response(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+
+	return 0;
+}
+
+int handle_oper_channel_report(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+
+	return 0;
+}
+
+int handle_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_ap_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_sta_link_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_unassoc_sta_link_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_beacon_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_sta_steer_btm_report(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_sta_steer_complete(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_channel_scan_report(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_sta_disassoc_stats(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_assoc_status_notification(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_tunneled_message(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
+{
+	return 0;
+}
+
+
+int handle_failed_connection_msg(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	return 0;
 }
@@ -225,7 +226,7 @@ static const map_cmdu_handler_t cntlr_mapftable[] = {
 
 bool is_cmdu_for_us(void *module, uint16_t type)
 {
-	struct controller *c = (struct controller *)module;
+	//struct controller *c = (struct controller *)module;
 
 	/* TODO: handle cmdu types relevant for operating profile. */
 
@@ -241,12 +242,13 @@ bool is_cmdu_for_us(void *module, uint16_t type)
 }
 
 int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
-						uint8_t *tlvs, int len)
+			   char *rxif, uint8_t *src, uint8_t *tlvs, int len)
 {
 	struct controller *c = (struct controller *)module;
 	const map_cmdu_handler_t *f;
+	struct cmdu_cstruct *cmdu;
+	int ret = 0;
 	int idx;
-	int ret;
 
 	trace("%s: ---> cmdu = %d\n", __func__, cmdutype);
 
@@ -259,7 +261,13 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 	}
 
 	if (f[idx]) {
-		ret = f[idx](c, mid, tlvs, len);
+		cmdu = map_build_cmdu(cmdutype, mid, rxif, src, tlvs);
+		if (cmdu) {
+			ret = f[idx](c, cmdu);
+			map_free_cmdu(cmdu);
+		} else {
+			dbg("%s: map_build_cmdu() failed!\n", __func__);
+		}
 	}
 
 	//TODO: check ret

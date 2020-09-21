@@ -6,8 +6,8 @@
 extern bool is_cmdu_for_us(void *module, uint16_t type);
 
 extern int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
-						uint8_t *tlvs, int len);
-
+				  char *rxif, uint8_t *src, uint8_t *tlvs,
+				  int len);
 
 
 #endif /* CNTLR_MAP_H */
