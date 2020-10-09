@@ -132,8 +132,11 @@ static bool ap_caps_info_from_tlv(struct controller *c,
 				struct tlv_ap_ht_cap *p = (struct tlv_ap_ht_cap *)tlv;
 
 				trace("\tradio_id: " MACFMT "\n", MAC2STR(p->radio_id));
-				trace("\tmax_tx_streams_supported: %02x\n", p->max_tx_streams_supported);
-				trace("\tmax_rx_streams_supported: %02x\n", p->max_rx_streams_supported);
+				trace("\tmax_tx_streams_supported: %d\n", p->max_tx_streams_supported);
+				trace("\tmax_tx_streams_supported: ");
+				print_bits(p->max_tx_streams_supported, 2, 2);
+				trace("\tmax_rx_streams_supported: ");
+				print_bits(p->max_rx_streams_supported, 2, 2);
 				trace("\tgi_20_support: %s\n", (p->gi_20_support ? "true" : "false"));
 				trace("\tgi_40_support: %s\n", (p->gi_40_support ? "true" : "false"));
 				trace("\tht_40_support: %s\n", (p->ht_40_support ? "true" : "false"));
@@ -144,10 +147,14 @@ static bool ap_caps_info_from_tlv(struct controller *c,
 				struct tlv_ap_vht_cap *p = (struct tlv_ap_vht_cap *)tlv;
 
 				trace("\tradio_id: " MACFMT "\n", MAC2STR(p->radio_id));
-				trace("\tvht_tx_mcs_supported: %04x\n", p->vht_tx_mcs_supported);
-				trace("\tvht_rx_mcs_supported: %04x\n", p->vht_rx_mcs_supported);
-				trace("\tmax_tx_streams_supported: %02x\n", p->max_tx_streams_supported);
-				trace("\tmax_rx_streams_supported: %02x\n", p->max_rx_streams_supported);
+				trace("\tvht_tx_mcs_supported: ");
+				print_bits(p->vht_tx_mcs_supported, 16, 2);
+				trace("\tvht_rx_mcs_supported: ");
+				print_bits(p->vht_rx_mcs_supported, 16, 2);
+				trace("\tmax_tx_streams_supported: ");
+				print_bits(p->max_tx_streams_supported, 3, 3);
+				trace("\tmax_rx_streams_supported: ");
+				print_bits(p->max_rx_streams_supported, 3, 3);
 				trace("\tgi_80_support: %s\n", (p->gi_80_support ? "true" : "false"));
 				trace("\tgi_160_support: %s\n", (p->gi_160_support ? "true" : "false"));
 				trace("\tvht160_support: %s\n", (p->vht_160_support ? "true" : "false"));
@@ -194,9 +201,65 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_cstruct *cmdu)
 	return 0;
 }
 
+static bool sta_caps_info_from_tlv(struct controller *c,
+					struct cmdu_cstruct *cmdu_data)
+{
+	int i, j, k;
+	int radio_index, bss_index;
+	uint8_t *tlv = NULL;
+
+	for (i = 0; i < cmdu_data->num_tlvs; i++) {
+		tlv = cmdu_data->tlvs[i];
+		trace("CMDU type: %s\n", map_stringify_tlv_type(*tlv));
+		switch (*tlv) {
+		case MAP_TLV_CLIENT_INFO:
+			{
+				struct tlv_client_info *p = (struct tlv_client_info *)tlv;
+
+				trace("\tbssid: " MACFMT "\n", MAC2STR(p->bssid));
+				trace("\tclient_addr: " MACFMT "\n", MAC2STR(p->client_addr));
+				break;
+			}
+		case MAP_TLV_CLIENT_CAPABILITY_REPORT:
+			{
+				struct tlv_client_cap_report *p = (struct tlv_client_cap_report *)tlv;
+				char *frame;
+				int offset = 1 + 2 + 1;
+
+				frame = calloc(1, (2 * (p->tlv_len - offset)) + 1);
+				if (!frame)
+					continue;
+
+				btostr(p->frame_body + offset, p->tlv_len - offset, frame);
+
+				trace("\tresult_code: 0x%02x\n", p->result_code);
+				trace("\tframe: 0x%s\n", frame);
+				break;
+			}
+		case MAP_TLV_ERROR_CODE:
+			{
+				struct tlv_error_code *p = (struct tlv_error_code *)tlv;
+
+				trace("\treason_code: 0x%02x\n", p->reason_code);
+				if (p->reason_code == 0x02)
+					trace("\tclient_addr: " MACFMT "\n", MAC2STR(p->addr));
+
+				break;
+			}
+		default:
+			fprintf(stdout, "unknown TLV in CMDU:|%s|", map_stringify_cmdu_type(cmdu_data->message_type));
+			break;
+		}
+		trace("\n");
+	}
+
+	return 0;
+}
+
 int handle_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	trace("received sta caps report!\n");
+	sta_caps_info_from_tlv(cntlr, cmdu);
 	return 0;
 }
 

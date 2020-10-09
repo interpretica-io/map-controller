@@ -28,6 +28,16 @@
 #define MAC2STR(_m)	(_m)[0], (_m)[1], (_m)[2], (_m)[3], (_m)[4], (_m)[5]
 #endif
 
+#define print_bits(x, len, s) \
+do { \
+        unsigned long long a__ = (x); \
+        size_t bits__ = sizeof(x) * len; \
+        while(bits__--) { \
+			putchar(a__ & (1 << bits__) ? '1' : '0'); \
+			if (!(bits__ % s)) putchar(' '); \
+		} \
+        putchar('\n'); \
+} while(0)
 
 bool match_oui0(unsigned char *oui, unsigned char *hwaddr, int ouis);
 unsigned char *hwaddr_aton(const char *macstr, unsigned char *mac);
