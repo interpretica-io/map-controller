@@ -124,6 +124,7 @@ struct controller {
 	struct list_head watchlist;
 	struct uloop_timeout radar_timer;
 	struct hlist_head *as_table; /** active sta hash table */
+	struct controller_config cfg;
 };
 
 #define COMM_HANDLE(c)	((struct controller *)(c))->ubus_ctx

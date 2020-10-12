@@ -27,6 +27,9 @@
 #include <libubus.h>
 #include <uci.h>
 
+#include <easy/easy.h> // TODO: remove wifi.h
+#include <wifi.h> // TODO: remove wifi.h
+
 #include "debug.h"
 #include "utils.h"
 #include "config.h"
@@ -97,11 +100,13 @@ static int cntlr_config_get_base(struct controller_config *c,
 	enum {
 		CNTLR_ENABLED,
 		CNTLR_REGISTRAR,
+		CNTLR_DEBUG,
 		NUM_CNTLR_ATTRS,
 	};
 	const struct uci_parse_option opts[] = {
 		{ .name = "enabled", .type = UCI_TYPE_STRING },
 		{ .name = "registrar", .type = UCI_TYPE_STRING },
+		{ .name = "debug", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
@@ -119,6 +124,12 @@ static int cntlr_config_get_base(struct controller_config *c,
 
 		c->has_registrar_5g = !strstr(val, "5") ? false : true;
 		c->has_registrar_2g = !strstr(val, "2") ? false : true;
+	}
+
+	if (tb[CNTLR_ENABLED]) {
+		const char *debug = tb[CNTLR_DEBUG]->v.string;
+
+		c->debug_level = atoi(debug);
 	}
 
 	return 0;
@@ -162,9 +173,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 	if (tb[CRED_BAND]) {
 		if (atoi(tb[CRED_BAND]->v.string) == 5)
-			cred->band = WIFI_BAND_5;
+			cred->band = BAND_5;
 		else if (atoi(tb[CRED_BAND]->v.string) == 2)
-			cred->band = WIFI_BAND_2;
+			cred->band = BAND_2;
 	}
 
 	if (tb[CRED_SSID])

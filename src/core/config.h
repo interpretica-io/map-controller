@@ -10,16 +10,18 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-
+/*
 // TODO: use wifi.h definitions??
 enum wifi_band {
 	WIFI_BAND_NONE,
-	WIFI_BAND_2       = 1 << 0,        /**< 0x1 for 2.4Ghz band. */
-	WIFI_BAND_5       = 1 << 1,        /**< 0x2 for 5Ghz band. */
-	WIFI_BAND_60      = 1 << 2,        /**< 0x4 for 60Ghz band. */
-	WIFI_BAND_6       = 1 << 3,        /**< 0x8 for 6Ghz */
+	WIFI_BAND_2       = 1 << 0,
+	WIFI_BAND_5       = 1 << 1,
+	WIFI_BAND_60      = 1 << 2,
+	WIFI_BAND_6       = 1 << 3,
 };
+*/
 
+/*
 // TODO: use wifi.h definitions??
 enum wifi_security {
 	WIFI_SECURITY_NONE,
@@ -33,7 +35,7 @@ enum wifi_security {
 	WIFI_SECURITY_WPA2,
 	WIFI_SECURITY_WPA3,
 };
-
+*/
 
 struct iface_credential {
 	enum wifi_band band;
@@ -78,6 +80,7 @@ struct controller_config {
 	bool enabled;
 	bool has_registrar_5g;
 	bool has_registrar_2g;
+	int debug_level;
 	int num_fh;
 	int num_bk;
 	struct iface_credential fh[2];

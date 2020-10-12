@@ -20,6 +20,7 @@ CNTLR_OBJS = \
 	core/cntlr_ubus.o \
 	core/cntlr.o \
 	core/cntlr_map.o \
+	core/cntlr_map_debug.o \
 	core/config.o \
 	core/main.o
 

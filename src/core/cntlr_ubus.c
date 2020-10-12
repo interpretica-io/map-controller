@@ -20,7 +20,8 @@
 #include <uci.h>
 
 #include <easy/easy.h>
-//#include <wifi.h>
+#include <wifi.h> // TODO: remove wifi.h
+
 #include "utils.h"
 #include "debug.h"
 #include "config.h"

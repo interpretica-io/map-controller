@@ -31,6 +31,7 @@
 
 #include "debug.h"
 #include "utils.h"
+#include "config.h"
 #include "cntlr.h"
 #include "comm.h"
 #include "hlist.h"
@@ -1956,6 +1957,8 @@ int start_controller(void)
 	INIT_LIST_HEAD(&c->watchlist);
 	as_init_table(&c->as_table);
 	ubus_add_uloop(ctx);
+
+	cntlr_config_reload(&c->cfg);
 
 	c->topology = ubus_get_topology_object(c->ubus_ctx);
 	info("topology object: %d\n", c->topology);
