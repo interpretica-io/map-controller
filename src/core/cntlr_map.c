@@ -57,7 +57,7 @@ struct tlv {
 	uint8_t value[];
 } __attribute__ ((packed));
 
-
+int verbose;
 typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_cstruct *cmdu);
 
 struct map_cmdu_calltable_t {
@@ -368,10 +368,12 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 		return -1;
 	}
 
+	test_cmdu(cmdu);
+
 	if (f[idx].handle)
 		ret = f[idx].handle(c, cmdu);
 
-	if (c->cfg.debug_level >= 3 && f[idx].debug)
+	if (verbose >= 4 && f[idx].debug)
 		f[idx].debug(c, cmdu);
 
 

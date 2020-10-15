@@ -106,7 +106,7 @@ static int send_cmdu(struct controller *c,
 	uint8_t *ss = NULL;
 	uint16_t msgid = 0;
 	uint16_t len;
-	int ret = 0;
+	int ret = -1;
 	size_t i;
 	uint32_t id;
 	struct ieee1905_cmdu_msg *cmsg = NULL;
@@ -170,20 +170,7 @@ static int send_cmdu(struct controller *c,
 					__func__, __LINE__);
 		goto out;
 	}
-
-	//TODO: improve /////////////////////////
-//	if (is_store_mid) {
-//		cmsg = &priv->cmsg;
-//		for (i = 0; i < MAX_CMDU_MSG; i++) {
-//			if (cmsg->msg_id[i] == -1) {
-//				cmsg->msg_id[i] = msgid;
-//				cmsg->msg_ts[i] = time(NULL);
-//				break;
-//			}
-//		}
-//	}
-	/////////////////////////////////////////
-
+	test_cmdu(cmdu_data);
 out:
 	blob_buf_free(&b);
 

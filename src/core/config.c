@@ -39,6 +39,8 @@
 #include "cntlr.h"
 #include "config.h"
 
+int verbose;
+
 void cntlr_config_dump(struct controller_config *c)
 {
 	int i;
@@ -107,6 +109,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "enabled", .type = UCI_TYPE_STRING },
 		{ .name = "registrar", .type = UCI_TYPE_STRING },
 		{ .name = "debug", .type = UCI_TYPE_STRING },
+		{ .name = "debug", .type = UCI_TYPE_STRING }
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
@@ -126,10 +129,12 @@ static int cntlr_config_get_base(struct controller_config *c,
 		c->has_registrar_2g = !strstr(val, "2") ? false : true;
 	}
 
-	if (tb[CNTLR_ENABLED]) {
+	if (tb[CNTLR_DEBUG]) {
 		const char *debug = tb[CNTLR_DEBUG]->v.string;
 
 		c->debug_level = atoi(debug);
+		if (c->debug_level > verbose)
+			verbose = c->debug_level;
 	}
 
 	return 0;

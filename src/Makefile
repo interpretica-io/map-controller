@@ -59,6 +59,19 @@ check: FORCE
 		-I. -Iutils -Icore -Iipc -Iinclude \
 		. 2> cppcheck.out
 
+test: CFLAGS += -fPIC
+test: ${OBJS} $(IPC_OBJS) $(CNTLR_OBJS)
+	${CC} ${LDFLAGS} -shared -o libmapcontroller.so ${OBJS} $(IPC_OBJS) $(CNTLR_OBJS) ${LIBS}
+
+unit-test: coverage
+	make -C ../test/cmocka unit-test MAPCNTLR_LIB_DIR=$(PWD)
+
+coverage: CFLAGS  += -g -O0 -fprofile-arcs -ftest-coverage -fPIC
+coverage: LDFLAGS += --coverage
+coverage: test mapcontroller
+	$(foreach testprog, $(CODECOVERAGE_SRC), $(GCOV) $(testprog);)
+
+
 clean:
 	rm -f *.o *.so utils/*.o utils/*.so ipc/*.o core/*.o $(EXECS)
 	for i in $(plugin_subdirs); do [ -d $$i ] && $(MAKE) -C $$i clean; done

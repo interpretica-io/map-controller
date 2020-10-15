@@ -95,10 +95,12 @@ int main(int argc, char **argv)
 		do_daemonize(pidfile);
 
 	start_logging();
+	start_test_logging();
 	init_alloctrace("wificntlr");
 
 	start_controller();
 
+	stop_test_logging();
 	stop_logging();
 
 	return 0;
