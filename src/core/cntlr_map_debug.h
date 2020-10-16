@@ -24,7 +24,7 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu);
 int debug_ap_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu);
 int debug_sta_link_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu);
 int debug_unassoc_sta_link_metrics_response(void *cntlr,
-        struct cmdu_cstruct *cmdu);
+	struct cmdu_cstruct *cmdu);
 int debug_beacon_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu);
 int debug_sta_steer_btm_report(void *cntlr, struct cmdu_cstruct *cmdu);
 int debug_sta_steer_complete(void *cntlr, struct cmdu_cstruct *cmdu);

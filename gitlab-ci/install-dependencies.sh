@@ -66,10 +66,10 @@ rm -fr map-1905
 git clone -b devel https://dev.iopsys.eu/iopsys/map-1905.git
 cd map-1905
 exec_cmd make
-cp -r libmaputils.so /usr/lib
+mkdir -p /usr/lib/ieee1905
+cp -r libmaputils.so /usr/lib/
 mkdir -p /usr/include/map1905
 cp include/*.h /usr/include/map1905/
-mkdir -p /usr/lib/ieee1905
 cp -r libwifimap2.so /usr/lib/ieee1905
 #cd ${home}
 #mkdir -p /usr/lib/ieee1905
@@ -94,11 +94,10 @@ cd /opt/dev
 rm -fr map-agent
 exec_cmd git clone -b devel https://dev.iopsys.eu/iopsys/map-agent.git
 cd map-agent/src
-git checkout ap_capabilities
 exec_cmd make
 exec_cmd cp mapagent /usr/sbin/
 
-# install mapagent
+# install tap.sh library 
 cd /opt/dev
 rm -fr tap
 exec_cmd git clone https://github.com/andrewgregory/tap.sh.git tap

@@ -4,10 +4,6 @@
         {
             "method": "ap_caps",
             "rc": 0
-        },
-        {
-            "method": "sta_caps",
-            "rc": 0
         }
     ]
 }

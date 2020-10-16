@@ -24,9 +24,6 @@ supervisorctl status all
 echo "Running the unit test cases, pwd ${LIB_DIR}"
 #ret=$?
 
-supervisorctl stop ubusd ieee1905d wifimngr topologyd mapagent mapcontroller
-supervisorctl status all
-
 tap_validate_md5sum() {
     sha1=$(md5sum "$1" | cut -d' ' -f1)
     sha2=$(md5sum "$2" | cut -d' ' -f1)
@@ -40,6 +37,7 @@ ubus_invoke() {
     args=$3
 
     ubus call $object $method $args
+    echo "$?"
 }
 
 json_load "$(cat test/api/json/mapcontroller.validation.json)"
@@ -53,7 +51,12 @@ for i in $methods; do
     json_get_var method method
     json_get_var args args
 
-    ubus_invoke $object $method $args
+    rv=$(ubus_invoke $object $method $args)
+    if [ "$rv" != 0 ]; then
+        tap_is_str "return code: 0" "return code: $rv" "ubus call $object $method $args"
+        continue
+    fi
+    sleep 1
     tap_validate_md5sum "$agentlog" "$cntlrlog" "$object" "$method" "$args"
 
     echo "" > "$cntlrlog"
@@ -63,6 +66,10 @@ done
 
 tap_done_testing
 tap_finish
+
+supervisorctl stop ubusd ieee1905d wifimngr topologyd mapagent mapcontroller
+supervisorctl status all
+
 
 #report part
 #GitLab-CI output
