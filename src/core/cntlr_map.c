@@ -61,7 +61,7 @@ int verbose;
 typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_cstruct *cmdu);
 
 struct map_cmdu_calltable_t {
-    map_cmdu_handler_t handle;
+	map_cmdu_handler_t handle;
 	map_cmdu_handler_t debug;
 };
 
@@ -105,7 +105,8 @@ int handle_1905_ack(void *cntlr, struct cmdu_cstruct *cmdu)
 int handle_ap_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	trace("%s: --->\n", __func__);
-	trace("parsing AP capabilities of |%s:" MACFMT "|\n", cmdu->intf_name, MAC2STR(cmdu->origin));
+	trace("parsing AP capabilities of |%s:" MACFMT "|\n",
+			cmdu->intf_name, MAC2STR(cmdu->origin));
 	return 0;
 }
 
@@ -131,7 +132,8 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_cstruct *cmdu)
 int handle_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	trace("%s: --->\n", __func__);
-	trace("parsing AP capabilities of |%s:" MACFMT "|\n", cmdu->intf_name, MAC2STR(cmdu->origin));
+	trace("parsing AP capabilities of |%s:" MACFMT "|\n",
+			cmdu->intf_name, MAC2STR(cmdu->origin));
 	return 0;
 }
 
@@ -147,7 +149,8 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
 	return 0;
 }
 
-int handle_unassoc_sta_link_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_unassoc_sta_link_metrics_response(void *cntlr,
+		struct cmdu_cstruct *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;

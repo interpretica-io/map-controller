@@ -127,7 +127,7 @@ struct controller {
 	struct controller_config cfg;
 };
 
-#define COMM_HANDLE(c)	((struct controller *)(c))->ubus_ctx
+#define COMM_HANDLE(c)	(((struct controller *)(c))->ubus_ctx)
 
 extern int start_controller(void);
 

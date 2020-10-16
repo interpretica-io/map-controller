@@ -95,7 +95,7 @@ void mq_enqueue_msg(struct msg_queue *q, struct msg *m)
 	pthread_mutex_lock(&q->lock);
 	list_add_tail(&m->list, &q->mq);
 	loud("After enqueue msg (%p),  qlen =%d\n",
-					m, __mq_length(q));
+			m, __mq_length(q));
 	pthread_mutex_unlock(&q->lock);
 }
 
@@ -120,7 +120,7 @@ struct msg *mq_dequeue_msg(struct msg_queue *q)
 
 	m = __mq_dequeue_msg(q);
 	loud("After dequeue msg (%p),  qlen =%d\n",
-					m, __mq_length(q));
+			m, __mq_length(q));
 
 	pthread_mutex_unlock(&q->lock);
 

@@ -64,10 +64,10 @@ int debug_1905_ack(void *cntlr, struct cmdu_cstruct *cmdu)
 int debug_ap_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	trace("%s: --->\n", __func__);
-	trace("parsing AP capabilities of |%s:" MACFMT "|\n", cmdu->intf_name, MAC2STR(cmdu->origin));
+	trace("parsing AP capabilities of |%s:" MACFMT "|\n", cmdu->intf_name,
+			MAC2STR(cmdu->origin));
 
 	int i, j, k;
-	int radio_index, bss_index;
 	uint8_t *tlv = NULL;
 
 	for (i = 0; i < cmdu->num_tlvs; i++) {
@@ -78,48 +78,64 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 			{
 				struct tlv_ap_cap *p = (struct tlv_ap_cap *)tlv;
 
-				trace("\top_ch_metric_reporting: %d\n", p->op_ch_metric_reporting);
-				trace("\tnon_op_ch_metric_reporting: %d\n", p->non_op_ch_metric_reporting);
-				trace("\tagent_init_rcpi_steering: %d\n", p->agent_init_rcpi_steering);
+				trace("\top_ch_metric_reporting: %d\n",
+						p->op_ch_metric_reporting);
+				trace("\tnon_op_ch_metric_reporting: %d\n",
+						p->non_op_ch_metric_reporting);
+				trace("\tagent_init_rcpi_steering: %d\n",
+						p->agent_init_rcpi_steering);
 				break;
 			}
 		case MAP_TLV_AP_RADIO_BASIC_CAPABILITIES:
 			{
-				struct tlv_ap_radio_basic_cap *p = (struct tlv_ap_radio_basic_cap *)tlv;
+				struct tlv_ap_radio_basic_cap *p =
+					(struct tlv_ap_radio_basic_cap *)tlv;
 
 				trace("\tradio_id: " MACFMT "\n", MAC2STR(p->radio_id));
 				trace("\tmax_bss_nr: %d\n", p->max_bss_nr);
 				trace("\toperating_classes_nr: %d\n", p->operating_classes_nr);
 				for (j = 0; j < p->operating_classes_nr; j++) {
-					trace("\t\top_class: %d\n", p->operating_class[j].op_class);
-					trace("\t\tmax_tx_power: %d\n", p->operating_class[j].max_tx_power);
-					trace("\t\tnon_op_ch_nr: %d\n", p->operating_class[j].non_op_ch_nr);
+					trace("\t\top_class: %d\n",
+							p->operating_class[j].op_class);
+					trace("\t\tmax_tx_power: %d\n",
+							p->operating_class[j].max_tx_power);
+					trace("\t\tnon_op_ch_nr: %d\n",
+							p->operating_class[j].non_op_ch_nr);
 
 					for (k = 0; k < p->operating_class[j].non_op_ch_nr; k++)
-						trace("\t\t\tchannel: %d\n", p->operating_class[j].channel[k]);
+						trace("\t\t\tchannel: %d\n",
+								p->operating_class[j].channel[k]);
 				}
 				break;
 			}
 		case MAP_TLV_AP_HT_CAPABILITIES:
 			{
-				struct tlv_ap_ht_cap *p = (struct tlv_ap_ht_cap *)tlv;
+				struct tlv_ap_ht_cap *p =
+						(struct tlv_ap_ht_cap *)tlv;
 
-				trace("\tradio_id: " MACFMT "\n", MAC2STR(p->radio_id));
-				trace("\tmax_tx_streams_supported: %d\n", p->max_tx_streams_supported);
+				trace("\tradio_id: " MACFMT "\n",
+						MAC2STR(p->radio_id));
+				trace("\tmax_tx_streams_supported: %d\n",
+						p->max_tx_streams_supported);
 				trace("\tmax_tx_streams_supported: ");
 				print_bits(p->max_tx_streams_supported, 2, 2);
 				trace("\tmax_rx_streams_supported: ");
 				print_bits(p->max_rx_streams_supported, 2, 2);
-				trace("\tgi_20_support: %s\n", (p->gi_20_support ? "true" : "false"));
-				trace("\tgi_40_support: %s\n", (p->gi_40_support ? "true" : "false"));
-				trace("\tht_40_support: %s\n", (p->ht_40_support ? "true" : "false"));
+				trace("\tgi_20_support: %s\n",
+						(p->gi_20_support ? "true" : "false"));
+				trace("\tgi_40_support: %s\n",
+						(p->gi_40_support ? "true" : "false"));
+				trace("\tht_40_support: %s\n",
+						(p->ht_40_support ? "true" : "false"));
 				break;
 			}
 		case MAP_TLV_AP_VHT_CAPABILITIES:
 			{
-				struct tlv_ap_vht_cap *p = (struct tlv_ap_vht_cap *)tlv;
+				struct tlv_ap_vht_cap *p =
+					(struct tlv_ap_vht_cap *)tlv;
 
-				trace("\tradio_id: " MACFMT "\n", MAC2STR(p->radio_id));
+				trace("\tradio_id: " MACFMT "\n",
+					MAC2STR(p->radio_id));
 				trace("\tvht_tx_mcs_supported: ");
 				print_bits(p->vht_tx_mcs_supported, 16, 2);
 				trace("\tvht_rx_mcs_supported: ");
@@ -128,15 +144,21 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 				print_bits(p->max_tx_streams_supported, 3, 3);
 				trace("\tmax_rx_streams_supported: ");
 				print_bits(p->max_rx_streams_supported, 3, 3);
-				trace("\tgi_80_support: %s\n", (p->gi_80_support ? "true" : "false"));
-				trace("\tgi_160_support: %s\n", (p->gi_160_support ? "true" : "false"));
-				trace("\tvht160_support: %s\n", (p->vht_160_support ? "true" : "false"));
-				trace("\tsu_beamformer_capable: %s\n", (p->su_beamformer_capable ? "true" : "false"));
-				trace("\tmu_beamformer_capable: %s\n", (p->mu_beamformer_capable ? "true" : "false"));
+				trace("\tgi_80_support: %s\n",
+						(p->gi_80_support ? "true" : "false"));
+				trace("\tgi_160_support: %s\n",
+						(p->gi_160_support ? "true" : "false"));
+				trace("\tvht160_support: %s\n",
+						(p->vht_160_support ? "true" : "false"));
+				trace("\tsu_beamformer_capable: %s\n",
+						(p->su_beamformer_capable ? "true" : "false"));
+				trace("\tmu_beamformer_capable: %s\n",
+						(p->mu_beamformer_capable ? "true" : "false"));
 				break;
 			}
 		default:
-			fprintf(stdout, "unknown TLV in CMDU:|%s|", map_stringify_cmdu_type(cmdu->message_type));
+			fprintf(stdout, "unknown TLV in CMDU:|%s|",
+					map_stringify_cmdu_type(cmdu->message_type));
 			break;
 		}
 		trace("\n");
@@ -165,12 +187,12 @@ int debug_oper_channel_report(void *cntlr, struct cmdu_cstruct *cmdu)
 
 int debug_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 {
-	int i, j, k;
-	int radio_index, bss_index;
+	int i;
 	uint8_t *tlv = NULL;
 
 	trace("%s: --->\n", __func__);
-	trace("parsing AP capabilities of |%s:" MACFMT "|\n", cmdu->intf_name, MAC2STR(cmdu->origin));
+	trace("parsing AP capabilities of |%s:" MACFMT "|\n",
+			cmdu->intf_name, MAC2STR(cmdu->origin));
 
 	for (i = 0; i < cmdu->num_tlvs; i++) {
 		tlv = cmdu->tlvs[i];
@@ -178,23 +200,29 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 		switch (*tlv) {
 		case MAP_TLV_CLIENT_INFO:
 			{
-				struct tlv_client_info *p = (struct tlv_client_info *)tlv;
+				struct tlv_client_info *p =
+						(struct tlv_client_info *)tlv;
 
-				trace("\tbssid: " MACFMT "\n", MAC2STR(p->bssid));
-				trace("\tclient_addr: " MACFMT "\n", MAC2STR(p->client_addr));
+				trace("\tbssid: " MACFMT "\n",
+						MAC2STR(p->bssid));
+				trace("\tclient_addr: " MACFMT "\n",
+						MAC2STR(p->client_addr));
 				break;
 			}
 		case MAP_TLV_CLIENT_CAPABILITY_REPORT:
 			{
-				struct tlv_client_cap_report *p = (struct tlv_client_cap_report *)tlv;
+				struct tlv_client_cap_report *p =
+						(struct tlv_client_cap_report *)tlv;
 				char *frame;
 				int offset = 1 + 2 + 1;
 
-				frame = calloc(1, (2 * (p->tlv_len - offset)) + 1);
+				frame = calloc(1,
+						(2 * (p->tlv_len - offset)) + 1);
 				if (!frame)
 					continue;
 
-				btostr(p->frame_body + offset, p->tlv_len - offset, frame);
+				btostr(p->frame_body + offset,
+						p->tlv_len - offset, frame);
 
 				trace("\tresult_code: 0x%02x\n", p->result_code);
 				trace("\tframe: 0x%s\n", frame);
@@ -202,16 +230,19 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 			}
 		case MAP_TLV_ERROR_CODE:
 			{
-				struct tlv_error_code *p = (struct tlv_error_code *)tlv;
+				struct tlv_error_code *p =
+						(struct tlv_error_code *)tlv;
 
 				trace("\treason_code: 0x%02x\n", p->reason_code);
 				if (p->reason_code == 0x02)
-					trace("\tclient_addr: " MACFMT "\n", MAC2STR(p->addr));
+					trace("\tclient_addr: " MACFMT "\n",
+							MAC2STR(p->addr));
 
 				break;
 			}
 		default:
-			fprintf(stdout, "unknown TLV in CMDU:|%s|", map_stringify_cmdu_type(cmdu->message_type));
+			fprintf(stdout, "unknown TLV in CMDU:|%s|",
+					map_stringify_cmdu_type(cmdu->message_type));
 			break;
 		}
 		trace("\n");
@@ -232,7 +263,8 @@ int debug_sta_link_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
 	return 0;
 }
 
-int debug_unassoc_sta_link_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
+int debug_unassoc_sta_link_metrics_response(void *cntlr,
+		struct cmdu_cstruct *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;

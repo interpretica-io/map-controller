@@ -25,19 +25,20 @@
 #endif
 
 #ifndef MAC2STR
-#define MAC2STR(_m)	(_m)[0], (_m)[1], (_m)[2], (_m)[3], (_m)[4], (_m)[5]
+#define MAC2STR(_m)	((_m)[0], (_m)[1], (_m)[2], (_m)[3], (_m)[4], (_m)[5])
 #endif
 
 #define print_bits(x, len, s) \
 do { \
-        unsigned long long a__ = (x); \
-        size_t bits__ = sizeof(x) * len; \
-        while(bits__--) { \
-			putchar(a__ & (1 << bits__) ? '1' : '0'); \
-			if (!(bits__ % s)) putchar(' '); \
+	unsigned long long a__ = (x); \
+	size_t bits__ = sizeof(x) * len; \
+	while (bits__--) { \
+		putchar(a__ & (1 << bits__) ? '1' : '0'); \
+		if (!(bits__ % s)) \
+			putchar(' '); \
 		} \
-        putchar('\n'); \
-} while(0)
+	putchar('\n'); \
+} while (0)
 
 bool match_oui0(unsigned char *oui, unsigned char *hwaddr, int ouis);
 unsigned char *hwaddr_aton(const char *macstr, unsigned char *mac);
@@ -155,8 +156,10 @@ do {								\
 
 int list_join_uniq(void *priv, struct list_head *a, struct list_head *b,
 		struct list_head *out,
-		int (*match)(void *priv, struct list_head *a, struct list_head *b),
-		struct list_head *(*create_jentry)(void *priv, struct list_head *a, struct list_head *b),
+		int (*match)(void *priv, struct list_head *a,
+				struct list_head *b),
+		struct list_head *(*create_jentry)(void *priv,
+				struct list_head *a, struct list_head *b),
 		void (*free_jentry)(void *priv, struct list_head *),
 		void (*free_entry_a)(struct list_head *),
 		void (*free_entry_b)(struct list_head *));
@@ -165,7 +168,8 @@ int list_join_uniq(void *priv, struct list_head *a, struct list_head *b,
 int list_dup(struct list_head *h, struct list_head *new,
 		void *(*alloc_entry)(void),
 		void (*free_entry)(struct list_head *n),
-		void (*copy_entry)(struct list_head *from, struct list_head *to));
+		void (*copy_entry)(struct list_head *from,
+				struct list_head *to));
 
 
 int set_sighandler(int sig, void (*handler)(int));

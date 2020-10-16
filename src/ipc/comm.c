@@ -45,7 +45,7 @@ int _comm_cmd(void *comm, void *self, void *dest,
 	cmdi->cookie = cookie;
 	cmdi->ipc = NULL;
 	trace_cmd("Sending CMD %s  (&cmd = %p,  dest = %p) --->\n",
-					CMDSTRING(cmd), &cmdi, dest);
+			CMDSTRING(cmd), &cmdi, dest);
 
 	ret = is_async ?
 			comm_send_msg_async(comm, dest, cmdi) :

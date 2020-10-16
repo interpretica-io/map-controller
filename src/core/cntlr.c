@@ -45,7 +45,8 @@ static void node_getbssinfo(void *cntlr, void *resp, int len, void *cookie);
 static int enumerate_topology_indirect(struct controller *c);
 
 /* find node by macaddress */
-static struct node *find_node_by_mac(struct controller *c, const unsigned char *mac)
+static struct node *find_node_by_mac(struct controller *c,
+		const unsigned char *mac)
 {
 	struct node *p;
 
@@ -130,7 +131,7 @@ static int forall_node_update_neighbors(struct controller *c)
 
 		btostr((unsigned char *)nbrmac, sizeof(nbrmac), nbrstr);
 		cntlr_dbg("Sending DEL_NEIGHBOR Async to node (%p:%p)---->\n",
-						n, n->uobj[4]);
+				n, n->uobj[4]);
 		CMD(c->comm, c, (void *)(uintptr_t)n->uobj[4],
 				CMD_DEL_NEIGHBOR,
 				nbrstr, sizeof(nbrstr),
@@ -157,8 +158,9 @@ static int forall_node_update_neighbors(struct controller *c)
 				nbr.phy = fh->phy;
 
 				btostr((unsigned char *)&nbr, sizeof(nbr), nbrstr);
-				cntlr_dbg("Sending ADD_NEIGHBOR to node (%p:%p)---->\n",
-							n, n->uobj[4]);
+				cntlr_dbg("Sending ADD_NEIGHBOR to node " \
+						" (%p:%p)---->\n",
+						n, n->uobj[4]);
 				CMD(c->comm, c, (void *)n->uobj[4],
 						CMD_ADD_NEIGHBOR,
 						&nbrstr, 2 * sizeof(nbr) + 1,
@@ -252,7 +254,8 @@ static void node_get_monitor_sta(void *cntlr, void *resp, int len, void *cookie)
 	if (!entry)
 		return;
 
-	cntlr_dbg("STA " MACFMT " old best nbr-rssi = %d  nbr-rssi = %d  seen = %d secs ago\n",
+	cntlr_dbg("STA " MACFMT " old best nbr-rssi = %d  nbr-rssi = %d " \
+			"seen = %d secs ago\n",
 			MAC2STR(entry->hwaddr), entry->best_nbr_rssi,
 			nbr_rssi, info->seen);
 
@@ -261,7 +264,8 @@ static void node_get_monitor_sta(void *cntlr, void *resp, int len, void *cookie)
 
 		entry->best_nbr_rssi = nbr_rssi;
 		memcpy(entry->best_nbr, info->bss, 6);
-		cntlr_dbg("STA " MACFMT " better neighbor is " MACFMT " with rssi %d\n",
+		cntlr_dbg("STA " MACFMT " better neighbor is " MACFMT \
+				" with rssi %d\n",
 				MAC2STR(info->addr),
 				MAC2STR(entry->best_nbr),
 				entry->best_nbr_rssi);
@@ -421,7 +425,8 @@ static void forall_node_get_assoclist(struct controller *c)
 		if (list_empty(&n->fronthaul_iflist))
 			continue;
 
-		p = list_first_entry(&n->fronthaul_iflist, struct netif_fhbss, list);
+		p = list_first_entry(&n->fronthaul_iflist,
+				struct netif_fhbss, list);
 		if (!p)
 			continue;
 
@@ -440,7 +445,8 @@ static void forall_node_get_assoclist(struct controller *c)
 	}
 }
 
-int invoke_disconnect_sta(struct node *n, struct netif_fhbss *p, unsigned char *hwaddr)
+int invoke_disconnect_sta(struct node *n, struct netif_fhbss *p,
+		unsigned char *hwaddr)
 {
 	struct cmd_disconnect_sta ds = {0};
 	char s[2*sizeof(struct cmd_disconnect_sta) + 1] = {0};
@@ -552,7 +558,8 @@ static int parse_sta_event(struct controller *c, const char *evtype,
 	else
 		n = find_node_by_ip(c, "127.0.0.1");
 
-	rv = blobmsg_parse(sta_policy, __POLICY_MAX, tb, blobmsg_data(msg), blobmsg_len(msg));
+	rv = blobmsg_parse(sta_policy, __POLICY_MAX, tb,
+			blobmsg_data(msg), blobmsg_len(msg));
 	if (rv < 0) {
 		cntlr_dbg("Error parsing wifi.sta events!\n");
 		goto fail;
@@ -570,7 +577,8 @@ static int parse_sta_event(struct controller *c, const char *evtype,
 	if (tb[LOWRSSI]) {
 		lowrssi = blobmsg_get_u32(tb[LOWRSSI]);
 		if (lowrssi != 0) {
-			cntlr_dbg("Received wifi.sta 'lowrssi' (%d) event +++++++++++++>\n", lowrssi);
+			cntlr_dbg("Received wifi.sta 'lowrssi' (%d) event " \
+					"+++++++++++++>\n", lowrssi);
 			return cntlr_handle_sta_rssi_low(c, n, sta_macaddr, lowrssi);
 		}
 	}
@@ -633,7 +641,8 @@ static int parse_sta_event(struct controller *c, const char *evtype,
 				if (!prev_ap)
 					return -1;
 
-				btostr(as->hwaddr, sizeof(as->hwaddr), hwaddrstr);
+				btostr(as->hwaddr, sizeof(as->hwaddr),
+						hwaddrstr);
 				CMD(prev_ap->cntlr->comm, prev_ap->cntlr,
 					(void *)prev_ap->uobj[4],
 					CMD_FLUSH_ARP,
@@ -717,7 +726,8 @@ static void system_info_resp_handler(struct ubus_request *req, int type,
 
 				json_object_object_get_ex(val, "uptime", &uptime_obj);
 				if (!uptime_obj &&
-					!json_object_is_type(uptime_obj, json_type_int)) {
+					!json_object_is_type(uptime_obj,
+							json_type_int)) {
 					continue;
 				}
 				/* TODO - in node data struct */
@@ -842,11 +852,11 @@ static void forall_node_get_repeater_hwmasks(struct controller *c)
 	struct node *n;
 
 	list_for_each_entry(n, &c->nodelist, list) {
-		CMD_ASYNC(c->comm, c, (void *)n->uobj[4], CMD_GET_MOBID, NULL, 0,
-				  node_getmobid, n);
+		CMD_ASYNC(c->comm, c, (void *)n->uobj[4], CMD_GET_MOBID, NULL,
+				0, node_getmobid, n);
 
 		CMD_ASYNC(c->comm, c, (void *)n->uobj[4], CMD_GET_OUI, NULL, 0,
-				  node_getoui, n);
+				node_getoui, n);
 	}
 }
 
@@ -995,7 +1005,6 @@ static int topology_add_node(struct controller *c, char *prefix)
 {
 	struct node *n;
 	struct in_addr ipn;
-	char macstr[18] = {0};
 
 	if (!prefix) {
 		cntlr_dbg("%s: prefix = NULL!\n", __func__);
@@ -1032,7 +1041,7 @@ static int topology_add_node(struct controller *c, char *prefix)
 
 		/* TODO: get lan bridge name */
 		hwaddr_from_ip("br-lan", prefix, n->hwaddr);
-		info("%s: " MACFMT " \n", __func__, MAC2STR(n->hwaddr));
+		info("%s: " MACFMT "\n", __func__, MAC2STR(n->hwaddr));
 
 		/* TODO
 		 * if (node_uplink_wifi(c, n->hwaddr))
@@ -1043,10 +1052,8 @@ static int topology_add_node(struct controller *c, char *prefix)
 		as = as_lookup(c->as_table, n->hwaddr);
 		if (as)
 			as_clean_entry(c->as_table, n->hwaddr, as->bssid);
-	} else {
-		info("%s: (local) " MACFMT " \n", __func__, MAC2STR(n->hwaddr));
-	}
-
+	} else
+		info("%s: (local) " MACFMT "\n", __func__, MAC2STR(n->hwaddr));
 
 	list_add(&n->list, &c->nodelist);
 	c->num_nodes++;
@@ -1152,9 +1159,8 @@ static void watchlist_scanres_node_dump(void *cntlr, void *resp, int len,
 
 	info("Node " MACFMT " has detected radar\n", MAC2STR(wn->hwaddr));
 	ret = cntlr_handle_radar_alert(c, wn);
-	if (!ret) {
+	if (!ret)
 		free_watchnode_cleanup(c, wn);
-	}
 }
 
 static void watchlist_scanres_node(struct uloop_timeout *t)
@@ -1176,13 +1182,13 @@ static void watchlist_scanres_node(struct uloop_timeout *t)
 			continue;
 
 		cntlr_dbg("Sending GET_SCANRES to node (%p:%p)---->\n",
-						n, n->uobj[4]);
+				n, n->uobj[4]);
 
 		ret = CMD(c->comm, c, (void *)n->uobj[4],
-					CMD_GET_SCANRES,
-					bssidstr, sizeof(bssidstr),
-					watchlist_scanres_node_dump,
-					wn);
+				CMD_GET_SCANRES,
+				bssidstr, sizeof(bssidstr),
+				watchlist_scanres_node_dump,
+				wn);
 	}
 
 	if (ret && ++wn->scan_retry < WATCHNODE_SCAN_RETRY_MAX) {
@@ -1369,7 +1375,8 @@ static int topology_del_node(struct controller *c, const char *prefix)
 	return -1;
 }
 
-static void build_topology_tree(struct ubus_request *req, int utype, struct blob_attr *msg)
+static void build_topology_tree(struct ubus_request *req, int utype,
+		struct blob_attr *msg)
 {
 	struct controller *c = (struct controller *)req->priv;
 	struct json_object *json_msg;
@@ -1397,6 +1404,7 @@ static void build_topology_tree(struct ubus_request *req, int utype, struct blob
 		struct json_object *n_obj, *n_obj_hwaddr, *n_obj_ipaddr;
 		struct json_object *n_obj_ul, *n_obj_depth, *n_obj_type;
 		const char *hwstr, *ipstr, *ul_str, *type;
+#if 0
 		char *uobj[] = {
 			"router.system", /* info */
 			"router.graph",  /* load */
@@ -1406,7 +1414,6 @@ static void build_topology_tree(struct ubus_request *req, int utype, struct blob
 		char *evmask[] = { "wifi*", "client*", NULL };
 		char ev[128] = {0};
 
-#if 0
 		n = calloc(1, sizeof(struct node));
 		if (!n) {
 			err("malloc failed!\n");
@@ -1446,9 +1453,11 @@ static void build_topology_tree(struct ubus_request *req, int utype, struct blob
 		hwaddr_aton(hwstr, n->hwaddr);
 		/* inet_aton(ipstr, &n->ipaddr); */
 
-		if (ul_str && !strncasecmp(ul_str, "ethernet", strlen("ethernet") + 1))
+		if (ul_str && !strncasecmp(ul_str, "ethernet",
+				strlen("ethernet") + 1))
 			n->ul_type = NETIF_LINK_ETH;
-		else if (ul_str && !strncasecmp(ul_str, "wireless", strlen("wireless") + 1))
+		else if (ul_str && !strncasecmp(ul_str, "wireless",
+				strlen("wireless") + 1))
 			n->ul_type = NETIF_LINK_WIFI;
 
 		info("%s: Network Node: " MACFMT " ip = %s\n",
@@ -1490,9 +1499,9 @@ static int update_fronthaul_bsslist(struct node *n, struct netif_fhbss *fh)
 
 	list_for_each_entry(p, &n->fronthaul_iflist, list) {
 		if (!memcmp(p->bssid, fh->bssid, 6)) {
-			cntlr_dbg("Update fronthaul BSS " MACFMT " for node %s\n",
-						MAC2STR(p->bssid),
-						inet_ntoa(n->ipaddr));
+			cntlr_dbg("Update fronthaul BSS " MACFMT \
+					" for node %s\n", MAC2STR(p->bssid),
+					inet_ntoa(n->ipaddr));
 			if (!p->ssid[0])
 				strncpy(p->ssid, fh->ssid, 33);
 			p->bssid_info = fh->bssid_info;
@@ -1541,11 +1550,13 @@ static void node_getbssinfo(void *cntlr, void *resp, int len, void *cookie)
 	info->channel = ntohl(info->channel);
 	info->num_bss = ntohl(info->num_bss);
 
-	loud("GET_BSSINFO from %s  >>> num_bss = %d channel = %d bss-ifname = %s\n",
-		inet_ntoa(n->ipaddr), info->num_bss, info->channel, info->bss[0].ifname);
+	loud("GET_BSSINFO from %s  >>> num_bss = %d channel = %d bss-ifname =" \
+			" %s\n", inet_ntoa(n->ipaddr), info->num_bss,
+			info->channel, info->bss[0].ifname);
 
 	if (info->num_bss > MAX_BSSNUM) {
-		dbg("GET_BSSINFO num_bss = %d > %d !\n", info->num_bss, MAX_BSSNUM);
+		dbg("GET_BSSINFO num_bss = %d > %d !\n",
+				info->num_bss, MAX_BSSNUM);
 		return;
 	}
 
@@ -1558,7 +1569,8 @@ static void node_getbssinfo(void *cntlr, void *resp, int len, void *cookie)
 		}
 		cntlr_dbg("[%d] Agent  = %s\n", i, inet_ntoa(n->ipaddr));
 		cntlr_dbg("[%d] ifname = %s\n", i, info->bss[i].ifname);
-		cntlr_dbg("[%d] bssid  = " MACFMT "\n", i, MAC2STR(info->bss[i].bssid));
+		cntlr_dbg("[%d] bssid  = " MACFMT "\n", i,
+				MAC2STR(info->bss[i].bssid));
 		cntlr_dbg("[%d] ssid   = %s\n", i, info->bss[i].ssid);
 		cntlr_dbg("[%d] channel= %d\n", i, info->channel);
 
@@ -1600,13 +1612,15 @@ static void forall_node_exclude_steering(struct controller *c)
 
 	list_for_each_entry(n, &c->nodelist, list) {
 		if (hwaddr_is_zero(n->hwaddr))
-			cntlr_dbg("Cntlr: CMD_STEER_EXCLUDE to agent @[local] --->>\n");
+			cntlr_dbg("Cntlr: CMD_STEER_EXCLUDE to agent @[local]" \
+					" --->>\n");
 		else
-			cntlr_dbg("Cntlr: CMD_STEER_EXCLUDE to agent @["MACFMT"] --->>\n",
-						MAC2STR(n->hwaddr));
+			cntlr_dbg("Cntlr: CMD_STEER_EXCLUDE to agent " \
+					" @["MACFMT"] --->>\n",
+					MAC2STR(n->hwaddr));
 
 		CMD(c->comm, c, (void *)n->uobj[4], CMD_STEER_EXCLUDE,
-					macstr, i*17, NULL, NULL);
+				macstr, i*17, NULL, NULL);
 	}
 }
 /* #endif */
@@ -1618,7 +1632,7 @@ static void forall_node_trigger_scan(struct controller *c)
 	list_for_each_entry(n, &c->nodelist, list) {
 		if (n->scan_supported) {
 			CMD(c->comm, c, (void *)n->uobj[4],
-				CMD_SCAN, NULL, 0, NULL, NULL);
+					CMD_SCAN, NULL, 0, NULL, NULL);
 		}
 	}
 }
@@ -1636,8 +1650,8 @@ static void perform_tasks_topology_init(struct controller *c)
 	unsigned char sta[6] = "\xd8\x32\xe3\x4d\x35\xd2";
 
 	list_for_each_entry(n, &c->nodelist, list) {
-		cntlr_dbg("Cntlr: Sending CMD_ASSOC_CONTROL to '" MACFMT "' --->>\n",
-						MAC2STR(n->hwaddr));
+		cntlr_dbg("Cntlr: Sending CMD_ASSOC_CONTROL to '" MACFMT \
+				"' --->>\n", MAC2STR(n->hwaddr));
 		memset(&asc, 0, sizeof(asc));
 		asc.len = sizeof(asc);
 		asc.enable = 1;
@@ -1645,9 +1659,9 @@ static void perform_tasks_topology_init(struct controller *c)
 		asc.num = 1;
 		memcpy(asc.stas, sta, 6);
 		CMD(c->comm, c, (void *)n->uobj[4], CMD_ASSOC_CONTROL,
-					&asc,
-					sizeof(asc),
-					NULL);
+				&asc,
+				sizeof(asc),
+				NULL);
 	}
 }
 #endif
@@ -1678,7 +1692,6 @@ static void cntlr_ubusx_event_handler(struct ubus_context *ctx,
 	del = !strcmp(type, "ubus.object.remove");
 	/* wifi_sta = strstr(type, "wifi.sta") != NULL; */
 
-
 	if (!add && !del) {
 #if 0	/* 'wifi.sta' events handled through per-node handler */
 		if (wifi_sta) {
@@ -1704,7 +1717,8 @@ static void cntlr_ubusx_event_handler(struct ubus_context *ctx,
 			struct in_addr ipn;
 			int rv;
 
-			info("To add: %s/wifi.agent\n", node[0] ? node : "local");
+			info("To add: %s/wifi.agent\n",
+					node[0] ? node : "local");
 			topology_add_node(c, node);
 			watchlist_del_node(c, node);
 
@@ -1715,7 +1729,8 @@ static void cntlr_ubusx_event_handler(struct ubus_context *ctx,
 			get_node_oui(c, &ipn);
 			get_node_mobid(c, &ipn);
 		} else {
-			info("To del: %s/wifi.agent\n", node[0] ? node : "local");
+			info("To del: %s/wifi.agent\n",
+					node[0] ? node : "local");
 			watchlist_add_node(c, node);
 			topology_del_node(c, node);
 		}
@@ -1725,7 +1740,8 @@ static void cntlr_ubusx_event_handler(struct ubus_context *ctx,
 }
 
 
-static void cntlr_ieee1905_cmdu_event_handler(void *cntlr, struct blob_attr *msg)
+static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
+		struct blob_attr *msg)
 {
 	static const struct blobmsg_policy cmdu_attrs[5] = {
 		[0] = { .name = "type", .type = BLOBMSG_TYPE_INT32 },
@@ -1762,14 +1778,12 @@ static void cntlr_ieee1905_cmdu_event_handler(void *cntlr, struct blob_attr *msg
 		mid = (uint16_t)blobmsg_get_u32(tb[1]);
 
 
-	if (tb[2]) {
+	if (tb[2])
 		strncpy(in_ifname, blobmsg_data(tb[2]), 15);
-	}
 
 	if (tb[3]) {
 		strncpy(src, blobmsg_data(tb[3]), 17);
 		hwaddr_aton(src, srcmac);
-
 	}
 
 	if (tb[4]) {
@@ -1801,7 +1815,8 @@ static void cntlr_ieee1905_event_handler(struct ubus_context *ctx,
 					 const char *type,
 					 struct blob_attr *msg)
 {
-	struct controller *c = container_of(ev, struct controller, ieee1905_evh);
+	struct controller *c = container_of(ev, struct controller,
+			ieee1905_evh);
 	struct ev_handler {
 		const char *ev_type;
 		void (*handler)(void *ctx, struct blob_attr *ev_data);
@@ -1815,7 +1830,7 @@ static void cntlr_ieee1905_event_handler(struct ubus_context *ctx,
 
 	dbg("[ &cntlr = %p ] Received [event = %s][val = %s]\n", c, type, str);
 
-	for (i = 0; i < sizeof(evs)/sizeof(evs[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(evs); i++) {
 		if (!strcmp(type, evs[i].ev_type)) {
 			evs[i].handler(c, msg);
 			break;
@@ -1830,7 +1845,8 @@ static int cntlr_register_events(struct controller *c)
 #if 0
 	if (c->topology != OBJECT_INVALID) {
 		cntlr_dbg("Setting up event handler for 'topology' events\n");
-		ubus_register_event_handler(c->ubus_ctx, &c->ubus_ev, "topology.*");
+		ubus_register_event_handler(c->ubus_ctx, &c->ubus_ev,
+				"topology.*");
 	}
 #endif
 	cntlr_dbg("Setting up bus event handlers...\n");
@@ -1838,9 +1854,12 @@ static int cntlr_register_events(struct controller *c)
 	c->ubusx_ev.cb = cntlr_ubusx_event_handler;
 	c->ieee1905_evh.cb = cntlr_ieee1905_event_handler;
 
-	ubus_register_event_handler(c->ubus_ctx, &c->ubusx_ev, "ubus.object.add");
-	ubus_register_event_handler(c->ubus_ctx, &c->ubusx_ev, "ubus.object.remove");
-	ubus_register_event_handler(c->ubus_ctx, &c->ieee1905_evh, "ieee1905.*");
+	ubus_register_event_handler(c->ubus_ctx, &c->ubusx_ev,
+			"ubus.object.add");
+	ubus_register_event_handler(c->ubus_ctx, &c->ubusx_ev,
+			"ubus.object.remove");
+	ubus_register_event_handler(c->ubus_ctx, &c->ieee1905_evh,
+			"ieee1905.*");
 
 	return 0;
 }

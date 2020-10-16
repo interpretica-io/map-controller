@@ -29,7 +29,8 @@ int list_split(struct list_head *head, struct list_head *second);
  *		between two list elements during the merge
  */
 void list_merge(void *priv, struct list_head *a, struct list_head *b,
-		int (*cmp)(void *priv, struct list_head *x, struct list_head *y));
+		int (*cmp)(void *priv,
+		struct list_head *x, struct list_head *y));
 
 /**
  * merge_sort - merge sort a list.
@@ -39,7 +40,8 @@ void list_merge(void *priv, struct list_head *a, struct list_head *b,
  *		between two list elements during the sort.
  */
 void merge_sort(void *priv, struct list_head *head,
-		int (*cmp)(void *priv, struct list_head *x, struct list_head *y));
+		int (*cmp)(void *priv,
+		struct list_head *x, struct list_head *y));
 
 #ifndef list_sort
 #define list_sort	merge_sort

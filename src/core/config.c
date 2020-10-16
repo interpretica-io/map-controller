@@ -54,7 +54,7 @@ void cntlr_config_dump(struct controller_config *c)
 	for (i = 0; i < c->num_fh; i++) {
 		dbg("  Band    : %d\n", c->fh[i].band);
 		dbg("  Security: 0x%x\n", c->fh[i].sec);
-		dbg("  Key     : \n");
+		dbg("  Key     :\n");
 		dbg("  ssid    : %s\n", c->fh[i].ssid);
 		dbg("  vlan    : %d\n\n", c->fh[i].vlanid);
 	}
@@ -63,7 +63,7 @@ void cntlr_config_dump(struct controller_config *c)
 	for (i = 0; i < c->num_bk; i++) {
 		dbg("  Band    : %d\n", c->bk[i].band);
 		dbg("  Security: 0x%x\n", c->bk[i].sec);
-		dbg("  Key     : \n");
+		dbg("  Key     :\n");
 		dbg("  ssid    : %s\n", c->bk[i].ssid);
 		dbg("  vlan    : %d\n\n", c->bk[i].vlanid);
 	}
@@ -250,7 +250,6 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
 
-
 	if (tb[POL_ID]) {
 		const char *val = tb[POL_ID]->v.string;
 
@@ -274,7 +273,7 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 	if (tb[POL_RPT_ASSOC_FAILS]) {
 		c->apolicy.report_sta_assocfails =
 			atoi(tb[POL_RPT_ASSOC_FAILS]->v.string) == 1 ?
-								true : false;
+					true : false;
 	}
 
 	if (tb[POL_RPT_METRIC_PERIODIC]) {
@@ -295,13 +294,13 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 	if (tb[POL_INC_STA_STATS]) {
 		c->apolicy.include_sta_stats =
 			atoi(tb[POL_INC_STA_STATS]->v.string) == 1 ?
-								true : false;
+					true : false;
 	}
 
 	if (tb[POL_INC_STA_METRIC]) {
 		c->apolicy.include_sta_metric =
 			atoi(tb[POL_INC_STA_METRIC]->v.string) == 1 ?
-								true : false;
+					true : false;
 	}
 
 	if (tb[POL_PVID])
@@ -314,13 +313,13 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 	if (tb[POL_DISALLOW_BSTA_P1]) {
 		c->apolicy.disallow_bsta_p1 =
 			atoi(tb[POL_DISALLOW_BSTA_P1]->v.string) == 1 ?
-								true : false;
+					true : false;
 	}
 
 	if (tb[POL_DISALLOW_BSTA_P2]) {
 		c->apolicy.disallow_bsta_p2 =
 			atoi(tb[POL_DISALLOW_BSTA_P2]->v.string) == 1 ?
-								true : false;
+					true : false;
 	}
 
 

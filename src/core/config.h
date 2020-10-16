@@ -11,7 +11,7 @@
 #define CONFIG_H
 
 /*
-// TODO: use wifi.h definitions??
+ * TODO: use wifi.h definitions??
 enum wifi_band {
 	WIFI_BAND_NONE,
 	WIFI_BAND_2       = 1 << 0,
@@ -22,7 +22,7 @@ enum wifi_band {
 */
 
 /*
-// TODO: use wifi.h definitions??
+ * TODO: use wifi.h definitions??
 enum wifi_security {
 	WIFI_SECURITY_NONE,
 	WIFI_SECURITY_WEP64,

@@ -50,14 +50,12 @@ void init_alloctrace(const char *prog)
 	}
 
 	_malloc = dlsym(RTLD_NEXT, "malloc");
-	if (NULL == _malloc) {
+	if (_malloc == NULL)
 		fprintf(tracefile, "Error! dlsym: %s\n", dlerror());
-	}
 
 	_free = dlsym(RTLD_NEXT, "free");
-	if (NULL == _free) {
+	if (_free == NULL)
 		fprintf(tracefile, "Error! dlsym: %s\n", dlerror());
-	}
 
 	if (trace_alloc && tracefile) {
 		fprintf_timestamp_prefix(tracefile);

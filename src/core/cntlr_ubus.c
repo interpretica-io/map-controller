@@ -37,13 +37,15 @@
 
 enum {
 	AP_POLICY_AGENT,
-	//AP_POLICY_BSSID, /* TODO: filter on cntlr side based on bssid */
+	/* TODO: filter on cntlr side based on bssid */
+	//AP_POLICY_BSSID,
 	__AP_POLICY_MAX,
 };
 
 static const struct blobmsg_policy ap_caps_policy_params[__AP_POLICY_MAX] = {
 	[AP_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
-	//[AP_POLICY_BSSID] = { .name = "bssid", .type = BLOBMSG_TYPE_STRING } /* TODO: filter on cntlr side based on bssid */
+	/* TODO: filter on cntlr side based on bssid */
+	//[AP_POLICY_BSSID] = { .name = "bssid", .type = BLOBMSG_TYPE_STRING }
 };
 
 
@@ -93,7 +95,7 @@ static void send_cmdu_cb(struct ubus_request *req,
 }
 
 static int send_cmdu(struct controller *c,
-					struct cmdu_cstruct *cmdu_data)
+		struct cmdu_cstruct *cmdu_data)
 {
 	char *tlv_data = NULL;
 	uint16_t tlv_data_len = 1;
@@ -102,16 +104,14 @@ static int send_cmdu(struct controller *c,
 	struct blob_buf b = { 0 };
 	char dst_addr[18] = { 0 };
 	char tlv_str[512] = { 0 };
-	uint8_t is_store_mid = 1;
 	uint8_t *ss = NULL;
 	uint16_t msgid = 0;
 	uint16_t len;
 	int ret = -1;
 	size_t i;
 	uint32_t id;
-	struct ieee1905_cmdu_msg *cmsg = NULL;
 
-	fprintf(stdout, "|%s:%d| Entry \n", __func__, __LINE__);
+	fprintf(stdout, "|%s:%d| Entry\n", __func__, __LINE__);
 
 	memset(&b, 0, sizeof(struct blob_buf));
 	blob_buf_init(&b, 0);
@@ -125,7 +125,8 @@ static int send_cmdu(struct controller *c,
 	blobmsg_add_string(&b, "dst_macaddr", dst_addr);
 
 	fprintf(stdout, "|%s:%d|cmdu:%s|dst:%s|num_tlvs:%d|\n", __func__, __LINE__,
-			map_stringify_cmdu_type(cmdu_data->message_type), dst_addr, cmdu_data->num_tlvs);
+			map_stringify_cmdu_type(cmdu_data->message_type),
+			dst_addr, cmdu_data->num_tlvs);
 
 	if (cmdu_data->num_tlvs > 0) {
 		for (i = 0; i < cmdu_data->num_tlvs; i++) {
@@ -137,7 +138,8 @@ static int send_cmdu(struct controller *c,
 				tlv_data_len += tlv_str_len;
 				tlv_data = realloc(tlv_data, tlv_data_len * sizeof(char));
 				if (!tlv_data) {
-					fprintf(stderr, "%s:%d out of memory.!\n", __func__, __LINE__);
+					fprintf(stderr, "%s:%d out of memory.!\n",
+							__func__, __LINE__);
 					free(ss);
 					goto out;
 				}
@@ -263,31 +265,6 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 	return UBUS_STATUS_OK;
 }
 
-static int cntlr_req_cap(struct ubus_context *ctx, struct ubus_object *obj,
-			struct ubus_request_data *req, const char *method,
-			struct blob_attr *msg)
-{
-	struct cmdu_cstruct *cmdu_data;
-	uint32_t total_bss = 0;
-	uint32_t k = 0;
-	uint32_t i, j;
-
-	cmdu_data = (struct cmdu_cstruct *)calloc(1, sizeof(struct cmdu_cstruct));
-	if (!cmdu_data) {
-		fprintf(stderr, "failed to malloc cmdu\n");
-		return -1;
-	}
-
-	cmdu_data->message_type = CMDU_CLIENT_CAPABILITY_QUERY;
-	cmdu_data->message_id = 1;
-
-	fprintf(stderr, "map.1905 egress interface:|%s|\n", cmdu_data->intf_name);
-
-	send_cmdu(NULL, cmdu_data);
-
-	return 0;
-}
-
 static int cntlr_ap_caps(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -296,21 +273,21 @@ static int cntlr_ap_caps(struct ubus_context *ctx, struct ubus_object *obj,
 	struct controller *c = container_of(obj, struct controller, obj);
 	char agent[18] = {0};
 	struct cmdu_cstruct *cmdu_data;
-	uint32_t total_bss = 0;
-	uint32_t k = 0;
-	uint32_t i, j;
 
-	cmdu_data = (struct cmdu_cstruct *)calloc(1, sizeof(struct cmdu_cstruct));
+	cmdu_data = (struct cmdu_cstruct *)calloc(1,
+			sizeof(struct cmdu_cstruct));
 	if (!cmdu_data) {
 		fprintf(stderr, "failed to malloc cmdu\n");
 		return UBUS_STATUS_UNKNOWN_ERROR;
 	}
 
-	blobmsg_parse(ap_caps_policy_params, __AP_POLICY_MAX, tb, blob_data(msg), blob_len(msg));
+	blobmsg_parse(ap_caps_policy_params, __AP_POLICY_MAX, tb,
+			blob_data(msg), blob_len(msg));
 
 
 	if (tb[AP_POLICY_AGENT]) {
-		strncpy(agent, blobmsg_data(tb[AP_POLICY_AGENT]), sizeof(agent) - 1);
+		strncpy(agent, blobmsg_data(tb[AP_POLICY_AGENT]),
+				sizeof(agent) - 1);
 		if (!hwaddr_aton(agent, cmdu_data->origin))
 			return UBUS_STATUS_UNKNOWN_ERROR;
 	}
@@ -338,24 +315,28 @@ static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 	char sta[18] = {0}, agent[18] = {0}, bssid[18] = {0};
 	struct cmdu_cstruct *cmdu_data;
 
-	blobmsg_parse(sta_caps_policy_params, __STA_POLICY_MAX, tb, blob_data(msg), blob_len(msg));
+	blobmsg_parse(sta_caps_policy_params, __STA_POLICY_MAX, tb,
+			blob_data(msg), blob_len(msg));
 
 	if (!tb[STA_POLICY_STA] || !tb[STA_POLICY_BSSID]) {
-		fprintf(stderr, "STA Capability Query: must provide STA and BSSID\n");
+		fprintf(stderr, "STA Capability Query: must provide STA and "\
+				"BSSID\n");
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
 	strncpy(sta, blobmsg_data(tb[STA_POLICY_STA]), sizeof(sta) - 1);
 	strncpy(bssid, blobmsg_data(tb[STA_POLICY_BSSID]), sizeof(bssid) - 1);
 
-	cmdu_data = (struct cmdu_cstruct *)calloc(1, sizeof(struct cmdu_cstruct));
+	cmdu_data = (struct cmdu_cstruct *)calloc(1,
+			sizeof(struct cmdu_cstruct));
 	if (!cmdu_data) {
 		fprintf(stderr, "failed to malloc cmdu\n");
 		return UBUS_STATUS_UNKNOWN_ERROR;
 	}
 
 	if (tb[AP_POLICY_AGENT]) {
-		strncpy(agent, blobmsg_data(tb[AP_POLICY_AGENT]), sizeof(agent) - 1);
+		strncpy(agent, blobmsg_data(tb[AP_POLICY_AGENT]),
+				sizeof(agent) - 1);
 		if (!hwaddr_aton(agent, cmdu_data->origin))
 			return UBUS_STATUS_UNKNOWN_ERROR;
 	}
@@ -372,14 +353,14 @@ static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 	}
 
 	if (!hwaddr_aton(sta, hw_sta)) {
-			fprintf(stderr, "STA Capability Query: provide STA address in " \
-				"format 11:22:33...\n");
+		fprintf(stderr, "STA Capability Query: provide STA " \
+				"address in format 11:22:33...\n");
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
 	if (!hwaddr_aton(bssid, hw_bssid)) {
-			fprintf(stderr, "STA Capability Query: provide BSSID address in " \
-					"format 11:22:33...\n");
+		fprintf(stderr, "STA Capability Query: provide BSSID " \
+				"address in format 11:22:33...\n");
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
@@ -388,10 +369,11 @@ static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 	memcpy(p->client_addr, hw_sta, 6);
 
 	cmdu_data->num_tlvs = 1;
-	cmdu_data->tlvs = (uint8_t **)calloc(cmdu_data->num_tlvs, sizeof(uint8_t *));
+	cmdu_data->tlvs = (uint8_t **)calloc(cmdu_data->num_tlvs,
+			sizeof(uint8_t *));
 
 	if (cmdu_data->tlvs)
-			cmdu_data->tlvs[0] = (uint8_t *)p;
+		cmdu_data->tlvs[0] = (uint8_t *)p;
 
 	send_cmdu(c, cmdu_data);
 
@@ -403,9 +385,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 	struct ubus_object *obj;
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
-	struct ubus_method m[4] = {
+	struct ubus_method m[3] = {
 		UBUS_METHOD_NOARG("status", cntlr_status),
-		UBUS_METHOD_NOARG("req_cap", cntlr_req_cap),
 		UBUS_METHOD("ap_caps", cntlr_ap_caps, ap_caps_policy_params),
 		UBUS_METHOD("sta_caps", cntlr_sta_caps, sta_caps_policy_params),
 	};
@@ -437,7 +418,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 
 	ret = ubus_add_object(c->ubus_ctx, obj);
 	if (ret) {
-		err("Failed to add '%s' err = %s\n", objname, ubus_strerror(ret));
+		err("Failed to add '%s' err = %s\n",
+				objname, ubus_strerror(ret));
 		free(obj_methods);
 		free(obj_type);
 		return ret;
