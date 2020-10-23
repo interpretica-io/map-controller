@@ -29,6 +29,9 @@
 #include <easy/easy.h>
 #include <wifi.h>	// FIXME: should not be included
 
+#include <map1905/map2.h>
+#include <map1905/maputils.h>
+
 #include "debug.h"
 #include "utils.h"
 #include "config.h"
@@ -43,6 +46,36 @@
 static int update_fronthaul_bsslist(struct node *n, struct netif_fhbss *fh);
 static void node_getbssinfo(void *cntlr, void *resp, int len, void *cookie);
 static int enumerate_topology_indirect(struct controller *c);
+
+void stop_cntlr(struct controller *c)
+{
+
+	if (!c) {
+		warn("%s: (cntlr = NULL)\n", __func__);
+		exit(0);
+	}
+
+	stop_test_logging();
+	ubus_unregister_event_handler(c->ubus_ctx, &c->ieee1905_evh);
+	ubus_unregister_event_handler(c->ubus_ctx, &c->ubusx_ev);
+	cntlr_remove_object(c);
+	uloop_done();
+	cntlr_config_clean(&c->cfg);
+	comm_destroy(c->comm);
+	ubus_free(c->ubus_ctx);
+	free(c);
+}
+
+static void cntlr_terminate(struct controller *c)
+{
+	dbg("%s: called.\n", __func__);
+	stop_cntlr(c);
+	exit_alloctrace();
+	stop_logging();
+	//unlink(pidfile);
+	exit(0);
+}
+
 
 /* find node by macaddress */
 static struct node *find_node_by_mac(struct controller *c,
@@ -1977,6 +2010,7 @@ int start_controller(void)
 	as_init_table(&c->as_table);
 	ubus_add_uloop(ctx);
 
+	cntlr_config_defaults(c, &c->cfg);
 	cntlr_config_reload(&c->cfg);
 
 	c->topology = ubus_get_topology_object(c->ubus_ctx);
@@ -2008,13 +2042,11 @@ int start_controller(void)
 	cntlr_register_module(c);
 
 	uloop_run();
-
 out_exit:
 	/* ubus_unregister_event_handler(ctx, ev); */
 	/* cntlr_remove_object(ctx); */
-	ubus_free(ctx);
 	uloop_done();
-	free(c);
+	cntlr_terminate(c);
 
 	return 0;
 }

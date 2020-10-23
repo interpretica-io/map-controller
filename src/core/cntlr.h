@@ -49,6 +49,14 @@ struct netif_link {
 	struct list_head list;
 };
 
+/* TODO - fill this structure */
+struct netif_radio {
+	char name[16];
+	unsigned char hwaddr[6];
+	bool isup;
+	struct list_head list;
+};
+
 enum nodetype {
 	NODE_WIFI_EXTENDER,
 	NODE_WIFI_REPEATER,
@@ -121,6 +129,7 @@ struct controller {
 	object_t topology;
 	int num_nodes;
 	struct list_head nodelist;
+	struct list_head radiolist;  /** TODOTODO -- list of radios */
 	struct list_head watchlist;
 	struct uloop_timeout radar_timer;
 	struct hlist_head *as_table; /** active sta hash table */

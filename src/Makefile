@@ -20,6 +20,7 @@ CNTLR_OBJS = \
 	core/cntlr_ubus.o \
 	core/cntlr.o \
 	core/cntlr_map.o \
+	core/cntlr_tlv_generator.o \
 	core/cntlr_map_debug.o \
 	core/config.o \
 	core/main.o
@@ -27,6 +28,7 @@ CNTLR_OBJS = \
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -rdynamic -ldl
 LIBS += -lmaputils
+LIBS += -lwsc
 
 plugin_subdirs ?= $(wildcard plugins/*)
 plugin_sofile = $(wildcard $(d)/*.so)

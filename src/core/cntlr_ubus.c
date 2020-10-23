@@ -21,6 +21,8 @@
 
 #include <easy/easy.h>
 #include <wifi.h> // TODO: remove wifi.h
+#include <map1905/map2.h>
+#include <map1905/maputils.h>
 
 #include "utils.h"
 #include "debug.h"
@@ -31,9 +33,6 @@
 #include "cntlr_ubus.h"
 
 #include "map_module.h"
-
-#include <map1905/map2.h>
-#include <map1905/maputils.h>
 
 enum {
 	AP_POLICY_AGENT,
@@ -71,7 +70,30 @@ static const struct blobmsg_policy channel_pref_policy_params[__CHANNEL_PREF_POL
 	[CHANNEL_PREF_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING }
 };
 
-static void send_cmdu_cb(struct ubus_request *req,
+enum {
+	CFG_POLICY_AGENT,
+	CFG_POLICY_RADIO,
+	CFG_POLICY_BSSID,
+	__CFG_POLICY_MAX,
+};
+
+static const struct blobmsg_policy config_policy_params[__CFG_POLICY_MAX] = {
+	[CFG_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[CFG_POLICY_RADIO] = { .name = "radio", .type = BLOBMSG_TYPE_STRING },
+	[CFG_POLICY_BSSID] = { .name = "bssid", .type = BLOBMSG_TYPE_STRING },
+};
+
+enum {
+	RECFG_POLICY_AGENT,
+	__RECFG_POLICY_MAX,
+};
+
+static const struct blobmsg_policy reconfig_policy_params[__RECFG_POLICY_MAX] = {
+	[RECFG_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+};
+
+
+void send_cmdu_cb(struct ubus_request *req,
 				int type, struct blob_attr *msg)
 {
 	struct json_object *jobj = NULL;
@@ -103,7 +125,7 @@ static void send_cmdu_cb(struct ubus_request *req,
 	json_object_put(jobj);
 }
 
-static int send_cmdu(struct controller *c,
+int send_cmdu(struct controller *c,
 		struct cmdu_cstruct *cmdu_data)
 {
 	char *tlv_data = NULL;
@@ -112,7 +134,7 @@ static int send_cmdu(struct controller *c,
 	int copy_index;
 	struct blob_buf b = { 0 };
 	char dst_addr[18] = { 0 };
-	char tlv_str[512] = { 0 };
+	char *tlv_str = NULL;
 	uint8_t *ss = NULL;
 	uint16_t msgid = 0;
 	uint16_t len;
@@ -127,7 +149,6 @@ static int send_cmdu(struct controller *c,
 
 	blobmsg_add_u32(&b, "type", cmdu_data->message_type);
 	blobmsg_add_string(&b, "egress", cmdu_data->intf_name);
-
 	blobmsg_add_u32(&b, "mid", cmdu_data->message_id);
 
 	hwaddr_ntoa(cmdu_data->origin, dst_addr);
@@ -139,9 +160,16 @@ static int send_cmdu(struct controller *c,
 
 	if (cmdu_data->num_tlvs > 0) {
 		for (i = 0; i < cmdu_data->num_tlvs; i++) {
+			trace("CMDU type: %s\n", map_stringify_tlv_type(*cmdu_data->tlvs[i]));
+
 			len = 0;
 			ss = map_put_tlv_cstruct(cmdu_data->tlvs[i], &len);
 			if (ss) {
+				tlv_str = (char *)calloc((2 * len) + 1, sizeof(char));
+				if (!tlv_str) {
+					free(ss);
+					goto out;
+				}
 				btostr(ss, len, tlv_str);
 				tlv_str_len = 2 * len;
 				tlv_data_len += tlv_str_len;
@@ -155,17 +183,16 @@ static int send_cmdu(struct controller *c,
 
 				copy_index = tlv_data_len - tlv_str_len - 1;
 				memcpy(tlv_data + copy_index, tlv_str, tlv_str_len);
-				memset(tlv_str, 0, sizeof(tlv_str));
 				free(ss);
+				free(tlv_str);
 			}
 		}
-
 		tlv_data[tlv_data_len - 1] = '\0';
 		blobmsg_add_string(&b, "data", tlv_data);
 		if (tlv_data)
 			free(tlv_data);
-	}
 
+	}
 
 	if (ubus_lookup_id(c->ubus_ctx, "map.1905", &id)) {
 		fprintf(stderr, "[%s:%d] not present", __func__, __LINE__);
@@ -181,10 +208,10 @@ static int send_cmdu(struct controller *c,
 					__func__, __LINE__);
 		goto out;
 	}
+
 	test_cmdu(cmdu_data);
 out:
 	blob_buf_free(&b);
-
 	return ret;
 }
 
@@ -274,7 +301,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 	return UBUS_STATUS_OK;
 }
 
-static int cntlr_ap_caps(struct ubus_context *ctx, struct ubus_object *obj,
+int cntlr_ap_caps(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
@@ -309,6 +336,8 @@ static int cntlr_ap_caps(struct ubus_context *ctx, struct ubus_object *obj,
 	cmdu_data->num_tlvs = 0;
 
 	send_cmdu(c, cmdu_data);
+
+	map_free_cmdu(cmdu_data);
 
 	return 0;
 }
@@ -426,7 +455,217 @@ static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 
 	send_cmdu(c, cmdu_data);
 
+	map_free_cmdu(cmdu_data);
+
 	return 0;
+}
+
+static int cntlr_teardown_ap(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	return 0;
+}
+
+static int cntlr_reconfig_ap(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	return 0;
+}
+
+
+/*
+ * - One AP Radio Identifier TLV (see section 17.2.3).
+ * - One or more WSC TLV (containing M2).
+ * - Zero or one Default 802.1Q Settings TLV (see section 17.2.49). [Profile-2]
+ * - Zero or one Traffic Separation Policy TLV (see section 17.2.50). [Profile-2]
+*/
+
+struct tlv_ap_radio_identifier *cntlr_gen_config_ap_tlv(struct controller *c,
+		struct cmdu_cstruct *cmdu, uint8_t *hwaddr)
+{
+	struct tlv_ap_radio_identifier *p;
+
+	p = (struct tlv_ap_radio_identifier *)calloc(1,
+			sizeof(struct tlv_ap_radio_identifier));
+	if (!p) {
+		fprintf(stderr, "failed to malloc tlv\n");
+		return NULL;
+	}
+
+	p->tlv_type = MAP_TLV_AP_RADIO_IDENTIFIER;
+	memcpy(p->radio_id, hwaddr, 6);
+
+	return p;
+}
+
+static struct netif_radio *cntlr_radio_to_bssid(struct controller *c, const char *radio)
+{
+	struct netif_radio *r;
+
+	list_for_each_entry(r, &c->radiolist, list) {
+		if (!strncmp(r->name, radio, 16))
+			return r;
+	}
+
+	return NULL;
+}
+
+static int cntlr_config_ap(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_attr *tb[__CFG_POLICY_MAX];
+	char agent[18] = {0};
+	uint8_t hwaddr[6] = {0};
+	struct cmdu_cstruct *cmdu;
+	struct agent_policy *a, *found = NULL;
+	struct tlv_ap_radio_identifier *p = NULL;
+	struct tlv_default_8021q_settings *p1;
+	struct tlv_traffic_sep_policy *p2;
+	int i, tlv_index = 0;
+
+	blobmsg_parse(config_policy_params, __CFG_POLICY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[CFG_POLICY_AGENT] ||
+			(!tb[CFG_POLICY_RADIO] && !tb[CFG_POLICY_BSSID])) {
+		fprintf(stderr, "STA Capability Query: provide BSSID " \
+				"address in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	strncpy(agent, blobmsg_data(tb[CFG_POLICY_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, hwaddr))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	list_for_each_entry(a, &c->cfg.policylist, list) {
+		if (!memcmp(hwaddr, a->agent_id, sizeof(hwaddr))) {
+			found = a;
+			break;
+		}
+	}
+
+	if (!found)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	cmdu = (struct cmdu_cstruct *)calloc(1, sizeof(struct cmdu_cstruct));
+	if (!cmdu) {
+		fprintf(stderr, "failed to malloc cmdu\n");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	memcpy(cmdu->origin, hwaddr, sizeof(hwaddr));
+	cmdu->message_type = CMDU_TYPE_AP_AUTOCONFIGURATION_WSC;
+	cmdu->message_id = 1;
+
+	if (tb[CFG_POLICY_BSSID]) {
+		char bssid[18] = {0};
+		uint8_t hwaddr[6] = {0};
+
+		strncpy(bssid, blobmsg_data(tb[CFG_POLICY_BSSID]),
+				sizeof(bssid) - 1);
+		if (!hwaddr_aton(bssid, hwaddr)) {
+			free(cmdu);
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+		p = cntlr_gen_config_ap_tlv(c, cmdu, hwaddr);
+	} else if (tb[CFG_POLICY_RADIO]) {
+		char radio[18] = {0};
+		struct netif_radio *r;
+
+		strncpy(radio, blobmsg_data(tb[CFG_POLICY_RADIO]),
+				sizeof(radio) - 1);
+		r = cntlr_radio_to_bssid(c, radio);
+		if (!r) {
+			free(cmdu);
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+
+		p = cntlr_gen_config_ap_tlv(c, cmdu, r->hwaddr);
+	}
+	/*
+	else { // TODO: all radios
+		struct netif_radio *r;
+
+		list_for_each_entry(r, &c->radiolist, list) {
+			int i;
+
+			cntlr_gen_config_ap_tlv(c, cmdu, r->hwaddr);
+			send_cmdu(c, cmdu);
+
+			for (i = 0; i < cmdu->num_tlvs; i++)
+				free(cmdu->tlvs[i]);
+			free(cmdu->tlvs);
+			cmdu->num_tlvs = 0;
+		}
+	}
+	*/
+	if (!p)
+		goto fail_cmdu;
+
+	cmdu->num_tlvs++;
+
+	p1 = (struct tlv_default_8021q_settings *) calloc(1, sizeof(*p1));
+	if (!p1)
+		goto fail_p;
+
+	cmdu->num_tlvs++;
+	p1->tlv_type = MAP_TLV_DEFAULT_8021Q_SETTINGS;
+	p1->primary_vid = a->pvid;
+	p1->pcp = a->pcp_default;
+
+	p2 = (struct tlv_traffic_sep_policy *) calloc(1, sizeof(*p2));
+	if (!p2)
+		goto fail_p1;
+
+	cmdu->num_tlvs++;
+	p2->tlv_type = MAP_TLV_TRAFFIC_SEPARATION_POLICY;
+	p2->nbr_ssid = c->cfg.num_fh;
+	p2->data = calloc(p2->nbr_ssid, sizeof(*(p2->data)));
+	if (!p2->data)
+		goto fail_p2;
+
+	for (i = 0; i < p2->nbr_ssid; i++) {
+		int len;
+
+		len = strlen((char *)c->cfg.fh[i].ssid);
+
+		p2->data[i].ssid_len = len;
+		p2->data[i].vid = c->cfg.fh[i].vlanid;
+		p2->data[i].ssid = calloc(1, len + 1);
+		if (!p2->data[i].ssid)
+			continue;
+
+		strncpy(p2->data[i].ssid, (char *)c->cfg.fh[i].ssid, len);
+	}
+
+	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs, sizeof(uint8_t *));
+	if (!cmdu->tlvs)
+		goto fail_p2_data;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p1;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p2;
+
+	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
+
+	send_cmdu(c, cmdu);
+	map_free_cmdu(cmdu);
+	return 0;
+
+fail_p2_data:
+	free(p2->data);
+fail_p2:
+	free(p2);
+fail_p1:
+	free(p1);
+fail_p:
+	free(p);
+fail_cmdu:
+	free(cmdu);
+	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
 int cntlr_publish_object(struct controller *c, const char *objname)
@@ -439,6 +678,14 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		UBUS_METHOD("ap_caps", cntlr_ap_caps, ap_caps_policy_params),
 		UBUS_METHOD("sta_caps", cntlr_sta_caps, sta_caps_policy_params),
 		UBUS_METHOD("channels", cntlr_channel_pref, channel_pref_policy_params)
+		/*
+		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,
+				config_policy_params),
+		UBUS_METHOD("reconfig_ap", cntlr_reconfig_ap,
+				reconfig_policy_params),
+		UBUS_METHOD("config_ap", cntlr_config_ap, config_policy_params),
+		*/
+
 	};
 	int num_methods = ARRAY_SIZE(m);
 	int ret;
@@ -482,8 +729,11 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 
 void cntlr_remove_object(struct controller *c)
 {
-	if (c->ubus_ctx && c->obj.id != OBJECT_INVALID)
+	if (c->ubus_ctx && c->obj.id != OBJECT_INVALID) {
 		ubus_remove_object(c->ubus_ctx, &c->obj);
+		free(c->obj.type);
+		free((void *)c->obj.methods);
+	}
 }
 
 int cntlr_register_module(struct controller *c)

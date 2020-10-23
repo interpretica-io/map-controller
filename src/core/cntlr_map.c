@@ -30,6 +30,10 @@
 #include <easy/easy.h>
 #include <wifi.h> // TODO: remove wifi.h
 
+#include <map1905/map2.h>
+#include <map1905/maputils.h>
+#include <ieee1905/1905_tlvs.h>
+
 #include "map_module.h"
 #include "utils.h"
 #include "debug.h"
@@ -39,12 +43,10 @@
 #include "msgqueue.h"
 #include "worker.h"
 #include "cntlr.h"
-
-#include <map1905/map2.h>
-#include <map1905/maputils.h>
+#include "cntlr_ubus.h"
 
 #include "cntlr_map_debug.h"
-
+#include "cntlr_tlv_generator.h"
 
 #define for_each_tlv(e, _buf, _len)					  \
 for ((e) = (struct tlv *)(_buf);					  \
@@ -77,10 +79,58 @@ int handle_topology_response(void *cntlr, struct cmdu_cstruct *cmdu)
 	return 0;
 }
 
-int handle_ap_autoconfig_search(void *cntlr, struct cmdu_cstruct *cmdu)
+/* TODO: error handling */
+int handle_ap_autoconfig_search(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 {
 	trace("%s: --->\n", __func__);
-	return 0;
+	struct controller *c = (struct controller *) cntlr;
+	uint16_t tlv_index = 0;
+	struct cmdu_cstruct *cmdu;
+	struct tlv_map_profile *p;
+	struct tlv_supp_service *p1;
+	int ret;
+
+	cmdu = (struct cmdu_cstruct *)calloc(1,
+			sizeof(struct cmdu_cstruct));
+	if (!cmdu) {
+		fprintf(stderr, "Out of memory!\n");
+		return -1;
+	}
+
+	cmdu->message_type = CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE;
+	memcpy(cmdu->origin, rec_cmdu->origin, 6);
+	cmdu->message_id = cmdu->message_id;
+	strncpy(cmdu->intf_name, rec_cmdu->intf_name,
+			sizeof(cmdu->intf_name) - 1);
+
+	p = cntlr_gen_map_profile(c, cmdu);
+	if (!p)
+		goto fail_cmdu;
+	cmdu->num_tlvs++;
+
+	p1 = cntlr_gen_supp_service(c, cmdu);
+	if (!p1)
+		goto fail_p;
+	cmdu->num_tlvs++;
+
+	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs,	sizeof(uint8_t *));
+	if (!cmdu->tlvs)
+		goto fail_p1;
+
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p1;
+
+	ret = send_cmdu(c, cmdu);
+	map_free_cmdu(cmdu);
+
+	return ret;
+fail_p1:
+	map_free_tlv_cstruct((uint8_t *) p1);
+fail_p:
+	map_free_tlv_cstruct((uint8_t *) p);
+fail_cmdu:
+	free(cmdu);
+	return -1;
 }
 
 int handle_ap_autoconfig_response(void *cntlr, struct cmdu_cstruct *cmdu)
@@ -89,10 +139,108 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_cstruct *cmdu)
 	return 0;
 }
 
-int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 {
 	trace("%s: --->\n", __func__);
-	return 0;
+	struct controller *c = (struct controller *) cntlr;
+	struct tlv_default_8021q_settings *p;
+	struct tlv_traffic_sep_policy *p1;
+	struct tlv_ap_radio_identifier *p2;
+	struct tlv_wsc *p3;
+	struct cmdu_cstruct *cmdu;
+	int tlv_index = 0, ret, i;
+	uint8_t **tlvs;
+
+	cmdu = (struct cmdu_cstruct *)calloc(1, sizeof(struct cmdu_cstruct));
+	if (!cmdu) {
+		fprintf(stderr, "failed to malloc cmdu\n");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	memcpy(cmdu->origin, rec_cmdu->origin, 6);
+	cmdu->message_type = CMDU_TYPE_AP_AUTOCONFIGURATION_WSC;
+	cmdu->message_id = rec_cmdu->message_id;
+	strncpy(cmdu->intf_name, rec_cmdu->intf_name,
+			sizeof(cmdu->intf_name) - 1);
+
+	p = cntlr_gen_8021q_settings(c, cmdu, rec_cmdu);
+	if (!p)
+		goto fail_cmdu;
+	cmdu->num_tlvs++;
+
+	p1 = cntlr_gen_traffic_sep_policy(c, cmdu);
+	if (!p1)
+		goto fail_p;
+	cmdu->num_tlvs++;
+
+	p2 = cntlr_gen_radio_identifier(c, cmdu, rec_cmdu);
+	if (!p2)
+		goto fail_p1;
+	cmdu->num_tlvs++;
+
+	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs, sizeof(uint8_t *));
+	if (!cmdu->tlvs)
+		goto fail_p2;
+
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p1;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p2;
+
+	/* Generate all fBSS wsc tlvs for this BSS */
+	for (i = 0; i < c->cfg.num_fh; i++) {
+		/* Will return null if band did not match OR on failure*/
+		p3 = cntlr_gen_wsc(c, cmdu, rec_cmdu, &c->cfg.fh[i]);
+		if (!p3)
+			continue;
+		cmdu->num_tlvs++;
+
+		tlvs = (uint8_t **)realloc(cmdu->tlvs, cmdu->num_tlvs * sizeof(uint8_t *));
+		if (!tlvs) {
+			cmdu->num_tlvs--;
+			map_free_tlv_cstruct((uint8_t *) p3);
+			continue;
+		}
+
+		cmdu->tlvs = tlvs;
+		cmdu->tlvs[tlv_index++] = (uint8_t *)p3;
+	}
+
+	/* Generate all bBSS wsc tlvs for this BSS */
+	for (i = 0; i < c->cfg.num_bk; i++) {
+		/* Will return null if band did not match OR on failure*/
+		p3 = cntlr_gen_wsc(c, cmdu, rec_cmdu, &c->cfg.bk[i]);
+		if (!p3)
+			continue;
+		cmdu->num_tlvs++;
+
+		tlvs = (uint8_t **)realloc(cmdu->tlvs, cmdu->num_tlvs * sizeof(uint8_t *));
+		if (!tlvs) {
+			cmdu->num_tlvs--;
+			map_free_tlv_cstruct((uint8_t *) p3);
+			continue;
+		}
+
+		cmdu->tlvs = tlvs;
+		cmdu->tlvs[tlv_index++] = (uint8_t *)p3;
+	}
+
+	if (cmdu->num_tlvs < 4)
+		goto fail_tlvs;
+
+	ret = send_cmdu(c, cmdu);
+	map_free_cmdu(cmdu);
+	return ret;
+fail_tlvs:
+	free(cmdu->tlvs);
+fail_p2:
+	map_free_tlv_cstruct((uint8_t *) p2);
+fail_p1:
+	map_free_tlv_cstruct((uint8_t *) p1);
+fail_p:
+	map_free_tlv_cstruct((uint8_t *) p);
+fail_cmdu:
+	free(cmdu);
+	return -1;
 }
 
 
@@ -347,7 +495,7 @@ bool is_cmdu_for_us(void *module, uint16_t type)
 }
 
 int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
-			   char *rxif, uint8_t *src, uint8_t *tlvs, int len)
+		char *rxif, uint8_t *src, uint8_t *tlvs, int len)
 {
 	struct controller *c = (struct controller *)module;
 	const struct map_cmdu_calltable_t *f;
@@ -378,7 +526,6 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 
 	if (verbose >= 4 && f[idx].debug)
 		f[idx].debug(c, cmdu);
-
 
 	map_free_cmdu(cmdu);
 

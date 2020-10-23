@@ -356,15 +356,22 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 				char *frame;
 				int offset = 1 + 2 + 1;
 
+				trace("\tresult_code: 0x%02x\n", p->result_code);
+
+				/* if tlv is shorter or equal to the offset len,
+				 * then no frame is passed
+				 */
+				if (p->tlv_len <= offset)
+					break;
+
 				frame = calloc(1,
 						(2 * (p->tlv_len - offset)) + 1);
 				if (!frame)
-					continue;
+					break;
 
 				btostr(p->frame_body + offset,
 						p->tlv_len - offset, frame);
 
-				trace("\tresult_code: 0x%02x\n", p->result_code);
 				trace("\tframe: 0x%s\n", frame);
 				break;
 			}

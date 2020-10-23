@@ -44,6 +44,10 @@ struct iface_credential {
 	uint8_t bssid[6];
 	uint8_t ssid[33];
 	uint16_t vlanid;
+	uint8_t multi_ap;
+	struct list_head *list;
+	enum wifi_mode mode;
+	uint8_t disallow_bsta;
 };
 
 enum agent_steer_policy {
@@ -53,7 +57,7 @@ enum agent_steer_policy {
 };
 
 struct agent_policy {
-	uint8_t id[6];                    /* ieee1905 AL macaddress */
+	uint8_t agent_id[6];              /* ieee1905 AL macaddress */
 	enum agent_steer_policy policy;   /* 0, 1, 2 - see MultiAP specs */
 	uint8_t util_threshold;           /* utilization as in BSS load IE */
 	uint8_t rcpi_threshold;           /* 0 - 220 */
@@ -95,5 +99,5 @@ struct controller;
 int cntlr_config_reload(struct controller_config *cfg);
 int cntlr_config_defaults(struct controller *c, struct controller_config *cfg);
 void cntlr_config_dump(struct controller_config *cfg);
-
+int cntlr_config_clean(struct controller_config *cfg);
 #endif

@@ -69,7 +69,7 @@ void cntlr_config_dump(struct controller_config *c)
 	}
 
 	dbg("Agents policy: Default\n");
-	dbg("  Id                    : " MACFMT "\n", MAC2STR(c->apolicy.id));
+	dbg("  Id                    : " MACFMT "\n", MAC2STR(c->apolicy.agent_id));
 	dbg("  Steer-policy          : %d\n", c->apolicy.policy);
 	dbg("  Util-threshold        : %d\n", c->apolicy.util_threshold);
 	dbg("  RCPI-threshold        : %d\n", c->apolicy.rcpi_threshold);
@@ -149,6 +149,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		CRED_SEC,
 		CRED_KEY,
 		CRED_VLAN,
+		CRED_MAP,
+		CRED_D_BSTA,
 		NUM_CREDS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -157,21 +159,24 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		[CRED_SEC] = { .name = "encryption", .type = UCI_TYPE_STRING },
 		[CRED_KEY] = { .name = "key", .type = UCI_TYPE_STRING },
 		[CRED_VLAN] = { .name = "vlan", .type = UCI_TYPE_STRING },
+		[CRED_MAP] = { .name = "multi_ap", .type = UCI_TYPE_STRING },
+		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CREDS];
 	struct iface_credential *cred;
-
 
 	if (!strcmp(s->type, "fh-credentials")) {
 		if (c->num_fh >= 2)
 			return -1;
 
 		cred = &c->fh[c->num_fh++];
+		cred->mode = WIFI_MODE_AP;
 	} else {
 		if (c->num_bk >= 2)
 			return -1;
 
 		cred = &c->bk[c->num_bk++];
+		cred->mode = WIFI_MODE_STA;
 	}
 
 	uci_parse_section(s, opts, NUM_CREDS, tb);
@@ -184,7 +189,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	}
 
 	if (tb[CRED_SSID])
-		memcpy(cred->ssid, tb[CRED_SSID]->v.string, 32);
+		strncpy((char *) cred->ssid, tb[CRED_SSID]->v.string, 32);
 
 	if (tb[CRED_SEC]) {
 		const char *sec = tb[CRED_SEC]->v.string;
@@ -200,10 +205,16 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	}
 
 	if (tb[CRED_KEY])
-		memcpy(cred->key, tb[CRED_KEY]->v.string, 63);
+		strncpy((char *) cred->key, tb[CRED_KEY]->v.string, 63);
 
 	if (tb[CRED_VLAN])
 		cred->vlanid = atoi(tb[CRED_VLAN]->v.string);
+
+	if (tb[CRED_MAP])
+		cred->multi_ap = atoi(tb[CRED_MAP]->v.string);
+
+	if (tb[CRED_D_BSTA])
+		cred->disallow_bsta = atoi(tb[CRED_D_BSTA]->v.string);
 
 	return 0;
 }
@@ -212,7 +223,7 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 						struct uci_section *s)
 {
 	enum {
-		POL_ID,
+		POL_AGENT_ID,
 		POL_STEER,
 		POL_UTIL_TH,
 		POL_RCPI_TH,
@@ -230,7 +241,7 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 		NUM_POLICIES,
 	};
 	const struct uci_parse_option opts[] = {
-		{ .name = "id", .type = UCI_TYPE_STRING },
+		{ .name = "agent_id", .type = UCI_TYPE_STRING },
 		{ .name = "steer_policy", .type = UCI_TYPE_STRING },
 		{ .name = "util_threshold", .type = UCI_TYPE_STRING },
 		{ .name = "rcpi_threshold", .type = UCI_TYPE_STRING },
@@ -247,82 +258,87 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 		{ .name = "disallow_bsta_p2", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_POLICIES];
+	struct agent_policy *a;
+
+	a = calloc(1, sizeof(*a));
+	if (!a)
+		return -1;
 
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
 
-	if (tb[POL_ID]) {
-		const char *val = tb[POL_ID]->v.string;
+	if (tb[POL_AGENT_ID]) {
+		const char *val = tb[POL_AGENT_ID]->v.string;
 
-		hwaddr_aton(val, c->apolicy.id);
+		hwaddr_aton(val, a->agent_id);
 	}
 
 	if (tb[POL_STEER])
-		c->apolicy.policy = atoi(tb[POL_STEER]->v.string);
+		a->policy = atoi(tb[POL_STEER]->v.string);
 
 	if (tb[POL_UTIL_TH])
-		c->apolicy.util_threshold = atoi(tb[POL_UTIL_TH]->v.string);
+		a->util_threshold = atoi(tb[POL_UTIL_TH]->v.string);
 
 	if (tb[POL_RCPI_TH])
-		c->apolicy.rcpi_threshold = atoi(tb[POL_RCPI_TH]->v.string);
+		a->rcpi_threshold = atoi(tb[POL_RCPI_TH]->v.string);
 
 	if (tb[POL_RPT_SCAN]) {
-		c->apolicy.report_scan =
+		a->report_scan =
 			atoi(tb[POL_RPT_SCAN]->v.string) == 1 ? true : false;
 	}
 
 	if (tb[POL_RPT_ASSOC_FAILS]) {
-		c->apolicy.report_sta_assocfails =
+		a->report_sta_assocfails =
 			atoi(tb[POL_RPT_ASSOC_FAILS]->v.string) == 1 ?
 					true : false;
 	}
 
 	if (tb[POL_RPT_METRIC_PERIODIC]) {
-		c->apolicy.report_metric_periodic =
+		a->report_metric_periodic =
 				atoi(tb[POL_RPT_METRIC_PERIODIC]->v.string);
 	}
 
 	if (tb[POL_RPT_RCPI_TH]) {
-		c->apolicy.report_rcpi_threshold =
+		a->report_rcpi_threshold =
 				atoi(tb[POL_RPT_RCPI_TH]->v.string);
 	}
 
 	if (tb[POL_RPT_UTIL_TH]) {
-		c->apolicy.report_util_threshold =
+		a->report_util_threshold =
 				atoi(tb[POL_RPT_UTIL_TH]->v.string);
 	}
 
 	if (tb[POL_INC_STA_STATS]) {
-		c->apolicy.include_sta_stats =
+		a->include_sta_stats =
 			atoi(tb[POL_INC_STA_STATS]->v.string) == 1 ?
 					true : false;
 	}
 
 	if (tb[POL_INC_STA_METRIC]) {
-		c->apolicy.include_sta_metric =
+		a->include_sta_metric =
 			atoi(tb[POL_INC_STA_METRIC]->v.string) == 1 ?
 					true : false;
 	}
 
 	if (tb[POL_PVID])
-		c->apolicy.pvid = atoi(tb[POL_PVID]->v.string);
+		a->pvid = atoi(tb[POL_PVID]->v.string);
 
 	if (tb[POL_PCP_DEFAULT])
-		c->apolicy.pcp_default = atoi(tb[POL_PCP_DEFAULT]->v.string);
+		a->pcp_default = atoi(tb[POL_PCP_DEFAULT]->v.string);
 
 
 	if (tb[POL_DISALLOW_BSTA_P1]) {
-		c->apolicy.disallow_bsta_p1 =
+		a->disallow_bsta_p1 =
 			atoi(tb[POL_DISALLOW_BSTA_P1]->v.string) == 1 ?
 					true : false;
 	}
 
 	if (tb[POL_DISALLOW_BSTA_P2]) {
-		c->apolicy.disallow_bsta_p2 =
+		a->disallow_bsta_p2 =
 			atoi(tb[POL_DISALLOW_BSTA_P2]->v.string) == 1 ?
 					true : false;
 	}
 
-
+	list_add(&a->list, &c->policylist);
 	return 0;
 }
 
@@ -355,5 +371,24 @@ int cntlr_config_reload(struct controller_config *cfg)
 	}
 
 	uci_free_context(ctx);
+	return 0;
+}
+
+int clean_agent_policies(struct controller_config *cfg)
+{
+	struct agent_policy *p, *tmp;
+
+	list_for_each_entry_safe(p, tmp, &cfg->policylist, list) {
+		list_del(&p->list);
+		free(p);
+	}
+
+	return 0;
+}
+
+int cntlr_config_clean(struct controller_config *cfg)
+{
+	clean_agent_policies(cfg);
+
 	return 0;
 }

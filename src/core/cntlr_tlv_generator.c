@@ -1,0 +1,263 @@
+/*
+ * cntlr_tlv_generator.c - tlv building function
+ *
+ * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: jakob.olsson@iopsys.eu
+ *
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <signal.h>
+#include <arpa/inet.h>
+#include <sys/ioctl.h>
+#include <net/if_arp.h>
+#include <pthread.h>
+
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <json-c/json.h>
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/uloop.h>
+#include <libubox/ustream.h>
+#include <libubox/utils.h>
+#include <libubus.h>
+
+#include <easy/easy.h>
+#include <wifi.h> // TODO: remove wifi.h
+
+#include <map1905/map2.h>
+#include <map1905/maputils.h>
+#include <wsc.h>
+
+#include "map_module.h"
+#include "utils.h"
+#include "debug.h"
+#include "config.h"
+#include "cntlr.h"
+#include "cntlr_ubus.h"
+
+#include "cntlr_map_debug.h"
+#include "cntlr_tlv_generator.h"
+
+uint8_t *extract_tlv_by_type(struct cmdu_cstruct *cmdu, uint8_t tlv_type)
+{
+	uint8_t *tlv;
+	int i;
+
+	for (i = 0; i < cmdu->num_tlvs; i++) {
+		tlv = cmdu->tlvs[i];
+		if (*tlv == tlv_type)
+			return tlv;
+	}
+
+	return NULL;
+
+}
+
+struct tlv_default_8021q_settings *cntlr_gen_8021q_settings(struct controller *c,
+	struct cmdu_cstruct *cmdu, struct cmdu_cstruct *rec_cmdu)
+{
+	struct tlv_default_8021q_settings *p;
+	struct agent_policy *a, *found = NULL;
+
+	list_for_each_entry(a, &c->cfg.policylist, list) {
+		if (!memcmp(rec_cmdu->origin, a->agent_id, 6)) {
+			found = a;
+			break;
+		}
+	}
+
+	if (!found)
+		return NULL;
+
+	p = (struct tlv_default_8021q_settings *) calloc(1, sizeof(*p));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_DEFAULT_8021Q_SETTINGS;
+	p->primary_vid = a->pvid;
+	p->pcp = a->pcp_default;
+
+	return p;
+}
+
+struct tlv_traffic_sep_policy *cntlr_gen_traffic_sep_policy(struct controller *c,
+	struct cmdu_cstruct *cmdu)
+{
+	struct tlv_traffic_sep_policy *p;
+	int i;
+
+	p = (struct tlv_traffic_sep_policy *) calloc(1, sizeof(*p));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_TRAFFIC_SEPARATION_POLICY;
+	p->nbr_ssid = c->cfg.num_fh;
+	p->data = calloc(p->nbr_ssid, sizeof(*(p->data)));
+	if (!p->data) {
+		map_free_tlv_cstruct((uint8_t *) p);
+		return NULL;
+	}
+
+	for (i = 0; i < p->nbr_ssid; i++) {
+		int len;
+
+		len = strlen((char *)c->cfg.fh[i].ssid);
+
+		p->data[i].ssid_len = len;
+		p->data[i].vid = c->cfg.fh[i].vlanid;
+		p->data[i].ssid = calloc(1, len + 1);
+		if (!p->data[i].ssid)
+			continue;
+
+		strncpy(p->data[i].ssid, (char *)c->cfg.fh[i].ssid, len);
+	}
+
+	return p;
+}
+
+struct tlv_wsc *cntlr_gen_wsc(struct controller *c,
+	struct cmdu_cstruct *cmdu, struct cmdu_cstruct *rec_cmdu,
+	struct iface_credential *creds)
+{
+	struct tlv_ap_radio_basic_cap *ap_caps = NULL;
+	struct tlv_wsc *m2, *m1;
+	enum wifi_band band = BAND_UNKNOWN;
+	struct mdata cfg = {0};
+	int i, rv;
+
+	ap_caps = (struct tlv_ap_radio_basic_cap *) extract_tlv_by_type(rec_cmdu,
+			MAP_TLV_AP_RADIO_BASIC_CAPABILITIES);
+	if (!ap_caps)
+		return NULL;
+
+	m1 = (struct tlv_wsc *) extract_tlv_by_type(rec_cmdu,
+			TLV_TYPE_WSC);
+	if (!m1)
+		return NULL;
+
+	/* determine radio frequency */
+	for (i = 0; i < ap_caps->operating_classes_nr; i++) {
+		if (ap_caps->operating_class[i].op_class >= 81 &&
+				ap_caps->operating_class[i].op_class <= 84)
+			band = BAND_2;
+		else if (ap_caps->operating_class[i].op_class >= 112 &&
+				ap_caps->operating_class[i].op_class <= 130)
+			band = BAND_5;
+
+	}
+
+	if (creds->band != band)
+		return NULL;
+
+	m2 = (struct tlv_wsc *) calloc(1, sizeof(struct tlv_wsc));
+	if (!m2)
+		return NULL;
+
+	m2->tlv_type = TLV_TYPE_WSC;
+
+	if (creds->sec == WIFI_SECURITY_WPA3PSK)
+		cfg.input.auth_types = 0x0040;
+	else if (creds->sec == WIFI_SECURITY_WPA2PSK)
+		cfg.input.auth_types = 0x0020;
+	else if (creds->sec == WIFI_SECURITY_WPAPSK)
+		cfg.input.auth_types = 0x0002;
+	else /* default to WPA */
+		cfg.input.auth_types = 0x0008;
+
+	/* backhaul STA */
+	cfg.input.mapie |= (creds->mode == WIFI_MODE_STA ? 1 << 7 : 0);
+	/* backhaul BSS */
+	cfg.input.mapie |= (creds->multi_ap & 0x01) << 6;
+	/* fronthaul BSS */
+	cfg.input.mapie |= (creds->multi_ap & 0x02) << 4;
+	/* backhaul STA */
+	cfg.input.mapie |= (creds->disallow_bsta << 2);
+	/* teardown bit */
+	//cfg.input.mapie |= 1 << 3;
+
+	memcpy(cfg.input.ssid, creds->ssid, 32);
+	memcpy(cfg.input.network_key, creds->key, 64);
+	cfg.input.encryption_types = 0; // Will not match any
+
+	rv = wscBuildM2(m1->wsc_frame, m1->wsc_frame_size, &m2->wsc_frame,
+			&m2->wsc_frame_size, band, NULL, &cfg);
+	if (!rv)
+		err("Failed to build m2!\n");
+
+	return m2;
+}
+
+struct tlv_ap_radio_identifier *cntlr_gen_radio_identifier(struct controller *c,
+		struct cmdu_cstruct *cmdu, struct cmdu_cstruct *rec_cmdu)
+{
+	struct tlv_ap_radio_identifier *p;
+	uint8_t *tlv;
+	int i;
+
+	p = (struct tlv_ap_radio_identifier *) calloc(1,
+			sizeof(struct tlv_ap_radio_identifier));
+	if (!p)
+		return NULL;
+
+	for (i = 0; i < rec_cmdu->num_tlvs; i++) {
+		tlv = (uint8_t *) rec_cmdu->tlvs[i];
+		switch (*tlv) {
+		case MAP_TLV_AP_RADIO_BASIC_CAPABILITIES: {
+			struct tlv_ap_radio_basic_cap *rec_p = (struct tlv_ap_radio_basic_cap *)tlv;
+
+			p->tlv_type = MAP_TLV_AP_RADIO_IDENTIFIER;
+			memcpy(p->radio_id, rec_p->radio_id, 6);
+			break;
+		}
+		default:
+			break;
+		}
+	}
+
+	return p;
+}
+
+struct tlv_supp_service *cntlr_gen_supp_service(struct controller *c,
+		struct cmdu_cstruct *cmdu)
+{
+	struct tlv_supp_service *p;
+	int i;
+
+	p = (struct tlv_supp_service *)calloc(1, sizeof(*p));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_SUPPORTED_SERVICE;
+	p->supported_services_list = 1;
+	p->supported_services = calloc(p->supported_services_list,
+			sizeof(*p->supported_services));
+	if (!p->supported_services) {
+		map_free_tlv_cstruct((uint8_t *) p);
+		return NULL;
+	}
+
+	for (i = 0; i < p->supported_services_list; i++)
+		p->supported_services[i].service = SUPPORTED_SERVICE_MULTIAP_CONTROLLER;
+
+	return p;
+}
+
+struct tlv_map_profile *cntlr_gen_map_profile(struct controller *c,
+		struct cmdu_cstruct *cmdu)
+{
+	struct tlv_map_profile *p;
+
+	p = calloc(1, sizeof(struct tlv_map_profile));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_MULTIAP_PROFILE;
+	p->profile = 0x02;
+
+	return p;
+}
