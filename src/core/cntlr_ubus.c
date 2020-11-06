@@ -343,7 +343,7 @@ static int cntlr_channel_pref(struct ubus_context *ctx, struct ubus_object *obj,
 	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
 
 	cmdu_data->message_type = CMDU_CHANNEL_PREFERENCE_QUERY;
-	cmdu_data->message_id = 1;
+	cmdu_data->message_id = 2;
 
 	cmdu_data->num_tlvs = 0;
 

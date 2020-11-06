@@ -190,20 +190,45 @@ int debug_channel_pref_report(void *cntlr, struct cmdu_cstruct *cmdu)
 				trace("\tch_preference_op_class_nr: %d\n",
 						p->ch_preference_op_class_nr);
 
-				for (j = 0; j < p->ch_preference_op_class_nr;
-					j++) {
+				for (j = 0; j < p->ch_preference_op_class_nr; j++) {
 					trace("\t\top_class: %d\n",
 						p->op_class[j].op_class);
-					trace("\t\tnon_op_ch_nr: %d\n",
+					trace("\t\top_channel_nr: %d\n",
 						p->op_class[j].channel_nr);
 
-			//for (k = 0; k < p->operating_class[j].channel_nr; k++)
-			//        trace("\t\t\tchannel: %d\n",
-			//            p->operating_class[j].channel_list[k]);
+					for (k = 0; k < p->op_class[j].channel_nr; k++) {
+						trace("\t\t\tchannel: %d\n",
+							p->op_class[j].channel_list[k]);
+					}
 					trace("\t\tpreference: %d\n",
 						p->op_class[j].preference);
 					trace("\t\tpreference_reason: %d\n",
-					p->op_class[j].preference_reason);
+						p->op_class[j].preference_reason);
+				}
+				break;
+			}
+		case MAP_TLV_RADIO_OPERATION_RESTRICTION:
+			{
+				struct tlv_radio_oper_restrict  *p =
+					(struct tlv_radio_oper_restrict *)tlv;
+
+				trace("\tradio_id: " MACFMT "\n",
+					MAC2STR(p->radio_id));
+				trace("\top_restricted_op_class_nr: %d\n",
+					p->op_restricted_op_class_nr);
+
+				for (j = 0; j < p->op_restricted_op_class_nr; j++) {
+					trace("\t\top_class: %d\n",
+						p->restricted_op_class[j].op_class);
+					trace("\t\top_channel_nr: %d\n",
+						p->restricted_op_class[j].channel_nr);
+
+					for (k = 0; k < p->restricted_op_class[j].channel_nr; k++) {
+						trace("\t\t\tchannel: %d\n",
+							p->restricted_op_class[j].restricted_channels[k].channel);
+						trace("\t\t\tmin_freq_sep: %d\n",
+							p->restricted_op_class[j].restricted_channels[k].min_freq_sep);
+					}
 				}
 				break;
 			}
