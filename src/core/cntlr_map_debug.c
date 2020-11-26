@@ -437,7 +437,47 @@ int debug_sta_steer_complete(void *cntlr, struct cmdu_cstruct *cmdu)
 
 int debug_backhaul_sta_steer_response(void *cntlr, struct cmdu_cstruct *cmdu)
 {
+	int i;
+	uint8_t *tlv = NULL;
+
 	trace("%s: --->\n", __func__);
+	trace("parsing backhaul sta steer response of |%s:" MACFMT "|\n",
+			cmdu->intf_name, MAC2STR(cmdu->origin));
+
+	for (i = 0; i < cmdu->num_tlvs; i++) {
+		tlv = cmdu->tlvs[i];
+		trace("CMDU type: %s\n", map_stringify_tlv_type(*tlv));
+		switch (*tlv) {
+		case MAP_TLV_BACKHAUL_STEERING_RESPONSE:
+			{
+				struct tlv_backhaul_steer_resp *p =
+						(struct tlv_backhaul_steer_resp *)tlv;
+
+				trace("\tbssid: " MACFMT "\n",
+						MAC2STR(p->bssid));
+				trace("\taddr: " MACFMT "\n",
+						MAC2STR(p->addr));
+
+				trace("\tres_code: 0x%02x\n", p->res_code);
+
+				break;
+			}
+		case MAP_TLV_ERROR_CODE:
+			{
+				struct tlv_error_code *p =
+						(struct tlv_error_code *)tlv;
+
+				trace("\treason_code: 0x%02x\n", p->reason_code);
+				break;
+			}
+		default:
+			fprintf(stdout, "unknown TLV in CMDU:|%s|",
+					map_stringify_cmdu_type(cmdu->message_type));
+			break;
+		}
+		trace("\n");
+	}
+
 	return 0;
 }
 
