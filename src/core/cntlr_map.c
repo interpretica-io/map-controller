@@ -79,7 +79,6 @@ int handle_topology_response(void *cntlr, struct cmdu_cstruct *cmdu)
 	return 0;
 }
 
-/* TODO: error handling */
 int handle_ap_autoconfig_search(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 {
 	trace("%s: --->\n", __func__);
@@ -88,7 +87,35 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 	struct cmdu_cstruct *cmdu;
 	struct tlv_map_profile *p;
 	struct tlv_supp_service *p1;
+	struct tlv_supported_freq_band *p2;
+	struct tlv_al_mac *almac_tlv;
+	struct tlv_autoconf_freq_band *freq_tlv;
+	char mac_str[18] = {0};
 	int ret;
+
+	almac_tlv = extract_tlv_by_type(rec_cmdu, TLV_TYPE_AL_MAC_ADDRESS_TYPE);
+	if (!almac_tlv)
+		return -1;
+
+	freq_tlv = extract_tlv_by_type(rec_cmdu, TLV_TYPE_AUTOCONFIG_FREQ_BAND);
+	if (!freq_tlv)
+		return -1;
+
+	if (freq_tlv->freq_band == 0x00) {
+		if (!c->cfg.has_registrar_2g)
+			return -1;
+	} else if (freq_tlv->freq_band == 0x01) {
+		if (!c->cfg.has_registrar_5g)
+			return -1;
+	} else
+		return -1;
+
+	if (!hwaddr_ntoa(almac_tlv->al_mac_address, mac_str))
+		return -1;
+
+	ret = cntlr_config_add_agent(&c->cfg, mac_str);
+	if (!ret)
+		cntlr_config_reload(&c->cfg);
 
 	cmdu = (struct cmdu_cstruct *)calloc(1,
 			sizeof(struct cmdu_cstruct));
@@ -99,7 +126,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 
 	cmdu->message_type = CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE;
 	memcpy(cmdu->origin, rec_cmdu->origin, 6);
-	cmdu->message_id = cmdu->message_id;
+	cmdu->message_id = rec_cmdu->message_id;
 	strncpy(cmdu->intf_name, rec_cmdu->intf_name,
 			sizeof(cmdu->intf_name) - 1);
 
@@ -113,17 +140,25 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 		goto fail_p;
 	cmdu->num_tlvs++;
 
+	p2 = cntlr_gen_supported_freq_band(c, freq_tlv->freq_band);
+	if (!p2)
+		goto fail_p1;
+	cmdu->num_tlvs++;
+
 	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs,	sizeof(uint8_t *));
 	if (!cmdu->tlvs)
-		goto fail_p1;
+		goto fail_p2;
 
 	cmdu->tlvs[tlv_index++] = (uint8_t *)p;
 	cmdu->tlvs[tlv_index++] = (uint8_t *)p1;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p2;
 
 	ret = send_cmdu(c, cmdu);
 	map_free_cmdu(cmdu);
 
 	return ret;
+fail_p2:
+	map_free_tlv_cstruct((uint8_t *) p2);
 fail_p1:
 	map_free_tlv_cstruct((uint8_t *) p1);
 fail_p:
@@ -147,6 +182,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 	struct tlv_default_8021q_settings *p;
 	struct tlv_traffic_sep_policy *p1;
 	struct tlv_ap_radio_identifier *p2;
+	struct tlv_ap_radio_basic_cap *rec_basic_cap;
 	struct tlv_wsc *p3;
 	struct cmdu_cstruct *cmdu;
 	int tlv_index = 0, ret, i;
@@ -184,7 +220,12 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 		goto fail_p;
 	cmdu->num_tlvs++;
 
-	p2 = cntlr_gen_radio_identifier(c, cmdu, rec_cmdu);
+	rec_basic_cap = extract_tlv_by_type(rec_cmdu,
+			MAP_TLV_AP_RADIO_BASIC_CAPABILITIES);
+	if (!rec_basic_cap)
+		goto fail_p1;
+
+	p2 = cntlr_gen_ap_radio_identifier(c, cmdu, rec_basic_cap->radio_id);
 	if (!p2)
 		goto fail_p1;
 	cmdu->num_tlvs++;

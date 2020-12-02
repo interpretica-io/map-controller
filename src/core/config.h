@@ -37,6 +37,11 @@ enum wifi_security {
 };
 */
 
+enum aptype {
+	AP_WIFI_FBSS,
+	AP_WIFI_BBSS,
+};
+
 struct stax {
 	char macstring[32];     /* ':' separated mac address string */
 	struct list_head list;
@@ -51,7 +56,7 @@ struct iface_credential {
 	uint16_t vlanid;
 	uint8_t multi_ap;
 	struct list_head *list;
-	enum wifi_mode mode;
+	enum aptype mode;
 	uint8_t disallow_bsta;
 };
 
@@ -102,6 +107,8 @@ struct controller_config {
 };
 
 struct controller;
+
+int cntlr_config_add_agent(struct controller_config *c, char *al_mac);
 
 int cntlr_config_reload(struct controller_config *cfg);
 int cntlr_config_defaults(struct controller *c, struct controller_config *cfg);

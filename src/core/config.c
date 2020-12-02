@@ -52,6 +52,97 @@ static void stax_add_entry(struct list_head *h, char *sta_macstr)
 	}
 }
 
+struct uci_package *uci_load_pkg(struct uci_context **ctx, const char *config)
+{
+	struct uci_package *pkg;
+
+	if (!*ctx) {
+		*ctx = uci_alloc_context();
+		if (!*ctx)
+			return NULL;
+	}
+	if (uci_load(*ctx, config, &pkg) != UCI_OK) {
+		free(*ctx);
+		return NULL;
+	}
+
+	return pkg;
+}
+
+int set_value(struct uci_context *ctx, struct uci_package *pkg,
+		struct uci_section *section, const char *key,
+		const char *value, enum uci_option_type type)
+{
+	struct uci_ptr ptr = {0};
+
+	ptr.p = pkg;
+	ptr.s = section;
+	ptr.option = key;
+	ptr.value = value;
+
+	if (type == UCI_TYPE_STRING)
+		return uci_set(ctx, &ptr);
+
+	if (type == UCI_TYPE_LIST)
+		return uci_add_list(ctx, &ptr);
+
+	return -1;
+}
+
+struct uci_section *config_get_agent_section(struct uci_context *ctx,
+		struct uci_package *pkg, const char *type, const char *al_mac)
+{
+	struct uci_element *e;
+	struct uci_section *section;
+
+	uci_foreach_element(&pkg->sections, e) {
+		const char *agent_id;
+
+		section = uci_to_section(e);
+		if (strcmp(section->type, type))
+			continue;
+
+		agent_id = uci_lookup_option_string(ctx, section, "agent_id");
+		if (agent_id && !strcmp(agent_id, al_mac))
+			return section;
+	}
+
+	return NULL;
+}
+
+int cntlr_config_add_agent(struct controller_config *c, char *al_mac)
+{
+	struct uci_context *ctx = NULL;
+	struct uci_package *pkg;
+	struct uci_section *section;
+	int ret = -1;
+
+	pkg = uci_load_pkg(&ctx, "mapcontroller");
+	if (!pkg)
+		return ret;
+
+	section = config_get_agent_section(ctx, pkg, "agent-policy", al_mac);
+	if (section)
+		goto out_pkg;
+
+	ret = uci_add_section(ctx, pkg, "agent-policy", &section);
+	if (ret)
+		goto out_pkg;
+
+	ret = uci_save(ctx, pkg);
+	if (ret)
+		goto out_pkg;
+
+	ret = set_value(ctx, pkg, section, "agent_id", al_mac, UCI_TYPE_STRING);
+
+	uci_commit(ctx, &pkg, false);
+
+out_pkg:
+	uci_unload(ctx, pkg);
+	uci_free_context(ctx);
+	return ret;
+}
+
 void cntlr_config_dump(struct controller_config *c)
 {
 	int i;
@@ -195,13 +286,13 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			return -1;
 
 		cred = &c->fh[c->num_fh++];
-		cred->mode = WIFI_MODE_AP;
+		cred->mode = AP_WIFI_FBSS;
 	} else {
 		if (c->num_bk >= 2)
 			return -1;
 
 		cred = &c->bk[c->num_bk++];
-		cred->mode = WIFI_MODE_STA;
+		cred->mode = AP_WIFI_BBSS;
 	}
 
 	uci_parse_section(s, opts, NUM_CREDS, tb);
@@ -411,7 +502,7 @@ int cntlr_config_reload(struct controller_config *cfg)
 	if (!ctx)
 		return -1;
 
-	if (uci_load(ctx, "controller", &pkg)) {
+	if (uci_load(ctx, "mapcontroller", &pkg)) {
 		uci_free_context(ctx);
 		return -1;
 	}
@@ -419,7 +510,7 @@ int cntlr_config_reload(struct controller_config *cfg)
 	uci_foreach_element(&pkg->sections, e) {
 		struct uci_section *s = uci_to_section(e);
 
-		if (!strcmp(s->type, "wificntlr")) {
+		if (!strcmp(s->type, "controller")) {
 			cntlr_config_get_base(cfg, s);
 		} else if (!strcmp(s->type, "fh-credentials") ||
 				!strcmp(s->type, "bk-credentials")) {

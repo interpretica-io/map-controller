@@ -158,12 +158,15 @@ struct tlv_wsc *cntlr_gen_wsc(struct controller *c,
 	else /* default to WPA */
 		cfg.input.auth_types = 0x0008;
 
-	/* backhaul STA */
-	cfg.input.mapie |= (creds->mode == WIFI_MODE_STA ? 1 << 7 : 0);
+	/* backhaul STA - DEPRECATED
+	 * cfg.input.mapie |= (creds->mode == WIFI_MODE_STA ? 1 << 7 : 0);
+	 */
 	/* backhaul BSS */
 	cfg.input.mapie |= (creds->multi_ap & 0x01) << 6;
+	cfg.input.mapie |= (creds->mode == AP_WIFI_BBSS ? (1 << 6) : 0);
 	/* fronthaul BSS */
 	cfg.input.mapie |= (creds->multi_ap & 0x02) << 4;
+	cfg.input.mapie |= (creds->mode == AP_WIFI_FBSS ? (1 << 5) : 0);
 	/* backhaul STA */
 	cfg.input.mapie |= (creds->disallow_bsta << 2);
 	/* teardown bit */
@@ -181,32 +184,21 @@ struct tlv_wsc *cntlr_gen_wsc(struct controller *c,
 	return m2;
 }
 
-struct tlv_ap_radio_identifier *cntlr_gen_radio_identifier(struct controller *c,
-		struct cmdu_cstruct *cmdu, struct cmdu_cstruct *rec_cmdu)
+
+struct tlv_ap_radio_identifier *cntlr_gen_ap_radio_identifier(struct controller *c,
+		struct cmdu_cstruct *cmdu, uint8_t *hwaddr)
 {
 	struct tlv_ap_radio_identifier *p;
-	uint8_t *tlv;
-	int i;
 
-	p = (struct tlv_ap_radio_identifier *) calloc(1,
+	p = (struct tlv_ap_radio_identifier *)calloc(1,
 			sizeof(struct tlv_ap_radio_identifier));
-	if (!p)
+	if (!p) {
+		fprintf(stderr, "failed to malloc tlv\n");
 		return NULL;
-
-	for (i = 0; i < rec_cmdu->num_tlvs; i++) {
-		tlv = (uint8_t *) rec_cmdu->tlvs[i];
-		switch (*tlv) {
-		case MAP_TLV_AP_RADIO_BASIC_CAPABILITIES: {
-			struct tlv_ap_radio_basic_cap *rec_p = (struct tlv_ap_radio_basic_cap *)tlv;
-
-			p->tlv_type = MAP_TLV_AP_RADIO_IDENTIFIER;
-			memcpy(p->radio_id, rec_p->radio_id, 6);
-			break;
-		}
-		default:
-			break;
-		}
 	}
+
+	p->tlv_type = MAP_TLV_AP_RADIO_IDENTIFIER;
+	memcpy(p->radio_id, hwaddr, 6);
 
 	return p;
 }
@@ -267,6 +259,20 @@ struct tlv_ch_scan_rep_policy *cntlr_gen_ch_scan_rep_policy(
 	return p;
 }
 
+struct tlv_al_mac *cntlr_gen_al_mac(struct controller *c, uint8_t *hwaddr)
+{
+	struct tlv_al_mac *p;
+
+	p = calloc(1, sizeof(struct tlv_al_mac));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
+	memcpy(p->al_mac_address, hwaddr, 6);
+
+	return p;
+}
+
 struct tlv_unsuccess_assoc_policy *cntlr_gen_unsuccess_assoc_policy(
 		struct controller *c, struct agent_policy *a,
 		struct cmdu_cstruct *cmdu)
@@ -280,6 +286,21 @@ struct tlv_unsuccess_assoc_policy *cntlr_gen_unsuccess_assoc_policy(
 	p->tlv_type = MAP_TLV_UNSUCCESS_ASSOCIATION_POLICY;
 	p->report = a->report_sta_assocfails;
 	p->max_reporting_rate = a->report_sta_assocfails_rate;
+
+	return p;
+}
+
+struct tlv_supported_freq_band *cntlr_gen_supported_freq_band(struct controller *c,
+		uint8_t freq_band)
+{
+	struct tlv_supported_freq_band *p;
+
+	p = calloc(1, sizeof(struct tlv_supported_freq_band));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = TLV_TYPE_SUPPORTED_FREQ_BAND;
+	p->freq_band = freq_band;
 
 	return p;
 }
@@ -407,5 +428,55 @@ struct tlv_metric_report_policy *cntlr_gen_metric_report_policy(
 						a->include_sta_metric;
 	}
 
+	return p;
+}
+
+struct tlv_supported_role *cntlr_gen_supported_role(struct controller *c,
+		uint8_t role)
+{
+	struct tlv_supported_role *p;
+
+	p = calloc(1, sizeof(struct tlv_supported_role));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = TLV_TYPE_SUPPORTED_ROLE;
+	p->role = role;
+
+	return p;
+}
+
+struct tlv_client_info *cntlr_gen_client_info(struct controller *c,
+		uint8_t *sta, uint8_t *bssid)
+{
+	struct tlv_client_info *p;
+
+	p = calloc(1, sizeof(struct tlv_client_info));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_CLIENT_INFO;
+	memcpy(p->bssid, bssid, 6);
+	memcpy(p->client_addr, sta, 6);
+
+	return p;
+}
+
+struct tlv_backhaul_steer_req *cntlr_gen_backhaul_steer_req(struct controller *c,
+		uint8_t *bssid, uint8_t *bkhaul, uint8_t op_class,
+		uint8_t channel)
+{
+	struct tlv_backhaul_steer_req *p;
+
+	p = calloc(1, sizeof(struct tlv_backhaul_steer_req));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_BACKHAUL_STEERING_REQUEST;
+	memcpy(p->bssid, bssid, 6);
+	memcpy(p->addr, bkhaul, 6);
+
+	p->channel = channel;
+	p->op_class = op_class;
 	return p;
 }

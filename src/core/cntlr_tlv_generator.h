@@ -10,6 +10,7 @@
 #ifndef CNTLR_TLV_GEN_H
 #define CNTLR_TLV_GEN_H
 
+uint8_t *extract_tlv_by_type(struct cmdu_cstruct *cmdu, uint8_t tlv_type);
 struct tlv_default_8021q_settings *cntlr_gen_8021q_settings(struct controller *c,
 		struct agent_policy *a);
 struct tlv_traffic_sep_policy *cntlr_gen_traffic_sep_policy(struct controller *c,
@@ -17,8 +18,8 @@ struct tlv_traffic_sep_policy *cntlr_gen_traffic_sep_policy(struct controller *c
 struct tlv_wsc *cntlr_gen_wsc(struct controller *c,
 		struct cmdu_cstruct *cmdu, struct cmdu_cstruct *rec_cmdu,
 		struct iface_credential *fh);
-struct tlv_ap_radio_identifier *cntlr_gen_radio_identifier(struct controller *c,
-		struct cmdu_cstruct *cmdu, struct cmdu_cstruct *rec_cmdu);
+struct tlv_ap_radio_identifier *cntlr_gen_ap_radio_identifier(struct controller *c,
+		struct cmdu_cstruct *cmdu, uint8_t *hwaddr);
 struct tlv_supp_service *cntlr_gen_supp_service(struct controller *c,
 		struct cmdu_cstruct *cmdu);
 struct tlv_map_profile *cntlr_gen_map_profile(struct controller *c,
@@ -37,4 +38,14 @@ struct tlv_unsuccess_assoc_policy *cntlr_gen_unsuccess_assoc_policy(
 struct tlv_backhaul_bss_config *cntlr_gen_backhaul_bss_config(
 		struct controller *c, struct agent_policy *a,
 		struct cmdu_cstruct *cmdu, const uint8_t *bssid);
+struct tlv_al_mac *cntlr_gen_al_mac(struct controller *c, uint8_t *hwaddr);
+struct tlv_supported_freq_band *cntlr_gen_supported_freq_band(struct controller *c,
+		uint8_t freq_band);
+struct tlv_supported_role *cntlr_gen_supported_role(struct controller *c,
+		uint8_t role);
+struct tlv_client_info *cntlr_gen_client_info(struct controller *c,
+		uint8_t *sta, uint8_t *bssid);
+struct tlv_backhaul_steer_req *cntlr_gen_backhaul_steer_req(struct controller *c,
+		uint8_t *bssid, uint8_t *bkhaul, uint8_t op_class,
+		uint8_t channel);
 #endif

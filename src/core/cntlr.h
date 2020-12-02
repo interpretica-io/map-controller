@@ -63,6 +63,7 @@ enum nodetype {
 	NODE_ETH_EXTENDER,
 };
 
+
 enum uplink_type {
 	UL_UNSPEC,
 	UL_ETH,

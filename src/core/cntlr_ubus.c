@@ -34,6 +34,9 @@
 #include "cntlr_tlv_generator.h"
 
 #include "map_module.h"
+#include "cntlr_tlv_generator.h"
+#include "cntlr_cmdu_generator.h"
+
 
 enum {
 	AP_POLICY_AGENT,
@@ -105,11 +108,15 @@ static const struct blobmsg_policy config_policy_params[__CFG_POLICY_MAX] = {
 
 enum {
 	RECFG_POLICY_AGENT,
+	RECFG_POLICY_ALMAC,
+	RECFG_POLICY_EGRESS,
 	__RECFG_POLICY_MAX,
 };
 
 static const struct blobmsg_policy reconfig_policy_params[__RECFG_POLICY_MAX] = {
 	[RECFG_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[RECFG_POLICY_ALMAC] = { .name = "almac", .type = BLOBMSG_TYPE_STRING },
+	[RECFG_POLICY_EGRESS] = { .name = "egress", .type = BLOBMSG_TYPE_STRING }
 };
 
 enum {
@@ -198,14 +205,16 @@ int send_cmdu(struct controller *c,
 
 	blobmsg_add_u32(&b, "type", cmdu_data->message_type);
 	blobmsg_add_string(&b, "egress", cmdu_data->intf_name);
-	blobmsg_add_u32(&b, "mid", cmdu_data->message_id);
+	if (cmdu_data->message_id)
+		blobmsg_add_u32(&b, "mid", cmdu_data->message_id);
 
 	hwaddr_ntoa(cmdu_data->origin, dst_addr);
 	blobmsg_add_string(&b, "dst_macaddr", dst_addr);
 
-	fprintf(stdout, "|%s:%d|cmdu:%s|dst:%s|num_tlvs:%d|\n", __func__, __LINE__,
+	fprintf(stdout, "|%s:%d|cmdu:%s|dst:%s|num_tlvs:%d|egress:%s|\n",
+			__func__, __LINE__,
 			map_stringify_cmdu_type(cmdu_data->message_type),
-			dst_addr, cmdu_data->num_tlvs);
+			dst_addr, cmdu_data->num_tlvs, cmdu_data->intf_name);
 
 	if (cmdu_data->num_tlvs > 0) {
 		for (i = 0; i < cmdu_data->num_tlvs; i++) {
@@ -356,37 +365,28 @@ int cntlr_ap_caps(struct ubus_context *ctx, struct ubus_object *obj,
 {
 	struct blob_attr *tb[__AP_POLICY_MAX];
 	struct controller *c = container_of(obj, struct controller, obj);
-	char agent[18] = {0};
-	struct cmdu_cstruct *cmdu_data;
-
-	cmdu_data = (struct cmdu_cstruct *)calloc(1,
-			sizeof(struct cmdu_cstruct));
-	if (!cmdu_data) {
-		fprintf(stderr, "failed to malloc cmdu\n");
-		return UBUS_STATUS_UNKNOWN_ERROR;
-	}
+	uint8_t hwaddr[6] = {0};
+	struct cmdu_cstruct *cmdu;
 
 	blobmsg_parse(ap_caps_policy_params, __AP_POLICY_MAX, tb,
 			blob_data(msg), blob_len(msg));
 
-
 	if (tb[AP_POLICY_AGENT]) {
+		char agent[18] = {0};
+
 		strncpy(agent, blobmsg_data(tb[AP_POLICY_AGENT]),
 				sizeof(agent) - 1);
-		if (!hwaddr_aton(agent, cmdu_data->origin))
+		if (!hwaddr_aton(agent, hwaddr))
 			return UBUS_STATUS_UNKNOWN_ERROR;
 	}
 
-	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
 
-	cmdu_data->message_type = CMDU_AP_CAPABILITY_QUERY;
-	cmdu_data->message_id = 1;
+	cmdu = cntlr_gen_ap_capability_query(c, hwaddr, NULL);
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
 
-	cmdu_data->num_tlvs = 0;
-
-	send_cmdu(c, cmdu_data);
-
-	map_free_cmdu(cmdu_data);
+	send_cmdu(c, cmdu);
+	map_free_cmdu(cmdu);
 
 	return 0;
 }
@@ -577,15 +577,14 @@ fail_cmdu:
 }
 
 static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
-			struct ubus_request_data *req, const char *method,
-			struct blob_attr *msg)
+		struct ubus_request_data *req, const char *method,
+		struct blob_attr *msg)
 {
 	struct blob_attr *tb[__STA_POLICY_MAX];
-	uint8_t hw_bssid[6] = {0}, hw_sta[6] = {0};
-	struct tlv_client_info *p;
+	uint8_t hw_bssid[6] = {0}, hw_sta[6] = {0}, hw_agent[6] = {0};
 	struct controller *c = container_of(obj, struct controller, obj);
-	char sta[18] = {0}, agent[18] = {0}, bssid[18] = {0};
-	struct cmdu_cstruct *cmdu_data;
+	char sta[18] = {0}, bssid[18] = {0};
+	struct cmdu_cstruct *cmdu;
 
 	blobmsg_parse(sta_caps_policy_params, __STA_POLICY_MAX, tb,
 			blob_data(msg), blob_len(msg));
@@ -599,62 +598,29 @@ static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 	strncpy(sta, blobmsg_data(tb[STA_POLICY_STA]), sizeof(sta) - 1);
 	strncpy(bssid, blobmsg_data(tb[STA_POLICY_BSSID]), sizeof(bssid) - 1);
 
-	cmdu_data = (struct cmdu_cstruct *)calloc(1,
-			sizeof(struct cmdu_cstruct));
-	if (!cmdu_data) {
-		fprintf(stderr, "failed to malloc cmdu\n");
-		return UBUS_STATUS_UNKNOWN_ERROR;
-	}
-
 	if (tb[AP_POLICY_AGENT]) {
+		char agent[18] = {0};
+
 		strncpy(agent, blobmsg_data(tb[AP_POLICY_AGENT]),
 				sizeof(agent) - 1);
-		if (!hwaddr_aton(agent, cmdu_data->origin))
-			goto fail_cmdu;
+		if (!hwaddr_aton(agent, hw_agent))
+			return UBUS_STATUS_UNKNOWN_ERROR;
 	}
 
-	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
+	if (!hwaddr_aton(sta, hw_sta))
+		return UBUS_STATUS_UNKNOWN_ERROR;
 
-	cmdu_data->message_type = CMDU_CLIENT_CAPABILITY_QUERY;
-	cmdu_data->message_id = 1;
+	if (!hwaddr_aton(sta, hw_bssid))
+		return UBUS_STATUS_UNKNOWN_ERROR;
 
-	p = calloc(1, sizeof(struct tlv_client_info));
-	if (!p) {
-		fprintf(stderr, "failed to malloc cmdu\n");
-		goto fail_cmdu;
-	}
+	cmdu = cntlr_gen_client_capability_query(c, hw_agent, NULL, hw_sta,
+			hw_bssid);
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
 
-	if (!hwaddr_aton(sta, hw_sta)) {
-		fprintf(stderr, "STA Capability Query: provide STA " \
-				"address in format 11:22:33...\n");
-		goto fail_p;
-	}
-
-	if (!hwaddr_aton(bssid, hw_bssid)) {
-		fprintf(stderr, "STA Capability Query: provide BSSID " \
-				"address in format 11:22:33...\n");
-		goto fail_p;
-	}
-
-	p->tlv_type = MAP_TLV_CLIENT_INFO;
-	memcpy(p->bssid, hw_bssid, 6);
-	memcpy(p->client_addr, hw_sta, 6);
-
-	cmdu_data->num_tlvs = 1;
-	cmdu_data->tlvs = (uint8_t **)calloc(cmdu_data->num_tlvs,
-			sizeof(uint8_t *));
-
-	if (cmdu_data->tlvs)
-		cmdu_data->tlvs[0] = (uint8_t *)p;
-
-	send_cmdu(c, cmdu_data);
-	map_free_cmdu(cmdu_data);
+	send_cmdu(c, cmdu);
+	map_free_cmdu(cmdu);
 	return 0;
-fail_p:
-	map_free_tlv_cstruct((uint8_t *) p);
-fail_cmdu:
-	map_free_cmdu(cmdu_data);
-	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
 static int cntlr_teardown_ap(struct ubus_context *ctx, struct ubus_object *obj,
@@ -668,33 +634,49 @@ static int cntlr_reconfig_ap(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
-	return 0;
-}
 
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_attr *tb[__RECFG_POLICY_MAX];
+	char almac[18] = {0}, egress[16] = {0};
+	uint8_t hwaddr[6] = {0}, alhwaddr[6] = {0};
+	struct cmdu_cstruct *cmdu;
+	int i, tlv_index = 0;
 
-/*
- * - One AP Radio Identifier TLV (see section 17.2.3).
- * - One or more WSC TLV (containing M2).
- * - Zero or one Default 802.1Q Settings TLV (see section 17.2.49). [Profile-2]
- * - Zero or one Traffic Separation Policy TLV (see section 17.2.50). [Profile-2]
-*/
+	blobmsg_parse(reconfig_policy_params, __RECFG_POLICY_MAX, tb,
+			blob_data(msg), blob_len(msg));
 
-struct tlv_ap_radio_identifier *cntlr_gen_config_ap_tlv(struct controller *c,
-		struct cmdu_cstruct *cmdu, uint8_t *hwaddr)
-{
-	struct tlv_ap_radio_identifier *p;
-
-	p = (struct tlv_ap_radio_identifier *)calloc(1,
-			sizeof(struct tlv_ap_radio_identifier));
-	if (!p) {
-		fprintf(stderr, "failed to malloc tlv\n");
-		return NULL;
+	if (!tb[RECFG_POLICY_ALMAC]) {
+		fprintf(stderr, "Provide ALMAC address in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
-	p->tlv_type = MAP_TLV_AP_RADIO_IDENTIFIER;
-	memcpy(p->radio_id, hwaddr, 6);
+	if (tb[RECFG_POLICY_AGENT]) {
+		char agent[18] = {0};
 
-	return p;
+		strncpy(agent, blobmsg_data(tb[RECFG_POLICY_AGENT]),
+				sizeof(agent) - 1);
+		if (!hwaddr_aton(agent, hwaddr))
+			return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	if (tb[RECFG_POLICY_EGRESS])
+		strncpy(egress, blobmsg_data(tb[RECFG_POLICY_EGRESS]),
+				sizeof(egress) - 1);
+	else
+		strncpy(egress, "br-lan", sizeof(egress) - 1);
+
+	strncpy(almac, blobmsg_data(tb[RECFG_POLICY_ALMAC]),
+			sizeof(almac) - 1);
+	if (!hwaddr_aton(almac, alhwaddr))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	cmdu = cntlr_gen_ap_autoconfig_renew(c, alhwaddr, egress, alhwaddr);
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	send_cmdu(c, cmdu);
+	map_free_cmdu(cmdu);
+	return UBUS_STATUS_OK;
 }
 
 static struct netif_radio *cntlr_radio_to_bssid(struct controller *c, const char *radio)
@@ -768,7 +750,7 @@ static int cntlr_config_ap(struct ubus_context *ctx, struct ubus_object *obj,
 			free(cmdu);
 			return UBUS_STATUS_UNKNOWN_ERROR;
 		}
-		p = cntlr_gen_config_ap_tlv(c, cmdu, hwaddr);
+		p = cntlr_gen_ap_radio_identifier(c, cmdu, hwaddr);
 	} else if (tb[CFG_POLICY_RADIO]) {
 		char radio[18] = {0};
 		struct netif_radio *r;
@@ -781,7 +763,7 @@ static int cntlr_config_ap(struct ubus_context *ctx, struct ubus_object *obj,
 			return UBUS_STATUS_UNKNOWN_ERROR;
 		}
 
-		p = cntlr_gen_config_ap_tlv(c, cmdu, r->hwaddr);
+		p = cntlr_gen_ap_radio_identifier(c, cmdu, r->hwaddr);
 	}
 	/*
 	else { // TODO: all radios
@@ -870,10 +852,11 @@ static int cntlr_bk_steer(struct ubus_context *ctx, struct ubus_object *obj,
 			struct blob_attr *msg)
 {
 	struct blob_attr *tb[__BK_STEER_POLICY_MAX];
-	struct tlv_backhaul_steer_req *p;
 	struct controller *c = container_of(obj, struct controller, obj);
-	char agent[18] = {0}, bssid[18] = {0}, bkhaul[18] = {0};
+	char agent_str[18] = {0}, bssid_str[18] = {0}, bkhaul_str[18] = {0};
+	uint8_t agent[6] = {0}, bssid[6] = {0}, bkhaul[6] = {0};
 	struct cmdu_cstruct *cmdu;
+	uint8_t op_class, channel;
 
 	blobmsg_parse(bk_steer_policy_params, __BK_STEER_POLICY_MAX, tb,
 			blob_data(msg), blob_len(msg));
@@ -885,64 +868,40 @@ static int cntlr_bk_steer(struct ubus_context *ctx, struct ubus_object *obj,
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
-	strncpy(bssid, blobmsg_data(tb[BK_STEER_POLICY_BSSID]),
-			sizeof(bssid) - 1);
-	strncpy(bkhaul, blobmsg_data(tb[BK_STEER_POLICY_STA_MAC]),
-			sizeof(bkhaul) - 1);
+	strncpy(bssid_str, blobmsg_data(tb[BK_STEER_POLICY_BSSID]),
+			sizeof(bssid_str) - 1);
+	strncpy(bkhaul_str, blobmsg_data(tb[BK_STEER_POLICY_STA_MAC]),
+			sizeof(bkhaul_str) - 1);
 
-	cmdu = (struct cmdu_cstruct *)calloc(1,
-			sizeof(struct cmdu_cstruct));
-	if (!cmdu) {
-		fprintf(stderr, "failed to malloc cmdu\n");
-		return UBUS_STATUS_UNKNOWN_ERROR;
+	if (!hwaddr_aton(bssid_str, bssid)) {
+		fprintf(stderr, "BSSID must be in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (!hwaddr_aton(bkhaul_str, bkhaul)) {
+		fprintf(stderr, "Backhaul must be in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
 	if (tb[AP_POLICY_AGENT]) {
-		strncpy(agent, blobmsg_data(tb[AP_POLICY_AGENT]),
-				sizeof(agent) - 1);
-		if (!hwaddr_aton(agent, cmdu->origin))
-			goto fail_cmdu;
+		strncpy(agent_str, blobmsg_data(tb[AP_POLICY_AGENT]),
+				sizeof(agent_str) - 1);
+		if (!hwaddr_aton(agent_str, agent))
+			return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
-	cmdu->message_type = CMDU_BACKHAUL_STEER_REQUEST;
+	channel = blobmsg_get_u8(tb[BK_STEER_POLICY_CHANNEL]);
+	op_class = blobmsg_get_u8(tb[BK_STEER_POLICY_OP_CLASS]);
 
-	p = calloc(1, sizeof(struct tlv_client_info));
-	if (!p) {
-		fprintf(stderr, "failed to malloc cmdu\n");
-		goto fail_cmdu;
-	}
-
-	cmdu->num_tlvs++;
-
-	if (!hwaddr_aton(bssid, p->bssid)) {
-		fprintf(stderr, "BSSID must be in format 11:22:33...\n");
-		goto fail_p;
-	}
-
-	if (!hwaddr_aton(bkhaul, p->addr)) {
-		fprintf(stderr, "Backhaul must be in format 11:22:33...\n");
-		goto fail_p;
-	}
-
-	p->channel = blobmsg_get_u8(tb[BK_STEER_POLICY_CHANNEL]);
-	p->op_class = blobmsg_get_u8(tb[BK_STEER_POLICY_OP_CLASS]);
-	p->tlv_type = MAP_TLV_BACKHAUL_STEERING_REQUEST;
-
-	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs,
-			sizeof(uint8_t *));
-
-	if (cmdu->tlvs)
-		cmdu->tlvs[0] = (uint8_t *)p;
+	cmdu = cntlr_gen_backhaul_steer_request(c, agent, NULL, bssid, bkhaul,
+			op_class, channel);
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
 
 	send_cmdu(c, cmdu);
 	map_free_cmdu(cmdu);
 
 	return 0;
-fail_p:
-	map_free_tlv_cstruct((uint8_t *) p);
-fail_cmdu:
-	free(cmdu);
-	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
 static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *obj,
@@ -1147,20 +1106,24 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 	struct ubus_object *obj;
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
-	struct ubus_method m[7] = {
+	struct ubus_method m[8] = {
 		UBUS_METHOD_NOARG("status", cntlr_status),
-		UBUS_METHOD("ap_caps", cntlr_ap_caps, ap_caps_policy_params),
-		UBUS_METHOD("sta_caps", cntlr_sta_caps, sta_caps_policy_params),
+		UBUS_METHOD("ap_caps", cntlr_ap_caps,
+				ap_caps_policy_params),
+		UBUS_METHOD("sta_caps", cntlr_sta_caps,
+				sta_caps_policy_params),
 		UBUS_METHOD("channels", cntlr_channel_pref,
 				channel_pref_policy_params),
 		UBUS_METHOD("bk_steer", cntlr_bk_steer, bk_steer_policy_params),
-		UBUS_METHOD("agent_policy", cntlr_ap_policy_config, ap_policy_config_params),
-		UBUS_METHOD("channel", cntlr_channel_select, channel_select_policy_params)
+		UBUS_METHOD("agent_policy", cntlr_ap_policy_config,
+				ap_policy_config_params),
+		UBUS_METHOD("channel", cntlr_channel_select,
+				channel_select_policy_params),
+		UBUS_METHOD("reconfig_ap", cntlr_reconfig_ap,
+				reconfig_policy_params),
 		/*
 		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,
 				config_policy_params),
-		UBUS_METHOD("reconfig_ap", cntlr_reconfig_ap,
-				reconfig_policy_params),
 		UBUS_METHOD("config_ap", cntlr_config_ap, config_policy_params),
 		*/
 
