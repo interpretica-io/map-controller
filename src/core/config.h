@@ -37,6 +37,11 @@ enum wifi_security {
 };
 */
 
+struct stax {
+	char macstring[32];     /* ':' separated mac address string */
+	struct list_head list;
+};
+
 struct iface_credential {
 	enum wifi_band band;
 	enum wifi_security sec;
@@ -63,6 +68,7 @@ struct agent_policy {
 	uint8_t rcpi_threshold;           /* 0 - 220 */
 	bool report_scan;                 /* report independent scans */
 	bool report_sta_assocfails;       /* report STA assoc fails */
+	uint32_t report_sta_assocfails_rate;  /* reporting rate for STA assoc fails (attempts per minute) */
 	uint8_t report_metric_periodic;   /* 0 = disable, else 1 - 255 in secs */
 	uint8_t report_rcpi_threshold;    /* 0, or 1 - 220 */
 	uint8_t report_util_threshold;    /* 0, or channel utilization value */

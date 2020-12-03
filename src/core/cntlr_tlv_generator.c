@@ -261,3 +261,161 @@ struct tlv_map_profile *cntlr_gen_map_profile(struct controller *c,
 
 	return p;
 }
+
+struct tlv_ch_scan_rep_policy *cntlr_gen_ch_scan_rep_policy(
+		struct controller *c, struct agent_policy *a,
+		struct cmdu_cstruct *cmdu)
+{
+	struct tlv_ch_scan_rep_policy *p;
+
+	p = calloc(1, sizeof(struct tlv_ch_scan_rep_policy));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_CHANNEL_SCAN_REPORTING_POLICY;
+	p->ch_scans = a->report_scan;
+
+	return p;
+}
+
+struct tlv_unsuccess_assoc_policy *cntlr_gen_unsuccess_assoc_policy(
+		struct controller *c, struct agent_policy *a,
+		struct cmdu_cstruct *cmdu)
+{
+	struct tlv_unsuccess_assoc_policy *p;
+
+	p = calloc(1, sizeof(struct tlv_unsuccess_assoc_policy));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_UNSUCCESS_ASSOCIATION_POLICY;
+	p->report = a->report_sta_assocfails;
+	p->max_reporting_rate = a->report_sta_assocfails_rate;
+
+	return p;
+}
+
+struct tlv_backhaul_bss_config *cntlr_gen_backhaul_bss_config(
+		struct controller *c, struct agent_policy *a,
+		struct cmdu_cstruct *cmdu, const uint8_t *bssid)
+{
+	struct tlv_backhaul_bss_config *p;
+
+	p = calloc(1, sizeof(struct tlv_backhaul_bss_config));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_BACKHAUL_BSS_CONFIG;
+	memcpy(p->bssid, bssid, 6);
+	p->p1 = a->disallow_bsta_p1;
+	p->p2 = a->disallow_bsta_p2;
+
+	return p;
+}
+
+struct tlv_steering_policy *cntlr_gen_steering_policy(
+		struct controller *c, struct agent_policy *a,
+		struct cmdu_cstruct *cmdu, int num_radio, uint8_t *radiolist)
+{
+	int i = 0, index;
+	struct tlv_steering_policy *p;
+	struct stax *x;
+	uint8_t sta_mac[6] = {0};
+
+	p = calloc(1, sizeof(struct tlv_steering_policy));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_STEERING_POLICY;
+
+	p->local_disallowed_sta_nr = 0;
+	list_for_each_entry(x, &a->steer_exlist, list) {
+		p->local_disallowed_sta_nr++;
+		index = p->local_disallowed_sta_nr - 1;
+		p->local_disallowed_sta_macs = realloc(p->local_disallowed_sta_macs,
+				p->local_disallowed_sta_nr * sizeof(*p->local_disallowed_sta_macs));
+		if (!p->local_disallowed_sta_macs)
+			goto fail_alloc;
+
+		hwaddr_aton(x->macstring, sta_mac);
+		memcpy(p->local_disallowed_sta_macs[index].addr, sta_mac, 6);
+	}
+
+	p->btm_disallowed_sta_nr = 0;
+	list_for_each_entry(x, &a->btmsteer_exlist, list) {
+		p->btm_disallowed_sta_nr++;
+		index = p->btm_disallowed_sta_nr - 1;
+		p->btm_disallowed_sta_macs = realloc(p->local_disallowed_sta_macs,
+				p->btm_disallowed_sta_nr * sizeof(*p->local_disallowed_sta_macs));
+		if (!p->btm_disallowed_sta_macs)
+			goto fail_alloc;
+
+		hwaddr_aton(x->macstring, sta_mac);
+		memcpy(p->local_disallowed_sta_macs[index].addr, sta_mac, 6);
+	}
+
+	p->control_policy_radio_nr = num_radio;
+	p->control_policy = calloc(p->control_policy_radio_nr,
+			sizeof(*p->control_policy));
+	if (!p->control_policy)
+		goto fail_alloc;
+
+	for (i = 0; i < p->control_policy_radio_nr; i++) {
+		memcpy(p->control_policy[i].radio_id, &radiolist[i*6], 6);
+		p->control_policy[i].steering_policy = a->policy;
+		p->control_policy[i].channel_utilization_thres =
+							a->util_threshold;
+		p->control_policy[i].rcpi_steering_thres =
+							a->rcpi_threshold;
+	}
+
+	return p;
+
+fail_alloc:
+	if (p->local_disallowed_sta_macs)
+		free(p->local_disallowed_sta_macs);
+	if (p->btm_disallowed_sta_macs)
+		free(p->btm_disallowed_sta_macs);
+
+	free(p);
+
+	return NULL;
+}
+
+struct tlv_metric_report_policy *cntlr_gen_metric_report_policy(
+		struct controller *c, struct agent_policy *a,
+		struct cmdu_cstruct *cmdu, int num_radio, uint8_t *radiolist)
+{
+	int i = 0;
+	struct tlv_metric_report_policy *p;
+
+	p = calloc(1, sizeof(struct tlv_metric_report_policy));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_METRIC_REPORTING_POLICY;
+	p->interval = a->report_metric_periodic;
+	p->metric_reporting_policy_radio_nr = num_radio;
+	p->metric_reporting_policy = calloc(p->metric_reporting_policy_radio_nr,
+					sizeof(*p->metric_reporting_policy));
+
+	if (!p->metric_reporting_policy) {
+		free(p);
+		return NULL;
+	}
+
+	for (i = 0; i < p->metric_reporting_policy_radio_nr; i++) {
+		memcpy(p->metric_reporting_policy[i].radio_id, &radiolist[i*6], 6);
+		p->metric_reporting_policy[i].rcpi_thres =
+						a->report_rcpi_threshold;
+		p->metric_reporting_policy[i].rcpi_hysteresis_margin; //FIXME
+		p->metric_reporting_policy[i].channel_utilization_thres =
+						a->report_util_threshold;
+		p->metric_reporting_policy[i].is_assoc_sta_traffic_stats =
+						a->include_sta_stats;
+		p->metric_reporting_policy[i].is_assoc_sta_link_metrics =
+						a->include_sta_metric;
+	}
+
+	return p;
+}

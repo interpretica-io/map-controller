@@ -41,9 +41,21 @@
 
 int verbose;
 
+static void stax_add_entry(struct list_head *h, char *sta_macstr)
+{
+	struct stax *n;
+
+	n = calloc(1, sizeof(struct stax));
+	if (n) {
+		snprintf(n->macstring, 18, "%s", sta_macstr);
+		list_add(&n->list, h);
+	}
+}
+
 void cntlr_config_dump(struct controller_config *c)
 {
 	int i;
+	struct stax *x = NULL;
 
 	dbg("Controller config ---------\n");
 	dbg("Enabled: %d\n", c->enabled);
@@ -75,6 +87,7 @@ void cntlr_config_dump(struct controller_config *c)
 	dbg("  RCPI-threshold        : %d\n", c->apolicy.rcpi_threshold);
 	dbg("  Report scan           : %d\n", c->apolicy.report_scan);
 	dbg("  Report assocfails     : %d\n", c->apolicy.report_sta_assocfails);
+	dbg("  Report assocfails rate: %d\n", c->apolicy.report_sta_assocfails_rate);
 	dbg("  Report metric         : %d\n", c->apolicy.report_metric_periodic);
 	dbg("  Report RCPI-thresh    : %d\n", c->apolicy.report_rcpi_threshold);
 	dbg("  Report Util-thresh    : %d\n", c->apolicy.report_util_threshold);
@@ -84,6 +97,17 @@ void cntlr_config_dump(struct controller_config *c)
 	dbg("  PCP Default           : %d\n", c->apolicy.pcp_default);
 	dbg("  Disallow bSTA P1      : %d\n", c->apolicy.disallow_bsta_p1);
 	dbg("  Disallow bSTA P2      : %d\n", c->apolicy.disallow_bsta_p2);
+
+#if 0
+	// INIT_LIST_HEAD(&c->apolicy.steer_exlist); // TODO: remove INIT_LIST_HEAD
+	// INIT_LIST_HEAD(&c->apolicy.btmsteer_exlist);
+	list_for_each_entry(x, &c->apolicy.steer_exlist, list) {
+		dbg("  Disallowed STA        : %s\n", x->macstring);
+	}
+	list_for_each_entry(x, &c->apolicy.btmsteer_exlist, list) {
+		dbg("  Disallowed BTM STA    : %s\n", x->macstring);
+	}
+#endif
 
 	dbg("---------------------------\n");
 }
@@ -224,11 +248,14 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 {
 	enum {
 		POL_AGENT_ID,
+		POL_STEER_EXCLUDE,
+		POL_STEER_EXCLUDE_BTM,
 		POL_STEER,
 		POL_UTIL_TH,
 		POL_RCPI_TH,
 		POL_RPT_SCAN,
 		POL_RPT_ASSOC_FAILS,
+		POL_RPT_ASSOC_FAILS_RATE,
 		POL_RPT_METRIC_PERIODIC,
 		POL_RPT_RCPI_TH,
 		POL_RPT_UTIL_TH,
@@ -242,11 +269,14 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 	};
 	const struct uci_parse_option opts[] = {
 		{ .name = "agent_id", .type = UCI_TYPE_STRING },
+		{ .name = "steer_exclude", .type = UCI_TYPE_LIST },
+		{ .name = "steer_exclude_btm", .type = UCI_TYPE_LIST },
 		{ .name = "steer_policy", .type = UCI_TYPE_STRING },
 		{ .name = "util_threshold", .type = UCI_TYPE_STRING },
 		{ .name = "rcpi_threshold", .type = UCI_TYPE_STRING },
 		{ .name = "report_scan", .type = UCI_TYPE_STRING },
 		{ .name = "report_sta_assocfails", .type = UCI_TYPE_STRING },
+		{ .name = "report_sta_assocfails_rate", .type = UCI_TYPE_STRING },
 		{ .name = "report_metric_periodic", .type = UCI_TYPE_STRING },
 		{ .name = "report_rcpi_threshold", .type = UCI_TYPE_STRING },
 		{ .name = "report_util_threshold", .type = UCI_TYPE_STRING },
@@ -259,10 +289,14 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 	};
 	struct uci_option *tb[NUM_POLICIES];
 	struct agent_policy *a;
+	struct uci_element *x;
 
 	a = calloc(1, sizeof(*a));
 	if (!a)
 		return -1;
+
+	INIT_LIST_HEAD(&a->steer_exlist);
+	INIT_LIST_HEAD(&a->btmsteer_exlist);
 
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
 
@@ -270,6 +304,18 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 		const char *val = tb[POL_AGENT_ID]->v.string;
 
 		hwaddr_aton(val, a->agent_id);
+	}
+
+	if (tb[POL_STEER_EXCLUDE]) {
+		uci_foreach_element(&tb[POL_STEER_EXCLUDE]->v.list, x) {
+			stax_add_entry(&a->steer_exlist, x->name);
+		}
+	}
+
+	if (tb[POL_STEER_EXCLUDE_BTM]) {
+		uci_foreach_element(&tb[POL_STEER_EXCLUDE_BTM]->v.list, x) {
+			stax_add_entry(&a->btmsteer_exlist, x->name);
+		}
 	}
 
 	if (tb[POL_STEER])
@@ -290,6 +336,11 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 		a->report_sta_assocfails =
 			atoi(tb[POL_RPT_ASSOC_FAILS]->v.string) == 1 ?
 					true : false;
+	}
+
+	if (tb[POL_RPT_ASSOC_FAILS_RATE]) {
+		a->report_sta_assocfails_rate =
+				atoi(tb[POL_RPT_ASSOC_FAILS_RATE]->v.string);
 	}
 
 	if (tb[POL_RPT_METRIC_PERIODIC]) {

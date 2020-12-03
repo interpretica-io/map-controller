@@ -31,6 +31,7 @@
 #include "hlist.h"
 #include "allsta.h"
 #include "cntlr_ubus.h"
+#include "cntlr_tlv_generator.h"
 
 #include "map_module.h"
 
@@ -107,6 +108,19 @@ static const struct blobmsg_policy bk_steer_policy_params[__BK_STEER_POLICY_MAX]
 	[BK_STEER_POLICY_CHANNEL] = { .name = "channel", .type = BLOBMSG_TYPE_INT32 },
 	[BK_STEER_POLICY_OP_CLASS] = { .name = "op_class", .type = BLOBMSG_TYPE_INT32 },
 	[BK_STEER_POLICY_STA_MAC] = { .name = "bksta", .type = BLOBMSG_TYPE_STRING },
+};
+
+enum {
+	AP_POLICY_CONFIG_AGENT,
+	AP_POLICY_CONFIG_RADIOS,
+	AP_POLICY_CONFIG_BSS,
+	__AP_POLICY_CONFIG_MAX,
+};
+
+static const struct blobmsg_policy ap_policy_config_params[__AP_POLICY_CONFIG_MAX] = {
+	[AP_POLICY_CONFIG_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[AP_POLICY_CONFIG_RADIOS] = { .name = "radiolist", .type = BLOBMSG_TYPE_ARRAY },
+	[AP_POLICY_CONFIG_BSS] = { .name = "bsslist", .type = BLOBMSG_TYPE_ARRAY },
 };
 
 void send_cmdu_cb(struct ubus_request *req,
@@ -764,18 +778,216 @@ fail_cmdu:
 	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
+static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *obj,
+				struct ubus_request_data *req, const char *method,
+				struct blob_attr *msg)
+{
+	char agent[18] = {0};
+	char radio[18] = {0};
+	char bss[18] = {0};
+	uint8_t hwaddr[6] = {0};
+	int tlv_index = 0;
+	struct cmdu_cstruct *cmdu_data;
+	struct agent_policy *a, *found = NULL;
+	struct blob_attr *attr = NULL;
+	uint8_t *radiolist = NULL;
+	uint8_t *bsslist = NULL;
+	int rem, num_radio = 0, num_bss = 0;
+	int i = 0;
+	struct blob_attr *tb[__AP_POLICY_CONFIG_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+	/* TLVs */
+	struct tlv_steering_policy *p1 = NULL;
+	struct tlv_metric_report_policy *p2 = NULL;
+	/* Map-2 tlvs */
+// #ifdef PROFILE2
+	struct tlv_default_8021q_settings *p3 = NULL;
+	struct tlv_traffic_sep_policy *p4 = NULL;
+	struct tlv_ch_scan_rep_policy *p5 = NULL;
+	struct tlv_unsuccess_assoc_policy *p6 = NULL;
+	struct tlv_backhaul_bss_config *p7 = NULL;
+// #endif
+
+	blobmsg_parse(ap_policy_config_params, __AP_POLICY_CONFIG_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[AP_POLICY_CONFIG_AGENT] || !tb[AP_POLICY_CONFIG_RADIOS]) {
+		fprintf(stderr, "Agent policy config: provide Agent or Radio " \
+				"address in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	strncpy(agent, blobmsg_data(tb[AP_POLICY_CONFIG_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, hwaddr))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	list_for_each_entry(a, &c->cfg.policylist, list) {
+		if (!memcmp(hwaddr, a->agent_id, sizeof(hwaddr))) {
+			found = a;
+			break;
+		}
+	}
+
+	if (!found)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	/* fetch radio id's */
+	blobmsg_for_each_attr(attr, tb[AP_POLICY_CONFIG_RADIOS], rem) {
+		uint8_t bssid[6] = {0};
+
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+			continue;
+
+		memset(radio, 0, sizeof(radio));
+		strncpy(radio, blobmsg_data(attr), sizeof(radio)-1);
+		if (!hwaddr_aton(radio, bssid)) {
+			fprintf(stderr, "Agent policy config: provide radio " \
+					"address in format 11:22:33...\n");
+			if (radiolist)
+				free(radiolist);
+
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+
+		num_radio++;
+		radiolist = (uint8_t *)realloc(radiolist, 6 * num_radio * sizeof(uint8_t));
+		memcpy(&radiolist[(num_radio-1)*6], bssid, 6);
+	}
+
+	if (num_radio == 0)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	/* fetch BSS list */
+	blobmsg_for_each_attr(attr, tb[AP_POLICY_CONFIG_BSS], rem) {
+		uint8_t bssid[6] = {0};
+
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+			continue;
+
+		memset(bss, 0, sizeof(bss));
+		strncpy(bss, blobmsg_data(attr), sizeof(bss)-1);
+		if (!hwaddr_aton(bss, bssid)) {
+			fprintf(stderr, "Agent policy config: provide bssid " \
+					"address in format 11:22:33...\n");
+			goto fail_bss_parsing;
+		}
+
+		num_bss++;
+		bsslist = (uint8_t *)realloc(bsslist, 6 * num_bss * sizeof(uint8_t));
+		memcpy(&bsslist[(num_bss-1)*6], bssid, 6);
+	}
+
+	cmdu_data = (struct cmdu_cstruct *)calloc(1, sizeof(struct cmdu_cstruct));
+	if (!cmdu_data) {
+		fprintf(stderr, "failed to malloc cmdu\n");
+		goto fail_bss_parsing;
+	}
+
+	cmdu_data->message_type = CMDU_POLICY_CONFIG_REQ;
+	memcpy(cmdu_data->origin, hwaddr, 6);
+
+	cmdu_data->num_tlvs = 2;
+// #ifdef PROFILE2
+	cmdu_data->num_tlvs += 4 + num_bss;
+// #endif
+
+	cmdu_data->tlvs = (uint8_t **)calloc(cmdu_data->num_tlvs, sizeof(uint8_t *));
+	if (!cmdu_data->tlvs) {
+		cmdu_data->num_tlvs = 0;
+		goto fail_cmdu;
+	}
+
+	/* Steering Policy TLV */
+	p1 = cntlr_gen_steering_policy(c, found, cmdu_data, num_radio, radiolist);
+	if (!p1)
+		goto fail_cmdu;
+
+	cmdu_data->tlvs[tlv_index++] = (uint8_t *)p1;
+
+	/* Metric Reporting Policy TLV */
+	p2 = cntlr_gen_metric_report_policy(c, found, cmdu_data, num_radio, radiolist);
+	if (!p2)
+		goto fail_cmdu;
+
+	cmdu_data->tlvs[tlv_index++] = (uint8_t *)p2;
+
+	/* Default 802.1Q setting TLV */
+// #ifdef PROFILE2
+	p3 = cntlr_gen_8021q_settings(c, NULL, cmdu_data);
+	if (!p3)
+		goto fail_cmdu;
+
+	cmdu_data->tlvs[tlv_index++] = (uint8_t *)p3;
+
+	/* Traffic Seperation Policy TLV */
+	p4 = cntlr_gen_traffic_sep_policy(c, cmdu_data);
+	if (!p4)
+		goto fail_cmdu;
+
+	cmdu_data->tlvs[tlv_index++] = (uint8_t *)p4;
+
+	/* Channel Scan Reporting Policy TLV */
+	p5 = cntlr_gen_ch_scan_rep_policy(c, found, cmdu_data);
+	if (!p5)
+		goto fail_cmdu;
+
+	cmdu_data->tlvs[tlv_index++] = (uint8_t *)p5;
+
+	/* Unsuccessful Association Policy TLV */
+	p6 = cntlr_gen_unsuccess_assoc_policy(c, found, cmdu_data);
+	if (!p6)
+		goto fail_cmdu;
+
+	cmdu_data->tlvs[tlv_index++] = (uint8_t *)p6;
+
+	/* Backhaul BSS Configuration TLV */
+	for (i = 0; i < num_bss; i++) {
+		uint8_t bssid[6] = {0};
+
+		memcpy(bssid, &bsslist[i*6], 6);
+		p7 = cntlr_gen_backhaul_bss_config(c, found, cmdu_data, bssid);
+		if (!p7)
+			goto fail_cmdu;
+
+		cmdu_data->tlvs[tlv_index++] = (uint8_t *)p7;
+	}
+// #endif
+
+	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
+
+	send_cmdu(c, cmdu_data);
+
+	if (bsslist)
+		free(bsslist);
+
+	free(radiolist);
+
+	return 0;
+
+fail_cmdu:
+	free(cmdu_data);
+fail_bss_parsing:
+	if (bsslist)
+		free(bsslist);
+
+	free(radiolist);
+
+	return UBUS_STATUS_UNKNOWN_ERROR;
+}
+
 int cntlr_publish_object(struct controller *c, const char *objname)
 {
 	struct ubus_object *obj;
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
-	struct ubus_method m[5] = {
+	struct ubus_method m[6] = {
 		UBUS_METHOD_NOARG("status", cntlr_status),
 		UBUS_METHOD("ap_caps", cntlr_ap_caps, ap_caps_policy_params),
 		UBUS_METHOD("sta_caps", cntlr_sta_caps, sta_caps_policy_params),
 		UBUS_METHOD("channels", cntlr_channel_pref,
 				channel_pref_policy_params),
-		UBUS_METHOD("bk_steer", cntlr_bk_steer, bk_steer_policy_params)
+		UBUS_METHOD("bk_steer", cntlr_bk_steer, bk_steer_policy_params),
+		UBUS_METHOD("agent_policy", cntlr_ap_policy_config, ap_policy_config_params)
 		/*
 		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,
 				config_policy_params),

@@ -23,4 +23,18 @@ struct tlv_supp_service *cntlr_gen_supp_service(struct controller *c,
 		struct cmdu_cstruct *cmdu);
 struct tlv_map_profile *cntlr_gen_map_profile(struct controller *c,
 		struct cmdu_cstruct *cmdu);
+struct tlv_steering_policy *cntlr_gen_steering_policy(struct controller *c,
+		struct agent_policy *a, struct cmdu_cstruct *cmdu,
+		int num_radio, uint8_t *radiolist);
+struct tlv_metric_report_policy *cntlr_gen_metric_report_policy(struct controller *c,
+		struct agent_policy *a, struct cmdu_cstruct *cmdu,
+		int num_radio, uint8_t *radiolist);
+struct tlv_ch_scan_rep_policy *cntlr_gen_ch_scan_rep_policy(struct controller *c,
+		struct agent_policy *a, struct cmdu_cstruct *cmdu);
+struct tlv_unsuccess_assoc_policy *cntlr_gen_unsuccess_assoc_policy(
+		struct controller *c, struct agent_policy *a,
+		struct cmdu_cstruct *cmdu);
+struct tlv_backhaul_bss_config *cntlr_gen_backhaul_bss_config(
+		struct controller *c, struct agent_policy *a,
+		struct cmdu_cstruct *cmdu, const uint8_t *bssid);
 #endif
