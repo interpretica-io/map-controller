@@ -911,9 +911,9 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 
 	cmdu_data->tlvs[tlv_index++] = (uint8_t *)p2;
 
-	/* Default 802.1Q setting TLV */
 // #ifdef PROFILE2
-	p3 = cntlr_gen_8021q_settings(c, NULL, cmdu_data);
+	/* Default 802.1Q setting TLV */
+	p3 = cntlr_gen_8021q_settings(c, found);
 	if (!p3)
 		goto fail_cmdu;
 

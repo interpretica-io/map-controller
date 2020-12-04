@@ -143,6 +143,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 {
 	trace("%s: --->\n", __func__);
 	struct controller *c = (struct controller *) cntlr;
+	struct agent_policy *a, *found = NULL;
 	struct tlv_default_8021q_settings *p;
 	struct tlv_traffic_sep_policy *p1;
 	struct tlv_ap_radio_identifier *p2;
@@ -154,7 +155,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 	cmdu = (struct cmdu_cstruct *)calloc(1, sizeof(struct cmdu_cstruct));
 	if (!cmdu) {
 		fprintf(stderr, "failed to malloc cmdu\n");
-		return UBUS_STATUS_UNKNOWN_ERROR;
+		return -1;
 	}
 
 	memcpy(cmdu->origin, rec_cmdu->origin, 6);
@@ -163,7 +164,17 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 	strncpy(cmdu->intf_name, rec_cmdu->intf_name,
 			sizeof(cmdu->intf_name) - 1);
 
-	p = cntlr_gen_8021q_settings(c, cmdu, rec_cmdu);
+	list_for_each_entry(a, &c->cfg.policylist, list) {
+		if (!memcmp(rec_cmdu->origin, a->agent_id, 6)) {
+			found = a;
+			break;
+		}
+	}
+
+	if (!found)
+		return -1;
+
+	p = cntlr_gen_8021q_settings(c, a);
 	if (!p)
 		goto fail_cmdu;
 	cmdu->num_tlvs++;

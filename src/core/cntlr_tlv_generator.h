@@ -11,7 +11,7 @@
 #define CNTLR_TLV_GEN_H
 
 struct tlv_default_8021q_settings *cntlr_gen_8021q_settings(struct controller *c,
-		struct cmdu_cstruct *cmdu, struct cmdu_cstruct *rec_cmdu);
+		struct agent_policy *a);
 struct tlv_traffic_sep_policy *cntlr_gen_traffic_sep_policy(struct controller *c,
 		struct cmdu_cstruct *cmdu);
 struct tlv_wsc *cntlr_gen_wsc(struct controller *c,

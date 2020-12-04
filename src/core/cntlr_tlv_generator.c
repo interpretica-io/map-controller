@@ -59,20 +59,9 @@ uint8_t *extract_tlv_by_type(struct cmdu_cstruct *cmdu, uint8_t tlv_type)
 }
 
 struct tlv_default_8021q_settings *cntlr_gen_8021q_settings(struct controller *c,
-	struct cmdu_cstruct *cmdu, struct cmdu_cstruct *rec_cmdu)
+		struct agent_policy *a)
 {
 	struct tlv_default_8021q_settings *p;
-	struct agent_policy *a, *found = NULL;
-
-	list_for_each_entry(a, &c->cfg.policylist, list) {
-		if (!memcmp(rec_cmdu->origin, a->agent_id, 6)) {
-			found = a;
-			break;
-		}
-	}
-
-	if (!found)
-		return NULL;
 
 	p = (struct tlv_default_8021q_settings *) calloc(1, sizeof(*p));
 	if (!p)
