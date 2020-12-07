@@ -610,7 +610,7 @@ static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 		strncpy(agent, blobmsg_data(tb[AP_POLICY_AGENT]),
 				sizeof(agent) - 1);
 		if (!hwaddr_aton(agent, cmdu_data->origin))
-			return UBUS_STATUS_UNKNOWN_ERROR;
+			goto fail_cmdu;
 	}
 
 	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
@@ -621,19 +621,19 @@ static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 	p = calloc(1, sizeof(struct tlv_client_info));
 	if (!p) {
 		fprintf(stderr, "failed to malloc cmdu\n");
-		return UBUS_STATUS_UNKNOWN_ERROR;
+		goto fail_cmdu;
 	}
 
 	if (!hwaddr_aton(sta, hw_sta)) {
 		fprintf(stderr, "STA Capability Query: provide STA " \
 				"address in format 11:22:33...\n");
-		return UBUS_STATUS_INVALID_ARGUMENT;
+		goto fail_p;
 	}
 
 	if (!hwaddr_aton(bssid, hw_bssid)) {
 		fprintf(stderr, "STA Capability Query: provide BSSID " \
 				"address in format 11:22:33...\n");
-		return UBUS_STATUS_INVALID_ARGUMENT;
+		goto fail_p;
 	}
 
 	p->tlv_type = MAP_TLV_CLIENT_INFO;
@@ -648,10 +648,13 @@ static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 		cmdu_data->tlvs[0] = (uint8_t *)p;
 
 	send_cmdu(c, cmdu_data);
-
 	map_free_cmdu(cmdu_data);
-
 	return 0;
+fail_p:
+	map_free_tlv_cstruct((uint8_t *) p);
+fail_cmdu:
+	map_free_cmdu(cmdu_data);
+	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
 static int cntlr_teardown_ap(struct ubus_context *ctx, struct ubus_object *obj,

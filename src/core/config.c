@@ -425,11 +425,36 @@ int cntlr_config_reload(struct controller_config *cfg)
 	return 0;
 }
 
+static int clean_steer_btm_excl(struct agent_policy *p)
+{
+	struct stax *n, *tmp;
+
+	list_for_each_entry_safe(n, tmp, &p->btmsteer_exlist, list) {
+		list_del(&n->list);
+		free(n);
+	}
+
+	return 0;
+}
+static int clean_steer_excl(struct agent_policy *p)
+{
+	struct stax *n, *tmp;
+
+	list_for_each_entry_safe(n, tmp, &p->steer_exlist, list) {
+		list_del(&n->list);
+		free(n);
+	}
+
+	return 0;
+}
+
 int clean_agent_policies(struct controller_config *cfg)
 {
 	struct agent_policy *p, *tmp;
 
 	list_for_each_entry_safe(p, tmp, &cfg->policylist, list) {
+		clean_steer_btm_excl(p);
+		clean_steer_excl(p);
 		list_del(&p->list);
 		free(p);
 	}
