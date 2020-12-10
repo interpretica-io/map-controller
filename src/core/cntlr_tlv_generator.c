@@ -397,7 +397,8 @@ struct tlv_metric_report_policy *cntlr_gen_metric_report_policy(
 		memcpy(p->metric_reporting_policy[i].radio_id, &radiolist[i*6], 6);
 		p->metric_reporting_policy[i].rcpi_thres =
 						a->report_rcpi_threshold;
-		p->metric_reporting_policy[i].rcpi_hysteresis_margin; //FIXME
+		p->metric_reporting_policy[i].rcpi_hysteresis_margin =
+						a->rcpi_hysteresis_margin;
 		p->metric_reporting_policy[i].channel_utilization_thres =
 						a->report_util_threshold;
 		p->metric_reporting_policy[i].is_assoc_sta_traffic_stats =

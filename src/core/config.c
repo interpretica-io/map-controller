@@ -91,6 +91,7 @@ void cntlr_config_dump(struct controller_config *c)
 	dbg("  Report metric         : %d\n", c->apolicy.report_metric_periodic);
 	dbg("  Report RCPI-thresh    : %d\n", c->apolicy.report_rcpi_threshold);
 	dbg("  Report Util-thresh    : %d\n", c->apolicy.report_util_threshold);
+	dbg("  RCPI hysteresis margin: %d\n", c->apolicy.rcpi_hysteresis_margin);
 	dbg("  Include STA stats     : %d\n", c->apolicy.include_sta_stats);
 	dbg("  Include STA metric    : %d\n", c->apolicy.include_sta_metric);
 	dbg("  Primary VLAN ID       : %d\n", c->apolicy.pvid);
@@ -259,6 +260,7 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 		POL_RPT_METRIC_PERIODIC,
 		POL_RPT_RCPI_TH,
 		POL_RPT_UTIL_TH,
+		POL_RPT_HYS_MARGIN,
 		POL_INC_STA_STATS,
 		POL_INC_STA_METRIC,
 		POL_PVID,
@@ -280,6 +282,7 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 		{ .name = "report_metric_periodic", .type = UCI_TYPE_STRING },
 		{ .name = "report_rcpi_threshold", .type = UCI_TYPE_STRING },
 		{ .name = "report_util_threshold", .type = UCI_TYPE_STRING },
+		{ .name = "rcpi_hysteresis_margin", .type = UCI_TYPE_STRING },
 		{ .name = "include_sta_stats", .type = UCI_TYPE_STRING },
 		{ .name = "include_sta_metric", .type = UCI_TYPE_STRING },
 		{ .name = "pvid", .type = UCI_TYPE_STRING },
@@ -356,6 +359,11 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 	if (tb[POL_RPT_UTIL_TH]) {
 		a->report_util_threshold =
 				atoi(tb[POL_RPT_UTIL_TH]->v.string);
+	}
+
+	if (tb[POL_RPT_HYS_MARGIN]) {
+		a->rcpi_hysteresis_margin =
+				atoi(tb[POL_RPT_HYS_MARGIN]->v.string);
 	}
 
 	if (tb[POL_INC_STA_STATS]) {

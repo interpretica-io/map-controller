@@ -72,6 +72,7 @@ struct agent_policy {
 	uint8_t report_metric_periodic;   /* 0 = disable, else 1 - 255 in secs */
 	uint8_t report_rcpi_threshold;    /* 0, or 1 - 220 */
 	uint8_t report_util_threshold;    /* 0, or channel utilization value */
+	uint8_t rcpi_hysteresis_margin;   /* 0, or > 0 - hysteresis margin */
 	bool include_sta_stats;           /* sta stats in AP metric response */
 	bool include_sta_metric;          /* sta metric in AP metric response */
 	uint16_t pvid;                    /* primary vlan id */
