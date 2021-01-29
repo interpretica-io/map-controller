@@ -185,6 +185,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 	struct tlv_ap_radio_basic_cap *rec_basic_cap;
 	struct tlv_wsc *p3;
 	struct cmdu_cstruct *cmdu;
+	struct iface_credential *cred;
 	int tlv_index = 0, ret, i;
 	uint8_t **tlvs;
 
@@ -239,9 +240,9 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 	cmdu->tlvs[tlv_index++] = (uint8_t *)p2;
 
 	/* Generate all fBSS wsc tlvs for this BSS */
-	for (i = 0; i < c->cfg.num_fh; i++) {
-		/* Will return null if band did not match OR on failure*/
-		p3 = cntlr_gen_wsc(c, cmdu, rec_cmdu, &c->cfg.fh[i]);
+	list_for_each_entry(cred, &c->cfg.fhlist, list) {
+		/* Will return null if band did not match OR on failure */
+		p3 = cntlr_gen_wsc(c, cmdu, rec_cmdu, cred);
 		if (!p3)
 			continue;
 		cmdu->num_tlvs++;
@@ -258,9 +259,9 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *rec_cmdu)
 	}
 
 	/* Generate all bBSS wsc tlvs for this BSS */
-	for (i = 0; i < c->cfg.num_bk; i++) {
-		/* Will return null if band did not match OR on failure*/
-		p3 = cntlr_gen_wsc(c, cmdu, rec_cmdu, &c->cfg.bk[i]);
+	list_for_each_entry(cred, &c->cfg.bklist, list) {
+		/* Will return null if band did not match OR on failure */
+		p3 = cntlr_gen_wsc(c, cmdu, rec_cmdu, cred);
 		if (!p3)
 			continue;
 		cmdu->num_tlvs++;

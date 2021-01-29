@@ -47,17 +47,29 @@ struct stax {
 	struct list_head list;
 };
 
+
+struct netif_vlan {
+	char network[16];
+	char proto[8];
+	uint8_t id;
+	struct ip_address ipaddr;
+	struct list_head list;
+};
+
 struct iface_credential {
 	enum wifi_band band;
 	enum wifi_security sec;
-	uint8_t key[64];
+	uint8_t key[65];
 	uint8_t bssid[6];
 	uint8_t ssid[33];
+	uint8_t bk_key[65];
+	uint8_t bk_ssid[33];
 	uint16_t vlanid;
 	uint8_t multi_ap;
-	struct list_head *list;
 	enum aptype mode;
 	uint8_t disallow_bsta;
+	struct netif_vlan *br;
+	struct list_head list;
 };
 
 enum agent_steer_policy {
@@ -99,10 +111,10 @@ struct controller_config {
 	int debug_level;
 	int num_fh;
 	int num_bk;
-	struct iface_credential fh[2];
-	struct iface_credential bk[2];
 	struct agent_policy apolicy;
-
+	struct list_head fhlist;
+	struct list_head bklist;
+	struct list_head bridgelist;
 	struct list_head policylist;      /* custom list of agent_policy */
 };
 

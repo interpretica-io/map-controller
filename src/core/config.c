@@ -41,6 +41,9 @@
 
 int verbose;
 
+int clean_fhlist(struct controller_config *cfg);
+int clean_bklist(struct controller_config *cfg);
+
 static void stax_add_entry(struct list_head *h, char *sta_macstr)
 {
 	struct stax *n;
@@ -147,6 +150,7 @@ void cntlr_config_dump(struct controller_config *c)
 {
 	int i;
 	struct stax *x = NULL;
+	struct iface_credential *cred;
 
 	dbg("Controller config ---------\n");
 	dbg("Enabled: %d\n", c->enabled);
@@ -154,21 +158,21 @@ void cntlr_config_dump(struct controller_config *c)
 	dbg("Registrar @2Ghz: %d\n", c->has_registrar_2g);
 
 	dbg("Credentials: Fronthaul\n");
-	for (i = 0; i < c->num_fh; i++) {
-		dbg("  Band    : %d\n", c->fh[i].band);
-		dbg("  Security: 0x%x\n", c->fh[i].sec);
+	list_for_each_entry(cred, &c->fhlist, list) {
+		dbg("  Band    : %d\n", cred->band);
+		dbg("  Security: 0x%x\n", cred->sec);
 		dbg("  Key     :\n");
-		dbg("  ssid    : %s\n", c->fh[i].ssid);
-		dbg("  vlan    : %d\n\n", c->fh[i].vlanid);
+		dbg("  ssid    : %s\n", cred->ssid);
+		dbg("  vlan    : %d\n\n", cred->vlanid);
 	}
 
 	dbg("Credentials: Backhaul\n");
-	for (i = 0; i < c->num_bk; i++) {
-		dbg("  Band    : %d\n", c->bk[i].band);
-		dbg("  Security: 0x%x\n", c->bk[i].sec);
+	list_for_each_entry(cred, &c->bklist, list) {
+		dbg("  Band    : %d\n", cred->band);
+		dbg("  Security: 0x%x\n", cred->sec);
 		dbg("  Key     :\n");
-		dbg("  ssid    : %s\n", c->bk[i].ssid);
-		dbg("  vlan    : %d\n\n", c->bk[i].vlanid);
+		dbg("  ssid    : %s\n", cred->ssid);
+		dbg("  vlan    : %d\n\n", cred->vlanid);
 	}
 
 	dbg("Agents policy: Default\n");
@@ -208,7 +212,9 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *c)
 {
 	memset(c, 0, sizeof(*c));
 	INIT_LIST_HEAD(&c->policylist);
-
+	INIT_LIST_HEAD(&c->bridgelist);
+	INIT_LIST_HEAD(&c->bklist);
+	INIT_LIST_HEAD(&c->fhlist);
 	return 0;
 }
 
@@ -224,11 +230,9 @@ static int cntlr_config_get_base(struct controller_config *c,
 	const struct uci_parse_option opts[] = {
 		{ .name = "enabled", .type = UCI_TYPE_STRING },
 		{ .name = "registrar", .type = UCI_TYPE_STRING },
-		{ .name = "debug", .type = UCI_TYPE_STRING },
 		{ .name = "debug", .type = UCI_TYPE_STRING }
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
-
 
 	uci_parse_section(s, opts, NUM_CNTLR_ATTRS, tb);
 
@@ -267,6 +271,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		CRED_VLAN,
 		CRED_MAP,
 		CRED_D_BSTA,
+		CRED_BK_SSID,
+		CRED_BK_KEY,
 		NUM_CREDS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -277,22 +283,34 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		[CRED_VLAN] = { .name = "vlan", .type = UCI_TYPE_STRING },
 		[CRED_MAP] = { .name = "multi_ap", .type = UCI_TYPE_STRING },
 		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_STRING },
+		[CRED_BK_SSID] = { .name = "bk_ssid", .type = UCI_TYPE_STRING },
+		[CRED_BK_KEY] = { .name = "bk_key", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CREDS];
 	struct iface_credential *cred;
 
 	if (!strcmp(s->type, "fh-credentials")) {
-		if (c->num_fh >= 2)
+		if (c->num_fh >= 32)
 			return -1;
 
-		cred = &c->fh[c->num_fh++];
+		cred = calloc(1, sizeof(*cred));
+		if (!cred)
+			return -1;
+
+		c->num_fh++;
 		cred->mode = AP_WIFI_FBSS;
+		list_add_tail(&cred->list, &c->fhlist);
 	} else {
-		if (c->num_bk >= 2)
+		if (c->num_bk >= 32)
 			return -1;
 
-		cred = &c->bk[c->num_bk++];
+		cred = calloc(1, sizeof(*cred));
+		if (!cred)
+			return -1;
+
+		c->num_bk++;
 		cred->mode = AP_WIFI_BBSS;
+		list_add_tail(&cred->list, &c->bklist);
 	}
 
 	uci_parse_section(s, opts, NUM_CREDS, tb);
@@ -302,7 +320,10 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			cred->band = BAND_5;
 		else if (atoi(tb[CRED_BAND]->v.string) == 2)
 			cred->band = BAND_2;
-	}
+		else
+			cred->band = BAND_UNKNOWN;
+	} else
+		cred->band = BAND_UNKNOWN;
 
 	if (tb[CRED_SSID])
 		strncpy((char *) cred->ssid, tb[CRED_SSID]->v.string, 32);
@@ -321,7 +342,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	}
 
 	if (tb[CRED_KEY])
-		strncpy((char *) cred->key, tb[CRED_KEY]->v.string, 63);
+		strncpy((char *) cred->key, tb[CRED_KEY]->v.string, 64);
 
 	if (tb[CRED_VLAN])
 		cred->vlanid = atoi(tb[CRED_VLAN]->v.string);
@@ -332,8 +353,87 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_D_BSTA])
 		cred->disallow_bsta = atoi(tb[CRED_D_BSTA]->v.string);
 
+	if (tb[CRED_BK_SSID])
+		strncpy((char *) cred->bk_ssid, tb[CRED_BK_SSID]->v.string, sizeof(cred->bk_ssid) - 1);
+
+	if (tb[CRED_BK_KEY])
+		strncpy((char *) cred->bk_key, tb[CRED_BK_KEY]->v.string, sizeof(cred->bk_key) - 1);
+
 	return 0;
 }
+
+static struct netif_vlan *cntlr_config_get_vlan_by_id(struct controller_config *cfg,
+		uint8_t id)
+{
+	struct netif_vlan *vlan;
+
+	list_for_each_entry(vlan, &cfg->bridgelist, list) {
+		if (vlan->id == id)
+			return vlan;
+	}
+
+	return NULL;
+}
+
+static int cntlr_config_get_vlan(struct controller_config *c,
+						struct uci_section *s)
+{
+	enum {
+		VLAN_NETWORK,
+		VLAN_PROTO,
+		VLAN_ID,
+		VLAN_IP_ADDR,
+		NUM_OPTS,
+	};
+	const struct uci_parse_option opts[] = {
+		[VLAN_NETWORK] = { .name = "network", .type = UCI_TYPE_STRING },
+		[VLAN_PROTO] = { .name = "proto", .type = UCI_TYPE_STRING },
+		[VLAN_ID] = { .name = "id", .type = UCI_TYPE_STRING },
+		[VLAN_IP_ADDR] = { .name = "ipaddr", .type = UCI_TYPE_STRING },
+	};
+	struct uci_option *tb[NUM_OPTS];
+	struct netif_vlan *vlan;
+
+	uci_parse_section(s, opts, NUM_OPTS, tb);
+
+	if (tb[VLAN_ID]) {
+		uint8_t id;
+
+		id = atoi(tb[VLAN_ID]->v.string);
+		vlan = cntlr_config_get_vlan_by_id(c, id);
+		if (!vlan) {
+			vlan = calloc(1, sizeof(*vlan));
+			if (!vlan)
+				return -1;
+
+			vlan->id = id;
+		}
+	} else {
+		dbg("No vlan ID provided with vlan section!\n");
+		return -1;
+	}
+
+	if (tb[VLAN_NETWORK])
+		strncpy((char *) vlan->network, tb[VLAN_NETWORK]->v.string,
+				sizeof(vlan->network) - 1);
+	else
+		strncpy((char *) vlan->network, "br-lan", sizeof(vlan->network) - 1);
+
+	if (tb[VLAN_PROTO])
+		strncpy((char *) vlan->proto, tb[VLAN_PROTO]->v.string,
+				sizeof(vlan->proto) - 1);
+
+
+	if (tb[VLAN_IP_ADDR]) {
+		trace("ip addr = %s\n", tb[VLAN_IP_ADDR]->v.string);
+		inet_pton(AF_INET, tb[VLAN_IP_ADDR]->v.string, &(vlan->ipaddr.addr.ip4.s_addr));
+		trace("ipaddr = %d\n", vlan->ipaddr.addr.ip4.s_addr);
+	}
+
+	list_add(&vlan->list, &c->bridgelist);
+	return 0;
+}
+
 
 static int cntlr_config_get_agent_policy(struct controller_config *c,
 						struct uci_section *s)
@@ -497,6 +597,8 @@ int cntlr_config_reload(struct controller_config *cfg)
 	struct uci_context *ctx;
 	struct uci_package *pkg;
 	struct uci_element *e;
+	struct iface_credential *cred;
+	int i;
 
 	ctx = uci_alloc_context();
 	if (!ctx)
@@ -506,6 +608,13 @@ int cntlr_config_reload(struct controller_config *cfg)
 		uci_free_context(ctx);
 		return -1;
 	}
+
+	/**
+	 * As credentials don't have any unique identifier, clean and recreate
+	 * every reload
+	 */
+	clean_fhlist(cfg);
+	clean_bklist(cfg);
 
 	uci_foreach_element(&pkg->sections, e) {
 		struct uci_section *s = uci_to_section(e);
@@ -517,7 +626,32 @@ int cntlr_config_reload(struct controller_config *cfg)
 			cntlr_config_get_credentials(cfg, s);
 		} else if (!strcmp(s->type, "agent-policy")) {
 			cntlr_config_get_agent_policy(cfg, s);
+		} else if (!strcmp(s->type, "vlan")) {
+			cntlr_config_get_vlan(cfg, s);
 		}
+
+	}
+
+	/** Map vlan to bk-credentials */
+	list_for_each_entry(cred, &cfg->bklist, list) {
+		struct netif_vlan *vlan;
+
+		vlan = cntlr_config_get_vlan_by_id(cfg, cred->vlanid);
+		if (!vlan)
+			continue;
+
+		cred->br = vlan;
+	}
+
+	/** Map vlan to fh-credentials */
+	list_for_each_entry(cred, &cfg->fhlist, list) {
+		struct netif_vlan *vlan;
+
+		vlan = cntlr_config_get_vlan_by_id(cfg, cred->vlanid);
+		if (!vlan)
+			continue;
+
+		cred->br = vlan;
 	}
 
 	uci_free_context(ctx);
@@ -535,6 +669,7 @@ static int clean_steer_btm_excl(struct agent_policy *p)
 
 	return 0;
 }
+
 static int clean_steer_excl(struct agent_policy *p)
 {
 	struct stax *n, *tmp;
@@ -561,9 +696,47 @@ int clean_agent_policies(struct controller_config *cfg)
 	return 0;
 }
 
+int clean_bridgelist(struct controller_config *cfg)
+{
+	struct netif_vlan *p, *tmp;
+
+	list_for_each_entry_safe(p, tmp, &cfg->bridgelist, list) {
+		list_del(&p->list);
+		free(p);
+	}
+
+	return 0;
+}
+
+int clean_fhlist(struct controller_config *cfg)
+{
+	struct iface_credential *p, *tmp;
+
+	list_for_each_entry_safe(p, tmp, &cfg->fhlist, list) {
+		list_del(&p->list);
+		free(p);
+	}
+
+	return 0;
+}
+
+int clean_bklist(struct controller_config *cfg)
+{
+	struct iface_credential *p, *tmp;
+
+	list_for_each_entry_safe(p, tmp, &cfg->bklist, list) {
+		list_del(&p->list);
+		free(p);
+	}
+
+	return 0;
+}
+
 int cntlr_config_clean(struct controller_config *cfg)
 {
+	clean_bridgelist(cfg);
 	clean_agent_policies(cfg);
-
+	clean_fhlist(cfg);
+	clean_bklist(cfg);
 	return 0;
 }

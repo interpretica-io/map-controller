@@ -78,7 +78,8 @@ struct tlv_traffic_sep_policy *cntlr_gen_traffic_sep_policy(struct controller *c
 	struct cmdu_cstruct *cmdu)
 {
 	struct tlv_traffic_sep_policy *p;
-	int i;
+	struct iface_credential *cred;
+	int i = 0;
 
 	p = (struct tlv_traffic_sep_policy *) calloc(1, sizeof(*p));
 	if (!p)
@@ -92,18 +93,19 @@ struct tlv_traffic_sep_policy *cntlr_gen_traffic_sep_policy(struct controller *c
 		return NULL;
 	}
 
-	for (i = 0; i < p->nbr_ssid; i++) {
+	list_for_each_entry(cred, &c->cfg.fhlist, list) {
 		int len;
 
-		len = strlen((char *)c->cfg.fh[i].ssid);
+		len = strlen((char *)cred->ssid);
 
 		p->data[i].ssid_len = len;
-		p->data[i].vid = c->cfg.fh[i].vlanid;
+		p->data[i].vid = cred->vlanid;
 		p->data[i].ssid = calloc(1, len + 1);
 		if (!p->data[i].ssid)
 			continue;
 
-		strncpy(p->data[i].ssid, (char *)c->cfg.fh[i].ssid, len);
+		strncpy(p->data[i].ssid, (char *)cred->ssid, len);
+		i++;
 	}
 
 	return p;
@@ -111,7 +113,7 @@ struct tlv_traffic_sep_policy *cntlr_gen_traffic_sep_policy(struct controller *c
 
 struct tlv_wsc *cntlr_gen_wsc(struct controller *c,
 	struct cmdu_cstruct *cmdu, struct cmdu_cstruct *rec_cmdu,
-	struct iface_credential *creds)
+	struct iface_credential *cred)
 {
 	struct tlv_ap_radio_basic_cap *ap_caps = NULL;
 	struct tlv_wsc *m2, *m1;
@@ -140,7 +142,7 @@ struct tlv_wsc *cntlr_gen_wsc(struct controller *c,
 
 	}
 
-	if (creds->band != band)
+	if (cred->band != band)
 		return NULL;
 
 	m2 = (struct tlv_wsc *) calloc(1, sizeof(struct tlv_wsc));
@@ -149,32 +151,48 @@ struct tlv_wsc *cntlr_gen_wsc(struct controller *c,
 
 	m2->tlv_type = TLV_TYPE_WSC;
 
-	if (creds->sec == WIFI_SECURITY_WPA3PSK)
+	if (cred->sec == WIFI_SECURITY_WPA3PSK)
 		cfg.input.auth_types = 0x0040;
-	else if (creds->sec == WIFI_SECURITY_WPA2PSK)
+	else if (cred->sec == WIFI_SECURITY_WPA2PSK)
 		cfg.input.auth_types = 0x0020;
-	else if (creds->sec == WIFI_SECURITY_WPAPSK)
+	else if (cred->sec == WIFI_SECURITY_WPAPSK)
 		cfg.input.auth_types = 0x0002;
 	else /* default to WPA */
 		cfg.input.auth_types = 0x0008;
 
 	/* backhaul STA - DEPRECATED
-	 * cfg.input.mapie |= (creds->mode == WIFI_MODE_STA ? 1 << 7 : 0);
+	 * cfg.input.mapie |= (cred->mode == WIFI_MODE_STA ? 1 << 7 : 0);
 	 */
 	/* backhaul BSS */
-	cfg.input.mapie |= (creds->multi_ap & 0x01) << 6;
-	cfg.input.mapie |= (creds->mode == AP_WIFI_BBSS ? (1 << 6) : 0);
+	cfg.input.mapie |= (cred->multi_ap & 0x01) << 6;
+	cfg.input.mapie |= (cred->mode == AP_WIFI_BBSS ? (1 << 6) : 0);
 	/* fronthaul BSS */
-	cfg.input.mapie |= (creds->multi_ap & 0x02) << 4;
-	cfg.input.mapie |= (creds->mode == AP_WIFI_FBSS ? (1 << 5) : 0);
+	cfg.input.mapie |= (cred->multi_ap & 0x02) << 4;
+	cfg.input.mapie |= (cred->mode == AP_WIFI_FBSS ? (1 << 5) : 0);
 	/* backhaul STA */
-	cfg.input.mapie |= (creds->disallow_bsta << 2);
+	cfg.input.mapie |= (cred->disallow_bsta << 2);
 	/* teardown bit */
 	//cfg.input.mapie |= 1 << 3;
 
-	memcpy(cfg.input.ssid, creds->ssid, 32);
-	memcpy(cfg.input.network_key, creds->key, 64);
+	memcpy(cfg.input.ssid, cred->ssid, 32);
+	memcpy(cfg.input.network_key, cred->key, 64);
+
 	cfg.input.encryption_types = 0; // Will not match any
+	if (!cred->br) {
+		memcpy(cfg.input.bridge, "br-lan", strlen("br-lan"));
+	} else {
+		cfg.input.vid = cred->br->id;
+		memcpy(cfg.input.bridge, cred->br->network,
+				strlen(cred->br->network));
+		memcpy(cfg.input.proto, cred->br->proto,
+				strlen(cred->br->proto));
+
+		if (!strcmp(cfg.input.proto, "static"))
+			cfg.input.br_ip = cred->br->ipaddr.addr.ip4.s_addr;
+	}
+	memcpy(cfg.input.bk_ssid, cred->bk_ssid, sizeof(cred->bk_ssid));
+	memcpy(cfg.input.bk_key, cred->bk_key, sizeof(cred->bk_key));
+
 
 	rv = wscBuildM2(m1->wsc_frame, m1->wsc_frame_size, &m2->wsc_frame,
 			&m2->wsc_frame_size, band, NULL, &cfg);
@@ -183,7 +201,6 @@ struct tlv_wsc *cntlr_gen_wsc(struct controller *c,
 
 	return m2;
 }
-
 
 struct tlv_ap_radio_identifier *cntlr_gen_ap_radio_identifier(struct controller *c,
 		struct cmdu_cstruct *cmdu, uint8_t *hwaddr)

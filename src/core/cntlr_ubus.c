@@ -1126,6 +1126,7 @@ static struct netif_radio *cntlr_radio_to_bssid(struct controller *c, const char
 	return NULL;
 }
 
+#if 0
 static int cntlr_config_ap(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -1281,6 +1282,7 @@ fail_cmdu:
 	free(cmdu);
 	return UBUS_STATUS_UNKNOWN_ERROR;
 }
+#endif
 
 static int cntlr_bk_steer(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
