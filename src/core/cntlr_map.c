@@ -535,7 +535,7 @@ bool is_cmdu_for_us(void *module, uint16_t type)
 
 	/* TODO: handle cmdu types relevant for operating profile. */
 
-	if (type >= CMDU_TYPE_1905_START && type <= CMDU_TYPE_MAP_START) {
+	if (type >= CMDU_TYPE_1905_START && type <= CMDU_TYPE_1905_END) {
 		if (i1905ftable[type].handle)
 			return true;
 	} else if (type >= CMDU_TYPE_MAP_START && type <= CMDU_TYPE_MAP_END) {

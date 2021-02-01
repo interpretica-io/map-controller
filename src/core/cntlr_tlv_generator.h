@@ -48,4 +48,12 @@ struct tlv_client_info *cntlr_gen_client_info(struct controller *c,
 struct tlv_backhaul_steer_req *cntlr_gen_backhaul_steer_req(struct controller *c,
 		uint8_t *bssid, uint8_t *bkhaul, uint8_t op_class,
 		uint8_t channel);
+struct tlv_steer_Req *cntlr_gen_client_steering_req(
+		char *bss_id, uint32_t steer_timeout,
+		uint32_t sta_nr, char sta_id[][18], uint32_t bssid_nr,
+		char target_bbsid[][18], uint32_t request_mode);
+struct tlv_profile2_steer_req *cntlr_gen_client_steering_req_pr2(
+		char *bss_id, uint32_t steer_timeout,
+		uint32_t sta_multi_nr, char sta_multi_id[][18], uint32_t bssid_multi_nr,
+		char target_bbsid_multi[][18], uint32_t request_mode);
 #endif

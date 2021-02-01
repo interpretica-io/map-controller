@@ -480,3 +480,168 @@ struct tlv_backhaul_steer_req *cntlr_gen_backhaul_steer_req(struct controller *c
 	p->op_class = op_class;
 	return p;
 }
+
+struct tlv_steer_Req *cntlr_gen_client_steering_req(
+		char *bss_id, uint32_t steer_timeout,
+		uint32_t sta_nr, char sta_id[][18], uint32_t bssid_nr,
+		char target_bbsid[][18], uint32_t request_mode)
+{
+	int j = 0;
+	struct tlv_steer_Req *p = NULL;
+
+	trace("%s: --->\n", __func__);
+	p = calloc(1, sizeof(struct tlv_steer_Req));
+	if (!p) {
+		fprintf(stderr, "failed to malloc cmdu\n");
+		return NULL;
+	}
+
+	p->tlv_type = MAP_TLV_STEERING_REQUEST;
+	hwaddr_aton(bss_id, p->bssid);
+
+	//Here we need to know if the this is for
+	//STA mandate or a STA opportunity
+	if (request_mode == 1) {
+		p->request_mode = 0x01;
+		p->steer_opp_window = 0x00;
+	} else if (request_mode == 0) {
+		p->request_mode = 0x00;
+		p->steer_opp_window = steer_timeout;
+		p->target_bssid_list_cnt = 0x00;
+		p->steering_req_target_bssids = NULL;
+	} else {
+		fprintf(stderr, "Unknown request mode\n");
+		goto fail_p;
+	}
+
+	//Here we need to fill the BTM bits
+	p->btm_disassoc_imminent = 0x00; //TODO default value
+	p->btm_abridged = 0x00; //TODO default value
+	p->reserved = 0x00;
+	p->btm_disassoc_timer = 0x00; //TODO default value
+
+	p->sta_list_cnt = (uint8_t) sta_nr;
+
+	if (p->sta_list_cnt > 0) {
+		p->steering_req_macs = calloc(p->sta_list_cnt,
+					sizeof(*p->steering_req_macs));
+		if (!p->steering_req_macs) {
+			fprintf(stderr, "|%s:%d| out of memory!\n",
+				__func__, __LINE__);
+			p->sta_list_cnt = 0;
+			goto fail_p;
+		}
+	}
+
+	for (j = 0; j < p->sta_list_cnt; j++)
+		hwaddr_aton(sta_id[j], p->steering_req_macs[j].addr);
+
+	p->target_bssid_list_cnt = (uint8_t) bssid_nr;
+
+	if (p->target_bssid_list_cnt > 0) {
+		p->steering_req_target_bssids = calloc(
+						p->target_bssid_list_cnt,
+						sizeof(*p->steering_req_target_bssids));
+
+		if (!p->steering_req_target_bssids) {
+			fprintf(stderr, "|%s:%d| out of memory!\n",
+				__func__, __LINE__);
+			p->target_bssid_list_cnt = 0;
+			goto fail_p;
+		}
+	}
+	for (j = 0; j < p->target_bssid_list_cnt; j++) {
+		hwaddr_aton(target_bbsid[j], p->steering_req_target_bssids[j].bssid);
+		p->steering_req_target_bssids[j].op_class = 0x00;
+		p->steering_req_target_bssids[j].channel = 0x00;
+	}
+	return p;
+
+fail_p:
+	if (p != NULL)
+		map_free_tlv_cstruct((uint8_t *) p);
+	return NULL;
+}
+
+#if PROFILE2
+struct tlv_profile2_steer_req *cntlr_gen_client_steering_req_pr2(
+		char *bss_id, uint32_t steer_timeout,
+		uint32_t sta_multi_nr, char sta_multi_id[][18], uint32_t bssid_multi_nr,
+		char target_bbsid_multi[][18], uint32_t request_mode)
+{
+	int j = 0;
+	struct tlv_profile2_steer_req p1 = NULL;
+
+	p1 = calloc(1, sizeof(struct tlv_profile2_steer_req));
+	if (!p1) {
+		fprintf(stderr, "failed to malloc cmdu\n");
+		goto fail_cmdu;
+	}
+
+	p1->tlv_type = MAP_TLV_PROFILE2_STEERING_REQ;
+	hwaddr_aton(bss_id, p1->bssid);
+
+	//Here we need to know if the this is for
+	//STA mandate or a STA opportunity
+	if (request_mode == 1) {
+		p1->req_mode = 0x01;
+		p1->steering_opt_win = 0x00;
+	} else if (request_mode == 0) {
+		p1->req_mode = 0x00;
+		p1->steering_opt_win = steer_timeout;
+		p1->target_bssid_count = 0x00;
+		p1->target_data = NULL;
+	} else {
+		fprintf(stderr, "Unknown request mode\n");
+		goto fail_p;
+	}
+
+	//Here we need to fill the BTM bits
+	p1->btm_imminent_bit = 0x00; //TODO default value
+	p1->btm_abridged_bit = 0x00; //TODO default value
+	p1->btm_dis_timer = 0x00; //TODO default value
+	p1->sta_list_count = (uint8_t) sta_multi_nr;
+
+	if (p1->sta_list_count > 0) {
+		p1->sta_mac = calloc(p1->sta_list_count,
+				sizeof(*p1->sta_mac));
+		if (!p1->sta_mac) {
+			fprintf(stderr, "|%s:%d| out of memory!\n",
+				__func__, __LINE__);
+			p1->sta_list_count = 0;
+			goto fail_p;
+		}
+	}
+
+	for (j = 0; j < p1->sta_list_count; j++)
+		hwaddr_aton(sta_multi_id[j], p1->sta_mac[j].mac);
+
+	p1->target_bssid_count = bssid_multi_nr;
+	//Here we also need the bssid mapped to the STAs
+	if (p1->target_bssid_count > 0) {
+		p1->target_data = calloc(p1->target_bssid_count,
+					sizeof(*p1->target_data));
+
+		if (!p1->target_data) {
+			fprintf(stderr, "|%s:%d| out of memory!\n",
+				__func__, __LINE__);
+			p1->target_bssid_count = 0;
+			goto fail_p;
+		}
+	}
+
+	for (j = 0; j < p1->target_bssid_count; j++) {
+		hwaddr_aton(target_bbsid_multi[j], p1->target_data[j].bssid);
+		p1->target_data[j].bss_op_class = 0x00;
+		//TODO filled as a default value now
+		p1->target_data[j].bss_ch = 0x00;
+		//TODO filled as a default value now
+	}
+	return p1;
+
+fail_p:
+	if (p1 != NULL)
+		map_free_tlv_cstruct((uint8_t *) p1);
+	return NULL;
+}
+#endif
