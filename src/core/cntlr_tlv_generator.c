@@ -645,3 +645,42 @@ fail_p:
 	return NULL;
 }
 #endif
+
+struct tlv_client_assoc_control_req *cntlr_gen_assoc_control_req(
+		uint8_t *bss_id, uint32_t assoc_cntl_mode, uint32_t assoc_timeout,
+		uint32_t sta_nr, uint8_t sta_id[][18])
+{
+	struct tlv_client_assoc_control_req *p = NULL;
+	int j = 0;
+
+	p = calloc(1, sizeof(struct tlv_client_assoc_control_req));
+	if (!p) {
+		fprintf(stderr, "failed to malloc cmdu\n");
+		return NULL;
+	}
+
+	p->tlv_type = MAP_TLV_CLIENT_ASSOCIATION_CONTROL_REQUEST;
+	hwaddr_aton(bss_id, p->bssid);
+	p->validity_period = assoc_timeout;
+	p->assoc_control = assoc_cntl_mode;
+	p->sta_list_cnt = sta_nr;
+
+	if (p->sta_list_cnt > 0) {
+		p->client_assoc_ctrl_req_stas = calloc(p->sta_list_cnt,
+							sizeof(*p->client_assoc_ctrl_req_stas));
+		if (!p->client_assoc_ctrl_req_stas) {
+			fprintf(stderr, "|%s:%d| out of memory!\n",
+				__func__, __LINE__);
+			p->sta_list_cnt = 0;
+			goto fail_p;
+		}
+	}
+	for (j = 0; j < p->sta_list_cnt; j++)
+		hwaddr_aton(sta_id[j], p->client_assoc_ctrl_req_stas[j].addr);
+
+	return p;
+fail_p:
+	if (p != NULL)
+		map_free_tlv_cstruct((uint8_t *) p);
+	return NULL;
+}

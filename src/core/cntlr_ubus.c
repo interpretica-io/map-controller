@@ -178,6 +178,23 @@ static const struct blobmsg_policy client_steering_policy_params[__STEERING_POLI
 #endif
 };
 
+enum {
+	CLIENT_POLICY_ASSOC_CONTROL_AGENT,
+	CLIENT_POLICY_ASSOC_CONTROL_BSSID,
+	CLIENT_POLICY_ASSOC_CONTROL_MODE,
+	CLIENT_POLICY_ASSOC_CONTROL_VALID_TIME,
+	CLIENT_POLICY_ASSOC_CONTROL_STALIST,
+	__CLIENT_POLICY_ASSOC_CONTROL_MAX,
+};
+
+static const struct blobmsg_policy client_assoc_cntrl_policy_config_params[__CLIENT_POLICY_ASSOC_CONTROL_MAX] = {
+	[CLIENT_POLICY_ASSOC_CONTROL_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[CLIENT_POLICY_ASSOC_CONTROL_BSSID] = { .name = "bssid", .type = BLOBMSG_TYPE_STRING },
+	[CLIENT_POLICY_ASSOC_CONTROL_MODE] = { .name = "assoc_cntl_mode", .type = BLOBMSG_TYPE_INT32 },
+	[CLIENT_POLICY_ASSOC_CONTROL_VALID_TIME] = { .name = "assoc_valid_timeout", .type = BLOBMSG_TYPE_INT32 },
+	[CLIENT_POLICY_ASSOC_CONTROL_STALIST] = { .name = "stalist", .type = BLOBMSG_TYPE_ARRAY },
+};
+
 void send_cmdu_cb(struct ubus_request *req,
 				int type, struct blob_attr *msg)
 {
@@ -771,6 +788,106 @@ fail_cmdu:
 	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
+static int client_assoc_cntlr(struct ubus_context *ctx, struct ubus_object *obj,
+		struct ubus_request_data *req, const char *method,
+		struct blob_attr *msg)
+{
+	struct blob_attr *tb[__CLIENT_POLICY_ASSOC_CONTROL_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+	char agent[18] = {0};
+	char bss_id[18] = {0};
+	struct cmdu_cstruct *cmdu_data;
+	uint32_t assoc_cntl_mode = 0, assoc_timeout = 0, sta_nr = 0;
+	uint32_t bssid_present = -1, sta_present = -1;
+	uint32_t  assoc_timeout_present = -1, tlv_index = 0;
+	char sta_id[30][18] = {0};
+	struct tlv_client_assoc_control_req *p = NULL;
+	uint32_t count = 0, j = 0, l = 0;
+	struct blob_attr *cur;
+	int rem = 0;
+
+	cmdu_data = (struct cmdu_cstruct *)calloc(1,
+			sizeof(struct cmdu_cstruct));
+	if (!cmdu_data) {
+		fprintf(stderr, "failed to malloc cmdu\n");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	blobmsg_parse(client_assoc_cntrl_policy_config_params,
+			__CLIENT_POLICY_ASSOC_CONTROL_MAX, tb,
+	blob_data(msg), blob_len(msg));
+
+	if (tb[CLIENT_POLICY_ASSOC_CONTROL_AGENT]) {
+		strncpy(agent, blobmsg_data(tb[CLIENT_POLICY_ASSOC_CONTROL_AGENT]),
+			sizeof(agent) - 1);
+		if (!hwaddr_aton(agent, cmdu_data->origin))
+			return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
+
+	if (tb[CLIENT_POLICY_ASSOC_CONTROL_BSSID]) {
+		strncpy(bss_id, blobmsg_data(tb[CLIENT_POLICY_ASSOC_CONTROL_BSSID]),
+			sizeof(bss_id) - 1);
+		bssid_present = 1;
+	}
+
+	if (tb[CLIENT_POLICY_ASSOC_CONTROL_MODE])
+		assoc_cntl_mode = (int) blobmsg_get_u32(
+					tb[CLIENT_POLICY_ASSOC_CONTROL_MODE]);
+
+	if (tb[CLIENT_POLICY_ASSOC_CONTROL_VALID_TIME]) {
+		assoc_timeout_present = 1;
+		assoc_timeout = (int) blobmsg_get_u32(
+				tb[CLIENT_POLICY_ASSOC_CONTROL_VALID_TIME]);
+	}
+
+	if (tb[CLIENT_POLICY_ASSOC_CONTROL_STALIST]) {
+		sta_present = 1;
+		sta_nr = blobmsg_check_array(tb[CLIENT_POLICY_ASSOC_CONTROL_STALIST],
+				BLOBMSG_TYPE_STRING);
+		l = 0;
+		blobmsg_for_each_attr(cur, tb[CLIENT_POLICY_ASSOC_CONTROL_STALIST], rem)
+			strncpy(sta_id[l++], blobmsg_get_string(cur), 18);
+	}
+
+	cmdu_data->message_type = CMDU_CLIENT_ASSOC_CONTROL_REQUEST;
+
+	if (bssid_present == 1 && sta_present == 1 && assoc_timeout_present == 1
+		&& assoc_cntl_mode >= 0) {
+
+		trace("values  are assoc_mode %d assoc_timeout %d sta_cnt %d\n",
+			assoc_cntl_mode, assoc_timeout, sta_nr);
+		/* Client ASSOC CONTROL TLV REQUEST 17.2.31 */
+		p = cntlr_gen_assoc_control_req(bss_id, assoc_cntl_mode,
+			assoc_timeout, sta_nr, sta_id);
+		if (!p)
+			goto fail_cmdu;
+		count++;
+	}
+
+	cmdu_data->num_tlvs = count;
+
+	/*This CMDU has one or more TLVs*/
+	if (cmdu_data->num_tlvs == 0) {
+		fprintf(stderr, "|%s:%d| No TLvs\n", __func__, __LINE__);
+		goto fail_cmdu;
+	}
+
+	cmdu_data->tlvs = (uint8_t **)calloc(cmdu_data->num_tlvs,
+				sizeof(uint8_t *));
+	if (cmdu_data->tlvs && p != NULL)
+		cmdu_data->tlvs[tlv_index++] = (uint8_t *)p;
+	send_cmdu(c, cmdu_data);
+	map_free_cmdu(cmdu_data);
+	return 0;
+fail_p:
+	if (p != NULL)
+		map_free_tlv_cstruct((uint8_t *) p);
+fail_cmdu:
+	map_free_cmdu(cmdu_data);
+	return UBUS_STATUS_UNKNOWN_ERROR;
+}
+
 static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 		struct ubus_request_data *req, const char *method,
 		struct blob_attr *msg)
@@ -1301,7 +1418,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 	struct ubus_object *obj;
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
-	struct ubus_method m[9] = {
+	struct ubus_method m[10] = {
 		UBUS_METHOD_NOARG("status", cntlr_status),
 		UBUS_METHOD("ap_caps", cntlr_ap_caps,
 				ap_caps_policy_params),
@@ -1317,7 +1434,9 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		UBUS_METHOD("reconfig_ap", cntlr_reconfig_ap,
 				reconfig_policy_params),
 		UBUS_METHOD("client_steering", cntlr_client_steering,
-				client_steering_policy_params)
+				client_steering_policy_params),
+		UBUS_METHOD("client_assoc_cntlr", client_assoc_cntlr,
+				client_assoc_cntrl_policy_config_params),
 		/*
 		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,
 				config_policy_params),
