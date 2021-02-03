@@ -59,4 +59,6 @@ struct tlv_profile2_steer_req *cntlr_gen_client_steering_req_pr2(
 struct tlv_client_assoc_control_req *cntlr_gen_assoc_control_req(
 		uint8_t *bss_id, uint32_t assoc_cntl_mode, uint32_t assoc_timeout,
 		uint32_t sta_nr, uint8_t sta_id[][18]);
+struct tlv_ap_metric_query *cntlr_gen_ap_metric_query(struct controller *c,
+		uint8_t num_bss, uint8_t *bsslist);
 #endif

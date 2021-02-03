@@ -588,7 +588,148 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 
 int debug_ap_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
 {
+	int i, j;
+	uint8_t *tlv;
+
 	trace("%s: --->\n", __func__);
+	trace("parsing ap metric response |" MACFMT "|CMDU: %s\n",
+			MAC2STR(cmdu->origin),
+			map_stringify_cmdu_type(cmdu->message_type));
+
+	for (i = 0; i < cmdu->num_tlvs; i++) {
+		tlv = (uint8_t *)cmdu->tlvs[i];
+		trace("TLV: %s\n", map_stringify_tlv_type(*tlv));
+		switch (*tlv) {
+		case MAP_TLV_RADIO_METRICS:
+			{
+				struct tlv_radio_metrics *p =
+					(struct tlv_radio_metrics *)tlv;
+
+				trace("\tradio_id: " MACFMT "\n", MAC2STR(p->radio_id));
+				trace("\tnoise: %d\n", p->noise);
+				trace("\ttransmit: %d\n", p->transmit);
+				trace("\treceive_self: %d\n", p->receive_self);
+				trace("\treceive_other: %d\n", p->receive_other);
+				break;
+			}
+		case MAP_TLV_AP_METRICS:
+			{
+				size_t out_len;
+				unsigned char est_str[16];
+				struct tlv_ap_metrics *p = (struct tlv_ap_metrics *)tlv;
+
+				trace("\tbssid: " MACFMT "\n", MAC2STR(p->bssid));
+				trace("\tchannel_utilization: %d\n",
+						p->channel_utilization);
+				trace("\ttotal_assoc_stas: %d\n",
+						p->total_assoc_stas);
+				trace("\tis_ac_be: %d\n", p->is_ac_be);
+				trace("\tis_ac_bk: %d\n", p->is_ac_bk);
+				trace("\tis_ac_vo: %d\n", p->is_ac_vo);
+				trace("\tis_ac_vi: %d\n", p->is_ac_vi);
+				if (p->is_ac_be) {
+					out_len = sizeof(est_str);
+					memset(est_str, 0, sizeof(est_str));
+					base64_encode(p->service_param_info_be, 3, est_str, &out_len);
+					trace("\tservice_param_info_be:%s\n", (char *)est_str);
+				}
+				if (p->is_ac_bk) {
+					out_len = sizeof(est_str);
+					memset(est_str, 0, sizeof(est_str));
+					base64_encode(p->service_param_info_bk, 3, est_str, &out_len);
+					trace("\tservice_param_info_bk:%s\n", (char *)est_str);
+				}
+				if (p->is_ac_vo) {
+					out_len = sizeof(est_str);
+					memset(est_str, 0, sizeof(est_str));
+					base64_encode(p->service_param_info_vo, 3, est_str, &out_len);
+					trace("\tservice_param_info_vo:%s\n", (char *)est_str);
+				}
+				if (p->is_ac_vi) {
+					out_len = sizeof(est_str);
+					memset(est_str, 0, sizeof(est_str));
+					base64_encode(p->service_param_info_vi, 3, est_str, &out_len);
+					trace("\tservice_param_info_vi:%s\n", (char *)est_str);
+				}
+				break;
+			}
+		case MAP_TLV_AP_EXTENDED_METRICS:
+			{
+				struct tlv_ap_ext_metrics *p = (struct tlv_ap_ext_metrics *)tlv;
+
+				trace("\tbssid: " MACFMT "\n", MAC2STR(p->bssid));
+				trace("\tuni_bytes_sent: %lu\n", p->uni_bytes_sent);
+				trace("\tuni_bytes_recv: %lu\n", p->uni_bytes_recv);
+				trace("\tmulti_bytes_sent: %lu\n", p->multi_bytes_sent);
+				trace("\tmulti_bytes_recv: %lu\n", p->multi_bytes_recv);
+				trace("\tbro_bytes_sent: %lu\n", p->bro_bytes_sent);
+				trace("\tbro_bytes_recv: %lu\n", p->bro_bytes_recv);
+				break;
+			}
+		case MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS:
+			{
+				struct tlv_assoc_sta_traffic_stats *p =
+					(struct tlv_assoc_sta_traffic_stats *)tlv;
+
+				trace("\tsta: " MACFMT "\n", MAC2STR(p->addr));
+				trace("\tbytes_sent: %lu\n", p->bytes_sent);
+				trace("\tbytes_received: %lu", p->bytes_received);
+				trace("\tpackets_sent: %lu\n", p->packets_sent);
+				trace("\tpackets_received: %lu\n", p->packets_received);
+				trace("\ttx_packets_err: %lu\n", p->tx_packets_err);
+				trace("\trx_packets_err: %lu\n", p->rx_packets_err);
+				trace("\tretransmission_cnt: %lu\n", p->retransmission_cnt);
+				break;
+			}
+		case MAP_TLV_ASSOCIATED_STA_LINK_METRICS:
+			{
+				struct tlv_assoc_sta_link_metrics *p =
+					(struct tlv_assoc_sta_link_metrics *)tlv;
+
+				trace("\tsta: " MACFMT "\n", MAC2STR(p->addr));
+				trace("\tbssid_nr: %d\n", p->bssid_nr);
+				for (j = 0; j < p->bssid_nr; j++) {
+					trace("\t\tbssid: " MACFMT "\n",
+							MAC2STR(p->sta_link_metrics_bssid[j].bssid));
+					trace("\t\ttime_delta: %lu\n",
+							p->sta_link_metrics_bssid[j].time_delta);
+					trace("\t\tdl_mac_data_rate: %lu\n",
+							p->sta_link_metrics_bssid[j].dl_mac_data_rate);
+					trace("\t\tul_mac_data_rate: %lu\n",
+							p->sta_link_metrics_bssid[j].ul_mac_data_rate);
+					trace("\t\tul_rcpi: %d\n",
+							p->sta_link_metrics_bssid[j].ul_rcpi);
+				}
+				break;
+			}
+		case MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS:
+			{
+				struct tlv_assoc_sta_ext_link_metric *p =
+					(struct tlv_assoc_sta_ext_link_metric *)tlv;
+
+				trace("\tsta: " MACFMT "\n", MAC2STR(p->mac));
+				trace("\tnbr_bssid: %d\n", p->nbr_bssid);
+				for (j = 0; j < p->nbr_bssid; j++) {
+					trace("\t\tbssid: " MACFMT "\n",
+							MAC2STR(p->data[j].bssid));
+					trace("\t\tlast_data_dwn_rate: %lu\n",
+							p->data[j].last_data_dwn_rate);
+					trace("\t\tlast_data_up_rate: %lu\n",
+							p->data[j].last_data_up_rate);
+					trace("\t\tuti_recv: %lu\n",
+							p->data[j].uti_recv);
+					trace("\t\tuti_transmit: %lu\n",
+							p->data[j].uti_transmit);
+				}
+				break;
+			}
+		default:
+			{
+				trace("unknown TLV\n");
+				break;
+			}
+		}
+	}
 	return 0;
 }
 

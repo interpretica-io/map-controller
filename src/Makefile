@@ -28,7 +28,7 @@ CNTLR_OBJS = \
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -rdynamic -ldl
-LIBS += -lmaputils
+LIBS += -leasy -lmaputils
 LIBS += -lwsc
 
 plugin_subdirs ?= $(wildcard plugins/*)

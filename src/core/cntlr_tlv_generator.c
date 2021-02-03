@@ -684,3 +684,30 @@ fail_p:
 		map_free_tlv_cstruct((uint8_t *) p);
 	return NULL;
 }
+
+struct tlv_ap_metric_query *cntlr_gen_ap_metric_query(struct controller *c,
+		uint8_t num_bss, uint8_t *bsslist)
+{
+	uint8_t i;
+	struct tlv_ap_metric_query *p;
+
+	p = calloc(1, sizeof(*p));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_AP_METRIC_QUERY;
+	p->bssid_nr = num_bss;
+	if (p->bssid_nr > 0) {
+		p->ap_metric_query_bssid = calloc(p->bssid_nr,
+				sizeof(*p->ap_metric_query_bssid));
+		if (!p->ap_metric_query_bssid) {
+			free(p);
+			return NULL;
+		}
+	}
+
+	for (i = 0; i < p->bssid_nr; i++)
+		memcpy(p->ap_metric_query_bssid[i].bssid, &bsslist[i * 6], 6);
+
+	return p;
+}

@@ -19,4 +19,7 @@ struct cmdu_cstruct *cntlr_gen_client_capability_query(struct controller *c,
 struct cmdu_cstruct *cntlr_gen_backhaul_steer_request(struct controller *c,
 		uint8_t *origin, char *intf_name, uint8_t *bssid,
 		uint8_t *bkhaul, uint8_t op_class, uint8_t channel);
+struct cmdu_cstruct *cntlr_gen_ap_metrics_query(struct controller *c,
+		uint8_t *origin, char *intf_name, int num_bss,
+		uint8_t *bsslist, int num_radio, uint8_t *radiolist);
 #endif

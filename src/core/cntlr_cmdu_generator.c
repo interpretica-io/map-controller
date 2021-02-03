@@ -202,3 +202,66 @@ fail_cmdu:
 	map_free_cmdu(cmdu);
 	return NULL;
 }
+
+struct cmdu_cstruct *cntlr_gen_ap_metrics_query(struct controller *c,
+		uint8_t *origin, char *intf_name, int num_bss,
+		uint8_t *bsslist, int num_radio, uint8_t *radiolist)
+{
+	int i, tlv_index = 0;
+	struct cmdu_cstruct *cmdu;
+	struct tlv_ap_metric_query *p1;
+// #ifdef PROFILE2
+	struct tlv_ap_radio_identifier *p2;
+// #endif
+
+	cmdu = (struct cmdu_cstruct *)calloc(1, sizeof(struct cmdu_cstruct));
+	if (!cmdu) {
+		fprintf(stderr, "failed to malloc cmdu\n");
+		return NULL;
+	}
+
+	cmdu_defaults(cmdu, origin, intf_name, CMDU_AP_METRICS_QUERY);
+
+	/* AP Metric Query TLV */
+	cmdu->num_tlvs += 1;
+// #ifdef PROFILE2
+	/* AP Radio Identifier TLV */
+	cmdu->num_tlvs += num_radio;
+// #endif
+
+	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs,
+			sizeof(uint8_t *));
+	if (!cmdu->tlvs) {
+		cmdu->num_tlvs = 0;
+		goto fail_cmdu;
+	}
+
+	/* AP Metric Query TLV */
+	p1 = cntlr_gen_ap_metric_query(c, num_bss, bsslist);
+	if (!p1)
+		goto fail_cmdu;
+
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p1;
+
+// #ifdef PROFILE2
+	/* AP Radio Identifier TLV */
+	for (i = 0; i < num_radio; i++) {
+		uint8_t radio_mac[6] = {0};
+
+		memcpy(radio_mac, radiolist + i, 6);
+		p2 = cntlr_gen_ap_radio_identifier(c, cmdu, radio_mac);
+		if (!p2)
+			goto fail_cmdu;
+
+		cmdu->tlvs[tlv_index++] = (uint8_t *)p2;
+	}
+// #endif
+
+	return cmdu;
+
+fail_cmdu:
+	map_free_cmdu(cmdu);
+
+	return NULL;
+
+}

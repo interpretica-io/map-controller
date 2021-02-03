@@ -195,6 +195,19 @@ static const struct blobmsg_policy client_assoc_cntrl_policy_config_params[__CLI
 	[CLIENT_POLICY_ASSOC_CONTROL_STALIST] = { .name = "stalist", .type = BLOBMSG_TYPE_ARRAY },
 };
 
+enum {
+	AP_METRIC_QUERY_AGENT,
+	AP_METRIC_QUERY_BSS,
+	AP_METRIC_QUERY_RADIO,
+	__AP_METRIC_QUERY_MAX,
+};
+
+static const struct blobmsg_policy ap_metric_query_params[__AP_METRIC_QUERY_MAX] = {
+	[AP_METRIC_QUERY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[AP_METRIC_QUERY_BSS] = { .name = "bsslist", .type = BLOBMSG_TYPE_ARRAY },
+	[AP_METRIC_QUERY_RADIO] = { .name = "radiolist", .type = BLOBMSG_TYPE_ARRAY },
+};
+
 void send_cmdu_cb(struct ubus_request *req,
 				int type, struct blob_attr *msg)
 {
@@ -888,6 +901,116 @@ fail_cmdu:
 	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
+static int cntlr_ap_metric_query(struct ubus_context *ctx,
+		struct ubus_object *obj, struct ubus_request_data *req,
+		const char *method, struct blob_attr *msg)
+{
+	int rem, index;
+	int num_bss = 0, num_radio = 0;
+	uint8_t agent_mac[6] = {0};
+	uint8_t *bsslist = NULL;
+	uint8_t *radiolist = NULL;
+	char agent[18] = {0};
+	struct cmdu_cstruct *cmdu;
+	struct blob_attr *attr = NULL;
+	struct blob_attr *tb[__AP_METRIC_QUERY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+
+	blobmsg_parse(ap_metric_query_params, __AP_METRIC_QUERY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[AP_METRIC_QUERY_AGENT] || !tb[AP_METRIC_QUERY_BSS]) {
+		fprintf(stderr, "Agent policy config: provide Agent and BSS " \
+				"address in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	strncpy(agent, blobmsg_data(tb[AP_METRIC_QUERY_AGENT]),
+			sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	/* fetch bsslist */
+	blobmsg_for_each_attr(attr, tb[AP_METRIC_QUERY_BSS], rem) {
+		uint8_t bssid[6] = {0};
+		char bss[18] = {0};
+
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+			continue;
+
+		strncpy(bss, blobmsg_data(attr), sizeof(bss) - 1);
+		if (!hwaddr_aton(bss, bssid)) {
+			fprintf(stderr, "AP metric query: provide bss " \
+					"address in format 11:22:33...\n");
+
+			if (bsslist)
+				free(bsslist);
+
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+
+		num_bss++;
+		bsslist = (uint8_t *)realloc(bsslist,
+				6 * num_bss * sizeof(uint8_t));
+		if (!bsslist)
+			return UBUS_STATUS_UNKNOWN_ERROR;
+
+		index = (num_bss - 1) * 6;
+		memcpy(bsslist + index, bssid, 6);
+	}
+
+	if (num_bss == 0)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	/* fetch radio id's */
+	blobmsg_for_each_attr(attr, tb[AP_METRIC_QUERY_RADIO], rem) {
+		uint8_t radioid[6] = {0};
+		char radio[18] = {0};
+
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+			continue;
+
+		memset(radio, 0, sizeof(radio));
+		strncpy(radio, blobmsg_data(attr), sizeof(radio)-1);
+		if (!hwaddr_aton(radio, radioid)) {
+			fprintf(stderr, "Agent policy config: provide radio " \
+					"address in format 11:22:33...\n");
+			goto fail_parsing;
+		}
+
+		num_radio++;
+		radiolist = (uint8_t *)realloc(radiolist,
+				6 * num_radio * sizeof(uint8_t));
+		if (!radiolist)
+			goto fail_parsing;
+
+		index = (num_radio - 1) * 6;
+		memcpy(radiolist + index, radioid, 6);
+	}
+
+	cmdu = cntlr_gen_ap_metrics_query(c, agent_mac, NULL, num_bss,
+			bsslist, num_radio, radiolist);
+	if (!cmdu)
+		goto fail_parsing;
+
+	send_cmdu(c, cmdu);
+	map_free_cmdu(cmdu);
+	if (radiolist)
+		free(radiolist);
+
+	free(bsslist);
+
+	return UBUS_STATUS_OK;
+
+fail_parsing:
+	if (radiolist)
+		free(radiolist);
+
+	free(bsslist);
+
+	return UBUS_STATUS_UNKNOWN_ERROR;
+}
+
 static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 		struct ubus_request_data *req, const char *method,
 		struct blob_attr *msg)
@@ -1394,6 +1517,7 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
 
 	send_cmdu(c, cmdu_data);
+	map_free_cmdu(cmdu_data);
 
 	if (bsslist)
 		free(bsslist);
@@ -1403,7 +1527,7 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 	return 0;
 
 fail_cmdu:
-	free(cmdu_data);
+	map_free_cmdu(cmdu_data);
 fail_bss_parsing:
 	if (bsslist)
 		free(bsslist);
@@ -1418,7 +1542,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 	struct ubus_object *obj;
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
-	struct ubus_method m[10] = {
+	struct ubus_method m[11] = {
 		UBUS_METHOD_NOARG("status", cntlr_status),
 		UBUS_METHOD("ap_caps", cntlr_ap_caps,
 				ap_caps_policy_params),
@@ -1437,6 +1561,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 				client_steering_policy_params),
 		UBUS_METHOD("client_assoc_cntlr", client_assoc_cntlr,
 				client_assoc_cntrl_policy_config_params),
+		UBUS_METHOD("ap_metric_query", cntlr_ap_metric_query,
+				ap_metric_query_params),
 		/*
 		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,
 				config_policy_params),
