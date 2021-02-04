@@ -43,6 +43,40 @@
 #include "cntlr_map_debug.h"
 #include "cntlr_tlv_generator.h"
 
+/**
+ * TODO: move to appropriate utils file
+ * Convert wifi.h security format to WSC format
+ */
+uint16_t wifi_sec_to_auth_types(enum wifi_security sec)
+{
+	uint16_t auth_type = 0;
+
+	if (sec >= WIFI_SECURITY_WPA) {
+		if (sec == WIFI_SECURITY_WPA2) {
+			auth_type = WPS_AUTH_WPA;
+		} else if (sec == WIFI_SECURITY_WPA) {
+			auth_type = WPS_AUTH_WPA;
+		} else if ((sec & WIFI_SECURITY_WPA) && (sec & WIFI_SECURITY_WPA2)) {
+			auth_type |= WPS_AUTH_WPA;
+			auth_type |= WPS_AUTH_WPA2;
+		}
+	} else if (sec >= WIFI_SECURITY_WPAPSK) {
+		if (sec == WIFI_SECURITY_WPA2PSK) {
+			auth_type = WPS_AUTH_WPA2PSK;
+		} else if (sec == WIFI_SECURITY_WPAPSK) {
+			auth_type = WPS_AUTH_WPAPSK;
+		} else if ((sec & WIFI_SECURITY_WPAPSK) && (sec & WIFI_SECURITY_WPA2PSK)) {
+			auth_type |= WPS_AUTH_WPAPSK;
+			auth_type |= WPS_AUTH_WPA2PSK;
+		}
+	} else if (sec == WIFI_SECURITY_NONE)
+		auth_type = WPS_AUTH_OPEN;
+	//TODO: ciphers (if any)
+
+	return auth_type;
+}
+
+
 uint8_t *extract_tlv_by_type(struct cmdu_cstruct *cmdu, uint8_t tlv_type)
 {
 	uint8_t *tlv;
@@ -151,14 +185,7 @@ struct tlv_wsc *cntlr_gen_wsc(struct controller *c,
 
 	m2->tlv_type = TLV_TYPE_WSC;
 
-	if (cred->sec == WIFI_SECURITY_WPA3PSK)
-		cfg.input.auth_types = 0x0040;
-	else if (cred->sec == WIFI_SECURITY_WPA2PSK)
-		cfg.input.auth_types = 0x0020;
-	else if (cred->sec == WIFI_SECURITY_WPAPSK)
-		cfg.input.auth_types = 0x0002;
-	else /* default to WPA */
-		cfg.input.auth_types = 0x0008;
+	cfg.input.auth_types = wifi_sec_to_auth_types(cred->sec);
 
 	/* backhaul STA - DEPRECATED
 	 * cfg.input.mapie |= (cred->mode == WIFI_MODE_STA ? 1 << 7 : 0);

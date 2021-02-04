@@ -288,6 +288,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	};
 	struct uci_option *tb[NUM_CREDS];
 	struct iface_credential *cred;
+	struct list_head *iface_list;
+	int *num;
 
 	if (!strcmp(s->type, "fh-credentials")) {
 		if (c->num_fh >= 32)
@@ -297,9 +299,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		if (!cred)
 			return -1;
 
-		c->num_fh++;
+		num = &c->num_fh;
 		cred->mode = AP_WIFI_FBSS;
-		list_add_tail(&cred->list, &c->fhlist);
+		iface_list = &c->fhlist;
 	} else {
 		if (c->num_bk >= 32)
 			return -1;
@@ -308,9 +310,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		if (!cred)
 			return -1;
 
-		c->num_bk++;
+		num = &c->num_bk;
 		cred->mode = AP_WIFI_BBSS;
-		list_add_tail(&cred->list, &c->bklist);
+		iface_list = &c->bklist;
 	}
 
 	uci_parse_section(s, opts, NUM_CREDS, tb);
@@ -331,12 +333,28 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_SEC]) {
 		const char *sec = tb[CRED_SEC]->v.string;
 
-		if (!strncmp(sec, "psk3", 4))
-			cred->sec = WIFI_SECURITY_WPA3PSK;
-		else if (!strncmp(sec, "psk2", 4))
-			cred->sec = WIFI_SECURITY_WPA2PSK;
-		else if (!strncmp(sec, "psk", 3))
-			cred->sec = WIFI_SECURITY_WPAPSK;
+		if (!strncmp(sec, "psk-mixed", 9)) {
+			cred->sec |= WIFI_SECURITY_WPAPSK;
+			cred->sec |= WIFI_SECURITY_WPA2PSK;
+		} else if (!strncmp(sec, "psk2", 4)) {
+			cred->sec |= WIFI_SECURITY_WPA2PSK;
+		} else if (!strncmp(sec, "psk", 3)) {
+			cred->sec |= WIFI_SECURITY_WPAPSK;
+		} else if (!strncmp(sec, "wpa-mixed", 9)) {
+			cred->sec |= WIFI_SECURITY_WPA;
+			cred->sec |= WIFI_SECURITY_WPA2;
+		} else if (!strncmp(sec, "wpa2", 4)) {
+			cred->sec |= WIFI_SECURITY_WPA2;
+		} else if (!strncmp(sec, "wpa", 3)) {
+			cred->sec |= WIFI_SECURITY_WPA;
+		} else if (!strncmp(sec, "none", 4)) {
+			cred->sec |= WIFI_SECURITY_NONE;
+		} else if (!strncmp(sec, "open", 4)) {
+			cred->sec |= WIFI_SECURITY_NONE;
+		} else {
+			free(cred);
+			return -1;
+		}
 
 		//TODO: ciphers (if any)
 	}
@@ -359,6 +377,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_BK_KEY])
 		strncpy((char *) cred->bk_key, tb[CRED_BK_KEY]->v.string, sizeof(cred->bk_key) - 1);
 
+	(*num)++;
+	list_add_tail(&cred->list, iface_list);
 	return 0;
 }
 
