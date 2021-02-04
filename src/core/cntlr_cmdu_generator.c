@@ -248,7 +248,7 @@ struct cmdu_cstruct *cntlr_gen_ap_metrics_query(struct controller *c,
 	for (i = 0; i < num_radio; i++) {
 		uint8_t radio_mac[6] = {0};
 
-		memcpy(radio_mac, radiolist + i, 6);
+		memcpy(radio_mac, &radiolist[i * 6], 6);
 		p2 = cntlr_gen_ap_radio_identifier(c, cmdu, radio_mac);
 		if (!p2)
 			goto fail_cmdu;
