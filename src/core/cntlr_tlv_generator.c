@@ -399,13 +399,13 @@ struct tlv_steering_policy *cntlr_gen_steering_policy(
 	list_for_each_entry(x, &a->btmsteer_exlist, list) {
 		p->btm_disallowed_sta_nr++;
 		index = p->btm_disallowed_sta_nr - 1;
-		p->btm_disallowed_sta_macs = realloc(p->local_disallowed_sta_macs,
-				p->btm_disallowed_sta_nr * sizeof(*p->local_disallowed_sta_macs));
+		p->btm_disallowed_sta_macs = realloc(p->btm_disallowed_sta_macs,
+				p->btm_disallowed_sta_nr * sizeof(*p->btm_disallowed_sta_macs));
 		if (!p->btm_disallowed_sta_macs)
 			goto fail_alloc;
 
 		hwaddr_aton(x->macstring, sta_mac);
-		memcpy(p->local_disallowed_sta_macs[index].addr, sta_mac, 6);
+		memcpy(p->btm_disallowed_sta_macs[index].addr, sta_mac, 6);
 	}
 
 	p->control_policy_radio_nr = num_radio;

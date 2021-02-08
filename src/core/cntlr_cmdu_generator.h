@@ -22,4 +22,8 @@ struct cmdu_cstruct *cntlr_gen_backhaul_steer_request(struct controller *c,
 struct cmdu_cstruct *cntlr_gen_ap_metrics_query(struct controller *c,
 		uint8_t *origin, char *intf_name, int num_bss,
 		uint8_t *bsslist, int num_radio, uint8_t *radiolist);
+struct cmdu_cstruct *cntlr_gen_policy_config_req(struct controller *c,
+		char *intf_name, struct agent_policy *found,
+		int num_radio, uint8_t *radiolist,
+		int num_bss, uint8_t *bsslist);
 #endif

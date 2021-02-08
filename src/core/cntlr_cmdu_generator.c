@@ -265,3 +265,106 @@ fail_cmdu:
 	return NULL;
 
 }
+
+struct cmdu_cstruct *cntlr_gen_policy_config_req(struct controller *c,
+		char *intf_name, struct agent_policy *found,
+		int num_radio, uint8_t *radiolist,
+		int num_bss, uint8_t *bsslist)
+{
+	struct cmdu_cstruct *cmdu;
+	int tlv_index = 0;
+	int i;
+	/* TLVs */
+	struct tlv_steering_policy *p1;
+	struct tlv_metric_report_policy *p2;
+	/* Map-2 tlvs */
+// #ifdef PROFILE2
+	struct tlv_default_8021q_settings *p3;
+	struct tlv_traffic_sep_policy *p4;
+	struct tlv_ch_scan_rep_policy *p5;
+	struct tlv_unsuccess_assoc_policy *p6;
+	struct tlv_backhaul_bss_config *p7;
+// #endif
+
+	cmdu = (struct cmdu_cstruct *)calloc(1, sizeof(struct cmdu_cstruct));
+	if (!cmdu) {
+		fprintf(stderr, "failed to malloc cmdu\n");
+		return NULL;
+	}
+
+	cmdu_defaults(cmdu, found->agent_id, intf_name, CMDU_POLICY_CONFIG_REQ);
+
+	cmdu->num_tlvs = 2;
+// #ifdef PROFILE2
+	cmdu->num_tlvs += 4 + num_bss;
+// #endif
+
+	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs, sizeof(uint8_t *));
+	if (!cmdu->tlvs) {
+		cmdu->num_tlvs = 0;
+		goto fail_cmdu;
+	}
+
+	/* Steering Policy TLV */
+	p1 = cntlr_gen_steering_policy(c, found, cmdu, num_radio, radiolist);
+	if (!p1)
+		goto fail_cmdu;
+
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p1;
+
+	/* Metric Reporting Policy TLV */
+	p2 = cntlr_gen_metric_report_policy(c, found, cmdu, num_radio, radiolist);
+	if (!p2)
+		goto fail_cmdu;
+
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p2;
+
+// #ifdef PROFILE2
+	/* Default 802.1Q setting TLV */
+	p3 = cntlr_gen_8021q_settings(c, found);
+	if (!p3)
+		goto fail_cmdu;
+
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p3;
+
+	/* Traffic Seperation Policy TLV */
+	p4 = cntlr_gen_traffic_sep_policy(c, cmdu);
+	if (!p4)
+		goto fail_cmdu;
+
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p4;
+
+	/* Channel Scan Reporting Policy TLV */
+	p5 = cntlr_gen_ch_scan_rep_policy(c, found, cmdu);
+	if (!p5)
+		goto fail_cmdu;
+
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p5;
+
+	/* Unsuccessful Association Policy TLV */
+	p6 = cntlr_gen_unsuccess_assoc_policy(c, found, cmdu);
+	if (!p6)
+		goto fail_cmdu;
+
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p6;
+
+	/* Backhaul BSS Configuration TLV */
+	for (i = 0; i < num_bss; i++) {
+		uint8_t bssid[6] = {0};
+
+		memcpy(bssid, &bsslist[i*6], 6);
+		p7 = cntlr_gen_backhaul_bss_config(c, found, cmdu, bssid);
+		if (!p7)
+			goto fail_cmdu;
+
+		cmdu->tlvs[tlv_index++] = (uint8_t *)p7;
+	}
+// #endif
+
+	return cmdu;
+
+fail_cmdu:
+	map_free_cmdu(cmdu);
+
+	return NULL;
+}
