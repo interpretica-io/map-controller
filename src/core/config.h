@@ -109,6 +109,7 @@ struct controller_config {
 	bool has_registrar_5g;
 	bool has_registrar_2g;
 	int debug_level;
+	char al_bridge[16];
 	int num_fh;
 	int num_bk;
 	struct agent_policy apolicy;
@@ -120,6 +121,8 @@ struct controller_config {
 
 struct controller;
 
+int set_value_by_string(const char *package, const char *section,
+		const char *key, const char *value, enum uci_option_type type);
 int cntlr_config_add_agent(struct controller_config *c, char *al_mac);
 
 int cntlr_config_reload(struct controller_config *cfg);

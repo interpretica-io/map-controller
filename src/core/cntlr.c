@@ -41,6 +41,7 @@
 #include "allsta.h"
 #include "cntlr_ubus.h"
 #include "cntlr_map.h"
+#include "cntlr_cmdu_generator.h"
 
 
 static int update_fronthaul_bsslist(struct node *n, struct netif_fhbss *fh);
@@ -1072,8 +1073,7 @@ static int topology_add_node(struct controller *c, char *prefix)
 	if (strlen(prefix)) {
 		struct active_sta *as;
 
-		/* TODO: get lan bridge name */
-		hwaddr_from_ip("br-lan", prefix, n->hwaddr);
+		hwaddr_from_ip(c->cfg.al_bridge, prefix, n->hwaddr);
 		info("%s: " MACFMT "\n", __func__, MAC2STR(n->hwaddr));
 
 		/* TODO
@@ -1897,6 +1897,41 @@ static int cntlr_register_events(struct controller *c)
 	return 0;
 }
 
+static int ubus_call_object(struct controller *c, uint32_t obj,
+		const char *method,
+		void (*response_cb)(struct ubus_request *, int, struct blob_attr *),
+		void *priv)
+{
+	struct blob_buf bb = {};
+	int ret;
+
+	blob_buf_init(&bb, 0);
+	ret = ubus_invoke(c->ubus_ctx, obj, method, bb.head,
+				response_cb, priv, 2 * 1000);
+	if (ret) {
+		err("Failed to get '%s' (ret = %d)\n", method, ret);
+		blob_buf_free(&bb);
+		return -1;
+	}
+
+	blob_buf_free(&bb);
+	return 0;
+}
+
+static uint32_t ubus_get_object(struct ubus_context *ctx, const char *name)
+{
+	uint32_t id;
+	int status;
+
+	status = ubus_lookup_id(ctx, name, &id);
+	if (status != UBUS_STATUS_OK) {
+		err("object '%s' not present!\n", name);
+		return -1;
+	}
+
+	return id;
+}
+
 /* This function will also be called from topology change event */
 static int get_topology(struct controller *c)
 {
@@ -1971,10 +2006,62 @@ static void cntlr_periodic_run(struct uloop_timeout *t)
 	uloop_timeout_set(&c->heartbeat, 10 * 1000);
 }
 
+static void cntlr_start(struct uloop_timeout *t)
+{
+	struct controller *c = container_of(t, struct controller, start_timer);
+
+	if (c->state == CNTLR_INIT) {
+		c->state = CNTLR_START;
+		cntlr_publish_object(c, "map.controller");
+
+		cntlr_register_module(c);
+	}
+}
+
+static void cntlr_discovery(struct uloop_timeout *t) /* make into periodic uloop */
+{
+	struct controller *c = container_of(t, struct controller, discovery_timer);
+	struct cmdu_cstruct *cmdu;
+
+	cmdu = cntlr_gen_ap_autoconfig_search(c, NULL, 0x02, 0x00);
+	if (!cmdu)
+		return;
+
+	c->mid_2g = send_cmdu(c, cmdu);
+
+	cmdu = cntlr_gen_ap_autoconfig_search(c, NULL, 0x02, 0x01);
+	if (!cmdu)
+		return;
+
+	c->mid_5g = send_cmdu(c, cmdu);
+	uloop_timeout_set(t, 15 * 1000);
+}
+
+static void parse_almac(struct ubus_request *req, int type,
+		struct blob_attr *msg)
+{
+	struct controller *c = (struct controller *)req->priv;
+	struct blob_attr *tb[1];
+	static const struct blobmsg_policy ieee_attrs[1] = {
+		[0] = { .name = "ieee1905id", .type = BLOBMSG_TYPE_STRING },
+	};
+
+	blobmsg_parse(ieee_attrs, 1, tb, blob_data(msg), blob_len(msg));
+
+	if (tb[0]) {
+		char *mac;
+
+		mac = blobmsg_get_string(tb[0]);
+		hwaddr_aton(mac, c->almac);
+		dbg("almac = " MACFMT "\n", MAC2STR(c->almac));
+	}
+}
+
 int start_controller(void)
 {
 	struct controller *c;
 	struct ubus_context *ctx;
+	uint32_t ieee1905_obj;
 	/* struct ubus_event_handler *ev; */
 
 	set_sighandler(SIGPIPE, SIG_IGN);
@@ -2010,8 +2097,18 @@ int start_controller(void)
 	as_init_table(&c->as_table);
 	ubus_add_uloop(ctx);
 
+	if (ubus_lookup_id(c->ubus_ctx, "ieee1905", &ieee1905_obj)) {
+		warn("Object 'ieee1905' not present!\n");
+		return -1;
+	}
+
+	ubus_call_object(c, ieee1905_obj, "info", parse_almac, c);
+
 	cntlr_config_defaults(c, &c->cfg);
 	cntlr_config_reload(&c->cfg);
+
+	if (!c->cfg.enabled)
+		goto out_exit;
 
 	c->topology = ubus_get_topology_object(c->ubus_ctx);
 	info("topology object: %d\n", c->topology);
@@ -2035,11 +2132,18 @@ int start_controller(void)
 	cntlr_register_events(c);
 	c->heartbeat.cb = cntlr_periodic_run;
 	c->radar_timer.cb = cntlr_radar_exit;
-	uloop_timeout_set(&c->heartbeat, 1 * 1000);
-
+	uloop_timeout_set(&c->heartbeat, 5 * 1000);
+#if 0
 	cntlr_publish_object(c, "map.controller");
 
 	cntlr_register_module(c);
+#endif
+	c->state = CNTLR_INIT;
+	c->discovery_timer.cb = cntlr_discovery;
+	uloop_timeout_set(&c->discovery_timer, 0);
+
+	c->start_timer.cb = cntlr_start;
+	uloop_timeout_set(&c->start_timer, 5 * 1000);
 
 	uloop_run();
 out_exit:

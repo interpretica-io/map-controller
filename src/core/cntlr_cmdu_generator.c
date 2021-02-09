@@ -1,5 +1,5 @@
 /*
- * agent_tlv_generator.c - tlv building function
+ * cntlr_tlv_generator.c - tlv building function
  *
  * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
  *
@@ -47,15 +47,15 @@
 #include "cntlr_tlv_generator.h"
 #include "cntlr_cmdu_generator.h"
 
-static void cmdu_defaults(struct cmdu_cstruct *cmdu, uint8_t *origin,
-		char *intf_name, uint16_t type)
+static void cmdu_defaults(struct controller *c, struct cmdu_cstruct *cmdu,
+		uint8_t *origin, char *intf_name, uint16_t type)
 {
 	memcpy(cmdu->origin, origin, 6);
 	if (intf_name)
 		strncpy(cmdu->intf_name, intf_name,
 				sizeof(cmdu->intf_name) - 1);
 	else
-		strncpy(cmdu->intf_name, "br-lan", sizeof(cmdu->intf_name) - 1);
+		strncpy(cmdu->intf_name, c->cfg.al_bridge, sizeof(cmdu->intf_name) - 1);
 
 	cmdu->message_type = type;
 }
@@ -75,7 +75,7 @@ struct cmdu_cstruct *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 		return NULL;
 	}
 
-	cmdu_defaults(cmdu, origin, intf_name,
+	cmdu_defaults(c, cmdu, origin, intf_name,
 			CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW);
 
 	p = cntlr_gen_al_mac(c, almac);
@@ -125,7 +125,7 @@ struct cmdu_cstruct *cntlr_gen_ap_capability_query(struct controller *c,
 		return NULL;
 	}
 
-	cmdu_defaults(cmdu, origin, intf_name, CMDU_AP_CAPABILITY_QUERY);
+	cmdu_defaults(c, cmdu, origin, intf_name, CMDU_AP_CAPABILITY_QUERY);
 
 	return cmdu;
 }
@@ -143,7 +143,7 @@ struct cmdu_cstruct *cntlr_gen_client_capability_query(struct controller *c,
 		return NULL;
 	}
 
-	cmdu_defaults(cmdu, origin, intf_name, CMDU_CLIENT_CAPABILITY_QUERY);
+	cmdu_defaults(c, cmdu, origin, intf_name, CMDU_CLIENT_CAPABILITY_QUERY);
 
 	p = cntlr_gen_client_info(c, sta, bssid);
 	if (!p)
@@ -180,7 +180,7 @@ struct cmdu_cstruct *cntlr_gen_backhaul_steer_request(struct controller *c,
 		return NULL;
 	}
 
-	cmdu_defaults(cmdu, origin, intf_name, CMDU_BACKHAUL_STEER_REQUEST);
+	cmdu_defaults(c, cmdu, origin, intf_name, CMDU_BACKHAUL_STEER_REQUEST);
 
 	p = cntlr_gen_backhaul_steer_req(c, bkhaul, bssid, op_class, channel);
 	if (!p)
@@ -220,7 +220,7 @@ struct cmdu_cstruct *cntlr_gen_ap_metrics_query(struct controller *c,
 		return NULL;
 	}
 
-	cmdu_defaults(cmdu, origin, intf_name, CMDU_AP_METRICS_QUERY);
+	cmdu_defaults(c, cmdu, origin, intf_name, CMDU_AP_METRICS_QUERY);
 
 	/* AP Metric Query TLV */
 	cmdu->num_tlvs += 1;
@@ -292,7 +292,7 @@ struct cmdu_cstruct *cntlr_gen_policy_config_req(struct controller *c,
 		return NULL;
 	}
 
-	cmdu_defaults(cmdu, found->agent_id, intf_name, CMDU_POLICY_CONFIG_REQ);
+	cmdu_defaults(c, cmdu, found->agent_id, intf_name, CMDU_POLICY_CONFIG_REQ);
 
 	cmdu->num_tlvs = 2;
 // #ifdef PROFILE2
@@ -362,10 +362,8 @@ struct cmdu_cstruct *cntlr_gen_policy_config_req(struct controller *c,
 // #endif
 
 	return cmdu;
-
 fail_cmdu:
 	map_free_cmdu(cmdu);
-
 	return NULL;
 }
 
@@ -381,7 +379,7 @@ struct cmdu_cstruct *cntlr_gen_sta_metric_query(struct controller *c,
 		return NULL;
 	}
 
-	cmdu_defaults(cmdu, origin, intf_name,
+	cmdu_defaults(c, cmdu, origin, intf_name,
 			CMDU_ASSOC_STA_LINK_METRICS_QUERY);
 
 	cmdu->num_tlvs = 1;
@@ -401,6 +399,116 @@ struct cmdu_cstruct *cntlr_gen_sta_metric_query(struct controller *c,
 
 fail_cmdu:
 	map_free_cmdu(cmdu);
+	return NULL;
+}
 
+struct cmdu_cstruct *cntlr_gen_ap_autoconfig_search(struct controller *c,
+		char *intf_name, uint8_t profile, uint8_t band)
+{
+	struct cmdu_cstruct *cmdu;
+	struct tlv_supp_service *p = NULL;
+	struct tlv_searched_service *p1;
+	struct tlv_map_profile *p2;
+	struct tlv_al_mac *p3;
+	struct tlv_autoconf_freq_band *p4;
+	struct tlv_searched_role *p5;
+	int i, tlv_index = 0;
+
+	cmdu = (struct cmdu_cstruct *)calloc(1,	sizeof(struct cmdu_cstruct));
+	if (!cmdu) {
+		fprintf(stderr, "failed to malloc cmdu\n");
+		return NULL;
+	}
+
+	memcpy(cmdu->origin, "\x01\x80\xc2\x00\x00\x13", 6);
+	if (intf_name)
+		strncpy(cmdu->intf_name, intf_name,
+				sizeof(cmdu->intf_name) - 1);
+	else
+		strncpy(cmdu->intf_name, c->cfg.al_bridge, sizeof(cmdu->intf_name) - 1);
+
+	cmdu->message_type = CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH;
+
+	p = calloc(1, sizeof(struct tlv_supp_service));
+	if (!p)
+		goto fail_cmdu;
+
+	cmdu->num_tlvs++;
+	p->tlv_type = MAP_TLV_SUPPORTED_SERVICE;
+	p->supported_services_list = 1;
+	p->supported_services = calloc(p->supported_services_list,
+			sizeof(*p->supported_services));
+	if (!p->supported_services)
+		goto fail_p;
+
+	for (i = 0; i < p->supported_services_list; i++)
+		p->supported_services[i].service =
+				SUPPORTED_SERVICE_MULTIAP_AGENT;
+
+	p1 = calloc(1, sizeof(struct tlv_searched_service));
+	if (!p1)
+		goto fail_p;
+
+	cmdu->num_tlvs++;
+	p1->tlv_type = MAP_TLV_SEARCHED_SERVICE;
+	p1->searched_services_list = 1;
+	p1->service = calloc(p1->searched_services_list, sizeof(*p1->service));
+	if (!p1->service)
+		goto fail_p1;
+
+	for (i = 0; i < p->supported_services_list; i++)
+		p->supported_services[i].service =
+				SEARCHED_SERVICE_MULTIAP_CONTROLLER;
+
+	p2 = calloc(1, sizeof(struct tlv_map_profile));
+	if (!p2)
+		goto fail_p1;
+
+	cmdu->num_tlvs++;
+	p2->tlv_type = MAP_TLV_MULTIAP_PROFILE;
+	p2->profile = profile;
+
+	p3 = cntlr_gen_al_mac(c, c->almac);
+	if (!p3)
+		goto fail_p2;
+	cmdu->num_tlvs++;
+
+	p4 = cntlr_gen_autoconf_freq_band(c, band); /* dummy value */
+	if (!p4)
+		goto fail_p3;
+	cmdu->num_tlvs++;
+
+	p5 = cntlr_gen_searched_role(c, 0x00); /* registrar */
+	if (!p5)
+		goto fail_p4;
+	cmdu->num_tlvs++;
+
+	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs,
+			sizeof(uint8_t *));
+	if (!cmdu->tlvs)
+		goto fail_p5;
+
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p1;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p2;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p3;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p4;
+	cmdu->tlvs[tlv_index++] = (uint8_t *)p5;
+
+	return cmdu;
+fail_p5:
+	map_free_tlv_cstruct((uint8_t *) p5);
+fail_p4:
+	map_free_tlv_cstruct((uint8_t *) p4);
+fail_p3:
+	map_free_tlv_cstruct((uint8_t *) p3);
+fail_p2:
+	map_free_tlv_cstruct((uint8_t *) p2);
+fail_p1:
+	map_free_tlv_cstruct((uint8_t *) p1);
+fail_p:
+	map_free_tlv_cstruct((uint8_t *) p);
+fail_cmdu:
+	free(cmdu);
 	return NULL;
 }

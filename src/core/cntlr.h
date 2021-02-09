@@ -119,7 +119,15 @@ struct node {
 
 #define NODE_STATS_INTERVAL		30000       /** 30 secs */
 
+enum cntlr_state {
+	CNTLR_INIT, /* while initializing, only look for ACS answer */
+	CNTLR_IDLE, /* TODO: while idle, do nothing in a loop till awakened */
+	CNTLR_START /* normal */
+};
+
 struct controller {
+	enum cntlr_state state;
+	unsigned char almac[6];
 	void *comm;
 	struct ubus_object obj;
 	struct ubus_context *ubus_ctx;
@@ -133,8 +141,13 @@ struct controller {
 	struct list_head radiolist;  /** TODOTODO -- list of radios */
 	struct list_head watchlist;
 	struct uloop_timeout radar_timer;
+	struct uloop_timeout discovery_timer;
+	struct uloop_timeout start_timer;
 	struct hlist_head *as_table; /** active sta hash table */
 	struct controller_config cfg;
+	/* Autoconfig */
+	uint16_t mid_5g;
+	uint16_t mid_2g;
 };
 
 #define COMM_HANDLE(c)	(((struct controller *)(c))->ubus_ctx)

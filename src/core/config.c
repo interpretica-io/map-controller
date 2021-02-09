@@ -92,6 +92,36 @@ int set_value(struct uci_context *ctx, struct uci_package *pkg,
 	return -1;
 }
 
+
+int set_value_by_string(const char *package, const char *section,
+		const char *key, const char *value, enum uci_option_type type)
+{
+	struct uci_ptr ptr = {0};
+	struct uci_context *ctx;
+	int rv;
+
+	ctx = uci_alloc_context();
+	if (!ctx)
+		return -1;
+
+	ptr.package = package;
+	ptr.section = section;
+	ptr.option = key;
+	ptr.value = value;
+
+	if (type == UCI_TYPE_STRING)
+		rv = uci_set(ctx, &ptr);
+
+	if (type == UCI_TYPE_LIST)
+		rv = uci_add_list(ctx, &ptr);
+
+	uci_commit(ctx, &ptr.p, false);
+
+	uci_free_context(ctx);
+	return rv;
+}
+
+
 struct uci_section *config_get_agent_section(struct uci_context *ctx,
 		struct uci_package *pkg, const char *type, const char *al_mac)
 {
@@ -225,12 +255,15 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_ENABLED,
 		CNTLR_REGISTRAR,
 		CNTLR_DEBUG,
-		NUM_CNTLR_ATTRS,
+		CNTLR_AL_BRIDGE,
+		NUM_CNTLR_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
 		{ .name = "enabled", .type = UCI_TYPE_STRING },
 		{ .name = "registrar", .type = UCI_TYPE_STRING },
-		{ .name = "debug", .type = UCI_TYPE_STRING }
+		{ .name = "debug", .type = UCI_TYPE_STRING },
+		{ .name = "al_bridge", .type = UCI_TYPE_STRING },
+
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
@@ -256,6 +289,15 @@ static int cntlr_config_get_base(struct controller_config *c,
 		if (c->debug_level > verbose)
 			verbose = c->debug_level;
 	}
+
+
+	if (tb[CNTLR_AL_BRIDGE]) {
+		const char *iface;
+
+		iface = tb[CNTLR_AL_BRIDGE]->v.string;
+		strncpy(c->al_bridge, iface, sizeof(c->al_bridge) - 1);
+	} else /* Default to br-lan if non-specfied */
+		strncpy(c->al_bridge, "br-lan", sizeof(c->al_bridge) - 1);
 
 	return 0;
 }

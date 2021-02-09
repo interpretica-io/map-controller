@@ -206,7 +206,7 @@ struct tlv_wsc *cntlr_gen_wsc(struct controller *c,
 
 	cfg.input.encryption_types = 0; // Will not match any
 	if (!cred->br) {
-		memcpy(cfg.input.bridge, "br-lan", strlen("br-lan"));
+		memcpy(cfg.input.bridge, c->cfg.al_bridge, sizeof(c->cfg.al_bridge));
 	} else {
 		cfg.input.vid = cred->br->id;
 		memcpy(cfg.input.bridge, cred->br->network,
@@ -769,6 +769,36 @@ struct tlv_sta_mac *cntlr_gen_sta_mac(struct controller *c, uint8_t *sta)
 
 	p->tlv_type = MAP_TLV_STA_MAC_ADDRESS;
 	memcpy(p->addr, sta, 6);
+
+	return p;
+}
+
+struct tlv_searched_role *cntlr_gen_searched_role(struct controller *c,
+		uint8_t role)
+{
+	struct tlv_searched_role *p;
+
+	p = calloc(1, sizeof(struct tlv_searched_role));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = TLV_TYPE_SEARCHED_ROLE;
+	p->role = role;
+
+	return p;
+}
+
+struct tlv_autoconf_freq_band *cntlr_gen_autoconf_freq_band(struct controller *c,
+		uint8_t band)
+{
+	struct tlv_autoconf_freq_band *p;
+
+	p = calloc(1, sizeof(struct tlv_autoconf_freq_band));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = TLV_TYPE_AUTOCONFIG_FREQ_BAND;
+	p->freq_band = band;
 
 	return p;
 }

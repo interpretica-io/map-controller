@@ -29,4 +29,6 @@ struct cmdu_cstruct *cntlr_gen_policy_config_req(struct controller *c,
 struct cmdu_cstruct *cntlr_gen_sta_metric_query(struct controller *c,
 		uint8_t *origin, char *intf_name, uint8_t *sta);
 
+struct cmdu_cstruct *cntlr_gen_ap_autoconfig_search(struct controller *c,
+		char *intf_name, uint8_t profile, uint8_t band);
 #endif

@@ -354,6 +354,8 @@ int send_cmdu(struct controller *c,
 		goto out;
 	}
 
+	ret = msgid;
+
 	test_cmdu(cmdu_data);
 out:
 	blob_buf_free(&b);
@@ -1126,7 +1128,7 @@ static int cntlr_reconfig_ap(struct ubus_context *ctx, struct ubus_object *obj,
 		strncpy(egress, blobmsg_data(tb[RECFG_POLICY_EGRESS]),
 				sizeof(egress) - 1);
 	else
-		strncpy(egress, "br-lan", sizeof(egress) - 1);
+		strncpy(egress, c->cfg.al_bridge, sizeof(egress) - 1);
 
 	strncpy(almac, blobmsg_data(tb[RECFG_POLICY_ALMAC]),
 			sizeof(almac) - 1);
@@ -1658,6 +1660,19 @@ static int cntlr_sta_metric_query(struct ubus_context *ctx,
 	map_free_cmdu(cmdu);
 
 	return UBUS_STATUS_OK;
+}
+
+void cntlr_notify_event(struct controller *c, void *ev_type, void *ev_data)
+{
+	struct blob_buf b;
+
+	memset(&b, 0, sizeof(struct blob_buf));
+	blob_buf_init(&b, 0);
+	if (ev_data)
+		blobmsg_add_json_from_string(&b, (char *)ev_data);
+
+	ubus_send_event(c->ubus_ctx, (char *)ev_type, b.head);
+	blob_buf_free(&b);
 }
 
 int cntlr_publish_object(struct controller *c, const char *objname)

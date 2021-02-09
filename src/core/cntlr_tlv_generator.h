@@ -62,4 +62,8 @@ struct tlv_client_assoc_control_req *cntlr_gen_assoc_control_req(
 struct tlv_ap_metric_query *cntlr_gen_ap_metric_query(struct controller *c,
 		uint8_t num_bss, uint8_t *bsslist);
 struct tlv_sta_mac *cntlr_gen_sta_mac(struct controller *c, uint8_t *sta);
+struct tlv_searched_role *cntlr_gen_searched_role(struct controller *c,
+		uint8_t role);
+struct tlv_autoconf_freq_band *cntlr_gen_autoconf_freq_band(struct controller *c,
+		uint8_t band);
 #endif

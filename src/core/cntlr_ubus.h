@@ -10,6 +10,9 @@
 #ifndef CNTLR_UBUS_H
 #define CNTLR_UBUS_H
 
+void cntlr_notify_event(struct controller *c, void *ev_type,
+		void *ev_data);
+
 extern int cntlr_publish_object(struct controller *c, const char *objname);
 extern void cntlr_remove_object(struct controller *c);
 extern int cntlr_register_module(struct controller *c);

@@ -26,6 +26,7 @@
 #include <libubox/ustream.h>
 #include <libubox/utils.h>
 #include <libubus.h>
+#include <uci.h>
 
 #include <easy/easy.h>
 #include <wifi.h> // TODO: remove wifi.h
@@ -168,9 +169,48 @@ fail_cmdu:
 	return -1;
 }
 
+/* disable and quit on controller response */
 int handle_ap_autoconfig_response(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	trace("%s: --->\n", __func__);
+	struct controller *c = (struct controller *) cntlr;
+	struct tlv_supp_service *tlv;
+	int i;
+	bool has_cntlr = false;
+
+	tlv = extract_tlv_by_type(cmdu, MAP_TLV_SUPPORTED_SERVICE);
+	if (!tlv)
+		return 0;
+
+	/* find if supported services containts controller */
+	for (i = 0; i < tlv->supported_services_list; i++) {
+		if (tlv->supported_services[i].service == SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
+			has_cntlr = true;
+			break;
+		}
+	}
+	/* if does not support controller - return */
+	if (!has_cntlr)
+		return 0;
+
+	/* discard self response */
+	if (!memcmp(cmdu->origin, c->almac, 6))
+		return 0;
+
+	trace("Received AP-Autoconfig Response which was not from self\n");
+
+	if (c->state == CNTLR_INIT) {
+		trace("Disable and exit\n");
+		set_value_by_string("mapcontroller", "controller", "enabled", "0",
+				UCI_TYPE_STRING);
+		exit(0);
+	} else {
+		char data[128] = {0};
+
+		snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"almac\":\""MACFMT"\"}", MAC2STR(cmdu->origin));
+		cntlr_notify_event(c, "map.controller", data);
+	}
+
 	return 0;
 }
 
@@ -534,9 +574,18 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 
 bool is_cmdu_for_us(void *module, uint16_t type)
 {
-	//struct controller *c = (struct controller *)module;
+	struct controller *c = (struct controller *)module;
 
 	/* TODO: handle cmdu types relevant for operating profile. */
+
+	/* discard responses that are not to ACS during initilization */
+	if (c->state == CNTLR_INIT &&
+			type != CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE) {
+		trace("Controller is initializing, waitfor ACS response or "\
+				"start timer (%ds) to finish\n",
+				uloop_timeout_remaining(&c->start_timer));
+		return false;
+	}
 
 	if (type >= CMDU_TYPE_1905_START && type <= CMDU_TYPE_1905_END) {
 		if (i1905ftable[type].handle)
