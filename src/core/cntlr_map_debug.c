@@ -911,7 +911,62 @@ int debug_assoc_status_notification(void *cntlr, struct cmdu_cstruct *cmdu)
 
 int debug_tunneled_message(void *cntlr, struct cmdu_cstruct *cmdu)
 {
+	int i;
+	uint8_t *tlv;
+
 	trace("%s: --->\n", __func__);
+	trace("parsing tunnel message |" MACFMT "|CMDU: %s\n",
+			MAC2STR(cmdu->origin),
+			map_stringify_cmdu_type(cmdu->message_type));
+
+	for (i = 0; i < cmdu->num_tlvs; i++) {
+		tlv = (uint8_t *)cmdu->tlvs[i];
+		trace("TLV: %s\n", map_stringify_tlv_type(*tlv));
+		switch (*tlv) {
+		case MAP_TLV_SOURCE_INFO:
+			{
+				struct tlv_source_info *p =
+					(struct tlv_source_info *)tlv;
+
+				trace("\tmac: " MACFMT "\n", MAC2STR(p->mac));
+				break;
+			}
+		case MAP_TLV_TUNNELED_MSG_TYPE:
+			{
+				struct tlv_tunnel_msg_type *p =
+					(struct tlv_tunnel_msg_type *)tlv;
+
+				trace("\ttunnel_protocol_type: %d\n",
+						p->tunnel_protocol_type);
+				break;
+			}
+		case MAP_TLV_TUNNELED:
+			{
+				char *framestr = NULL;
+				int frame_len;
+				struct tlv_tunneled *p = (struct tlv_tunneled *)tlv;
+
+				trace("\ttlv_len: %d\n", p->tlv_len);
+				if (p->tlv_len > 0) {
+					frame_len = (2 * p->tlv_len) + 1;
+					framestr = calloc(frame_len, sizeof(char));
+				}
+
+				if (framestr) {
+					btostr(p->frame_body, p->tlv_len, framestr);
+					trace("\tframe_body: %s\n", framestr);
+					free(framestr);
+				}
+				break;
+			}
+		default:
+			{
+				trace("unknown TLV\n");
+				break;
+			}
+		}
+	}
+
 	return 0;
 }
 
