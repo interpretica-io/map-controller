@@ -384,6 +384,8 @@ int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_cstruct *cmdu)
 int handle_channel_scan_report(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	trace("%s: --->\n", __func__);
+	trace("parsing channel scan report of |%s:" MACFMT "|\n",
+			cmdu->intf_name, MAC2STR(cmdu->origin));
 	return 0;
 }
 
@@ -572,7 +574,7 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 		return -1;
 	}
 
-	test_cmdu(cmdu);
+	fprintf(stderr, " %s -", __func__); test_cmdu(cmdu);
 
 	if (f[idx].handle)
 		ret = f[idx].handle(c, cmdu);

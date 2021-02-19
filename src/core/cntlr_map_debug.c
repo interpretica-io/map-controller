@@ -99,7 +99,7 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 
 	for (i = 0; i < cmdu->num_tlvs; i++) {
 		tlv = (uint8_t *) cmdu->tlvs[i];
-		trace("CMDU type: %s\n", map_stringify_tlv_type(*tlv));
+		trace("\nCMDU type: %s\n", map_stringify_tlv_type(*tlv));
 		switch (*tlv) {
 		case MAP_TLV_AP_CAPABILITY:
 			{
@@ -524,7 +524,7 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 
 	for (i = 0; i < cmdu->num_tlvs; i++) {
 		tlv = cmdu->tlvs[i];
-		trace("CMDU type: %s\n", map_stringify_tlv_type(*tlv));
+		trace("\nCMDU type: %s\n", map_stringify_tlv_type(*tlv));
 		switch (*tlv) {
 		case MAP_TLV_CLIENT_INFO:
 			{
@@ -848,6 +848,52 @@ int debug_backhaul_sta_steer_response(void *cntlr, struct cmdu_cstruct *cmdu)
 int debug_channel_scan_report(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	trace("%s: --->\n", __func__);
+	trace("parsing channel scan report of |%s:" MACFMT "|\n", cmdu->intf_name,
+		MAC2STR(cmdu->origin));
+	int i, j, k;
+	uint8_t *tlv = NULL;
+
+	for (i = 0; i < cmdu->num_tlvs; i++) {
+		tlv = (uint16_t *) cmdu->tlvs[i];
+		trace("\nCMDU type: %s\n", map_stringify_tlv_type(*tlv));
+		switch (*tlv) {
+		case MAP_TLV_TIMESTAMP:
+		{
+			struct tlv_timestamp *p =
+					(struct tlv_timestamp *)tlv;
+			trace("\ttime_len: %d\n", p->time_len);
+			trace("\ttime: %s\n", p->time);
+			break;
+		}
+		case MAP_TLV_CHANNEL_SCAN_RES:
+		{
+			struct tlv_ch_scan_res *p1 =
+					(struct tlv_ch_scan_res *)tlv;
+			trace("\tradio_id: " MACFMT "\n", MAC2STR(p1->radio_id));
+			trace("\top_class: %d\n", p1->op_class);
+			trace("\tch: %d\n", p1->ch);
+			trace("\tscan_res: 0x%02x\n", p1->scan_res);
+			trace("\ttime_len: %d\n", p1->time_len);
+			if (!p1->timestamp)
+				trace("\ttimestamp: %s\n", p1->timestamp); 
+			trace("\tutilization: %d\n", p1->utilization);
+			trace("\tnoise: %d\n", p1->noise);
+			trace("\tnbr_neighbor: %d\n", p1->nbr_neighbors);
+			for (j = 0; j < p1->nbr_neighbors; j++) {
+				trace("\n\t\tbssid: " MACFMT "\n", MAC2STR(p1->neighbor_data[j].bssid));
+				trace("\t\tssid: %s\n", p1->neighbor_data[j].ssid);
+				trace("\t\tssid_len: %d\n", p1->neighbor_data[j].ssid_len);
+				trace("\t\tsignal_strength: %d\n", p1->neighbor_data[j].signal_strength);
+				trace("\t\tbss_load_elm_present: %d\n", p1->neighbor_data[j].bss_load_elm_present);
+			}
+			break;
+		}
+		default:
+			fprintf(stdout, "unknown TLV in CMDU:|%s|", map_stringify_cmdu_type(cmdu->message_type));
+			break;
+		}
+		trace("\n");
+	}
 	return 0;
 }
 
