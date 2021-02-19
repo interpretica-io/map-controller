@@ -2034,7 +2034,7 @@ static void cntlr_discovery(struct uloop_timeout *t) /* make into periodic uloop
 		return;
 
 	c->mid_5g = send_cmdu(c, cmdu);
-	uloop_timeout_set(t, 15 * 1000);
+	uloop_timeout_set(t, 180 * 1000);
 }
 
 static void parse_almac(struct ubus_request *req, int type,
