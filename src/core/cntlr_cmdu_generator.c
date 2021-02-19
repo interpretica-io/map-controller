@@ -368,3 +368,39 @@ fail_cmdu:
 
 	return NULL;
 }
+
+struct cmdu_cstruct *cntlr_gen_sta_metric_query(struct controller *c,
+		uint8_t *origin, char *intf_name, uint8_t *sta)
+{
+	struct cmdu_cstruct *cmdu;
+	struct tlv_sta_mac *p1;
+
+	cmdu = calloc(1, sizeof(struct cmdu_cstruct));
+	if (!cmdu) {
+		fprintf(stderr, "failed to malloc cmdu\n");
+		return NULL;
+	}
+
+	cmdu_defaults(cmdu, origin, intf_name,
+			CMDU_ASSOC_STA_LINK_METRICS_QUERY);
+
+	cmdu->num_tlvs = 1;
+	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs, sizeof(uint8_t *));
+	if (!cmdu->tlvs) {
+		cmdu->num_tlvs = 0;
+		goto fail_cmdu;
+	}
+
+	p1 = cntlr_gen_sta_mac(c, sta);
+	if (!p1)
+		goto fail_cmdu;
+
+	cmdu->tlvs[0] = (uint8_t *)p1;
+
+	return cmdu;
+
+fail_cmdu:
+	map_free_cmdu(cmdu);
+
+	return NULL;
+}

@@ -735,7 +735,77 @@ int debug_ap_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
 
 int debug_sta_link_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
 {
+	int i, j;
+	uint8_t *tlv;
+
 	trace("%s: --->\n", __func__);
+	trace("parsing sta link metric response |" MACFMT "|CMDU: %s\n",
+			MAC2STR(cmdu->origin),
+			map_stringify_cmdu_type(cmdu->message_type));
+
+	for (i = 0; i < cmdu->num_tlvs; i++) {
+		tlv = (uint8_t *)cmdu->tlvs[i];
+		trace("TLV: %s\n", map_stringify_tlv_type(*tlv));
+		switch (*tlv) {
+		case MAP_TLV_ASSOCIATED_STA_LINK_METRICS:
+			{
+				struct tlv_assoc_sta_link_metrics *p =
+					(struct tlv_assoc_sta_link_metrics *)tlv;
+
+				trace("\tsta: " MACFMT "\n", MAC2STR(p->addr));
+				trace("\tbssid_nr: %d\n", p->bssid_nr);
+				for (j = 0; j < p->bssid_nr; j++) {
+					trace("\t\tbssid: " MACFMT "\n",
+							MAC2STR(p->sta_link_metrics_bssid[j].bssid));
+					trace("\t\ttime_delta: %lu\n",
+							p->sta_link_metrics_bssid[j].time_delta);
+					trace("\t\tdl_mac_data_rate: %lu\n",
+							p->sta_link_metrics_bssid[j].dl_mac_data_rate);
+					trace("\t\tul_mac_data_rate: %lu\n",
+							p->sta_link_metrics_bssid[j].ul_mac_data_rate);
+					trace("\t\tul_rcpi: %d\n",
+							p->sta_link_metrics_bssid[j].ul_rcpi);
+				}
+				break;
+			}
+		case MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS:
+			{
+				struct tlv_assoc_sta_ext_link_metric *p =
+					(struct tlv_assoc_sta_ext_link_metric *)tlv;
+
+				trace("\tsta: " MACFMT "\n", MAC2STR(p->mac));
+				trace("\tnbr_bssid: %d\n", p->nbr_bssid);
+				for (j = 0; j < p->nbr_bssid; j++) {
+					trace("\t\tbssid: " MACFMT "\n",
+							MAC2STR(p->data[j].bssid));
+					trace("\t\tlast_data_dwn_rate: %lu\n",
+							p->data[j].last_data_dwn_rate);
+					trace("\t\tlast_data_up_rate: %lu\n",
+							p->data[j].last_data_up_rate);
+					trace("\t\tuti_recv: %lu\n",
+							p->data[j].uti_recv);
+					trace("\t\tuti_transmit: %lu\n",
+							p->data[j].uti_transmit);
+				}
+				break;
+			}
+		case MAP_TLV_ERROR_CODE:
+			{
+				struct tlv_error_code *p =
+					(struct tlv_error_code *)tlv;
+
+				trace("\treason_code: %d\n", p->reason_code);
+				trace("\taddr: " MACFMT "\n", MAC2STR(p->addr));
+				break;
+			}
+		default:
+			{
+				trace("unknown TLV\n");
+				break;
+			}
+		}
+	}
+
 	return 0;
 }
 
@@ -875,7 +945,7 @@ int debug_channel_scan_report(void *cntlr, struct cmdu_cstruct *cmdu)
 			trace("\tscan_res: 0x%02x\n", p1->scan_res);
 			trace("\ttime_len: %d\n", p1->time_len);
 			if (!p1->timestamp)
-				trace("\ttimestamp: %s\n", p1->timestamp); 
+				trace("\ttimestamp: %s\n", p1->timestamp);
 			trace("\tutilization: %d\n", p1->utilization);
 			trace("\tnoise: %d\n", p1->noise);
 			trace("\tnbr_neighbor: %d\n", p1->nbr_neighbors);

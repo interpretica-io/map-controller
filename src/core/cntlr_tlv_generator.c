@@ -755,3 +755,20 @@ struct tlv_ap_metric_query *cntlr_gen_ap_metric_query(struct controller *c,
 
 	return p;
 }
+
+struct tlv_sta_mac *cntlr_gen_sta_mac(struct controller *c, uint8_t *sta)
+{
+	struct tlv_sta_mac *p;
+
+	if (!sta)
+		return NULL;
+
+	p = calloc(1, sizeof(*p));
+	if (!p)
+		return NULL;
+
+	p->tlv_type = MAP_TLV_STA_MAC_ADDRESS;
+	memcpy(p->addr, sta, 6);
+
+	return p;
+}

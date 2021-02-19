@@ -225,6 +225,17 @@ static const struct blobmsg_policy scan_policy_params[__SCAN_POLICY_MAX] = {
 	[SCAN_POLICY_CHANNEL] = { .name = "channel", .type = BLOBMSG_TYPE_ARRAY }
 };
 
+enum {
+	STA_METRIC_QUERY_AGENT,
+	STA_METRIC_QUERY_STA,
+	__STA_METRIC_QUERY_MAX,
+};
+
+static const struct blobmsg_policy sta_metric_query_params[__STA_METRIC_QUERY_MAX] = {
+	[STA_METRIC_QUERY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[STA_METRIC_QUERY_STA] = { .name = "sta", .type = BLOBMSG_TYPE_STRING },
+};
+
 void send_cmdu_cb(struct ubus_request *req,
 				int type, struct blob_attr *msg)
 {
@@ -1607,12 +1618,54 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 	return 0;
 }
 
+static int cntlr_sta_metric_query(struct ubus_context *ctx,
+		struct ubus_object *obj, struct ubus_request_data *req,
+		const char *method, struct blob_attr *msg)
+{
+	struct cmdu_cstruct *cmdu;
+	char mac_str[18];
+	uint8_t agent_mac[6] = { 0 };
+	uint8_t sta[6] = { 0 };
+	struct blob_attr *tb[__STA_METRIC_QUERY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+
+	blobmsg_parse(sta_metric_query_params, __STA_METRIC_QUERY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[STA_METRIC_QUERY_AGENT] || !tb[STA_METRIC_QUERY_STA]) {
+		fprintf(stderr, "STA link metric query: provide Agent and STA " \
+				"address in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	memset(mac_str, 0, sizeof(mac_str));
+	strncpy(mac_str, blobmsg_data(tb[STA_METRIC_QUERY_AGENT]),
+			sizeof(mac_str) - 1);
+	if (!hwaddr_aton(mac_str, agent_mac))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	memset(mac_str, 0, sizeof(mac_str));
+	strncpy(mac_str, blobmsg_data(tb[STA_METRIC_QUERY_STA]),
+			sizeof(mac_str) - 1);
+	if (!hwaddr_aton(mac_str, sta))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	cmdu = cntlr_gen_sta_metric_query(c, agent_mac, NULL, sta);
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	send_cmdu(c, cmdu);
+	map_free_cmdu(cmdu);
+
+	return UBUS_STATUS_OK;
+}
+
 int cntlr_publish_object(struct controller *c, const char *objname)
 {
 	struct ubus_object *obj;
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
-	struct ubus_method m[12] = {
+	struct ubus_method m[13] = {
 		UBUS_METHOD_NOARG("status", cntlr_status),
 		UBUS_METHOD("ap_caps", cntlr_ap_caps,
 				ap_caps_policy_params),
@@ -1634,6 +1687,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		UBUS_METHOD("ap_metric_query", cntlr_ap_metric_query,
 				ap_metric_query_params),
 		UBUS_METHOD("scan", cntlr_scan, scan_policy_params),
+		UBUS_METHOD("sta_metric_query", cntlr_sta_metric_query,
+				sta_metric_query_params),
 		/*
 		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,
 				config_policy_params),
