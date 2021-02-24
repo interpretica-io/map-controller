@@ -1990,6 +1990,49 @@ static uint32_t ubus_get_topology_object(struct ubus_context *ctx)
 	return id;
 }
 
+static void cntlr_signal_periodic_run(struct uloop_timeout *t)
+{
+	struct controller *c = container_of(t, struct controller, signal_handler);
+	sigset_t waiting_mask;
+
+	sigpending(&waiting_mask);
+
+	if (sigismember(&waiting_mask, SIGINT)) {
+		dbg("|%s:%d| Received SIGINT, terminating\n", __func__, __LINE__);
+		signal(SIGINT, SIG_IGN);
+		cntlr_terminate(c);
+	}
+
+	if (sigismember(&waiting_mask, SIGTERM)) {
+		dbg("|%s:%d| Received SIGSTP, terminating\n", __func__, __LINE__);
+		signal(SIGTERM, SIG_IGN);
+		cntlr_terminate(c);
+	}
+
+	if (sigismember(&waiting_mask, SIGHUP)) {
+		uint8_t diff;
+
+		dbg("|%s:%d| Received SIGHUP, reload config\n", __func__, __LINE__);
+
+		signal(SIGHUP, SIG_IGN);
+
+		diff = cntlr_config_reload(&c->cfg);
+		if (diff & CONFIG_DIFF_CREDENTIALS || diff & CONFIG_DIFF_VLAN) {
+			struct cmdu_cstruct *cmdu;
+
+			trace("Config changed, triggering renew!\n");
+			cmdu = cntlr_gen_ap_autoconfig_renew(c, c->almac, c->cfg.al_bridge, c->almac);
+			if (cmdu) {
+				send_cmdu(c, cmdu);
+				map_free_cmdu(cmdu);
+			}
+		}
+	}
+
+	uloop_timeout_set(&c->signal_handler, 1 * 1000);
+}
+
+
 static void cntlr_periodic_run(struct uloop_timeout *t)
 {
 	struct controller *c = container_of(t, struct controller, heartbeat);
@@ -2063,7 +2106,14 @@ int start_controller(void)
 	struct ubus_context *ctx;
 	uint32_t ieee1905_obj;
 	/* struct ubus_event_handler *ev; */
+	sigset_t base_mask;
 
+	sigemptyset(&base_mask);
+	sigaddset(&base_mask, SIGINT);
+	sigaddset(&base_mask, SIGTERM);
+	sigaddset(&base_mask, SIGHUP);
+
+	sigprocmask(SIG_SETMASK, &base_mask, NULL);
 	set_sighandler(SIGPIPE, SIG_IGN);
 
 	c = calloc(1, sizeof(struct controller));
@@ -2130,20 +2180,23 @@ int start_controller(void)
 
 	perform_tasks_topology_init(c);
 	cntlr_register_events(c);
+
+	c->state = CNTLR_INIT;
+	c->discovery_timer.cb = cntlr_discovery;
+	c->start_timer.cb = cntlr_start;
 	c->heartbeat.cb = cntlr_periodic_run;
 	c->radar_timer.cb = cntlr_radar_exit;
+	c->signal_handler.cb = cntlr_signal_periodic_run;
+
 	uloop_timeout_set(&c->heartbeat, 5 * 1000);
+	uloop_timeout_set(&c->discovery_timer, 0);
+	uloop_timeout_set(&c->start_timer, 5 * 1000);
+	uloop_timeout_set(&c->signal_handler, 5 * 1000);
 #if 0
 	cntlr_publish_object(c, "map.controller");
 
 	cntlr_register_module(c);
 #endif
-	c->state = CNTLR_INIT;
-	c->discovery_timer.cb = cntlr_discovery;
-	uloop_timeout_set(&c->discovery_timer, 0);
-
-	c->start_timer.cb = cntlr_start;
-	uloop_timeout_set(&c->start_timer, 5 * 1000);
 
 	uloop_run();
 out_exit:

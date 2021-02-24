@@ -143,6 +143,7 @@ struct controller {
 	struct uloop_timeout radar_timer;
 	struct uloop_timeout discovery_timer;
 	struct uloop_timeout start_timer;
+	struct uloop_timeout signal_handler;
 	struct hlist_head *as_table; /** active sta hash table */
 	struct controller_config cfg;
 	/* Autoconfig */

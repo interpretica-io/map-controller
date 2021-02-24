@@ -10,32 +10,12 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-/*
- * TODO: use wifi.h definitions??
-enum wifi_band {
-	WIFI_BAND_NONE,
-	WIFI_BAND_2       = 1 << 0,
-	WIFI_BAND_5       = 1 << 1,
-	WIFI_BAND_60      = 1 << 2,
-	WIFI_BAND_6       = 1 << 3,
+enum cred_diff {
+	CONFIG_DIFF_BASE         = 1 << 0,
+	CONFIG_DIFF_CREDENTIALS  = 1 << 1,
+	CONFIG_DIFF_AGENT_POLICY = 1 << 2,
+	CONFIG_DIFF_VLAN         = 1 << 3,
 };
-*/
-
-/*
- * TODO: use wifi.h definitions??
-enum wifi_security {
-	WIFI_SECURITY_NONE,
-	WIFI_SECURITY_WEP64,
-	WIFI_SECURITY_WEP128,
-	WIFI_SECURITY_WPAPSK,
-	WIFI_SECURITY_WPA2PSK,
-	WIFI_SECURITY_WPA3PSK,
-	WIFI_SECURITY_WPA3PSK_T,
-	WIFI_SECURITY_WPA,
-	WIFI_SECURITY_WPA2,
-	WIFI_SECURITY_WPA3,
-};
-*/
 
 enum aptype {
 	AP_WIFI_FBSS,
@@ -112,10 +92,11 @@ struct controller_config {
 	char al_bridge[16];
 	int num_fh;
 	int num_bk;
+	int num_vlans;
 	struct agent_policy apolicy;
 	struct list_head fhlist;
 	struct list_head bklist;
-	struct list_head bridgelist;
+	struct list_head vlanlist;
 	struct list_head policylist;      /* custom list of agent_policy */
 };
 
@@ -125,7 +106,7 @@ int set_value_by_string(const char *package, const char *section,
 		const char *key, const char *value, enum uci_option_type type);
 int cntlr_config_add_agent(struct controller_config *c, char *al_mac);
 
-int cntlr_config_reload(struct controller_config *cfg);
+uint8_t cntlr_config_reload(struct controller_config *cfg);
 int cntlr_config_defaults(struct controller *c, struct controller_config *cfg);
 void cntlr_config_dump(struct controller_config *cfg);
 int cntlr_config_clean(struct controller_config *cfg);
