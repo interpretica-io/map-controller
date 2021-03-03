@@ -252,7 +252,7 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 							trace("\t\t\t\tnbr_ch: %d\n",
 								p->radio_data[j].cac_data[k].op_class_data[l].nbr_ch);
 
-							for (m = 0; m < p->radio_data[j].cac_data[k].nbr_op_classes; m++)
+							for (m = 0; m < p->radio_data[j].cac_data[k].op_class_data[l].nbr_ch; m++)
 								trace("\t\t\t\t\tch: %d\n",
 									p->radio_data[j].cac_data[k].op_class_data[l].ch[m]);
 						}
