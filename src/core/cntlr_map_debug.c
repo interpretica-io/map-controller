@@ -920,7 +920,7 @@ int debug_channel_scan_report(void *cntlr, struct cmdu_cstruct *cmdu)
 	trace("%s: --->\n", __func__);
 	trace("parsing channel scan report of |%s:" MACFMT "|\n", cmdu->intf_name,
 		MAC2STR(cmdu->origin));
-	int i, j, k;
+	int i, j;
 	uint8_t *tlv = NULL;
 
 	for (i = 0; i < cmdu->num_tlvs; i++) {
@@ -953,7 +953,7 @@ int debug_channel_scan_report(void *cntlr, struct cmdu_cstruct *cmdu)
 				trace("\n\t\tbssid: " MACFMT "\n", MAC2STR(p1->neighbor_data[j].bssid));
 				trace("\t\tssid: %s\n", p1->neighbor_data[j].ssid);
 				trace("\t\tssid_len: %d\n", p1->neighbor_data[j].ssid_len);
-				trace("\t\tsignal_strength: %d\n", p1->neighbor_data[j].signal_strength);
+				trace("\t\tsignal_strength: %d\n", (signed char)p1->neighbor_data[j].signal_strength);
 				trace("\t\tbss_load_elm_present: %d\n", p1->neighbor_data[j].bss_load_elm_present);
 			}
 			break;
