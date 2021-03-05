@@ -2019,9 +2019,10 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 		diff = cntlr_config_reload(&c->cfg);
 		if (diff & CONFIG_DIFF_CREDENTIALS || diff & CONFIG_DIFF_VLAN) {
 			struct cmdu_cstruct *cmdu;
+			uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
 
 			trace("Config changed, triggering renew!\n");
-			cmdu = cntlr_gen_ap_autoconfig_renew(c, c->almac, c->cfg.al_bridge, c->almac);
+			cmdu = cntlr_gen_ap_autoconfig_renew(c, origin, c->cfg.al_bridge, c->almac);
 			if (cmdu) {
 				send_cmdu(c, cmdu);
 				map_free_cmdu(cmdu);
