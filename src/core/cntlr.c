@@ -2072,12 +2072,15 @@ static void cntlr_discovery(struct uloop_timeout *t) /* make into periodic uloop
 		return;
 
 	c->mid_2g = send_cmdu(c, cmdu);
+	map_free_cmdu(cmdu);
 
 	cmdu = cntlr_gen_ap_autoconfig_search(c, NULL, 0x02, 0x01);
 	if (!cmdu)
 		return;
 
 	c->mid_5g = send_cmdu(c, cmdu);
+	map_free_cmdu(cmdu);
+
 	uloop_timeout_set(t, 180 * 1000);
 }
 
