@@ -1,5 +1,5 @@
 #!/bin/bash
-
+set -e
 . /usr/share/libubox/jshn.sh
 . /usr/bin/tap.sh
 
