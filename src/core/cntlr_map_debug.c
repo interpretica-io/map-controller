@@ -924,7 +924,7 @@ int debug_channel_scan_report(void *cntlr, struct cmdu_cstruct *cmdu)
 	uint8_t *tlv = NULL;
 
 	for (i = 0; i < cmdu->num_tlvs; i++) {
-		tlv = (uint16_t *) cmdu->tlvs[i];
+		tlv = (uint8_t *) cmdu->tlvs[i];
 		trace("\nCMDU type: %s\n", map_stringify_tlv_type(*tlv));
 		switch (*tlv) {
 		case MAP_TLV_TIMESTAMP:
@@ -1043,6 +1043,19 @@ int debug_tunneled_message(void *cntlr, struct cmdu_cstruct *cmdu)
 int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	trace("%s: --->\n", __func__);
+	uint8_t *tlv;
+	int i = 0;
+
+	for (i = 0; i < cmdu->num_tlvs; i++) {
+		tlv = (uint8_t *) cmdu->tlvs[i];
+		trace("\nCMDU type: %s\n", map_stringify_tlv_type(*tlv));
+		struct tlv_backhaul_sta_radio_cap *p =
+				(struct tlv_backhaul_sta_radio_cap *)tlv;
+		trace("\tradio_id: " MACFMT "\n", MAC2STR(p->radio_id));
+		trace("\tmac_include: %d\n", p->mac_include);
+		if (p->mac_include)
+			trace("\tmac: " MACFMT "\n", MAC2STR(p->mac));
+	}
 	return 0;
 }
 
