@@ -1084,7 +1084,7 @@ static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 	if (!hwaddr_aton(sta, hw_sta))
 		return UBUS_STATUS_UNKNOWN_ERROR;
 
-	if (!hwaddr_aton(sta, hw_bssid))
+	if (!hwaddr_aton(bssid, hw_bssid))
 		return UBUS_STATUS_UNKNOWN_ERROR;
 
 	cmdu = cntlr_gen_client_capability_query(c, hw_agent, NULL, hw_sta,
