@@ -26,7 +26,15 @@
 
 int debug_topology_notification(void *cntlr, struct cmdu_cstruct *cmdu)
 {
+	uint8_t *tlv = NULL;
 	trace("%s: --->\n", __func__);
+	tlv = (uint8_t *) cmdu->tlvs[0];
+	trace("\nCMDU type: %s\n", map_stringify_tlv_type(*tlv));
+	struct tlv_client_assoc_event *p =
+			(struct tlv_client_assoc_event *)tlv;
+	trace("\tclient_addr: " MACFMT "\n", MAC2STR(p->client_addr));
+	trace("\tbssid: " MACFMT "\n", MAC2STR(p->bssid));
+	trace("\tassoc_event: %d\n\n", p->assoc_event);
 	return 0;
 }
 
@@ -970,6 +978,47 @@ int debug_channel_scan_report(void *cntlr, struct cmdu_cstruct *cmdu)
 int debug_sta_disassoc_stats(void *cntlr, struct cmdu_cstruct *cmdu)
 {
 	trace("%s: --->\n", __func__);
+	uint8_t *tlv = NULL;
+	int i;
+
+	for (i = 0; i < cmdu->num_tlvs; i++) {
+		tlv = (uint8_t *) cmdu->tlvs[i];
+		trace("\nCMDU type: %s\n", map_stringify_tlv_type(*tlv));
+		switch (*tlv) {
+		case MAP_TLV_STA_MAC_ADDRESS:
+		{
+			struct tlv_sta_mac *p =
+					(struct tlv_sta_mac *)tlv;
+			trace("\taddr: " MACFMT "\n", MAC2STR(p->addr));
+			break;
+		}
+		case MAP_TLV_REASON_CODE:
+		{
+			struct tlv_reason_code *p2 =
+					(struct tlv_reason_code *)tlv;
+			trace("\treason_code: %d\n", p2->reason_code);
+			break;
+		}
+		case MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS:
+		{
+			struct tlv_assoc_sta_traffic_stats *p1 =
+					(struct tlv_assoc_sta_traffic_stats *)tlv;
+			trace("\taddr: " MACFMT "\n", MAC2STR(p1->addr));
+			trace("\tbytes_sent: %d\n", p1->bytes_sent);
+			trace("\tbytes_received: %d\n", p1->bytes_received);
+			trace("\tpackets_sent: %d\n", p1->packets_sent);
+			trace("\tpackets_received: %d\n", p1->packets_received);
+			trace("\ttx_packets_err: %d\n", p1->tx_packets_err);
+			trace("\trx_packets_err: %d\n", p1->rx_packets_err);
+			trace("\tretransmission_cnt: %d\n", p1->retransmission_cnt);
+			break;
+		}
+		default:
+			fprintf(stdout, "unknown TLV in CMDU:|%s|", map_stringify_cmdu_type(cmdu->message_type));
+			break;
+		}
+		trace("\n");
+	}
 	return 0;
 }
 
@@ -1062,5 +1111,6 @@ int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
 
 int debug_failed_connection_msg(void *cntlr, struct cmdu_cstruct *cmdu)
 {
+	trace("%s: --->\n", __func__);
 	return 0;
 }
