@@ -199,7 +199,7 @@ struct tlv_wsc *cntlr_gen_wsc(struct controller *c,
 	/* backhaul STA */
 	cfg.input.mapie |= (cred->disallow_bsta << 2);
 	/* teardown bit */
-	//cfg.input.mapie |= 1 << 3;
+	//cfg.input.mapie |= 1 << 4;
 
 	memcpy(cfg.input.ssid, cred->ssid, 32);
 	memcpy(cfg.input.network_key, cred->key, 64);
