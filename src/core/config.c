@@ -129,6 +129,18 @@ int clean_credslist(struct list_head *credslist)
 	return 0;
 }
 
+int clean_vlanlist(struct list_head *vlanlist)
+{
+	struct netif_vlan *p, *tmp;
+
+	list_for_each_entry_safe(p, tmp, vlanlist, list) {
+		list_del(&p->list);
+		free(p);
+	}
+
+	return 0;
+}
+
 static void stax_add_entry(struct list_head *h, char *sta_macstr)
 {
 	struct stax *n;
@@ -863,5 +875,6 @@ int cntlr_config_clean(struct controller_config *cfg)
 	clean_agent_policies(cfg);
 	clean_credslist(&cfg->bklist);
 	clean_credslist(&cfg->fhlist);
+	clean_vlanlist(&cfg->vlanlist);
 	return 0;
 }
