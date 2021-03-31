@@ -2151,9 +2151,15 @@ int start_controller(void)
 	as_init_table(&c->as_table);
 	ubus_add_uloop(ctx);
 
-	if (ubus_lookup_id(c->ubus_ctx, "ieee1905", &ieee1905_obj)) {
-		warn("Object 'ieee1905' not present!\n");
-		return -1;
+	for (;;) {
+		int ret;
+
+		ret = ubus_lookup_id(c->ubus_ctx, "ieee1905", &ieee1905_obj);
+		if (!ret)
+			break;
+
+		trace("ieee1905 not up yet, sleeping for 2s!\n");
+		sleep(2);
 	}
 
 	ubus_call_object(c, ieee1905_obj, "info", parse_almac, c);
