@@ -29,8 +29,12 @@
 #include <easy/easy.h>
 #include <wifi.h>	// FIXME: should not be included
 
-#include <map1905/map2.h>
-#include <map1905/maputils.h>
+#include <timer_impl.h>
+#include <cmdu.h>
+#include <1905_tlvs.h>
+#include <map22.h>
+#include <map_module22.h>
+
 
 #include "debug.h"
 #include "utils.h"
@@ -72,7 +76,7 @@ static void cntlr_terminate(struct controller *c)
 {
 	dbg("%s: called.\n", __func__);
 	stop_cntlr(c);
-	exit_alloctrace();
+	//exit_alloctrace();
 	stop_logging();
 	//unlink(pidfile);
 	exit(0);
@@ -1773,16 +1777,15 @@ static void cntlr_ubusx_event_handler(struct ubus_context *ctx,
 	}
 }
 
-
 static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 		struct blob_attr *msg)
 {
 	static const struct blobmsg_policy cmdu_attrs[5] = {
-		[0] = { .name = "type", .type = BLOBMSG_TYPE_INT32 },
-		[1] = { .name = "mid", .type = BLOBMSG_TYPE_INT32 },
-		[2] = { .name = "ingress", .type = BLOBMSG_TYPE_STRING },
+		[0] = { .name = "type", .type = BLOBMSG_TYPE_INT16 },
+		[1] = { .name = "mid", .type = BLOBMSG_TYPE_INT16 },
+		[2] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
 		[3] = { .name = "source", .type = BLOBMSG_TYPE_STRING },
-		[4] = { .name = "tlvs", .type = BLOBMSG_TYPE_STRING },
+		[4] = { .name = "cmdu", .type = BLOBMSG_TYPE_STRING },
 	};
 	struct controller *c = (struct controller *)cntlr;
 	char in_ifname[16] = {0};
@@ -1795,21 +1798,19 @@ static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 	uint16_t mid = 0;
 	int len = 0;
 
-	dbg("%s: --->\n", __func__);
-
 	blobmsg_parse(cmdu_attrs, 5, tb, blob_data(msg), blob_len(msg));
 
 	if (!tb[0] || !tb[1])
 		return;
 
 	if (tb[0]) {
-		type = (uint16_t)blobmsg_get_u32(tb[0]);
+		type = (uint16_t)blobmsg_get_u16(tb[0]);
 		if (type < 0 || !is_cmdu_for_us(c, type))
 			return;
 	}
 
 	if (tb[1])
-		mid = (uint16_t)blobmsg_get_u32(tb[1]);
+		mid = (uint16_t)blobmsg_get_u16(tb[1]);
 
 
 	if (tb[2])
@@ -1821,14 +1822,16 @@ static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 	}
 
 	if (tb[4]) {
-		len = blobmsg_data_len(tb[4]);
-		tlvstr = calloc(len + 1, sizeof(char));
+		len = blobmsg_data_len(tb[4]) - 16;
+
+		tlvstr = calloc(1, len + 1);
+
 		if (!tlvstr)
 			return;
 
-		strncpy(tlvstr, blobmsg_data(tb[4]), len);
+		strncpy(tlvstr, (blobmsg_data(tb[4]) + 16), len);
 		len = (len - 1) / 2;
-		tlv = calloc(len, sizeof(uint8_t));
+		tlv = calloc(1, len);
 		if (!tlv) {
 			free(tlvstr);
 			return;
@@ -1844,36 +1847,6 @@ static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 		free(tlv);
 }
 
-static void cntlr_ieee1905_event_handler(struct ubus_context *ctx,
-					 struct ubus_event_handler *ev,
-					 const char *type,
-					 struct blob_attr *msg)
-{
-	struct controller *c = container_of(ev, struct controller,
-			ieee1905_evh);
-	struct ev_handler {
-		const char *ev_type;
-		void (*handler)(void *ctx, struct blob_attr *ev_data);
-	} evs[] = { {"ieee1905.cmdu", cntlr_ieee1905_cmdu_event_handler} };
-	char *str;
-	int i;
-
-	str = blobmsg_format_json(msg, true);
-	if (!str)
-		return;
-
-	dbg("[ &cntlr = %p ] Received [event = %s][val = %s]\n", c, type, str);
-
-	for (i = 0; i < ARRAY_SIZE(evs); i++) {
-		if (!strcmp(type, evs[i].ev_type)) {
-			evs[i].handler(c, msg);
-			break;
-		}
-	}
-
-	free(str);
-}
-
 static int cntlr_register_events(struct controller *c)
 {
 #if 0
@@ -1886,14 +1859,10 @@ static int cntlr_register_events(struct controller *c)
 	cntlr_dbg("Setting up bus event handlers...\n");
 
 	c->ubusx_ev.cb = cntlr_ubusx_event_handler;
-	c->ieee1905_evh.cb = cntlr_ieee1905_event_handler;
-
 	ubus_register_event_handler(c->ubus_ctx, &c->ubusx_ev,
 			"ubus.object.add");
 	ubus_register_event_handler(c->ubus_ctx, &c->ubusx_ev,
 			"ubus.object.remove");
-	ubus_register_event_handler(c->ubus_ctx, &c->ieee1905_evh,
-			"ieee1905.*");
 
 	return 0;
 }
@@ -2019,14 +1988,14 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 
 		diff = cntlr_config_reload(&c->cfg);
 		if (diff & CONFIG_DIFF_CREDENTIALS || diff & CONFIG_DIFF_VLAN) {
-			struct cmdu_cstruct *cmdu;
+			struct cmdu_buff *cmdu;
 			uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
 
 			trace("Config changed, triggering renew!\n");
 			cmdu = cntlr_gen_ap_autoconfig_renew(c, origin, c->cfg.al_bridge, c->almac);
 			if (cmdu) {
 				send_cmdu(c, cmdu);
-				map_free_cmdu(cmdu);
+				cmdu_free(cmdu);
 			}
 		} else if (diff & (CONFIG_DIFF_AGENT_POLICY | CONFIG_DIFF_AGENT_POLICY_CNT)) {
 			struct agent_policy *p;
@@ -2094,29 +2063,27 @@ static void cntlr_start(struct uloop_timeout *t)
 	if (c->state == CNTLR_INIT) {
 		c->state = CNTLR_START;
 		cntlr_publish_object(c, "map.controller");
-
-		cntlr_register_module(c);
 	}
 }
 
 static void cntlr_discovery(struct uloop_timeout *t) /* make into periodic uloop */
 {
 	struct controller *c = container_of(t, struct controller, discovery_timer);
-	struct cmdu_cstruct *cmdu;
+	struct cmdu_buff *cmdu;
 
 	cmdu = cntlr_gen_ap_autoconfig_search(c, NULL, 0x02, 0x00);
 	if (!cmdu)
 		return;
 
 	c->mid_2g = send_cmdu(c, cmdu);
-	map_free_cmdu(cmdu);
+	cmdu_free(cmdu);
 
 	cmdu = cntlr_gen_ap_autoconfig_search(c, NULL, 0x02, 0x01);
 	if (!cmdu)
 		return;
 
 	c->mid_5g = send_cmdu(c, cmdu);
-	map_free_cmdu(cmdu);
+	cmdu_free(cmdu);
 
 	uloop_timeout_set(t, 180 * 1000);
 }
@@ -2139,6 +2106,137 @@ static void parse_almac(struct ubus_request *req, int type,
 		hwaddr_aton(mac, c->almac);
 		dbg("almac = " MACFMT "\n", MAC2STR(c->almac));
 	}
+}
+#define map_plugin	"i1905.map"
+
+
+static void mapclient_sub_remove_cb(struct ubus_context *ctx,
+				    struct ubus_subscriber *sub,
+				    uint32_t obj)
+{
+	trace("Object 0x%x no longer present\n", obj);
+}
+
+static int mapclient_sub_cb(struct ubus_context *ctx, struct ubus_object *obj,
+			    struct ubus_request_data *req, const char *type,
+			    struct blob_attr *msg)
+{
+	struct ubus_subscriber *s = container_of(obj, struct ubus_subscriber, obj);
+	struct controller *priv = container_of(s, struct controller, sub);
+	char *str;
+
+	str = blobmsg_format_json(msg, true);
+	trace("Received notification '%s': %s\n", type, str);
+
+	cntlr_ieee1905_cmdu_event_handler(priv, msg);
+
+	free(str);
+
+	return 0;
+}
+
+static int mapclient_subscribe(struct controller *a, uint32_t oid)
+{
+	int ret;
+
+	/* register mapclient as a subscriber with ubus */
+	a->sub.cb = mapclient_sub_cb;
+	a->sub.remove_cb = mapclient_sub_remove_cb;
+
+	ret = ubus_register_subscriber(a->ubus_ctx, &a->sub);
+	if (ret)
+		trace("Failed to register sub: %s\n", ubus_strerror(ret));
+
+
+	/* now subscribe to events from map plugin over passed oid */
+	ret = ubus_subscribe(a->ubus_ctx, &a->sub, oid);
+	if (ret)
+		trace("Failed to subscribe: %s\n", ubus_strerror(ret));
+
+	return 0;
+}
+
+typedef uint32_t mapmodule_object_t;
+
+struct map_module_unish {
+	mapmodule_object_t id;
+	uint32_t cmdu_mask;
+	char process_cmdu_funcname[64];
+};
+
+
+static void register_cb(struct ubus_request *req, int type, struct blob_attr *msg)
+{
+	struct controller *priv = (struct controller *)req->priv;
+	const struct blobmsg_policy pol[1] = {
+		[0] = { .name = "oid", .type = BLOBMSG_TYPE_INT32 },
+	};
+	struct blob_attr *tb[1];
+
+
+	blobmsg_parse(pol, 1, tb, blob_data(msg), blob_len(msg));
+
+	if (tb[0]) {
+		uint32_t oid = blobmsg_get_u32(tb[0]);
+
+		trace("Response ID: %u\n", oid);
+		mapclient_subscribe(priv, oid);
+	}
+}
+
+#ifndef BITx
+#define BITx(n)	(1U << (n))
+#endif
+
+static void mapclient_subscribe_for_cmdus(struct controller *c)
+{
+	char data[2 * sizeof(struct map_module) + 1] = {0};
+	int ret;
+	uint32_t map_id;
+	struct blob_buf bb = {};
+	struct map_module m = {
+		.id = 0x22222222,
+		.process_cmdu_funcname = "mapclient_process_cmdu",
+	};
+
+
+	map_prepare_cmdu_mask(m.cmdu_mask,
+			CMDU_TYPE_TOPOLOGY_DISCOVERY,
+			CMDU_TYPE_TOPOLOGY_NOTIFICATION,
+			CMDU_TYPE_TOPOLOGY_QUERY,
+			CMDU_TYPE_TOPOLOGY_RESPONSE,
+			CMDU_TYPE_VENDOR_SPECIFIC,
+			CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH,
+			CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE,
+			CMDU_TYPE_AP_AUTOCONFIGURATION_WSC);
+
+
+	trace("<----------------------------------- %s\n", __func__);
+
+	ret = ubus_lookup_id(c->ubus_ctx, map_plugin, &map_id);
+	if (ret) {
+		trace("plugin '%s' lookup failed. %s\n",
+			map_plugin, ubus_strerror(ret));
+		return;
+	}
+
+	c->map_oid = map_id;
+
+	/* register as client to the map module */
+	blob_buf_init(&bb, 0);
+	blobmsg_add_string(&bb, "module", "mapcontroller");
+	btostr((unsigned char *)&m, sizeof(struct map_module), data);
+	blobmsg_add_string(&bb, "data", data);
+	ret = ubus_invoke(c->ubus_ctx, c->map_oid, "register", bb.head, register_cb,
+			  c, 1000);
+	if (ret) {
+		trace("Failed to 'register' with %s (err = %s)\n",
+			map_plugin, ubus_strerror(ret));
+	}
+
+	blob_buf_free(&bb);
+
+	return;
 }
 
 int start_controller(void)
@@ -2178,10 +2276,6 @@ int start_controller(void)
 	}
 	c->ubus_ctx = ctx;
 #endif
-	/* ev = &c->ubus_ev; */
-	/* ev->cb = cntlr_event_handler_local; */
-	//c->ubusx_ev.cb = cntlr_ubusx_event_handler;
-	//c->ieee1905_evh.cb = cntlr_ieee1905_event_handler;
 	c->topology = OBJECT_INVALID;
 	INIT_LIST_HEAD(&c->nodelist);
 	INIT_LIST_HEAD(&c->watchlist);
@@ -2241,9 +2335,10 @@ int start_controller(void)
 	uloop_timeout_set(&c->signal_handler, 5 * 1000);
 #if 0
 	cntlr_publish_object(c, "map.controller");
-
-	cntlr_register_module(c);
 #endif
+
+	mapclient_subscribe_for_cmdus(c);
+
 
 	uloop_run();
 out_exit:

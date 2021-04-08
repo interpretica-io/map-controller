@@ -10,25 +10,30 @@
 #ifndef CNTLR_CMDU_GEN_H
 #define CNTLR_CMDU_GEN_H
 
-struct cmdu_cstruct *cntlr_gen_ap_autoconfig_renew(struct controller *c,
+struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 		uint8_t *origin, char *intf_name, uint8_t *almac);
-struct cmdu_cstruct *cntlr_gen_ap_capability_query(struct controller *c,
+struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,
 		uint8_t *origin, char *intf_name);
-struct cmdu_cstruct *cntlr_gen_client_capability_query(struct controller *c,
+struct cmdu_buff *cntlr_gen_client_capability_query(struct controller *c,
 		uint8_t *origin, char *intf_name, uint8_t *sta, uint8_t *bssid);
-struct cmdu_cstruct *cntlr_gen_backhaul_steer_request(struct controller *c,
+struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
 		uint8_t *origin, char *intf_name, uint8_t *bssid,
 		uint8_t *bkhaul, uint8_t op_class, uint8_t channel);
-struct cmdu_cstruct *cntlr_gen_ap_metrics_query(struct controller *c,
+struct cmdu_buff *cntlr_gen_ap_metrics_query(struct controller *c,
 		uint8_t *origin, char *intf_name, int num_bss,
 		uint8_t *bsslist, int num_radio, uint8_t *radiolist);
-struct cmdu_cstruct *cntlr_gen_policy_config_req(struct controller *c,
+struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 		char *intf_name, struct agent_policy *found,
 		int num_radio, uint8_t *radiolist,
 		int num_bss, uint8_t *bsslist);
-struct cmdu_cstruct *cntlr_gen_sta_metric_query(struct controller *c,
+struct cmdu_buff *cntlr_gen_sta_metric_query(struct controller *c,
 		uint8_t *origin, char *intf_name, uint8_t *sta);
-
-struct cmdu_cstruct *cntlr_gen_ap_autoconfig_search(struct controller *c,
+struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 		char *intf_name, uint8_t profile, uint8_t band);
+struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
+		uint8_t *dest, uint8_t band, uint16_t mid);
+struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
+		struct agent_policy *a, struct cmdu_buff *rec_cmdu,
+		struct tlv *basic_cap, struct tlv *wsc,
+		uint16_t mid);
 #endif

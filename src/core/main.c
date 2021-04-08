@@ -101,7 +101,7 @@ int main(int argc, char **argv)
 
 	start_logging();
 	start_test_logging();
-	init_alloctrace("wificntlr");
+	//init_alloctrace("wificntlr");
 
 	start_controller();
 

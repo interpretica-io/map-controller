@@ -28,8 +28,8 @@ CNTLR_OBJS = \
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -rdynamic -ldl
-LIBS += -leasy -lmaputils
-LIBS += -lwsc
+LIBS += -leasy
+LIBS += -li1905 -lmaputil
 
 plugin_subdirs ?= $(wildcard plugins/*)
 plugin_sofile = $(wildcard $(d)/*.so)

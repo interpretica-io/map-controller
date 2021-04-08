@@ -31,11 +31,13 @@
 #include <easy/easy.h>
 #include <wifi.h> // TODO: remove wifi.h
 
-#include <map1905/map2.h>
-#include <map1905/maputils.h>
-#include <ieee1905/1905_tlvs.h>
+#include <timer_impl.h>
+#include <cmdu.h>
+#include <1905_tlvs.h>
+#include <map22.h>
+#include <map_module22.h>
 
-#include "map_module.h"
+//#include "map_module.h"
 #include "utils.h"
 #include "debug.h"
 #include "liblist.h"
@@ -49,155 +51,215 @@
 #include "cntlr_map_debug.h"
 #include "cntlr_tlv_generator.h"
 
-#define for_each_tlv(e, _buf, _len)					  \
-for ((e) = (struct tlv *)(_buf);					  \
-	(e)->len && (_buf) + (_len) - (uint8_t *)(e) - 3 - (e)->len >= 0; \
-		(e) = (struct tlv *)(_buf + 3 + (e)->len))
-
-struct tlv {
-	uint8_t type;
-	uint16_t len;
-	uint8_t value[];
-} __attribute__ ((packed));
-
 int verbose;
-typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_cstruct *cmdu);
+typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_buff *cmdu);
 
 struct map_cmdu_calltable_t {
 	map_cmdu_handler_t handle;
 	map_cmdu_handler_t debug;
 };
 
-int handle_topology_notification(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_topology_response(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_ap_autoconfig_search(void *cntlr, struct cmdu_cstruct *rec_cmdu)
+void send_cmdu_cb(struct ubus_request *req, int type, struct blob_attr *msg)
+{
+	struct json_object *jobj = NULL;
+	struct json_object *tmp;
+	uint16_t *mid;
+	char *str;
+
+	if (!msg || !req->priv) {
+		fprintf(stderr, "%s:Message recieved is NULL\n", __func__);
+		return;
+	}
+
+	mid = (uint16_t *)req->priv;
+
+	str = (char *)blobmsg_format_json_indent(msg, true, -1);
+	if (str) {
+		jobj = json_tokener_parse(str);
+		free(str);
+	}
+
+	if (jobj == NULL)
+		return;
+
+	if (json_object_object_get_ex(jobj, "mid", &tmp)) {
+		*mid = json_object_get_int(tmp);
+		fprintf(stdout, "%s:%d cntlr map-mid:%d\n", __func__, __LINE__, *mid); // typo ||
+	}
+
+	json_object_put(jobj);
+}
+
+uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
+{
+	char *tlv_data = NULL;
+	uint16_t tlv_data_len = 1;
+	uint16_t tlv_str_len = 0;
+	int copy_index;
+	struct blob_buf b = { 0 };
+	char dst_addr[18] = { 0 };
+	uint8_t *ss = NULL;
+	uint16_t msgid = 0;
+	int ret = 0;
+	size_t i;
+	uint32_t id;
+
+	trace("|%s:%d| Entry\n", __func__, __LINE__);
+
+	memset(&b, 0, sizeof(struct blob_buf));
+	blob_buf_init(&b, 0);
+
+	blobmsg_add_u32(&b, "type", cmdu_get_type(cmdu));
+
+	if (hwaddr_is_zero(cmdu->origin))
+		hwaddr_ntoa("\x01\x80\xC2\x00\x00\x13", dst_addr);
+	else
+		hwaddr_ntoa(cmdu->origin, dst_addr);
+	blobmsg_add_string(&b, "dst", dst_addr);
+
+	blobmsg_add_u32(&b, "mid", (uint32_t)cmdu_get_mid(cmdu));
+
+
+	trace("|%s:%d|cmdu:%u|egress:%s|dst:%s|mid:%u|fid:%u\n", __func__, __LINE__,
+			cmdu_get_type(cmdu),
+			"TODO", dst_addr, cmdu_get_mid(cmdu), cmdu_get_fid(cmdu));
+
+	if (cmdu->datalen) {
+		char *tlv_str = NULL;
+		uint16_t len = 0;
+
+		//char tlv_str[1500] = {0};
+		len = (cmdu->datalen * 2) + 1;
+		dbg("datalen = %d, len = %d\n", cmdu->datalen, len);
+		tlv_str = (char *)calloc(len, sizeof(char));
+		if (!tlv_str)
+			goto out;
+
+		btostr(cmdu->data, cmdu->datalen, tlv_str);
+		tlv_str[len-1] = '\0';
+		blobmsg_add_string(&b, "data", tlv_str);
+		trace("|%s:%d|data:%s|\n", __func__, __LINE__, tlv_str);
+		free(tlv_str);
+	}
+
+	if (ubus_lookup_id(a->ubus_ctx, "i1905.al.eth1", &id)) {
+		trace("[%s:%d] not present i1905.al.eth1", __func__, __LINE__);
+		goto out;
+	}
+
+	ret = ubus_invoke(a->ubus_ctx, id, "cmdu",
+				b.head, send_cmdu_cb,
+				&msgid,
+				1000);
+	if (ret) {
+		trace("[%s:%d] ubus call failed for |i1905.al.eth1 send|",
+					__func__, __LINE__);
+		goto out;
+	}
+
+	trace("|%s:%d| msgid = %d\n", __func__, __LINE__, msgid);
+	ret = msgid;
+out:
+	blob_buf_free(&b);
+
+	return ret;
+}
+
+int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rec_cmdu)
 {
 	trace("%s: --->\n", __func__);
 	struct controller *c = (struct controller *) cntlr;
-	uint16_t tlv_index = 0;
-	struct cmdu_cstruct *cmdu;
-	struct tlv_map_profile *p;
-	struct tlv_supp_service *p1;
-	struct tlv_supported_freq_band *p2;
-	struct tlv_al_mac *almac_tlv;
-	struct tlv_autoconf_freq_band *freq_tlv;
-	char mac_str[18] = {0};
-	int ret;
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+		[1] = { .type = TLV_TYPE_SEARCHED_ROLE, .present = TLV_PRESENT_ONE },
+		[2] = { .type = TLV_TYPE_AUTOCONFIG_FREQ_BAND, .present = TLV_PRESENT_ONE },
+		[3] = { .type = MAP_TLV_SUPPORTED_SERVICE, .present = TLV_PRESENT_ONE },
+		[4] = { .type = MAP_TLV_SEARCHED_SERVICE, .present = TLV_PRESENT_ONE },
+		[5] = { .type = MAP_TLV_MULTIAP_PROFILE, .present = TLV_PRESENT_ONE }
+	};
+	struct tlv_autoconfig_band *freq;
+	struct cmdu_buff *cmdu;
+	uint8_t aladdr_origin[6] = {0};
+	struct tlv *tv[6][16] = {0};
+	int ret = 0;
 
-	almac_tlv = extract_tlv_by_type(rec_cmdu, TLV_TYPE_AL_MAC_ADDRESS_TYPE);
-	if (!almac_tlv)
+	ret = cmdu_parse_tlvs(rec_cmdu, tv, a_policy, 6);
+
+	if (!tv[0][0] || !tv[1][0] || !tv[2][0] || !tv[3][0] || !tv[4][0]
+			|| !tv[5][0])
 		return -1;
 
-	freq_tlv = extract_tlv_by_type(rec_cmdu, TLV_TYPE_AUTOCONFIG_FREQ_BAND);
-	if (!freq_tlv)
-		return -1;
+	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
+	if (hwaddr_is_zero(aladdr_origin)) {
+		trace("%s: Discard ap-autoconfig search from aladdr = 0!\n",
+			__func__);
 
-	if (freq_tlv->freq_band == 0x00) {
+		return -1;
+	}
+
+	if (tv[1][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
+		trace("%s: Discard ap-autoconfig search for role != registrar\n",
+			__func__);
+		return -1;
+	}
+
+	freq = (struct tlv_autoconfig_band *)tv[2][0]->data;
+	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
+		trace("%s: Discard ap-autoconfig search for invalid WiFi band\n",
+			__func__);
+		return -1;
+	}
+
+	if (freq->band == IEEE80211_FREQUENCY_BAND_2_4_GHZ) {
 		if (!c->cfg.has_registrar_2g)
 			return -1;
-	} else if (freq_tlv->freq_band == 0x01) {
+	} else if (freq->band == IEEE80211_FREQUENCY_BAND_5_GHZ) {
 		if (!c->cfg.has_registrar_5g)
 			return -1;
 	} else
 		return -1;
 
-	if (!hwaddr_ntoa(almac_tlv->al_mac_address, mac_str))
-		return -1;
+	/* if supports agent, add to config */
+	if (tv[3][0]->data[0] > 0) {
+		int i;
+		char mac_str[18] = {0};
+		int len = 0;
 
-	ret = cntlr_config_add_agent(&c->cfg, mac_str);
-	if (!ret)
-		cntlr_config_reload(&c->cfg);
+		if (!hwaddr_ntoa(aladdr_origin, mac_str))
+			return -1;
 
-	cmdu = (struct cmdu_cstruct *)calloc(1,
-			sizeof(struct cmdu_cstruct));
-	if (!cmdu) {
-		fprintf(stderr, "Out of memory!\n");
-		return -1;
-	}
+		for (i = 0; i < tv[3][0]->data[0]; i++) {
+			if (tv[3][0]->data[(i+1)] != SUPPORTED_SERVICE_MULTIAP_AGENT)
+				continue;
 
-	cmdu->message_type = CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE;
-	memcpy(cmdu->origin, rec_cmdu->origin, 6);
-	cmdu->message_id = rec_cmdu->message_id;
-	strncpy(cmdu->intf_name, rec_cmdu->intf_name,
-			sizeof(cmdu->intf_name) - 1);
-
-	p = cntlr_gen_map_profile(c, cmdu);
-	if (!p)
-		goto fail_cmdu;
-	cmdu->num_tlvs++;
-
-	p1 = cntlr_gen_supp_service(c, cmdu);
-	if (!p1)
-		goto fail_p;
-	cmdu->num_tlvs++;
-
-	p2 = cntlr_gen_supported_freq_band(c, freq_tlv->freq_band);
-	if (!p2)
-		goto fail_p1;
-	cmdu->num_tlvs++;
-
-	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs,	sizeof(uint8_t *));
-	if (!cmdu->tlvs)
-		goto fail_p2;
-
-	cmdu->tlvs[tlv_index++] = (uint8_t *)p;
-	cmdu->tlvs[tlv_index++] = (uint8_t *)p1;
-	cmdu->tlvs[tlv_index++] = (uint8_t *)p2;
-
-	ret = send_cmdu(c, cmdu);
-	map_free_cmdu(cmdu);
-
-	return ret;
-fail_p2:
-	map_free_tlv_cstruct((uint8_t *) p2);
-fail_p1:
-	map_free_tlv_cstruct((uint8_t *) p1);
-fail_p:
-	map_free_tlv_cstruct((uint8_t *) p);
-fail_cmdu:
-	free(cmdu);
-	return -1;
-}
-
-/* disable and quit on controller response */
-int handle_ap_autoconfig_response(void *cntlr, struct cmdu_cstruct *cmdu)
-{
-	trace("%s: --->\n", __func__);
-	struct controller *c = (struct controller *) cntlr;
-	struct tlv_supp_service *tlv;
-	int i;
-	bool has_cntlr = false;
-
-	tlv = extract_tlv_by_type(cmdu, MAP_TLV_SUPPORTED_SERVICE);
-	if (!tlv)
-		return 0;
-
-	/* find if supported services containts controller */
-	for (i = 0; i < tlv->supported_services_list; i++) {
-		if (tlv->supported_services[i].service == SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
-			has_cntlr = true;
+			ret = cntlr_config_add_agent(&c->cfg, mac_str);
+			if (!ret)
+				cntlr_config_reload(&c->cfg);
 			break;
 		}
 	}
-	/* if does not support controller - return */
-	if (!has_cntlr)
-		return 0;
 
-	/* discard self response */
-	if (!memcmp(cmdu->origin, c->almac, 6))
-		return 0;
+	/* TODO: don't answer if searched service does not include controller */
 
-	trace("Received AP-Autoconfig Response which was not from self\n");
+	trace("%s: sending autoconfig response for band = %d\n",
+			__func__, freq->band);
+	cmdu = cntlr_gen_ap_autoconfig_response(cntlr, aladdr_origin,
+			freq->band,
+			cmdu_get_mid(rec_cmdu));
+	if (!cmdu)
+		return -1;
 
 
 	if (c->state == CNTLR_INIT) {
@@ -207,263 +269,233 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_cstruct *cmdu)
 		exit(0);
 	} else {
 		char data[128] = {0};
+	ret = send_cmdu(c, cmdu);
 
-		snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"almac\":\""MACFMT"\"}", MAC2STR(cmdu->origin));
-		cntlr_notify_event(c, "map.controller", data);
-	}
-
+	cmdu_free(cmdu);
 	return 0;
 }
 
-int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_cstruct *rec_cmdu)
+/* disable and quit on controller response */
+int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *cmdu)
+{
+	trace("%s: --->\n", __func__);
+	return 0;
+//	struct controller *c = (struct controller *) cntlr;
+//	struct tlv_supp_service *tlv;
+//	int i;
+//	bool has_cntlr = false;
+//
+//	tlv = extract_tlv_by_type(cmdu, MAP_TLV_SUPPORTED_SERVICE);
+//	if (!tlv)
+//		return 0;
+//
+//	/* find if supported services containts controller */
+//	for (i = 0; i < tlv->supported_services_list; i++) {
+//		if (tlv->supported_services[i].service == SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
+//			has_cntlr = true;
+//			break;
+//		}
+//	}
+//	/* if does not support controller - return */
+//	if (!has_cntlr)
+//		return 0;
+//
+//	/* discard self response */
+//	if (!memcmp(cmdu->origin, c->almac, 6))
+//		return 0;
+//
+//	trace("Received AP-Autoconfig Response which was not from self\n");
+//
+//	if (c->state == CNTLR_INIT) {
+//		trace("Disable and exit\n");
+//		set_value_by_string("mapcontroller", "controller", "enabled", "0",
+//				UCI_TYPE_STRING);
+//		exit(0);
+//	} else {
+//		char data[128] = {0};
+//
+//		snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"almac\":\""MACFMT"\"}", MAC2STR(cmdu->origin));
+//		cntlr_notify_event(c, "map.controller", data);
+//	}
+//
+//	return 0;
+}
+
+int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rec_cmdu)
 {
 	trace("%s: --->\n", __func__);
 	struct controller *c = (struct controller *) cntlr;
 	struct agent_policy *a, *found = NULL;
-	struct tlv_default_8021q_settings *p;
-	struct tlv_traffic_sep_policy *p1;
-	struct tlv_ap_radio_identifier *p2;
-	struct tlv_ap_radio_basic_cap *rec_basic_cap;
-	struct tlv_wsc *p3;
-	struct cmdu_cstruct *cmdu;
-	struct iface_credential *cred;
-	int tlv_index = 0, ret, i;
-	uint8_t **tlvs;
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, .present = TLV_PRESENT_ONE },
+		[1] = { .type = MAP_TLV_PROFILE2_AP_CAPABILITY, .present = TLV_PRESENT_ONE },
+		[2] = { .type = MAP_TLV_AP_RADIO_ADV_CAPABILITY, .present = TLV_PRESENT_ONE },
+		[3] = { .type = TLV_TYPE_WSC, .present = TLV_PRESENT_ONE }
+	};
+	struct cmdu_buff *cmdu;
+	uint8_t aladdr_origin[6] = {0};
+	struct tlv *tv[4][16] = {0};
+	bool agent_found;
+	int ret = 0;
 
-	cmdu = (struct cmdu_cstruct *)calloc(1, sizeof(struct cmdu_cstruct));
-	if (!cmdu) {
-		fprintf(stderr, "failed to malloc cmdu\n");
+	ret = cmdu_parse_tlvs(rec_cmdu, tv, a_policy, 4);
+
+	if (!tv[0][0] || !tv[1][0] || !tv[2][0] || !tv[3][0])
 		return -1;
-	}
 
-	memcpy(cmdu->origin, rec_cmdu->origin, 6);
-	cmdu->message_type = CMDU_TYPE_AP_AUTOCONFIGURATION_WSC;
-	cmdu->message_id = rec_cmdu->message_id;
-	strncpy(cmdu->intf_name, rec_cmdu->intf_name,
-			sizeof(cmdu->intf_name) - 1);
+	/* TODO: workaround to local address */
+	if (hwaddr_is_zero(rec_cmdu->origin))
+		memcpy(rec_cmdu->origin, c->almac, 6);
 
 	list_for_each_entry(a, &c->cfg.policylist, list) {
 		if (!memcmp(rec_cmdu->origin, a->agent_id, 6)) {
-			found = a;
+			agent_found = true;
 			break;
 		}
 	}
-
-	if (!found)
+	if (!agent_found)
 		return -1;
 
-	p = cntlr_gen_8021q_settings(c, a);
-	if (!p)
-		goto fail_cmdu;
-	cmdu->num_tlvs++;
-
-	p1 = cntlr_gen_traffic_sep_policy(c, cmdu);
-	if (!p1)
-		goto fail_p;
-	cmdu->num_tlvs++;
-
-	rec_basic_cap = extract_tlv_by_type(rec_cmdu,
-			MAP_TLV_AP_RADIO_BASIC_CAPABILITIES);
-	if (!rec_basic_cap)
-		goto fail_p1;
-
-	p2 = cntlr_gen_ap_radio_identifier(c, cmdu, rec_basic_cap->radio_id);
-	if (!p2)
-		goto fail_p1;
-	cmdu->num_tlvs++;
-
-	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs, sizeof(uint8_t *));
-	if (!cmdu->tlvs)
-		goto fail_p2;
-
-	cmdu->tlvs[tlv_index++] = (uint8_t *)p;
-	cmdu->tlvs[tlv_index++] = (uint8_t *)p1;
-	cmdu->tlvs[tlv_index++] = (uint8_t *)p2;
-
-	/* Generate all fBSS wsc tlvs for this BSS */
-	list_for_each_entry(cred, &c->cfg.fhlist, list) {
-		/* Will return null if band did not match OR on failure */
-		p3 = cntlr_gen_wsc(c, cmdu, rec_cmdu, cred);
-		if (!p3)
-			continue;
-		cmdu->num_tlvs++;
-
-		tlvs = (uint8_t **)realloc(cmdu->tlvs, cmdu->num_tlvs * sizeof(uint8_t *));
-		if (!tlvs) {
-			cmdu->num_tlvs--;
-			map_free_tlv_cstruct((uint8_t *) p3);
-			continue;
-		}
-
-		cmdu->tlvs = tlvs;
-		cmdu->tlvs[tlv_index++] = (uint8_t *)p3;
-	}
-
-	/* Generate all bBSS wsc tlvs for this BSS */
-	list_for_each_entry(cred, &c->cfg.bklist, list) {
-		/* Will return null if band did not match OR on failure */
-		p3 = cntlr_gen_wsc(c, cmdu, rec_cmdu, cred);
-		if (!p3)
-			continue;
-		cmdu->num_tlvs++;
-
-		tlvs = (uint8_t **)realloc(cmdu->tlvs, cmdu->num_tlvs * sizeof(uint8_t *));
-		if (!tlvs) {
-			cmdu->num_tlvs--;
-			map_free_tlv_cstruct((uint8_t *) p3);
-			continue;
-		}
-
-		cmdu->tlvs = tlvs;
-		cmdu->tlvs[tlv_index++] = (uint8_t *)p3;
-	}
-
-	if (cmdu->num_tlvs < 4)
-		goto fail_tlvs;
+	trace("%s: prepare autoconfig wsc response\n", __func__);
+	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, a, rec_cmdu, tv[1][0], tv[3][0],
+		cmdu_get_mid(rec_cmdu));
+	if (!cmdu)
+		return -1;
 
 	ret = send_cmdu(c, cmdu);
-	map_free_cmdu(cmdu);
-	return ret;
-fail_tlvs:
-	free(cmdu->tlvs);
-fail_p2:
-	map_free_tlv_cstruct((uint8_t *) p2);
-fail_p1:
-	map_free_tlv_cstruct((uint8_t *) p1);
-fail_p:
-	map_free_tlv_cstruct((uint8_t *) p);
-fail_cmdu:
-	free(cmdu);
+	return 0;
+out:
+	cmdu_free(cmdu);
 	return -1;
 }
 
 
-int handle_1905_ack(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_ap_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
-	trace("parsing AP capabilities of |%s:" MACFMT "|\n",
-			cmdu->intf_name, MAC2STR(cmdu->origin));
+//	trace("parsing AP capabilities of |%s:" MACFMT "|\n",
+//			cmdu->intf_name, MAC2STR(cmdu->origin));
 	return 0;
 }
 
 
-int handle_channel_pref_report(void *cntlr, struct cmdu_cstruct *cmdu)
-{
-	trace("%s: --->\n", __func__);
-	return 0;
-}
-
-int handle_channel_sel_response(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_oper_channel_report(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
-{
-	trace("%s: --->\n", __func__);
-	trace("parsing AP capabilities of |%s:" MACFMT "|\n",
-			cmdu->intf_name, MAC2STR(cmdu->origin));
-	return 0;
-}
-
-int handle_ap_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_sta_link_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
+{
+	trace("%s: --->\n", __func__);
+//	trace("parsing AP capabilities of |%s:" MACFMT "|\n",
+//			cmdu->intf_name, MAC2STR(cmdu->origin));
+	return 0;
+}
+
+int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
+{
+	trace("%s: --->\n", __func__);
+	return 0;
+}
+
+int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
 int handle_unassoc_sta_link_metrics_response(void *cntlr,
-		struct cmdu_cstruct *cmdu)
+		struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_beacon_metrics_response(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_sta_steer_btm_report(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_sta_steer_complete(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_channel_scan_report(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
-	trace("parsing channel scan report of |%s:" MACFMT "|\n",
-			cmdu->intf_name, MAC2STR(cmdu->origin));
+//	trace("parsing channel scan report of |%s:" MACFMT "|\n",
+//			cmdu->intf_name, MAC2STR(cmdu->origin));
 	return 0;
 }
 
-int handle_sta_disassoc_stats(void *cntlr, struct cmdu_cstruct *cmdu)
-{
-	trace("%s: --->\n", __func__);
-	return 0;
-}
-
-int handle_assoc_status_notification(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_tunneled_message(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_tunneled_message(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-
-int handle_failed_connection_msg(void *cntlr, struct cmdu_cstruct *cmdu)
+int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
 
-#define CMDU_TYPE_1905_START	0x0001
-#define CMDU_TYPE_1905_END	0x0009
+int handle_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu)
+{
+	trace("%s: --->\n", __func__);
+	return 0;
+}
+
+
+//#define CMDU_TYPE_1905_START	0x0001
+//#define CMDU_TYPE_1905_END	0x0009
 
 
 #define CMDU_TYPE_MAP_START	0x8000
@@ -492,6 +524,7 @@ static const struct map_cmdu_calltable_t i1905ftable[] = {
 		.debug = debug_ap_autoconfig_wsc
 	},
 };
+
 
 static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 	[0x00] = {
@@ -570,6 +603,7 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 		.handle = handle_failed_connection_msg,
 		.debug = debug_failed_connection_msg
 	},
+
 };
 
 
@@ -604,7 +638,7 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 {
 	struct controller *c = (struct controller *)module;
 	const struct map_cmdu_calltable_t *f;
-	struct cmdu_cstruct *cmdu;
+	struct cmdu_buff *cmdu = NULL;
 	int ret = 0;
 	int idx;
 
@@ -618,21 +652,18 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 		f = i1905ftable;
 	}
 
-	cmdu = map_build_cmdu(cmdutype, mid, rxif, src, tlvs);
+	cmdu = cmdu_alloc_custom(cmdutype, &mid, rxif, src, tlvs, len);
 	if (!cmdu) {
-		dbg("%s: map_build_cmdu() failed!\n", __func__);
+		dbg("%s: cmdu_alloc_custom() failed!\n", __func__);
 		return -1;
 	}
 
-	fprintf(stderr, " %s -", __func__); test_cmdu(cmdu);
+	dbg("%s: cmdu_alloc_custom() succeeded! cmdu->cdata->hdr.mid %u\n", __func__, cmdu_get_mid(cmdu));
 
 	if (f[idx].handle)
 		ret = f[idx].handle(c, cmdu);
 
-	if (verbose >= 4 && f[idx].debug)
-		f[idx].debug(c, cmdu);
-
-	map_free_cmdu(cmdu);
+//	map_free_cmdu(cmdu);
 
 	//TODO: check ret
 

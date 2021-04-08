@@ -149,6 +149,9 @@ struct controller {
 	/* Autoconfig */
 	uint16_t mid_5g;
 	uint16_t mid_2g;
+
+	uint32_t map_oid;
+	struct ubus_subscriber sub;
 };
 
 #define COMM_HANDLE(c)	(((struct controller *)(c))->ubus_ctx)
