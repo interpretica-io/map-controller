@@ -43,6 +43,7 @@
 #include "cntlr_map.h"
 #include "cntlr_cmdu_generator.h"
 
+extern bool waitext;
 
 static int update_fronthaul_bsslist(struct node *n, struct netif_fhbss *fh);
 static void node_getbssinfo(void *cntlr, void *resp, int len, void *cookie);
@@ -2200,7 +2201,7 @@ int start_controller(void)
 
 	uloop_timeout_set(&c->heartbeat, 5 * 1000);
 	uloop_timeout_set(&c->discovery_timer, 0);
-	uloop_timeout_set(&c->start_timer, 5 * 1000);
+	uloop_timeout_set(&c->start_timer, waitext ? 5 * 1000 : 0);
 	uloop_timeout_set(&c->signal_handler, 5 * 1000);
 #if 0
 	cntlr_publish_object(c, "map.controller");

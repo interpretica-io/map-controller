@@ -28,6 +28,7 @@ const char *PROG_NAME = "wificntlr";
 int verbose = 2;
 bool syslogging;
 bool usefifo;
+bool waitext;
 int trace_alloc;
 const char *ubus_socket;
 const char *outfile_path;
@@ -47,6 +48,7 @@ void usage(char *prog)
 	fprintf(stderr, "   -p <pidfile>         pid file path\n");
 	fprintf(stderr, "   -o <file>,           log to file\n");
 	fprintf(stderr, "   -f,                  treat above file as fifo\n");
+	fprintf(stderr, "   -w,                  wait for externall trigger\n");
 	fprintf(stderr, "\n");
 }
 
@@ -54,7 +56,7 @@ int main(int argc, char **argv)
 {
 	int ch;
 
-	while ((ch = getopt(argc, argv, "hlfdvms:o:p:")) != -1) {
+	while ((ch = getopt(argc, argv, "hlfdvmws:o:p:")) != -1) {
 		switch (ch) {
 		case 's':
 			ubus_socket = optarg;
@@ -79,6 +81,9 @@ int main(int argc, char **argv)
 			break;
 		case 'f':
 			usefifo = true;
+			break;
+		case 'w':
+			waitext = true;
 			break;
 		case 'h':
 			usage(argv[0]);

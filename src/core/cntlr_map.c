@@ -199,6 +199,7 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_cstruct *cmdu)
 
 	trace("Received AP-Autoconfig Response which was not from self\n");
 
+
 	if (c->state == CNTLR_INIT) {
 		trace("Disable and exit\n");
 		set_value_by_string("mapcontroller", "controller", "enabled", "0",
