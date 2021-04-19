@@ -11,10 +11,11 @@
 #define CONFIG_H
 
 enum cred_diff {
-	CONFIG_DIFF_BASE         = 1 << 0,
-	CONFIG_DIFF_CREDENTIALS  = 1 << 1,
-	CONFIG_DIFF_AGENT_POLICY = 1 << 2,
-	CONFIG_DIFF_VLAN         = 1 << 3,
+	CONFIG_DIFF_BASE             = 1 << 0,
+	CONFIG_DIFF_CREDENTIALS      = 1 << 1,
+	CONFIG_DIFF_AGENT_POLICY     = 1 << 2,
+	CONFIG_DIFF_VLAN             = 1 << 3,
+	CONFIG_DIFF_AGENT_POLICY_CNT = 1 << 4,
 };
 
 enum aptype {
@@ -76,6 +77,9 @@ struct agent_policy {
 	uint8_t pcp_default;              /* default vlan pcp */
 	bool disallow_bsta_p1;            /* disallow profile1 bSTA link */
 	bool disallow_bsta_p2;            /* disallow profile2 bSTA link */
+	int num_steer_stas;
+	int num_btmsteer_stas;
+	bool is_policy_diff;
 
 	struct list_head list;            /* link to next policy */
 
@@ -93,6 +97,7 @@ struct controller_config {
 	int num_fh;
 	int num_bk;
 	int num_vlans;
+	int num_apolicy;
 	struct agent_policy apolicy;
 	struct list_head fhlist;
 	struct list_head bklist;

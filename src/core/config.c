@@ -67,6 +67,28 @@ int verbose;
 		z;                                                           \
 	})
 
+#define list_policy_memcmp(a, b, type, offset)                               \
+	({                                                                   \
+		int z = 0;                                                   \
+		typeof(type *) ____ptr, ____p;                               \
+		____p = list_first_entry(a, type, list);                     \
+		list_for_each_entry(____ptr, b, list) {                      \
+			if (memcmp(____p, ____ptr, sizeof(type) - offset)) { \
+				z = 1;                                       \
+				____ptr->is_policy_diff = 1;                 \
+			}                                                    \
+			____p = list_entry(____p->list.next, type, list);    \
+		}                                                            \
+		z;                                                           \
+	})
+
+#define list_for_multiple_entry(pos, pos1, head, head1, field, field1)					\
+	for (pos = list_first_entry(head, __typeof__(*pos), field),					\
+			pos1 = list_first_entry(head1, __typeof__(*pos1), field1);			\
+			(&pos->field != (head)) && (&pos1->field1 != (head1));				\
+			pos = list_entry(pos->field.next, __typeof__(*pos), field),			\
+			pos1 = list_entry(pos1->field1.next, __typeof__(*pos1), field1))
+
 static int clean_steer_btm_excl(struct agent_policy *p)
 {
 	struct stax *n, *tmp;
@@ -645,6 +667,7 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 	if (!a)
 		return -1;
 
+	c->num_apolicy++;
 	INIT_LIST_HEAD(&a->steer_exlist);
 	INIT_LIST_HEAD(&a->btmsteer_exlist);
 
@@ -659,12 +682,14 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 	if (tb[POL_STEER_EXCLUDE]) {
 		uci_foreach_element(&tb[POL_STEER_EXCLUDE]->v.list, x) {
 			stax_add_entry(&a->steer_exlist, x->name);
+			a->num_steer_stas++;
 		}
 	}
 
 	if (tb[POL_STEER_EXCLUDE_BTM]) {
 		uci_foreach_element(&tb[POL_STEER_EXCLUDE_BTM]->v.list, x) {
 			stax_add_entry(&a->btmsteer_exlist, x->name);
+			a->num_btmsteer_stas++;
 		}
 	}
 
@@ -764,6 +789,34 @@ static void config_map_creds_to_vlan(struct controller_config *cfg,
 	}
 }
 
+uint8_t cntlr_policy_exlist_diff(struct list_head *prev_policylist,
+		struct list_head *curr_policylist)
+{
+	uint8_t diff = 0;
+	struct agent_policy *prev, *curr;
+
+	list_for_multiple_entry(prev, curr, prev_policylist, curr_policylist, list, list) {
+		if ((prev->num_steer_stas != curr->num_steer_stas) ||
+				(prev->num_btmsteer_stas != curr->num_btmsteer_stas)) {
+			trace("num of exclude stas differ\n");
+			curr->is_policy_diff = 1;
+			diff |= CONFIG_DIFF_AGENT_POLICY;
+		} else if (list_memcmp(&prev->steer_exlist, &curr->steer_exlist,
+					struct stax, sizeof(struct list_head))) {
+			trace("steer_exlist differ\n");
+			curr->is_policy_diff = 1;
+			diff |= CONFIG_DIFF_AGENT_POLICY;
+		} else if (list_memcmp(&prev->btmsteer_exlist, &curr->btmsteer_exlist,
+					struct stax, sizeof(struct list_head))) {
+			trace("btmsteer_exlist differ\n");
+			curr->is_policy_diff = 1;
+			diff |= CONFIG_DIFF_AGENT_POLICY;
+		}
+	}
+
+	return diff;
+}
+
 uint8_t cntlr_config_diff(struct controller_config *cfg,
 		struct controller_config *prev)
 {
@@ -799,6 +852,20 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 		diff |= CONFIG_DIFF_VLAN;
 	}
 
+	/* agent policy diff */
+	if (prev->num_apolicy != cfg->num_apolicy) {
+		dbg("|%s:%d| number of agent policy differed\n", __func__, __LINE__);
+		diff |= CONFIG_DIFF_AGENT_POLICY_CNT;
+	} else if (list_policy_memcmp(&prev->policylist, &cfg->policylist,
+				struct agent_policy, (sizeof(struct list_head) +
+					sizeof(struct list_head) + sizeof(struct list_head)))) {
+		trace("|%s:%d| agent_policy section have changed\n", __func__, __LINE__);
+		diff |= CONFIG_DIFF_AGENT_POLICY;
+	} else {
+		/* exclude stalist diff */
+		diff |= cntlr_policy_exlist_diff(&prev->policylist, &cfg->policylist);
+	}
+
 	return diff;
 }
 
@@ -808,14 +875,17 @@ void config_copy_cntlr_config(struct controller_config *curr,
 	INIT_LIST_HEAD(&old->fhlist);
 	INIT_LIST_HEAD(&old->bklist);
 	INIT_LIST_HEAD(&old->vlanlist);
+	INIT_LIST_HEAD(&old->policylist);
 
 	old->num_bk = curr->num_bk;
 	old->num_fh = curr->num_fh;
 	old->num_vlans = curr->num_vlans;
+	old->num_apolicy = curr->num_apolicy;
 
 	list_copy(&curr->fhlist, &old->fhlist, struct iface_credential);
 	list_copy(&curr->bklist, &old->bklist, struct iface_credential);
 	list_copy(&curr->vlanlist, &old->vlanlist, struct netif_vlan);
+	list_copy(&curr->policylist, &old->policylist, struct agent_policy);
 }
 
 uint8_t cntlr_config_reload(struct controller_config *cfg)
@@ -839,6 +909,7 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 
 	/* reset counters */
 	cfg->num_bk = cfg->num_fh = cfg->num_vlans = 0;
+	cfg->num_apolicy = 0;
 
 	uci_foreach_element(&pkg->sections, e) {
 		struct uci_section *s = uci_to_section(e);

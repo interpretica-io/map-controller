@@ -2028,6 +2028,42 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 				send_cmdu(c, cmdu);
 				map_free_cmdu(cmdu);
 			}
+		} else if (diff & (CONFIG_DIFF_AGENT_POLICY | CONFIG_DIFF_AGENT_POLICY_CNT)) {
+			struct agent_policy *p;
+			struct cmdu_cstruct *cmdu;
+			int num_radio = 1;
+			int num_bk = 1;
+
+			/* TODO/CLEANUP:
+			 * as of now, no information is being stored about
+			 * the specific agent's radios & BSS,
+			 * Also few information i.e. exclude stalist,
+			 * rcpi/util threshold is sent along with
+			 * 17.2.11 & 17.2.12 tlv.
+			 * So for now, dummy radio id & bss id is being used for this purpose.
+			 * ((later on radio id & bss id info for specific agent
+			 * will be stored using in Topology Response CMDU.))
+			 */
+			uint8_t radio_id[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+			uint8_t bk_id[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+
+			trace("agent policy config changed\n");
+
+			/* send the policy config cmdu to the marked agent */
+			list_for_each_entry(p, &c->cfg.policylist, list) {
+				if ((diff & CONFIG_DIFF_AGENT_POLICY) && !p->is_policy_diff)
+					continue;
+
+				cmdu = cntlr_gen_policy_config_req(c, NULL, p,
+						num_radio, radio_id, num_bk, bk_id);
+				if (cmdu) {
+					send_cmdu(c, cmdu);
+					map_free_cmdu(cmdu);
+				}
+
+				/* reset is_policy_diff to false; */
+				p->is_policy_diff = false;
+			}
 		}
 	}
 
