@@ -37,6 +37,7 @@
 #include "cntlr_tlv_generator.h"
 #include "cntlr_cmdu_generator.h"
 
+#define MULTICAST_ADDR_STR "01:80:c2:00:00:13"
 
 enum {
 	AP_POLICY_AGENT,
@@ -243,6 +244,15 @@ enum {
 
 static const struct blobmsg_policy bk_caps_policy_params[__BK_CAPS_POLICY_MAX] = {
 	[BK_CAPS_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+};
+
+enum {
+	TOPOLOGY_QUERY_AGENT,
+	__TOPOLOGY_QUERY_MAX,
+};
+
+static const struct blobmsg_policy topology_query_params[__TOPOLOGY_QUERY_MAX] = {
+	[TOPOLOGY_QUERY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
 };
 
 void send_cmdu_cb(struct ubus_request *req,
@@ -1744,6 +1754,39 @@ static int cntlr_bk_caps(struct ubus_context *ctx, struct ubus_object *obj,
 	return UBUS_STATUS_OK;
 }
 
+static int cntlr_topology_query(struct ubus_context *ctx, struct ubus_object *obj,
+				struct ubus_request_data *req, const char *method,
+				struct blob_attr *msg)
+{
+	trace("%s:--->\n", __func__);
+	struct blob_attr *tb[__TOPOLOGY_QUERY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+	char agent[18] = { 0 };
+	uint8_t agent_mac[6] = { 0 };
+	struct cmdu_cstruct *cmdu_data;
+
+	blobmsg_parse(topology_query_params, __TOPOLOGY_QUERY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (tb[TOPOLOGY_QUERY_AGENT]) {
+		strncpy(agent, blobmsg_data(tb[TOPOLOGY_QUERY_AGENT]),
+			sizeof(agent) - 1);
+	} else {
+		strncpy(agent, MULTICAST_ADDR_STR, sizeof(agent) - 1);
+	}
+	if (!hwaddr_aton(agent, agent_mac))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	cmdu_data = cntlr_gen_topology_query(c, agent_mac, NULL);
+	if (!cmdu_data)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	send_cmdu(c, cmdu_data);
+	map_free_cmdu(cmdu_data);
+
+	return UBUS_STATUS_OK;
+}
+
 void cntlr_notify_event(struct controller *c, void *ev_type, void *ev_data)
 {
 	struct blob_buf b;
@@ -1762,7 +1805,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 	struct ubus_object *obj;
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
-	struct ubus_method m[14] = {
+	struct ubus_method m[15] = {
 		UBUS_METHOD_NOARG("status", cntlr_status),
 		UBUS_METHOD("ap_caps", cntlr_ap_caps,
 				ap_caps_policy_params),
@@ -1788,6 +1831,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 				sta_metric_query_params),
 		UBUS_METHOD("bk_caps", cntlr_bk_caps,
 				bk_caps_policy_params),
+		UBUS_METHOD("topology_query", cntlr_topology_query,
+			    topology_query_params),
 		/*
 		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,
 				config_policy_params),
