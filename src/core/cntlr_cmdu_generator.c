@@ -466,7 +466,7 @@ struct cmdu_cstruct *cntlr_gen_ap_autoconfig_search(struct controller *c,
 
 	for (i = 0; i < p->supported_services_list; i++)
 		p->supported_services[i].service =
-				SUPPORTED_SERVICE_MULTIAP_AGENT;
+				SUPPORTED_SERVICE_MULTIAP_CONTROLLER;
 
 	p1 = calloc(1, sizeof(struct tlv_searched_service));
 	if (!p1)
@@ -479,9 +479,8 @@ struct cmdu_cstruct *cntlr_gen_ap_autoconfig_search(struct controller *c,
 	if (!p1->service)
 		goto fail_p1;
 
-	for (i = 0; i < p->supported_services_list; i++)
-		p->supported_services[i].service =
-				SEARCHED_SERVICE_MULTIAP_CONTROLLER;
+	for (i = 0; i < p1->searched_services_list; i++)
+		p1->service[i] = SEARCHED_SERVICE_MULTIAP_CONTROLLER;
 
 	p2 = calloc(1, sizeof(struct tlv_map_profile));
 	if (!p2)
