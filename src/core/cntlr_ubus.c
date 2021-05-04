@@ -1670,7 +1670,7 @@ static int cntlr_topology_query(struct ubus_context *ctx, struct ubus_object *ob
 		return UBUS_STATUS_UNKNOWN_ERROR;
 
 	send_cmdu(c, cmdu_data);
-	map_free_cmdu(cmdu_data);
+	cmdu_free(cmdu_data);
 
 	return UBUS_STATUS_OK;
 }

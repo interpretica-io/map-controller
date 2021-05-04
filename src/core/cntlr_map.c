@@ -251,6 +251,20 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rec_cmdu)
 		}
 	}
 
+
+
+	if (c->state == CNTLR_INIT) {
+		trace("Disable and exit\n");
+		set_value_by_string("mapcontroller", "controller", "enabled", "0",
+				UCI_TYPE_STRING);
+		exit(0);
+	} else {
+		char data[128] = {0};
+
+		snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"almac\":\""MACFMT"\"}", MAC2STR(rec_cmdu->origin));
+		cntlr_notify_event(c, "map.controller", data);
+	}
+
 	/* TODO: don't answer if searched service does not include controller */
 
 	trace("%s: sending autoconfig response for band = %d\n",
@@ -262,13 +276,6 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rec_cmdu)
 		return -1;
 
 
-	if (c->state == CNTLR_INIT) {
-		trace("Disable and exit\n");
-		set_value_by_string("mapcontroller", "controller", "enabled", "0",
-				UCI_TYPE_STRING);
-		exit(0);
-	} else {
-		char data[128] = {0};
 	ret = send_cmdu(c, cmdu);
 
 	cmdu_free(cmdu);

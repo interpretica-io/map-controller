@@ -1999,7 +1999,7 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 			}
 		} else if (diff & (CONFIG_DIFF_AGENT_POLICY | CONFIG_DIFF_AGENT_POLICY_CNT)) {
 			struct agent_policy *p;
-			struct cmdu_cstruct *cmdu;
+			struct cmdu_buff *cmdu;
 			int num_radio = 1;
 			int num_bk = 1;
 
@@ -2027,7 +2027,7 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 						num_radio, radio_id, num_bk, bk_id);
 				if (cmdu) {
 					send_cmdu(c, cmdu);
-					map_free_cmdu(cmdu);
+					cmdu_free(cmdu);
 				}
 
 				/* reset is_policy_diff to false; */
