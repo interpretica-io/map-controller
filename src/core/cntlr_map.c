@@ -154,8 +154,8 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 		free(tlv_str);
 	}
 
-	if (ubus_lookup_id(a->ubus_ctx, "i1905.al.eth1", &id)) {
-		trace("[%s:%d] not present i1905.al.eth1", __func__, __LINE__);
+	if (ubus_lookup_id(a->ubus_ctx, "i1905", &id)) {
+		trace("[%s:%d] not present i1905", __func__, __LINE__);
 		goto out;
 	}
 
@@ -164,7 +164,7 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 				&msgid,
 				1000);
 	if (ret) {
-		trace("[%s:%d] ubus call failed for |i1905.al.eth1 send|",
+		trace("[%s:%d] ubus call failed for |i1905 send|",
 					__func__, __LINE__);
 		goto out;
 	}
@@ -276,6 +276,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rec_cmdu)
 		return -1;
 
 
+	memcpy(cmdu->origin, aladdr_origin, 6);
 	ret = send_cmdu(c, cmdu);
 
 	cmdu_free(cmdu);
@@ -328,7 +329,7 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *cmdu)
 //	return 0;
 }
 
-int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rec_cmdu)
+int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 {
 	trace("%s: --->\n", __func__);
 	struct controller *c = (struct controller *) cntlr;
@@ -340,22 +341,17 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rec_cmdu)
 		[3] = { .type = TLV_TYPE_WSC, .present = TLV_PRESENT_ONE }
 	};
 	struct cmdu_buff *cmdu;
-	uint8_t aladdr_origin[6] = {0};
 	struct tlv *tv[4][16] = {0};
 	bool agent_found;
 	int ret = 0;
 
-	ret = cmdu_parse_tlvs(rec_cmdu, tv, a_policy, 4);
+	ret = cmdu_parse_tlvs(rx_cmdu, tv, a_policy, 4);
 
 	if (!tv[0][0] || !tv[1][0] || !tv[2][0] || !tv[3][0])
 		return -1;
 
-	/* TODO: workaround to local address */
-	if (hwaddr_is_zero(rec_cmdu->origin))
-		memcpy(rec_cmdu->origin, c->almac, 6);
-
 	list_for_each_entry(a, &c->cfg.policylist, list) {
-		if (!memcmp(rec_cmdu->origin, a->agent_id, 6)) {
+		if (!memcmp(rx_cmdu->dev_macaddr, a->agent_id, 6)) {
 			agent_found = true;
 			break;
 		}
@@ -364,8 +360,8 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rec_cmdu)
 		return -1;
 
 	trace("%s: prepare autoconfig wsc response\n", __func__);
-	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, a, rec_cmdu, tv[1][0], tv[3][0],
-		cmdu_get_mid(rec_cmdu));
+	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, a, rx_cmdu, tv[1][0], tv[3][0],
+		cmdu_get_mid(rx_cmdu));
 	if (!cmdu)
 		return -1;
 
@@ -641,7 +637,7 @@ bool is_cmdu_for_us(void *module, uint16_t type)
 }
 
 int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
-		char *rxif, uint8_t *src, uint8_t *tlvs, int len)
+		char *rxif, uint8_t *src, uint8_t *origin, uint8_t *tlvs, int len)
 {
 	struct controller *c = (struct controller *)module;
 	const struct map_cmdu_calltable_t *f;
@@ -664,7 +660,7 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 		dbg("%s: cmdu_alloc_custom() failed!\n", __func__);
 		return -1;
 	}
-
+	memcpy(cmdu->origin, origin, 6);
 	dbg("%s: cmdu_alloc_custom() succeeded! cmdu->cdata->hdr.mid %u\n", __func__, cmdu_get_mid(cmdu));
 
 	if (f[idx].handle)

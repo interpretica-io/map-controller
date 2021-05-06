@@ -175,41 +175,28 @@ struct cmdu_buff *cntlr_gen_client_capability_query(struct controller *c,
 }
 
 struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
-		uint8_t *origin, char *intf_name, uint8_t *bssid,
-		uint8_t *bkhaul, uint8_t op_class, uint8_t channel)
+		uint8_t *origin, uint8_t *macaddr, uint8_t *target_bssid,
+		uint8_t op_class, uint8_t channel)
 {
-	return NULL;
-//	struct tlv_backhaul_steer_req *p;
-//	struct cmdu_cstruct *cmdu;
-//
-//	cmdu = (struct cmdu_cstruct *)calloc(1,
-//			sizeof(struct cmdu_cstruct));
-//	if (!cmdu) {
-//		trace("failed to malloc cmdu\n");
-//		return NULL;
-//	}
-//
-//	cmdu_defaults(c, cmdu, origin, intf_name, CMDU_BACKHAUL_STEER_REQUEST);
-//
-//	p = cntlr_gen_backhaul_steer_req(c, bkhaul, bssid, op_class, channel);
-//	if (!p)
-//		goto fail_cmdu;
-//
-//	cmdu->num_tlvs = 1;
-//	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs,
-//			sizeof(uint8_t *));
-//
-//	if (!cmdu->tlvs)
-//		goto fail_p;
-//
-//	cmdu->tlvs[0] = (uint8_t *)p;
-//
-//	return cmdu;
-//fail_p:
-//	map_free_tlv_cstruct((uint8_t *) p);
-//fail_cmdu:
-//	map_free_cmdu(cmdu);
-//	return NULL;
+	int ret;
+	struct cmdu_buff *resp;
+
+	resp = cmdu_alloc_frame(1500);
+	if (!resp) {
+		trace("%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	cmdu_set_type(resp, CMDU_BACKHAUL_STEER_REQUEST);
+
+	ret = cntlr_gen_backhaul_steer_req(c, resp, macaddr, target_bssid, op_class,
+						channel);
+	if (ret)
+		return -1;
+
+	memcpy(resp->origin, origin, 6);
+	cmdu_put_eom(resp);
+	return 0;
 }
 
 struct cmdu_buff *cntlr_gen_ap_metrics_query(struct controller *c,
@@ -587,7 +574,7 @@ out:
 }
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
-		struct agent_policy *a, struct cmdu_buff *rec_cmdu,
+		struct agent_policy *a, struct cmdu_buff *rx_cmdu,
 		struct tlv *basic_cap, struct tlv *wsc,
 		uint16_t mid)
 {
@@ -659,7 +646,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 			continue;
 	}
 
-	memcpy(resp->origin, rec_cmdu->origin, 6);
+	memcpy(resp->origin, rx_cmdu->origin, 6);
 	cmdu_put_eom(resp);
 	return resp;
 out:

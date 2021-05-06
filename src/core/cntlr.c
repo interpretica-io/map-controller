@@ -1780,25 +1780,26 @@ static void cntlr_ubusx_event_handler(struct ubus_context *ctx,
 static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 		struct blob_attr *msg)
 {
-	static const struct blobmsg_policy cmdu_attrs[5] = {
+	static const struct blobmsg_policy cmdu_attrs[6] = {
 		[0] = { .name = "type", .type = BLOBMSG_TYPE_INT16 },
 		[1] = { .name = "mid", .type = BLOBMSG_TYPE_INT16 },
 		[2] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
 		[3] = { .name = "source", .type = BLOBMSG_TYPE_STRING },
-		[4] = { .name = "cmdu", .type = BLOBMSG_TYPE_STRING },
+		[4] = { .name = "origin", .type = BLOBMSG_TYPE_STRING },
+		[5] = { .name = "cmdu", .type = BLOBMSG_TYPE_STRING },
 	};
 	struct controller *c = (struct controller *)cntlr;
 	char in_ifname[16] = {0};
-	struct blob_attr *tb[5];
-	char src[18] = { 0 };
+	struct blob_attr *tb[6];
+	char src[18] = { 0 }, src_origin[18] = { 0 };
 	uint8_t *tlv = NULL;
 	char *tlvstr = NULL;
 	uint16_t type;
-	uint8_t srcmac[6];
+	uint8_t srcmac[6], origin[6];
 	uint16_t mid = 0;
 	int len = 0;
 
-	blobmsg_parse(cmdu_attrs, 5, tb, blob_data(msg), blob_len(msg));
+	blobmsg_parse(cmdu_attrs, 6, tb, blob_data(msg), blob_len(msg));
 
 	if (!tb[0] || !tb[1])
 		return;
@@ -1822,14 +1823,20 @@ static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 	}
 
 	if (tb[4]) {
-		len = blobmsg_data_len(tb[4]) - 16;
+		strncpy(src_origin, blobmsg_data(tb[4]), 17);
+		hwaddr_aton(src_origin, origin);
+	}
+
+
+	if (tb[5]) {
+		len = blobmsg_data_len(tb[5]) - 16;
 
 		tlvstr = calloc(1, len + 1);
 
 		if (!tlvstr)
 			return;
 
-		strncpy(tlvstr, (blobmsg_data(tb[4]) + 16), len);
+		strncpy(tlvstr, (blobmsg_data(tb[5]) + 16), len);
 		len = (len - 1) / 2;
 		tlv = calloc(1, len);
 		if (!tlv) {
@@ -1841,7 +1848,7 @@ static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 		free(tlvstr);
 	}
 
-	cntlr_handle_map_event(c, type, mid, in_ifname, srcmac, tlv, len);
+	cntlr_handle_map_event(c, type, mid, in_ifname, srcmac, origin, tlv, len);
 
 	if (tlv)
 		free(tlv);
@@ -2208,7 +2215,8 @@ static void mapclient_subscribe_for_cmdus(struct controller *c)
 			CMDU_TYPE_VENDOR_SPECIFIC,
 			CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH,
 			CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE,
-			CMDU_TYPE_AP_AUTOCONFIGURATION_WSC);
+			CMDU_TYPE_AP_AUTOCONFIGURATION_WSC,
+			-1);
 
 
 	trace("<----------------------------------- %s\n", __func__);
