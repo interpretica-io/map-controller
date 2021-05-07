@@ -237,6 +237,9 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	uint8_t *m2;
 	uint16_t m2_size;
 	int i, rv, ret;
+	uint8_t oui[3] = {IOP_VENDOR_ID_1, IOP_VENDOR_ID_2, IOP_VENDOR_ID_3};
+	uint8_t out[256] = {0};
+	size_t olen = 256;
 
 	t = cmdu_reserve_tlv(frm, 2000);
 	if (!t)
@@ -278,7 +281,15 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	memcpy(cred.bk_ssid, iface_cred->bk_ssid, sizeof(iface_cred->bk_ssid));
 	memcpy(cred.bk_key, iface_cred->bk_key, sizeof(iface_cred->bk_key));
 
-	ret = wsc_build_m2(msg, msglen, &cred, &m2, &m2_size);
+	wsc_build_vendor_extension(out, &olen, oui,
+		ATTR_BRIDGE, strlen(iface_cred->br->network), iface_cred->br->network,
+		ATTR_PROTO, strlen(iface_cred->br->proto), iface_cred->br->proto,
+		ATTR_VID, 2, &(iface_cred->br->id),
+		ATTR_BK_KEY, strlen(iface_cred->bk_key), iface_cred->bk_key,
+		ATTR_BK_SSID, strlen(iface_cred->bk_ssid), iface_cred->bk_ssid,
+		-1);
+
+	ret = wsc_build_m2(msg, msglen, &cred, out, olen, &m2, &m2_size);
 	if (ret) {
 		dbg("Error building m2!\n");
 		return ret;

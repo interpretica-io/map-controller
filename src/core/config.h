@@ -32,7 +32,7 @@ struct stax {
 struct netif_vlan {
 	char network[16];
 	char proto[8];
-	uint8_t id;
+	uint16_t id;
 	struct ip_address ipaddr;
 	struct list_head list;
 };
