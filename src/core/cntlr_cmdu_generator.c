@@ -616,7 +616,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	if (ret)
 		goto out;
 
-	ret = cntlr_gen_traffic_sep_policy(c, resp);
+	ret = cntlr_gen_traffic_sep_policy(c, resp, e_band);
 	if (ret)
 		goto out;
 

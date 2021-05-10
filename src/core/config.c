@@ -523,7 +523,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		strncpy((char *) cred->key, tb[CRED_KEY]->v.string, 64);
 
 	if (tb[CRED_VLAN])
-		cred->vlanid = atoi(tb[CRED_VLAN]->v.string);
+		cred->vlanid = (uint16_t) atoi(tb[CRED_VLAN]->v.string);
 
 	if (tb[CRED_MAP])
 		cred->multi_ap = atoi(tb[CRED_MAP]->v.string);

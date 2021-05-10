@@ -49,6 +49,7 @@
 #include "cntlr_ubus.h"
 
 #include "cntlr_map_debug.h"
+#include "cntlr_cmdu_generator.h"
 #include "cntlr_tlv_generator.h"
 
 int verbose;
@@ -240,8 +241,8 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rec_cmdu)
 		if (!hwaddr_ntoa(aladdr_origin, mac_str))
 			return -1;
 
-		for (i = 0; i < tv[3][0]->data[0]; i++) {
-			if (tv[3][0]->data[(i+1)] != SUPPORTED_SERVICE_MULTIAP_AGENT)
+		for (i = 1; i <= tv[3][0]->data[0]; i++) {
+			if (tv[3][0]->data[i] != SUPPORTED_SERVICE_MULTIAP_AGENT)
 				continue;
 
 			ret = cntlr_config_add_agent(&c->cfg, mac_str);

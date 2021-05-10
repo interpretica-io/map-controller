@@ -137,14 +137,16 @@ int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
 //	return p;
 }
 
-int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
+int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
+		uint8_t *band)
 {
 	struct tlv *t;
 	struct tlv_traffic_sep_policy *data;
 	int ret, i = 0;
 	struct iface_credential *cred;
+	uint8_t *ptr;
 
-	t = cmdu_reserve_tlv(frm, 256);
+	t = cmdu_reserve_tlv(frm, 512);
 	if (!t)
 		return -1;
 
@@ -152,35 +154,53 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 	t->len = 1;
 
 	data = (struct tlv_traffic_sep_policy *) t->data;
-	data->num_ssid = c->cfg.num_fh + c->cfg.num_bk;
+	data->num_ssid = 0;
+
+	ptr = data + 1;
 
 	list_for_each_entry(cred, &c->cfg.fhlist, list) {
-		int len;
+		uint8_t len;
 
-		t->len++; /* vlanid */
-		data->ssid[i].vid = cred->vlanid;
+		if (cred->band != band)
+			continue;
 
 		t->len++; /* len */
 		len = strlen((char *)cred->ssid);
-		data->ssid[i].info.len = len;
+		*ptr = len;
+		ptr++;
 
 		t->len += len; /* ssid */
-		memcpy(data->ssid[i].info.ssid, cred->ssid, len);
+		memcpy(ptr, cred->ssid, len);
+		ptr += len;
+
+		t->len += 2; /* vid */
+		buf_put_be16(ptr, cred->vlanid);
+		ptr += 2;
+
+		data->num_ssid++;
 		i++;
 	}
 
 	list_for_each_entry(cred, &c->cfg.bklist, list) {
-		int len;
+		uint8_t len;
 
-		t->len++; /* vlanid */
-		data->ssid[i].vid = cred->vlanid;
+		if (cred->band != band)
+			continue;
 
 		t->len++; /* len */
 		len = strlen((char *)cred->ssid);
-		data->ssid[i].info.len = len;
+		*ptr = len;
+		ptr++;
 
 		t->len += len; /* ssid */
-		memcpy(data->ssid[i].info.ssid, cred->ssid, len);
+		memcpy(ptr, cred->ssid, len);
+		ptr += len;
+
+		t->len += 2; /* vid */
+		buf_put_be16(ptr, cred->vlanid);
+		ptr += 2;
+
+		data->num_ssid++;
 		i++;
 	}
 
@@ -190,41 +210,7 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 		return -1;
 	}
 
-	dbg("%s %d\n", __func__, __LINE__);
-
 	return 0;
-//	struct tlv_traffic_sep_policy *p;
-//	struct iface_credential *cred;
-//	int i = 0;
-//
-//	p = (struct tlv_traffic_sep_policy *) calloc(1, sizeof(*p));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = MAP_TLV_TRAFFIC_SEPARATION_POLICY;
-//	p->nbr_ssid = c->cfg.num_fh;
-//	p->data = calloc(p->nbr_ssid, sizeof(*(p->data)));
-//	if (!p->data) {
-//		map_free_tlv_cstruct((uint8_t *) p);
-//		return NULL;
-//	}
-//
-//	list_for_each_entry(cred, &c->cfg.fhlist, list) {
-//		int len;
-//
-//		len = strlen((char *)cred->ssid);
-//
-//		p->data[i].ssid_len = len;
-//		p->data[i].vid = cred->vlanid;
-//		p->data[i].ssid = calloc(1, len + 1);
-//		if (!p->data[i].ssid)
-//			continue;
-//
-//		strncpy(p->data[i].ssid, (char *)cred->ssid, len);
-//		i++;
-//	}
-//
-//	return p;
 }
 
 int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
@@ -254,8 +240,6 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	memcpy(cred.key, (char *)iface_cred->key, strlen((char *)iface_cred->key));
 	cred.keylen = strlen((char *)iface_cred->key);
 
-	cred.iop_ext = true;
-
 	cred.mapie |= (iface_cred->multi_ap & 0x01) << 6;
 	cred.mapie |= (iface_cred->mode == AP_WIFI_BBSS ? (1 << 6) : 0);
 	/* fronthaul BSS */
@@ -266,24 +250,10 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	/* teardown bit */
 	//cred.mapie |= 1 << 4;
 
-	if (!iface_cred->br) {
-		memcpy(cred.bridge, c->cfg.al_bridge, sizeof(c->cfg.al_bridge));
-	} else {
-		cred.vid = iface_cred->br->id;
-		memcpy(cred.bridge, iface_cred->br->network,
-				strlen(iface_cred->br->network));
-		memcpy(cred.proto, iface_cred->br->proto,
-				strlen(iface_cred->br->proto));
-
-		if (!strcmp(cred.proto, "static"))
-			cred.br_ip = iface_cred->br->ipaddr.addr.ip4.s_addr;
-	}
-	memcpy(cred.bk_ssid, iface_cred->bk_ssid, sizeof(iface_cred->bk_ssid));
-	memcpy(cred.bk_key, iface_cred->bk_key, sizeof(iface_cred->bk_key));
-
 	wsc_build_vendor_extension(out, &olen, oui,
 		ATTR_BRIDGE, strlen(iface_cred->br->network), iface_cred->br->network,
 		ATTR_PROTO, strlen(iface_cred->br->proto), iface_cred->br->proto,
+		ATTR_BR_IP, 4, &iface_cred->br->ipaddr.addr.ip4.s_addr,
 		ATTR_VID, 2, &(iface_cred->br->id),
 		ATTR_BK_KEY, strlen(iface_cred->bk_key), iface_cred->bk_key,
 		ATTR_BK_SSID, strlen(iface_cred->bk_ssid), iface_cred->bk_ssid,
