@@ -431,8 +431,6 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		CRED_VLAN,
 		CRED_MAP,
 		CRED_D_BSTA,
-		CRED_BK_SSID,
-		CRED_BK_KEY,
 		NUM_CREDS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -442,9 +440,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		[CRED_KEY] = { .name = "key", .type = UCI_TYPE_STRING },
 		[CRED_VLAN] = { .name = "vlan", .type = UCI_TYPE_STRING },
 		[CRED_MAP] = { .name = "multi_ap", .type = UCI_TYPE_STRING },
-		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_STRING },
-		[CRED_BK_SSID] = { .name = "bk_ssid", .type = UCI_TYPE_STRING },
-		[CRED_BK_KEY] = { .name = "bk_key", .type = UCI_TYPE_STRING },
+		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_STRING }
 	};
 	struct uci_option *tb[NUM_CREDS];
 	struct iface_credential *cred;
@@ -530,12 +526,6 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 	if (tb[CRED_D_BSTA])
 		cred->disallow_bsta = atoi(tb[CRED_D_BSTA]->v.string);
-
-	if (tb[CRED_BK_SSID])
-		strncpy((char *) cred->bk_ssid, tb[CRED_BK_SSID]->v.string, sizeof(cred->bk_ssid) - 1);
-
-	if (tb[CRED_BK_KEY])
-		strncpy((char *) cred->bk_key, tb[CRED_BK_KEY]->v.string, sizeof(cred->bk_key) - 1);
 
 	(*num)++;
 	list_add_tail(&cred->list, iface_list);

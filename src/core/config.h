@@ -43,8 +43,6 @@ struct iface_credential {
 	uint8_t key[65];
 	uint8_t bssid[6];
 	uint8_t ssid[33];
-	uint8_t bk_key[65];
-	uint8_t bk_ssid[33];
 	uint16_t vlanid;
 	uint8_t multi_ap;
 	enum aptype mode;
