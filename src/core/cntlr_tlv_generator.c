@@ -613,7 +613,7 @@ struct tlv_client_info *cntlr_gen_client_info(struct controller *c,
 }
 
 int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
-		uint8_t *target_bssid, uint8_t *macaddr, uint8_t op_class,
+		uint8_t *bkhaul, uint8_t *target_bssid, uint8_t op_class,
 		uint8_t channel)
 {
 	struct tlv *t;
@@ -628,7 +628,7 @@ int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 	t->len = 14;
 	data = (struct tlv_backhaul_steer_request *) t->data;
 	memcpy(data->target_bssid, target_bssid, 6);
-	memcpy(data->macaddr, macaddr, 6);
+	memcpy(data->macaddr, bkhaul, 6);
 	data->target_opclass = op_class;
 	data->target_channel = channel;
 

@@ -202,7 +202,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rec_cmdu)
 			|| !tv[5][0])
 		return -1;
 
-	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
+	memcpy(aladdr_origin, tv[0][0]->data, 6);
 	if (hwaddr_is_zero(aladdr_origin)) {
 		trace("%s: Discard ap-autoconfig search from aladdr = 0!\n",
 			__func__);

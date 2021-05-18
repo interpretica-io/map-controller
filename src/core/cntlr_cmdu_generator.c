@@ -175,7 +175,7 @@ struct cmdu_buff *cntlr_gen_client_capability_query(struct controller *c,
 }
 
 struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
-		uint8_t *origin, uint8_t *macaddr, uint8_t *target_bssid,
+		uint8_t *origin, uint8_t *bkhaul, uint8_t *target_bssid,
 		uint8_t op_class, uint8_t channel)
 {
 	int ret;
@@ -184,19 +184,19 @@ struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
 	resp = cmdu_alloc_frame(1500);
 	if (!resp) {
 		trace("%s: -ENOMEM\n", __func__);
-		return -1;
+		return NULL;
 	}
 
 	cmdu_set_type(resp, CMDU_BACKHAUL_STEER_REQUEST);
 
-	ret = cntlr_gen_backhaul_steer_req(c, resp, macaddr, target_bssid, op_class,
+	ret = cntlr_gen_backhaul_steer_req(c, resp, bkhaul, target_bssid, op_class,
 						channel);
 	if (ret)
-		return -1;
+		return NULL;
 
 	memcpy(resp->origin, origin, 6);
 	cmdu_put_eom(resp);
-	return 0;
+	return resp;
 }
 
 struct cmdu_buff *cntlr_gen_ap_metrics_query(struct controller *c,

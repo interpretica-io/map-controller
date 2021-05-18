@@ -1222,7 +1222,7 @@ static int cntlr_bk_steer(struct ubus_context *ctx, struct ubus_object *obj,
 	struct blob_attr *tb[__BK_STEER_POLICY_MAX];
 	struct controller *c = container_of(obj, struct controller, obj);
 	char agent_str[18] = {0}, bssid_str[18] = {0}, bkhaul_str[18] = {0};
-	uint8_t agent[6] = {0}, bssid[6] = {0}, bkhaul[6] = {0};
+	uint8_t agent[6] = {0}, target_bssid[6] = {0}, bkhaul[6] = {0};
 	struct cmdu_cstruct *cmdu;
 	uint8_t op_class = 0, channel = 0;
 
@@ -1230,7 +1230,7 @@ static int cntlr_bk_steer(struct ubus_context *ctx, struct ubus_object *obj,
 			blob_data(msg), blob_len(msg));
 
 	if (!tb[BK_STEER_POLICY_BSSID] || !tb[BK_STEER_POLICY_STA_MAC]) {
-		fprintf(stderr, "BSSID and MAC required\n");
+		trace("BSSID and MAC required\n");
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
@@ -1239,8 +1239,8 @@ static int cntlr_bk_steer(struct ubus_context *ctx, struct ubus_object *obj,
 	strncpy(bkhaul_str, blobmsg_data(tb[BK_STEER_POLICY_STA_MAC]),
 			sizeof(bkhaul_str) - 1);
 
-	if (!hwaddr_aton(bssid_str, bssid) || !hwaddr_aton(bkhaul_str, bkhaul)) {
-		fprintf(stderr, "MAC must be in format 11:22:33...\n");
+	if (!hwaddr_aton(bssid_str, target_bssid) || !hwaddr_aton(bkhaul_str, bkhaul)) {
+		trace("MAC must be in format 11:22:33...\n");
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
@@ -1248,6 +1248,7 @@ static int cntlr_bk_steer(struct ubus_context *ctx, struct ubus_object *obj,
 	if (tb[BK_STEER_POLICY_AGENT]) {
 		strncpy(agent_str, blobmsg_data(tb[BK_STEER_POLICY_AGENT]),
 				sizeof(agent_str) - 1);
+		trace("Received agent %s\n", agent_str);
 		if (!hwaddr_aton(agent_str, agent))
 			return UBUS_STATUS_INVALID_ARGUMENT;
 	}
@@ -1257,7 +1258,7 @@ static int cntlr_bk_steer(struct ubus_context *ctx, struct ubus_object *obj,
 	if (tb[BK_STEER_POLICY_OP_CLASS])
 		op_class = blobmsg_get_u8(tb[BK_STEER_POLICY_OP_CLASS]);
 
-	cmdu = cntlr_gen_backhaul_steer_request(c, agent, bssid, bkhaul,
+	cmdu = cntlr_gen_backhaul_steer_request(c, agent, bkhaul, target_bssid,
 							op_class, channel);
 	if (!cmdu)
 		return UBUS_STATUS_UNKNOWN_ERROR;
