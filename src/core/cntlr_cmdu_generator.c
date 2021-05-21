@@ -66,58 +66,38 @@ static void cmdu_defaults(struct controller *c, struct cmdu_buff *cmdu,
 }
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
-		uint8_t *origin, char *intf_name, uint8_t *almac)
+		uint8_t *dst)
 {
+	struct cmdu_buff *resp;
+	struct tlv *t;
+	int ret;
+	uint16_t mid = 0;
+
+	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW, &mid);
+	if (!resp) {
+		trace("%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	ret = cntlr_gen_supp_role(c, resp, IEEE80211_ROLE_REGISTRAR);
+	if (ret)
+		goto out;
+
+	ret = cntlr_gen_al_mac(c, c->almac);
+	if (ret)
+		goto out;
+
+	/* Hard-code dummy 5GHz, ignored by agent according to spec */
+	ret = cntlr_gen_supported_freq_band(c, IEEE80211_FREQUENCY_BAND_5_GHZ);
+	if (ret)
+		goto out;
+
+	cmdu_put_eom(resp);
+	memcpy(resp->origin, dst, 6);
+	return resp;
+out:
+	cmdu_free(resp;)
 	return NULL;
-//	struct cmdu_cstruct *cmdu;
-//	struct tlv_al_mac *p;
-//	struct tlv_supported_freq_band *p1;
-//	struct tlv_supported_role *p2;
-//	int tlv_index = 0;
-//
-//	cmdu = (struct cmdu_cstruct *)calloc(1,	sizeof(struct cmdu_cstruct));
-//	if (!cmdu) {
-//		trace("failed to malloc cmdu\n");
-//		return NULL;
-//	}
-//
-//	cmdu_defaults(c, cmdu, origin, intf_name,
-//			CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW);
-//
-//	p = cntlr_gen_al_mac(c, almac);
-//	if (!p)
-//		goto fail_cmdu;
-//	cmdu->num_tlvs++;
-//
-//	/* Hard-code dummy 5GHz, ignored by agent according to spec */
-//	p1 = cntlr_gen_supported_freq_band(c, 0x01);
-//	if (!p1)
-//		goto fail_p;
-//	cmdu->num_tlvs++;
-//
-//	/* Hard-code dummy registrar role, only valid value */
-//	p2 = cntlr_gen_supported_role(c, 0x00);
-//	if (!p2)
-//		goto fail_p1;
-//	cmdu->num_tlvs++;
-//
-//	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs, sizeof(uint8_t *));
-//	if (!cmdu->tlvs)
-//		goto fail_p2;
-//	cmdu->tlvs[tlv_index++] = (uint8_t *)p;
-//	cmdu->tlvs[tlv_index++] = (uint8_t *)p1;
-//	cmdu->tlvs[tlv_index++] = (uint8_t *)p2;
-//
-//	return cmdu;
-//fail_p2:
-//	map_free_tlv_cstruct((uint8_t *) p2);
-//fail_p1:
-//	map_free_tlv_cstruct((uint8_t *) p1);
-//fail_p:
-//	map_free_tlv_cstruct((uint8_t *) p);
-//fail_cmdu:
-//	map_free_cmdu(cmdu);
-//	return NULL;
 }
 
 struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,

@@ -112,15 +112,11 @@ static const struct blobmsg_policy config_policy_params[__CFG_POLICY_MAX] = {
 
 enum {
 	RECFG_POLICY_AGENT,
-	RECFG_POLICY_ALMAC,
-	RECFG_POLICY_EGRESS,
 	__RECFG_POLICY_MAX,
 };
 
 static const struct blobmsg_policy reconfig_policy_params[__RECFG_POLICY_MAX] = {
-	[RECFG_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
-	[RECFG_POLICY_ALMAC] = { .name = "almac", .type = BLOBMSG_TYPE_STRING },
-	[RECFG_POLICY_EGRESS] = { .name = "egress", .type = BLOBMSG_TYPE_STRING }
+	[RECFG_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING }
 };
 
 enum {
@@ -1000,49 +996,36 @@ static int cntlr_reconfig_ap(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
-	return 0;
-//	struct controller *c = container_of(obj, struct controller, obj);
-//	struct blob_attr *tb[__RECFG_POLICY_MAX];
-//	char almac[18] = {0}, egress[16] = {0};
-//	uint8_t hwaddr[6] = {0}, alhwaddr[6] = {0};
-//	struct cmdu_cstruct *cmdu;
-//	int i, tlv_index = 0;
-//
-//	blobmsg_parse(reconfig_policy_params, __RECFG_POLICY_MAX, tb,
-//			blob_data(msg), blob_len(msg));
-//
-//	if (!tb[RECFG_POLICY_ALMAC]) {
-//		fprintf(stderr, "Provide ALMAC address in format 11:22:33...\n");
-//		return UBUS_STATUS_INVALID_ARGUMENT;
-//	}
-//
-//	if (tb[RECFG_POLICY_AGENT]) {
-//		char agent[18] = {0};
-//
-//		strncpy(agent, blobmsg_data(tb[RECFG_POLICY_AGENT]),
-//				sizeof(agent) - 1);
-//		if (!hwaddr_aton(agent, hwaddr))
-//			return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//
-//	if (tb[RECFG_POLICY_EGRESS])
-//		strncpy(egress, blobmsg_data(tb[RECFG_POLICY_EGRESS]),
-//				sizeof(egress) - 1);
-//	else
-//		strncpy(egress, c->cfg.al_bridge, sizeof(egress) - 1);
-//
-//	strncpy(almac, blobmsg_data(tb[RECFG_POLICY_ALMAC]),
-//			sizeof(almac) - 1);
-//	if (!hwaddr_aton(almac, alhwaddr))
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	cmdu = cntlr_gen_ap_autoconfig_renew(c, alhwaddr, egress, alhwaddr);
-//	if (!cmdu)
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	send_cmdu(c, cmdu);
-//	map_free_cmdu(cmdu);
-//	return UBUS_STATUS_OK;
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_attr *tb[__RECFG_POLICY_MAX];
+	char almac[18] = {0};
+	char agent[18] = {0};
+	uint8_t hwaddr[6] = {0}, alhwaddr[6] = {0};
+	struct cmdu_cstruct *cmdu;
+	int i, tlv_index = 0;
+
+	blobmsg_parse(reconfig_policy_params, __RECFG_POLICY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[RECFG_POLICY_AGENT]) {
+		fprintf(stderr, "Provide ALMAC address in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+
+	strncpy(agent, blobmsg_data(tb[RECFG_POLICY_AGENT]),
+			sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, hwaddr))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+
+	cmdu = cntlr_gen_ap_autoconfig_renew(c, hwaddr);
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	send_cmdu(c, cmdu);
+	map_free_cmdu(cmdu);
+	return UBUS_STATUS_OK;
 }
 
 static struct netif_radio *cntlr_radio_to_bssid(struct controller *c, const char *radio)
