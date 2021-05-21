@@ -1117,18 +1117,20 @@ int debug_channel_scan_report(void *cntlr, struct cmdu_cstruct *cmdu)
 			trace("\top_class: %d\n", p1->op_class);
 			trace("\tch: %d\n", p1->ch);
 			trace("\tscan_res: 0x%02x\n", p1->scan_res);
-			trace("\ttime_len: %d\n", p1->time_len);
-			if (!p1->timestamp)
-				trace("\ttimestamp: %s\n", p1->timestamp);
-			trace("\tutilization: %d\n", p1->utilization);
-			trace("\tnoise: %d\n", p1->noise);
-			trace("\tnbr_neighbor: %d\n", p1->nbr_neighbors);
-			for (j = 0; j < p1->nbr_neighbors; j++) {
-				trace("\n\t\tbssid: " MACFMT "\n", MAC2STR(p1->neighbor_data[j].bssid));
-				trace("\t\tssid: %s\n", p1->neighbor_data[j].ssid);
-				trace("\t\tssid_len: %d\n", p1->neighbor_data[j].ssid_len);
-				trace("\t\tsignal_strength: %d\n", (signed char)p1->neighbor_data[j].signal_strength);
-				trace("\t\tbss_load_elm_present: %d\n", p1->neighbor_data[j].bss_load_elm_present);
+			if (p1->scan_res == 0x00) {
+				trace("\ttime_len: %d\n", p1->time_len);
+				if (!p1->timestamp)
+					trace("\ttimestamp: %s\n", p1->timestamp);
+				trace("\tutilization: %d\n", p1->utilization);
+				trace("\tnoise: %d\n", p1->noise);
+				trace("\tnbr_neighbor: %d\n", p1->nbr_neighbors);
+				for (j = 0; j < p1->nbr_neighbors; j++) {
+					trace("\n\t\tbssid: " MACFMT "\n", MAC2STR(p1->neighbor_data[j].bssid));
+					trace("\t\tssid: %s\n", p1->neighbor_data[j].ssid);
+					trace("\t\tssid_len: %d\n", p1->neighbor_data[j].ssid_len);
+					trace("\t\tsignal_strength: %d\n", (signed char)p1->neighbor_data[j].signal_strength);
+					trace("\t\tbss_load_elm_present: %d\n", p1->neighbor_data[j].bss_load_elm_present);
+				}
 			}
 			break;
 		}

@@ -1653,14 +1653,14 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 		//(ubus call wifi.ap.wl0 status -> bssid)
 		if (!hwaddr_aton(radio[i], p->radio_data[i].radio_id)) {
 			dbg("failed to hwaddr radio_id\n");
-		return UBUS_STATUS_UNKNOWN_ERROR;
+			return UBUS_STATUS_UNKNOWN_ERROR;
 		}
 		p->radio_data[i].nbr_op_class = 1; //num_ch_to_scan; // TODO
 		if (p->radio_data[i].nbr_op_class > 0) {
 			p->radio_data[i].op_class_data = calloc(p->radio_data[i].nbr_op_class, sizeof(*p->radio_data[i].op_class_data));
-			}
+		}
 		if (p->radio_data[i].op_class_data) {
-			for (int j = 0; j < p->radio_data[i].nbr_op_class; j++) {
+			for (int j = 0; j < p->radio_data[i].nbr_op_class; j++) { /* j is already defined */
 				p->radio_data[i].op_class_data[j].nbr_ch = num_ch_to_scan[i];
 				// if (p->radio_data[i].op_class_data[j].nbr_ch==0) {all ch}
 				// channel list
@@ -1673,6 +1673,7 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 		cmdu_data->tlvs[0] = (uint8_t *)p;
 	strncpy(cmdu_data->intf_name, c->cfg.al_bridge, 15);
 	send_cmdu(c, cmdu_data);
+	map_free_cmdu(cmdu_data);
 	return 0;
 }
 
