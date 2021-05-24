@@ -252,8 +252,6 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rec_cmdu)
 		}
 	}
 
-
-
 	if (c->state == CNTLR_INIT) {
 		trace("Disable and exit\n");
 		set_value_by_string("mapcontroller", "controller", "enabled", "0",
@@ -276,8 +274,6 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rec_cmdu)
 	if (!cmdu)
 		return -1;
 
-
-	memcpy(cmdu->origin, aladdr_origin, 6);
 	ret = send_cmdu(c, cmdu);
 
 	cmdu_free(cmdu);
