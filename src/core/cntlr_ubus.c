@@ -1630,7 +1630,7 @@ static int cntlr_topology_query(struct ubus_context *ctx, struct ubus_object *ob
 	struct controller *c = container_of(obj, struct controller, obj);
 	char agent[18] = { 0 };
 	uint8_t agent_mac[6] = { 0 };
-	struct cmdu_cstruct *cmdu_data;
+	struct cmdu_buff *cmdu_data;
 
 	blobmsg_parse(topology_query_params, __TOPOLOGY_QUERY_MAX, tb,
 			blob_data(msg), blob_len(msg));
