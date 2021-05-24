@@ -1024,7 +1024,7 @@ static int cntlr_reconfig_ap(struct ubus_context *ctx, struct ubus_object *obj,
 		return UBUS_STATUS_UNKNOWN_ERROR;
 
 	send_cmdu(c, cmdu);
-	map_free_cmdu(cmdu);
+	cmdu_free(cmdu);
 	return UBUS_STATUS_OK;
 }
 

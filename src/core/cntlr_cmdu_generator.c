@@ -83,12 +83,12 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 	if (ret)
 		goto out;
 
-	ret = cntlr_gen_al_mac(c, c->almac);
+	ret = cntlr_gen_al_mac(c, resp, c->almac);
 	if (ret)
 		goto out;
 
 	/* Hard-code dummy 5GHz, ignored by agent according to spec */
-	ret = cntlr_gen_supported_freq_band(c, IEEE80211_FREQUENCY_BAND_5_GHZ);
+	ret = cntlr_gen_supported_freq_band(c, resp, IEEE80211_FREQUENCY_BAND_5_GHZ);
 	if (ret)
 		goto out;
 
@@ -96,7 +96,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 	memcpy(resp->origin, dst, 6);
 	return resp;
 out:
-	cmdu_free(resp;)
+	cmdu_free(resp);
 	return NULL;
 }
 
@@ -526,7 +526,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE, &mid);
 	if (!resp) {
 		trace("%s: -ENOMEM\n", __func__);
-		return -1;
+		return NULL;
 	}
 
 	ret = cntlr_gen_supp_role(c, resp, IEEE80211_ROLE_REGISTRAR);
@@ -571,7 +571,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	resp = cmdu_alloc_frame(3000);
 	if (!resp) {
 		trace("%s: -ENOMEM\n", __func__);
-		return -1;
+		return NULL;
 	}
 
 	cmdu_set_type(resp, CMDU_TYPE_AP_AUTOCONFIGURATION_WSC);

@@ -11,7 +11,7 @@
 #define CNTLR_CMDU_GEN_H
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
-		uint8_t *origin, char *intf_name, uint8_t *almac);
+		uint8_t *dst);
 struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,
 		uint8_t *origin, char *intf_name);
 struct cmdu_buff *cntlr_gen_client_capability_query(struct controller *c,

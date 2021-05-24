@@ -1999,7 +1999,7 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 			uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
 
 			trace("Config changed, triggering renew!\n");
-			cmdu = cntlr_gen_ap_autoconfig_renew(c, origin, c->cfg.al_bridge, c->almac);
+			cmdu = cntlr_gen_ap_autoconfig_renew(c, origin);
 			if (cmdu) {
 				send_cmdu(c, cmdu);
 				cmdu_free(cmdu);
@@ -2221,11 +2221,15 @@ static void mapclient_subscribe_for_cmdus(struct controller *c)
 
 	trace("<----------------------------------- %s\n", __func__);
 
-	ret = ubus_lookup_id(c->ubus_ctx, map_plugin, &map_id);
-	if (ret) {
-		trace("plugin '%s' lookup failed. %s\n",
-			map_plugin, ubus_strerror(ret));
-		return;
+	for (;;) {
+		int ret;
+
+		ret = ubus_lookup_id(c->ubus_ctx, map_plugin, &map_id);
+		if (!ret)
+			break;
+
+		trace("i1905.map not up yet, sleeping for 2s!\n");
+		sleep(2);
 	}
 
 	c->map_oid = map_id;
@@ -2293,7 +2297,7 @@ int start_controller(void)
 	for (;;) {
 		int ret;
 
-		ret = ubus_lookup_id(c->ubus_ctx, map_plugin, &ieee1905_obj);
+		ret = ubus_lookup_id(c->ubus_ctx, "i1905", &ieee1905_obj);
 		if (!ret)
 			break;
 

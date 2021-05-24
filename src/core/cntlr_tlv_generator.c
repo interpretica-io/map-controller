@@ -138,7 +138,7 @@ int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
 }
 
 int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
-		uint8_t *band)
+		uint8_t band)
 {
 	struct tlv *t;
 	struct tlv_traffic_sep_policy *data;
@@ -392,19 +392,30 @@ struct tlv_ch_scan_rep_policy *cntlr_gen_ch_scan_rep_policy(
 //	return p;
 }
 
-struct tlv_al_mac *cntlr_gen_al_mac(struct controller *c, uint8_t *hwaddr)
+int cntlr_gen_al_mac(struct controller *c, struct cmdu_buff *frm,
+		uint8_t *hwaddr)
 {
-	return NULL;
-//	struct tlv_al_mac *p;
-//
-//	p = calloc(1, sizeof(struct tlv_al_mac));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
-//	memcpy(p->al_mac_address, hwaddr, 6);
-//
-//	return p;
+	struct tlv *t;
+	struct tlv_aladdr *data;
+
+	t = cmdu_reserve_tlv(frm, 256);
+	if (!t)
+		return -1;
+
+	t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
+	t->len = 6;
+
+	dbg("hwaddr " MACFMT "\n", MAC2STR(hwaddr));
+
+	data = (struct tlv_aladdr *) t->data;
+	memcpy(data->macaddr, hwaddr, 6);
+
+	if (cmdu_put_tlv(frm, t)) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
 
 struct tlv_unsuccess_assoc_policy *cntlr_gen_unsuccess_assoc_policy(
