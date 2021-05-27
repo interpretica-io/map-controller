@@ -150,8 +150,10 @@ struct controller {
 	uint16_t mid_5g;
 	uint16_t mid_2g;
 
+	/* i1905.map registration */
 	uint32_t map_oid;
 	struct ubus_subscriber sub;
+	bool subscribed;
 };
 
 #define COMM_HANDLE(c)	(((struct controller *)(c))->ubus_ctx)
