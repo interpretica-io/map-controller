@@ -155,8 +155,8 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 		free(tlv_str);
 	}
 
-	if (ubus_lookup_id(a->ubus_ctx, "i1905", &id)) {
-		trace("[%s:%d] not present i1905", __func__, __LINE__);
+	if (ubus_lookup_id(a->ubus_ctx, "ieee1905", &id)) {
+		trace("[%s:%d] not present ieee1905", __func__, __LINE__);
 		goto out;
 	}
 
@@ -165,7 +165,7 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 				&msgid,
 				1000);
 	if (ret) {
-		trace("[%s:%d] ubus call failed for |i1905 send|",
+		trace("[%s:%d] ubus call failed for |ieee1905 send|",
 					__func__, __LINE__);
 		goto out;
 	}

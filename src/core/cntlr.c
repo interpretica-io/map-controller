@@ -47,7 +47,7 @@
 #include "cntlr_map.h"
 #include "cntlr_cmdu_generator.h"
 
-#define map_plugin	"i1905.map"
+#define map_plugin	"ieee1905.map"
 
 
 extern bool waitext;
@@ -2200,7 +2200,7 @@ static void mapclient_subscribe_for_cmdus(struct controller *c)
 		if (!ret)
 			break;
 
-		trace("i1905.map not up yet, sleeping for 2s!\n");
+		trace("%s not up yet, sleeping for 2s!\n", map_plugin);
 		sleep(2);
 	}
 
@@ -2269,11 +2269,11 @@ int start_controller(void)
 	for (;;) {
 		int ret;
 
-		ret = ubus_lookup_id(c->ubus_ctx, "i1905", &ieee1905_obj);
+		ret = ubus_lookup_id(c->ubus_ctx, "ieee1905", &ieee1905_obj);
 		if (!ret)
 			break;
 
-		trace("i1905.map not up yet, sleeping for 2s!\n");
+		trace("%s not up yet, sleeping for 2s!\n", map_plugin);
 		sleep(2);
 	}
 
