@@ -1644,7 +1644,7 @@ static int cntlr_topology_query(struct ubus_context *ctx, struct ubus_object *ob
 	if (!hwaddr_aton(agent, agent_mac))
 		return UBUS_STATUS_UNKNOWN_ERROR;
 
-	cmdu_data = cntlr_gen_topology_query(c, agent_mac, NULL);
+	cmdu_data = cntlr_gen_topology_query(c, agent_mac);
 	if (!cmdu_data)
 		return UBUS_STATUS_UNKNOWN_ERROR;
 

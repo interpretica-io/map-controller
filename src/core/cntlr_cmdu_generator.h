@@ -37,5 +37,5 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		struct tlv *basic_cap, struct tlv *wsc,
 		uint16_t mid);
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
-		uint8_t *origin, char *intf_name);
+		uint8_t *origin);
 #endif

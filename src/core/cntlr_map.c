@@ -715,9 +715,11 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 	if (f[idx].handle)
 		ret = f[idx].handle(c, cmdu);
 
-	cmdu_free(cmdu);
+	if (f[idx].debug)
+		ret = f[idx].debug(c, cmdu);
 
 	//TODO: check ret
 
+	cmdu_free(cmdu);
 	return ret;
 }
