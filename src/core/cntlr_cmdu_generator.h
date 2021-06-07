@@ -47,4 +47,8 @@ struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
 		struct cmdu_buff *rx_cmdu,
 		struct sta_error_response *sta_resp, uint32_t sta_count);
+struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
+		char *agent,
+		uint8_t num_radios, uint8_t *num_ch_to_scan,
+		uint8_t **channel, char (*radio)[18]);
 #endif

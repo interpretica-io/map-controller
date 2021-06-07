@@ -624,7 +624,37 @@ struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
 			continue;
 
 	}
+	cmdu_put_eom(resp);
+	return resp;
+}
 
+struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
+		char *agent, uint8_t num_radios, uint8_t *num_ch_to_scan,
+		uint8_t **channel, char (*radio)[18])
+{
+	int ret, mid;
+	struct cmdu_buff *resp;
+	uint8_t origin[6];
+
+	/* Allocate the cmdu_data structure */
+	resp = cmdu_alloc_frame(3000);
+	if (!resp) {
+		trace("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+	cmdu_set_type(resp, CMDU_CHANNEL_SCAN_REQUEST);
+	cmdu_set_mid(resp, mid);
+	strncpy(resp->dev_ifname, c->cfg.al_bridge, 15);
+	ret = cntlr_gen_channel_scan_req(c, resp, num_radios, num_ch_to_scan, channel, radio);
+	if (ret)
+		return NULL;
+
+	if (!hwaddr_aton(agent, origin)) {
+		dbg("failed to hwaddr cmdu origin\n");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	memcpy(resp->origin, origin, 6);
 	cmdu_put_eom(resp);
 	return resp;
 }

@@ -591,8 +591,100 @@ int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
 int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
-//	trace("parsing channel scan report of |%s:" MACFMT "|\n",
-//			cmdu->intf_name, MAC2STR(cmdu->origin));
+	trace("parsing channel scan report of |" MACFMT "|\n", MAC2STR(cmdu->origin));
+
+	struct tlv *tv[2][16];
+	struct tlv_policy d_policy[] = {
+		[0] = { .type = MAP_TLV_TIMESTAMP, .present = TLV_PRESENT_ONE },
+		[1] = { .type = MAP_TLV_CHANNEL_SCAN_RES, .present = TLV_PRESENT_NUM }
+	};
+	int num = 0;
+	int offset = 0;
+	uint8_t time_len;
+	uint16_t num_neightbor;
+	uint8_t ssid_len;
+	uint8_t bw_len;
+	uint8_t *tv_data;
+
+	cmdu_parse_tlvs(cmdu, tv, d_policy, 2);
+
+	if (!tv[0][0]) {
+		dbg("No TIMESTAMP_TLV received!\n");
+		return -1;
+	}
+
+	if (!tv[1][0]) {
+		dbg("No RESULT_TLV received!\n");
+		return -1;
+	}
+	if (tv[0][0]->type != MAP_TLV_TIMESTAMP) {
+		dbg("Wrong received TLV type!\n");
+		return -1;
+	}
+
+	trace("\nTLV type: MAP_TLV_TIMESTAMP\n");
+	tv_data = (uint8_t *)tv[0][0]->data;
+	struct tlv_timestamp *p = (struct tlv_timestamp *)tv_data;
+
+	char timestamp[32] = {0};
+	trace("\tlen: %d\n", p->len);
+	strncpy(timestamp, (char *)p->timestamp, p->len);
+	trace("\ttimestamp: %s\n", timestamp);
+	trace("\n");
+
+	while (tv[1][num]) {
+		if (tv[1][num]->type != MAP_TLV_CHANNEL_SCAN_RES) {
+			dbg("Wrong received TLV type!\n");
+			return -1;
+		}
+		trace("\nTLV type: MAP_TLV_CHANNEL_SCAN_RES\n");
+		tv_data = (uint8_t *)tv[1][num]->data;
+		struct tlv_channel_scan_result *p1 = (struct tlv_channel_scan_result *)tv_data;
+
+		trace("\tradio: " MACFMT "\n", MAC2STR(p1->radio));
+		trace("\topclass: %d\n", p1->opclass);
+		trace("\tchannel: %d\n", p1->channel);
+		trace("\tstatus: 0x%02x\n", p1->status);
+
+		offset = sizeof(*p1);
+		if (p1->status == 0x00) {
+			time_len = tv_data[offset++];
+			trace("\tlen: %d\n", time_len - 1);
+			trace("\ttimestamp: ");
+			for (int i = 0; i < time_len; i++)
+				trace("%c", tv_data[offset++]);
+			trace("\n");
+			// offset += time_len;
+
+			trace("\tutilization: %d\n", tv_data[offset++]);
+			trace("\tnoise: %d\n", tv_data[offset++]);
+			num_neightbor = BUF_GET_BE16(tv_data[offset]);
+			trace("\tnum_neighbor: %d\n", num_neightbor);
+			offset += 2;
+			for (int j = 0; j < num_neightbor; j++) {
+				trace("\n\t\tbssid: " MACFMT "\n", MAC2STR(&tv_data[offset]));
+				offset += 6;
+				ssid_len = tv_data[offset++];
+				trace("\t\tlen: %d\n", ssid_len);
+				char ssidstr[33] = {0};
+				strncpy(ssidstr, (char *)&tv_data[offset], ssid_len);
+				trace("\t\tssid: %s\n", ssidstr);
+				offset += ssid_len;
+				trace("\t\trcpi: %d\n", (int)tv_data[offset++]);
+				bw_len = tv_data[offset++];
+				trace("\t\tlen: %d\n", bw_len);
+				trace("\t\tbwstr: %d\n", atoi(&tv_data[offset]));
+				offset += bw_len;
+				trace("\t\tinfo: %d\n", tv_data[offset++]);
+				trace("\t\tch_util: %d\n", tv_data[offset++]);
+				trace("\t\tsta_count: %d\n", tv_data[offset++]);
+				offset++; /* sta_count is 2 byte*/
+			}
+		}
+		num++;
+		trace("\n");
+	}
+
 	return 0;
 }
 

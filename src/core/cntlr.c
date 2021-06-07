@@ -1835,7 +1835,6 @@ static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 		strtob(tlvstr, len, tlv);
 		free(tlvstr);
 	}
-
 	cntlr_handle_map_event(c, type, mid, in_ifname, srcmac, origin, tlv, len);
 
 	if (tlv)
@@ -2199,6 +2198,8 @@ static void mapclient_subscribe_for_cmdus(struct controller *c)
 			CMDU_BEACON_METRICS_RESPONSE,
 			CMDU_AP_METRICS_RESPONSE,
 			CMDU_ASSOC_STA_LINK_METRICS_RESPONSE,
+			CMDU_CHANNEL_SCAN_REQUEST,
+			CMDU_CHANNEL_SCAN_REPORT,
 			-1);
 
 	trace("<----------------------------------- %s\n", __func__);

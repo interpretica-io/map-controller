@@ -1095,10 +1095,7 @@ int debug_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
 
 int debug_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 {
-	trace("%s: --->\n", __func__);
 	return 0;
-//	trace("parsing channel scan report of |%s:" MACFMT "|\n", cmdu->intf_name,
-//		MAC2STR(cmdu->origin));
 //	int i, j;
 //	uint8_t *tlv = NULL;
 //

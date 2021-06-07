@@ -1113,3 +1113,59 @@ int cntlr_gen_tlv_error_code(struct controller *c,
 
 	return 0;
 }
+
+int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
+		uint8_t num_radios, uint8_t *num_ch_to_scan, uint8_t **channel, char (*radio)[18])
+{
+	struct tlv *t;
+	struct tlv_channel_scan_request *data;
+	struct channel_scan_request_radio *radio_data;
+	struct channel_scan_request_opclass *opclass_data;
+	uint8_t *channel_data;
+	int ret, offset;
+	uint8_t radiomac[6];
+
+	/* Allocate the TLV of the cmdu_data */
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	/* Define the TLV */
+	t->type = MAP_TLV_CHANNEL_SCAN_REQ;
+	data = (struct tlv_channel_scan_request *) t->data;
+	data->mode = SCAN_REQUEST_FRESH_SCAN;
+	data->num_radio = num_radios;
+	offset = sizeof(*data);
+
+	for (int i = 0; i < data->num_radio; i++) {
+		radio_data = (struct channel_scan_request_radio *)&t->data[offset];
+		if (!hwaddr_aton(radio[i], radio_data->radio)) {
+			dbg("failed to hwaddr radio_id\n");
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+		radio_data->num_opclass = 1; /* TODO */
+		offset += sizeof(*radio_data);
+
+		for (int j = 0; j < radio_data->num_opclass; j++) {
+			opclass_data = (struct channel_scan_request_opclass *) &t->data[offset];
+			opclass_data->classid = 80;
+			opclass_data->num_channel = num_ch_to_scan[i];
+			offset += sizeof(*opclass_data);
+
+			channel_data = (uint8_t *) &t->data[offset];
+			memcpy(channel_data, channel[i], opclass_data->num_channel);
+
+			offset += opclass_data->num_channel;
+		}
+	}
+	/* Update the TLV length */
+	t->len = offset;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}

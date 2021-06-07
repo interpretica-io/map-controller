@@ -1407,169 +1407,111 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 			struct blob_attr *msg)
 {
 	trace("|%s:%d| Parsing the message\n", __func__, __LINE__);
+	struct blob_attr *tb[__SCAN_POLICY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+	char agent[18] = {0};
+	uint8_t radiomac[6] = {0};
+	uint8_t (*radio)[6] = {0};
+	char (*radio_str)[18] = {0};
+	uint8_t **channel; /* array of channels per radio */
+	uint8_t *num_ch_to_scan; /* array of number of channels per radio */
+	uint8_t num_radios; /* number of radios */
+	uint8_t num_ch_arrays;
+	struct cmdu_buff *cmdu_data;
+	int rem, rem1, i, j, valid;
+	struct blob_attr *attr, *cur;
+
+	blobmsg_parse(scan_policy_params, __SCAN_POLICY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[SCAN_POLICY_AGENT]) {
+		dbg("Must provide agent mac address\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (!tb[SCAN_POLICY_RADIO]) {
+		dbg("Must provide radio mac address\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	// if (!tb[SCAN_POLICY_OP_CLASS]){ //OP
+	// 	dbg("Must provide operating class\n");
+	// 	return UBUS_STATUS_INVALID_ARGUMENT;
+	// }
+
+	if (!tb[SCAN_POLICY_CHANNEL]) {
+		dbg("Must provide channel\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	strncpy(agent, blobmsg_data(tb[SCAN_POLICY_AGENT]), sizeof(agent) - 1);
+	num_ch_arrays = blobmsg_check_array(tb[SCAN_POLICY_CHANNEL], BLOBMSG_TYPE_ARRAY);
+	num_radios = blobmsg_check_array(tb[SCAN_POLICY_RADIO], BLOBMSG_TYPE_STRING);
+	if (num_radios != num_ch_arrays) {
+		dbg("Number of channel arrays has to be the same as number of radios\n");
+		return -1;
+	}
+	/* Allocate the arrays for channel and radio */
+	num_ch_to_scan = calloc(num_radios, sizeof(uint8_t));
+	if (!num_ch_to_scan) {
+		dbg("Out of memory!\n");
+		return -1;
+	}
+	channel = (uint8_t **)calloc(num_radios, sizeof(uint8_t *));
+	if (!channel) {
+		dbg("Out of memory for channels!\n");
+		return -1;
+	}
+	radio_str = calloc(num_radios, 18*sizeof(char));
+	if (!radio_str) {
+		dbg("Out of memory for radios!\n");
+		return -1;
+	}
+	i = 0;
+	rem = 0;
+	rem1 = 0;
+	/* Radio */
+	blobmsg_for_each_attr(attr, tb[SCAN_POLICY_RADIO], rem) {
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING) {
+			dbg("|%s:%d| Radios have to be string.\n", __func__, __LINE__);
+			continue;
+		}
+		strncpy(radio_str[i], blobmsg_data(attr), 17);
+		i++;
+	}
+	i = 0;
+	/* Array of channels (attr - current array) */
+	blobmsg_for_each_attr(attr, tb[SCAN_POLICY_CHANNEL], rem) {
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_ARRAY) {
+			dbg("|%s:%d| Channels have to be grouped into arrays.\n", __func__, __LINE__);
+			continue;
+		}
+		num_ch_to_scan[i] = blobmsg_check_array(attr, BLOBMSG_TYPE_INT32);
+		channel[i] = calloc(num_ch_to_scan[i], sizeof(uint8_t));
+		if (!channel[i]) {
+			dbg("Out of memory!\n");
+			return -1;
+		}
+		trace("|%s:%d| Radio: %s | Scan request for channels:", __func__, __LINE__, radio_str[i]);
+		/* Channels (cur - current channel) */
+		blobmsg_for_each_attr(cur, attr, rem1) {
+			channel[i][j] = (uint8_t)blobmsg_get_u32(cur);
+			if (channel[i][j] <= 0) {
+				trace("Send the valid channel data\n");
+				return -1;
+			}
+			trace(" %d", channel[i][j]);
+			j++;
+		}
+		if (j == 0) /* all_ch_scan */
+			trace(" all");
+		trace("\n");
+		i++; j = 0;
+	}
+	cmdu_data = cntlr_gen_channel_scan_request(c, agent, num_radios, num_ch_to_scan, channel, radio_str);
+	send_cmdu(c, cmdu_data);
+	cmdu_free(cmdu_data);
 	return 0;
-//	struct blob_attr *tb[__SCAN_POLICY_MAX]; // array of blob_attr // blob_attr = id, value // tb[id] = value
-//	struct tlv_ch_scan_req *p;  //struct def in map2.h
-//	struct controller *c = container_of(obj, struct controller, obj);
-//	char agent[18] = {0};
-//	char (*radio)[18] = {0};
-//	// uint32_t op_class;
-//	uint8_t **channel; // array of channels per radio
-//	int *num_ch_to_scan; // array of number of channels per radio
-//	int num_radios; // number of radios
-//	struct cmdu_cstruct *cmdu_data;
-//
-//	// parce the msg from the ubus method "scan" given by the user
-//	// based on the policy parameters
-//	blobmsg_parse(scan_policy_params, __SCAN_POLICY_MAX, tb,
-//			blob_data(msg), blob_len(msg));
-//
-//	// are the ubus method parameter empty?
-//	if (!tb[SCAN_POLICY_AGENT]) {
-//		dbg("Must provide agent mac address\n");
-//		return UBUS_STATUS_INVALID_ARGUMENT;
-//	}
-//
-//	if (!tb[SCAN_POLICY_RADIO]) {
-//		dbg("Must provide radio mac address\n");
-//		return UBUS_STATUS_INVALID_ARGUMENT;
-//	}
-//
-//	// if (!tb[SCAN_POLICY_OP_CLASS]){ //OP
-//	// 	dbg("Must provide operating class\n");
-//	// 	return UBUS_STATUS_INVALID_ARGUMENT;
-//	// }
-//
-//	if (!tb[SCAN_POLICY_CHANNEL]) {
-//		dbg("Must provide channel\n");
-//		return UBUS_STATUS_INVALID_ARGUMENT;
-//	}
-//	// If not, write them to the string "agent"
-//	strncpy(agent, blobmsg_data(tb[SCAN_POLICY_AGENT]), sizeof(agent) - 1);
-//	int rem = 0, rem1 = 0;
-//	int i = 0, j = 0;
-//	struct blob_attr *attr, *cur;
-//
-//	int num_ch_arrays = blobmsg_check_array(tb[SCAN_POLICY_CHANNEL], BLOBMSG_TYPE_ARRAY);
-//
-//	num_radios = blobmsg_check_array(tb[SCAN_POLICY_RADIO], BLOBMSG_TYPE_STRING);
-//	if (num_radios != num_ch_arrays) {
-//		dbg("Number of channel arrays has to be the same as number of radios\n");
-//		return -1;
-//	}
-//	// Allocate the arrays for channel and radio
-//	num_ch_to_scan = calloc(num_radios, sizeof(uint8_t));
-//	if (!num_ch_to_scan) {
-//		dbg("Out of memory!\n");
-//		return -1;
-//	}
-//	channel = (uint8_t **)calloc(num_radios, sizeof(uint8_t *));
-//	if (!channel) {
-//		dbg("Out of memory for channels!\n");
-//		return -1;
-//	}
-//	radio = calloc(num_radios, 18*sizeof(char));
-//	if (!radio) {
-//		dbg("Out of memory for radios!\n");
-//		return -1;
-//	}
-//	// Radio
-//	blobmsg_for_each_attr(attr, tb[SCAN_POLICY_RADIO], rem) {
-//		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING) {
-//			dbg("|%s:%d| Radios have to be string.\n", __func__, __LINE__);
-//			continue;
-//		}
-//		strncpy(radio[i], blobmsg_data(attr), 17);
-//		i++;
-//	}
-//	i = 0;
-//	// Array of channels (attr - current array)
-//	blobmsg_for_each_attr(attr, tb[SCAN_POLICY_CHANNEL], rem) {
-//		if (blobmsg_type(attr) != BLOBMSG_TYPE_ARRAY) {
-//			dbg("|%s:%d| Channels have to be grouped into arrays.\n", __func__, __LINE__);
-//			continue;
-//		}
-//		num_ch_to_scan[i] = blobmsg_check_array(attr, BLOBMSG_TYPE_INT32);
-//		channel[i] = calloc(num_ch_to_scan[i], sizeof(uint8_t));
-//		if (!channel[i]) {
-//			dbg("Out of memory!\n");
-//			return -1;
-//		}
-//		trace("|%s:%d| Radio: %s | Scan request for channels:", __func__, __LINE__, radio[i]);
-//		// Channels (cur - current channel)
-//		blobmsg_for_each_attr(cur, attr, rem1) {
-//			channel[i][j] = (uint8_t)blobmsg_get_u32(cur);
-//			trace(" %d", channel[i][j]);
-//			j++;
-//		}
-//		if (j == 0) // all_ch_scan
-//			trace(" all");
-//		trace("\n");
-//		i++; j = 0;
-//	}
-//	// Allocate the cmdu_data structure
-//	cmdu_data = (struct cmdu_cstruct *)calloc(1,
-//			sizeof(struct cmdu_cstruct));
-//	// is it successfully allocated?
-//	if (!cmdu_data) {
-//		dbg("failed to malloc cmdu\n");
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//	// this parameter is neccessary for send_cmdu as it gives the origin
-//	if (!hwaddr_aton(agent, cmdu_data->origin)) {
-//		dbg("failed to hwaddr cmdu origin\n");
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//	// If yes, start creating the cdmu_data
-//	// that will be used to call the method "send" of "map.1905"
-//	// cmdu_data = {type, egress, mid, macaddr, num_tlvs, tlvs[]}
-//	cmdu_data->message_type = CMDU_CHANNEL_SCAN_REQUEST;
-//	// cmdu_data->message_id = 1;
-//	// 17.1.33: One Channel Scan Request TLV (17.2.39)
-//	cmdu_data->num_tlvs = 1;
-//	// Allocate the TLV of the cmdu_data
-//	p = (struct tlv_ch_scan_req *)calloc(1, sizeof(struct tlv_ch_scan_req)); // from map2.h (963 line)
-//	if (!p) {
-//		dbg("failed to malloc tlv\n");
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//	// Define the TLV
-//	p->tlv_type = MAP_TLV_CHANNEL_SCAN_REQ; // from map2.h (134 line)
-//	p->fresh_scan = 1; // 0000 0000 Bit7=0
-//	p->nbr_radios = num_radios;
-//	if (p->nbr_radios > 0)
-//		p->radio_data = calloc(p->nbr_radios, sizeof(*p->radio_data));
-//	if (!p->radio_data) {
-//		free(p);
-//		dbg("failed to malloc radio data\n");
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//	for (int i = 0; i < p->nbr_radios; i++) {
-//		//(ubus call wifi.ap.wl0 status -> bssid)
-//		if (!hwaddr_aton(radio[i], p->radio_data[i].radio_id)) {
-//			dbg("failed to hwaddr radio_id\n");
-//			return UBUS_STATUS_UNKNOWN_ERROR;
-//		}
-//		p->radio_data[i].nbr_op_class = 1; //num_ch_to_scan; // TODO
-//		if (p->radio_data[i].nbr_op_class > 0) {
-//			p->radio_data[i].op_class_data = calloc(p->radio_data[i].nbr_op_class, sizeof(*p->radio_data[i].op_class_data));
-//		}
-//		if (p->radio_data[i].op_class_data) {
-//			for (int j = 0; j < p->radio_data[i].nbr_op_class; j++) { /* j is already defined */
-//				p->radio_data[i].op_class_data[j].nbr_ch = num_ch_to_scan[i];
-//				// if (p->radio_data[i].op_class_data[j].nbr_ch==0) {all ch}
-//				// channel list
-//				p->radio_data[i].op_class_data[j].ch = channel[i];
-//			}
-//		}
-//	}
-//	cmdu_data->tlvs = (uint8_t **)calloc(cmdu_data->num_tlvs, sizeof(uint8_t *));
-//	if (cmdu_data->tlvs)
-//		cmdu_data->tlvs[0] = (uint8_t *)p;
-//	strncpy(cmdu_data->intf_name, c->cfg.al_bridge, 15);
-//	send_cmdu(c, cmdu_data);
-//	map_free_cmdu(cmdu_data);
-//	return 0;
 }
 
 static int cntlr_sta_metric_query(struct ubus_context *ctx,
