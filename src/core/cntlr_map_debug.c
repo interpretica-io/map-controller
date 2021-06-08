@@ -56,15 +56,14 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 	cmdu_parse_tlvs(cmdu, tv, a_policy, 4);
 
 	trace("%s: --->\n", __func__);
-	trace("parsing topology response |" MACFMT "|CMDU: %s\n",
-			MAC2STR(cmdu->origin),
-			map_stringify_cmdu_type(cmdu_get_type(cmdu)));
+	trace("parsing topology response |" MACFMT "|CMDU: topology response\n",
+			MAC2STR(cmdu->origin));
 
 	if (tv[0][0]) {
 		int i;
 		uint8_t *tlv = (uint8_t *) tv[0][0]->data;
 
-		trace("TLV: %s\n", map_stringify_tlv_type(tv[0][0]->type));
+		trace("TLV: supported service\n");
 
 		trace("\tsupported_services_list: %d\n",
 			tlv[0]);
@@ -97,7 +96,7 @@ struct tlv_ap_oper_bss {
 
 		offset += 1;
 
-		trace("TLV: %s\n", map_stringify_tlv_type(tv[1][0]->type));
+		trace("TLV: oper bss\n");
 
 		trace("\tradios_nr: %d\n", tlv->num_radio);
 		for (i = 0; i < tlv->num_radio; i++) {
@@ -152,7 +151,7 @@ struct tlv_assoc_client {
 
 		offset += 1;
 
-		trace("TLV: %s\n", map_stringify_tlv_type(tv[2][0]->type));
+		trace("TLV: assoc client\n");
 
 
 		trace("\tbss_nr: %d\n", tlv->num_bss);
@@ -190,7 +189,7 @@ struct tlv_map_profile {
 */
 		struct tlv_map_profile *tlv = (struct tlv_map_profile *)tv[3][0]->data;
 
-		trace("TLV: %s\n", map_stringify_tlv_type(tv[3][0]->type));
+		trace("TLV: map profile\n");
 		trace("\tprofile: %d\n", tlv->profile);
 	}
 
