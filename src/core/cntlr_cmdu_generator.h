@@ -29,7 +29,7 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 struct cmdu_buff *cntlr_gen_sta_metric_query(struct controller *c,
 		uint8_t *origin, char *intf_name, uint8_t *sta);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
-		char *intf_name, uint8_t profile, uint8_t band);
+		uint8_t profile, uint8_t band);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 		uint8_t *dest, uint8_t band, uint16_t mid);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,

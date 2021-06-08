@@ -405,115 +405,53 @@ struct cmdu_buff *cntlr_gen_bk_caps_query(struct controller *c,
 }
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
-		char *intf_name, uint8_t profile, uint8_t band)
+		uint8_t profile, uint8_t band)
 {
+	struct cmdu_buff *frm = NULL;
+	struct tlv *t;
+	int ret = 0;
+	uint16_t mid = 0;
+	uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
+
+	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH, &mid);
+	if (!frm) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	CMDU_SET_RELAY_MCAST(frm->cdata);
+
+	ret = cntlr_gen_al_mac(c, frm, c->almac);
+	if (ret)
+		goto out;
+
+	ret = cntlr_gen_searched_role(c, frm, IEEE80211_ROLE_REGISTRAR);
+	if (ret)
+		goto out;
+
+	ret = cntlr_gen_autoconf_freq_band(c, frm, band);
+	if (ret)
+		goto out;
+
+	ret = cntlr_gen_supp_service(c, frm, SUPPORTED_SERVICE_MULTIAP_CONTROLLER);
+	if (ret)
+		goto out;
+
+	ret = cnltr_gen_searched_service(c, frm,
+			SEARCHED_SERVICE_MULTIAP_CONTROLLER);
+	if (ret)
+		goto out;
+
+	ret = cntlr_gen_map_profile(c, frm, MULTIAP_PROFILE_2);
+	if (ret)
+		goto out;
+
+	memcpy(frm->origin, origin, 6);
+	cmdu_put_eom(frm);
+	return frm;
+out:
+	cmdu_free(frm);
 	return NULL;
-//	struct cmdu_cstruct *cmdu;
-//	struct tlv_supp_service *p = NULL;
-//	struct tlv_searched_service *p1;
-//	struct tlv_map_profile *p2;
-//	struct tlv_al_mac *p3;
-//	struct tlv_autoconf_freq_band *p4;
-//	struct tlv_searched_role *p5;
-//	int i, tlv_index = 0;
-//
-//	cmdu = (struct cmdu_cstruct *)calloc(1,	sizeof(struct cmdu_cstruct));
-//	if (!cmdu) {
-//		trace("failed to malloc cmdu\n");
-//		return NULL;
-//	}
-//
-//	memcpy(cmdu->origin, "\x01\x80\xc2\x00\x00\x13", 6);
-//	if (intf_name)
-//		strncpy(cmdu->intf_name, intf_name,
-//				sizeof(cmdu->intf_name) - 1);
-//	else
-//		strncpy(cmdu->intf_name, c->cfg.al_bridge, sizeof(cmdu->intf_name) - 1);
-//
-//	cmdu->message_type = CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH;
-//
-//	p = calloc(1, sizeof(struct tlv_supp_service));
-//	if (!p)
-//		goto fail_cmdu;
-//
-//	cmdu->num_tlvs++;
-//	p->tlv_type = MAP_TLV_SUPPORTED_SERVICE;
-//	p->supported_services_list = 1;
-//	p->supported_services = calloc(p->supported_services_list,
-//			sizeof(*p->supported_services));
-//	if (!p->supported_services)
-//		goto fail_p;
-//
-//	for (i = 0; i < p->supported_services_list; i++)
-//		p->supported_services[i].service =
-//				SUPPORTED_SERVICE_MULTIAP_AGENT;
-//
-//	p1 = calloc(1, sizeof(struct tlv_searched_service));
-//	if (!p1)
-//		goto fail_p;
-//
-//	cmdu->num_tlvs++;
-//	p1->tlv_type = MAP_TLV_SEARCHED_SERVICE;
-//	p1->searched_services_list = 1;
-//	p1->service = calloc(p1->searched_services_list, sizeof(*p1->service));
-//	if (!p1->service)
-//		goto fail_p1;
-//
-//	for (i = 0; i < p->supported_services_list; i++)
-//		p->supported_services[i].service =
-//				SEARCHED_SERVICE_MULTIAP_CONTROLLER;
-//
-//	p2 = calloc(1, sizeof(struct tlv_map_profile));
-//	if (!p2)
-//		goto fail_p1;
-//
-//	cmdu->num_tlvs++;
-//	p2->tlv_type = MAP_TLV_MULTIAP_PROFILE;
-//	p2->profile = profile;
-//
-//	p3 = cntlr_gen_al_mac(c, c->almac);
-//	if (!p3)
-//		goto fail_p2;
-//	cmdu->num_tlvs++;
-//
-//	p4 = cntlr_gen_autoconf_freq_band(c, band); /* dummy value */
-//	if (!p4)
-//		goto fail_p3;
-//	cmdu->num_tlvs++;
-//
-//	p5 = cntlr_gen_searched_role(c, 0x00); /* registrar */
-//	if (!p5)
-//		goto fail_p4;
-//	cmdu->num_tlvs++;
-//
-//	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs,
-//			sizeof(uint8_t *));
-//	if (!cmdu->tlvs)
-//		goto fail_p5;
-//
-//	cmdu->tlvs[tlv_index++] = (uint8_t *)p;
-//	cmdu->tlvs[tlv_index++] = (uint8_t *)p1;
-//	cmdu->tlvs[tlv_index++] = (uint8_t *)p2;
-//	cmdu->tlvs[tlv_index++] = (uint8_t *)p3;
-//	cmdu->tlvs[tlv_index++] = (uint8_t *)p4;
-//	cmdu->tlvs[tlv_index++] = (uint8_t *)p5;
-//
-//	return cmdu;
-//fail_p5:
-//	map_free_tlv_cstruct((uint8_t *) p5);
-//fail_p4:
-//	map_free_tlv_cstruct((uint8_t *) p4);
-//fail_p3:
-//	map_free_tlv_cstruct((uint8_t *) p3);
-//fail_p2:
-//	map_free_tlv_cstruct((uint8_t *) p2);
-//fail_p1:
-//	map_free_tlv_cstruct((uint8_t *) p1);
-//fail_p:
-//	map_free_tlv_cstruct((uint8_t *) p);
-//fail_cmdu:
-//	free(cmdu);
-//	return NULL;
 }
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,

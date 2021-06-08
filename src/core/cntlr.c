@@ -2060,14 +2060,14 @@ static void cntlr_discovery(struct uloop_timeout *t) /* make into periodic uloop
 	struct controller *c = container_of(t, struct controller, discovery_timer);
 	struct cmdu_buff *cmdu;
 
-	cmdu = cntlr_gen_ap_autoconfig_search(c, NULL, 0x02, 0x00);
+	cmdu = cntlr_gen_ap_autoconfig_search(c, 0x02, 0x00);
 	if (!cmdu)
 		return;
 
 	c->mid_2g = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
-	cmdu = cntlr_gen_ap_autoconfig_search(c, NULL, 0x02, 0x01);
+	cmdu = cntlr_gen_ap_autoconfig_search(c, 0x02, 0x01);
 	if (!cmdu)
 		return;
 

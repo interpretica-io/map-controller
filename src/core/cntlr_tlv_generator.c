@@ -905,34 +905,76 @@ struct tlv_sta_mac *cntlr_gen_sta_mac(struct controller *c, uint8_t *sta)
 //	return p;
 }
 
-struct tlv_searched_role *cntlr_gen_searched_role(struct controller *c,
+int cntlr_gen_searched_role(struct controller *c, struct cmdu_buff *frm,
 		uint8_t role)
 {
-	return NULL;
-//	struct tlv_searched_role *p;
-//
-//	p = calloc(1, sizeof(struct tlv_searched_role));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = TLV_TYPE_SEARCHED_ROLE;
-//	p->role = role;
-//
-//	return p;
+	struct tlv *t;
+	struct tlv_searched_role *data;
+	int ret;
+
+	t = cmdu_reserve_tlv(frm, 128);
+	if (!t)
+		return -1;
+
+	t->type = TLV_TYPE_SEARCHED_ROLE;
+	t->len = 1;
+	data = (struct tlv_searched_role *) t->data;
+	data->role = role;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
 
-struct tlv_autoconf_freq_band *cntlr_gen_autoconf_freq_band(struct controller *c,
+int cnltr_gen_searched_service(struct controller *c, struct cmdu_buff *frm,
+		uint8_t service)
+{
+	struct tlv *t;
+	int ret;
+
+	t = cmdu_reserve_tlv(frm, 128);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_SEARCHED_SERVICE;
+	t->len = 2;
+	t->data[0] = 0x1;
+	t->data[1] = service;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
+
+int cntlr_gen_autoconf_freq_band(struct controller *c, struct cmdu_buff *frm,
 		uint8_t band)
 {
-	return NULL;
-//	struct tlv_autoconf_freq_band *p;
-//
-//	p = calloc(1, sizeof(struct tlv_autoconf_freq_band));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = TLV_TYPE_AUTOCONFIG_FREQ_BAND;
-//	p->freq_band = band;
-//
-//	return p;
+	struct tlv *t;
+	struct tlv_autoconfig_band *data;
+	int ret;
+
+	t = cmdu_reserve_tlv(frm, 128);
+	if (!t)
+		return -1;
+
+	t->type = TLV_TYPE_AUTOCONFIG_FREQ_BAND;
+	t->len = 1;
+	data = (struct tlv_autoconfig_band *) t->data;
+	data->band = band;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
