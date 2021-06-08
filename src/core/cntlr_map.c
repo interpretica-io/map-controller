@@ -210,6 +210,11 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 		return -1;
 	}
 
+	if (!memcmp(aladdr_origin, c->almac, 6)) {
+		trace("%s: Discard ap-autoconfig search from self\n", __func__);
+		return -1;
+	}
+
 	if (tv[1][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
 		trace("%s: Discard ap-autoconfig search for role != registrar\n",
 			__func__);
