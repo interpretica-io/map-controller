@@ -269,8 +269,11 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
 		err("%s: error: cmdu_put_tlv()\n", __func__);
+		free(m2);
 		return -1;
 	}
+
+	free(m2);
 	return 0;
 }
 

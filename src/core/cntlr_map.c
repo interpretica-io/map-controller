@@ -423,6 +423,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 		return -1;
 
 	ret = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
 	return 0;
 out:
 	cmdu_free(cmdu);
