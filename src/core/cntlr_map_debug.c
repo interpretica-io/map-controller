@@ -127,7 +127,7 @@ struct tlv_ap_oper_bss {
 				trace("\t\t\tssid: %.*s\n",
 					ssidlen,
 					&tlv[offset]);
-				offset += ssidlen;
+				offset += 32;
 			}
 		}
 	}
