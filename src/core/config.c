@@ -926,6 +926,8 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 	/* clean old lists */
 	clean_credslist(&old.bklist);
 	clean_credslist(&old.fhlist);
+	clean_vlanlist(&old.vlanlist);
+	clean_agent_policies(&old);
 	uci_free_context(ctx);
 	return diff;
 }
