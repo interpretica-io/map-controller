@@ -262,7 +262,8 @@ struct uci_section *config_get_agent_section(struct uci_context *ctx,
 	return NULL;
 }
 
-int cntlr_config_add_agent(struct controller_config *c, char *al_mac)
+int cntlr_config_add_agent(struct controller_config *c, char *al_mac,
+		char *band)
 {
 	struct uci_context *ctx = NULL;
 	struct uci_package *pkg;
@@ -286,6 +287,8 @@ int cntlr_config_add_agent(struct controller_config *c, char *al_mac)
 		goto out_pkg;
 
 	ret = set_value(ctx, pkg, section, "agent_id", al_mac, UCI_TYPE_STRING);
+
+	ret = set_value(ctx, pkg, section, "band", band, UCI_TYPE_STRING);
 
 	uci_commit(ctx, &pkg, false);
 
@@ -608,6 +611,7 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 {
 	enum {
 		POL_AGENT_ID,
+		POL_BAND,
 		POL_STEER_EXCLUDE,
 		POL_STEER_EXCLUDE_BTM,
 		POL_STEER,
@@ -630,6 +634,7 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 	};
 	const struct uci_parse_option opts[] = {
 		{ .name = "agent_id", .type = UCI_TYPE_STRING },
+		{ .name = "band", .type = UCI_TYPE_STRING },
 		{ .name = "steer_exclude", .type = UCI_TYPE_LIST },
 		{ .name = "steer_exclude_btm", .type = UCI_TYPE_LIST },
 		{ .name = "steer_policy", .type = UCI_TYPE_STRING },
@@ -668,6 +673,16 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 
 		hwaddr_aton(val, a->agent_id);
 	}
+
+	if (tb[POL_BAND]) {
+		if (atoi(tb[POL_BAND]->v.string) == 5)
+			a->band = BAND_5;
+		else if (atoi(tb[POL_BAND]->v.string) == 2)
+			a->band = BAND_2;
+		else
+			a->band = BAND_UNKNOWN;
+	} else
+		a->band = BAND_UNKNOWN;
 
 	if (tb[POL_STEER_EXCLUDE]) {
 		uci_foreach_element(&tb[POL_STEER_EXCLUDE]->v.list, x) {

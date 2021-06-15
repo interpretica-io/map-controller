@@ -59,6 +59,7 @@ enum agent_steer_policy {
 
 struct agent_policy {
 	uint8_t agent_id[6];              /* ieee1905 AL macaddress */
+	enum wifi_band band;              /* frequency band */
 	enum agent_steer_policy policy;   /* 0, 1, 2 - see MultiAP specs */
 	uint8_t util_threshold;           /* utilization as in BSS load IE */
 	uint8_t rcpi_threshold;           /* 0 - 220 */
@@ -107,7 +108,8 @@ struct controller;
 
 int set_value_by_string(const char *package, const char *section,
 		const char *key, const char *value, enum uci_option_type type);
-int cntlr_config_add_agent(struct controller_config *c, char *al_mac);
+int cntlr_config_add_agent(struct controller_config *c, char *al_mac,
+		char *band);
 
 uint8_t cntlr_config_reload(struct controller_config *cfg);
 int cntlr_config_defaults(struct controller *c, struct controller_config *cfg);

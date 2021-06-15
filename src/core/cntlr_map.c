@@ -194,6 +194,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 	uint8_t aladdr_origin[6] = {0};
 	struct tlv *tv[6][16] = {0};
 	int ret = 0, i;
+	char freq_band[8] = {0};
 
 	ret = cmdu_parse_tlvs(rx_cmdu, tv, a_policy, 6);
 
@@ -231,6 +232,9 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 	} else
 		return -1;
 
+	snprintf(freq_band, sizeof(freq_band), "%s",
+			(freq->band == IEEE80211_FREQUENCY_BAND_2_4_GHZ) ? "2" : "5");
+
 	/* if supports agent, add to config */
 	for (i = 1; i <= tv[3][0]->data[0]; i++) {
 		char mac_str[18] = {0};
@@ -240,7 +244,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 		if (tv[3][0]->data[i] ==
 				SUPPORTED_SERVICE_MULTIAP_AGENT) {
-			ret = cntlr_config_add_agent(&c->cfg, mac_str);
+			ret = cntlr_config_add_agent(&c->cfg, mac_str, freq_band);
 			if (!ret)
 				cntlr_config_reload(&c->cfg);
 		} else if (tv[3][0]->data[i] ==
