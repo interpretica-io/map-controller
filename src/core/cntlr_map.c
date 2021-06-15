@@ -342,45 +342,6 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 	}
 
 	return 0;
-//	struct controller *c = (struct controller *) cntlr;
-//	struct tlv_supp_service *tlv;
-//	int i;
-//	bool has_cntlr = false;
-//
-//	tlv = extract_tlv_by_type(cmdu, MAP_TLV_SUPPORTED_SERVICE);
-//	if (!tlv)
-//		return 0;
-//
-//	/* find if supported services containts controller */
-//	for (i = 0; i < tlv->supported_services_list; i++) {
-//		if (tlv->supported_services[i].service == SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
-//			has_cntlr = true;
-//			break;
-//		}
-//	}
-//	/* if does not support controller - return */
-//	if (!has_cntlr)
-//		return 0;
-//
-//	/* discard self response */
-//	if (!memcmp(cmdu->origin, c->almac, 6))
-//		return 0;
-//
-//	trace("Received AP-Autoconfig Response which was not from self\n");
-//
-//	if (c->state == CNTLR_INIT) {
-//		trace("Disable and exit\n");
-//		set_value_by_string("mapcontroller", "controller", "enabled", "0",
-//				UCI_TYPE_STRING);
-//		exit(0);
-//	} else {
-//		char data[128] = {0};
-//
-//		snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"almac\":\""MACFMT"\"}", MAC2STR(cmdu->origin));
-//		cntlr_notify_event(c, "map.controller", data);
-//	}
-//
-//	return 0;
 }
 
 int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
