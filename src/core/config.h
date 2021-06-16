@@ -108,8 +108,10 @@ struct controller;
 
 int set_value_by_string(const char *package, const char *section,
 		const char *key, const char *value, enum uci_option_type type);
-int cntlr_config_add_agent(struct controller_config *c, char *al_mac,
-		char *band);
+int cntlr_config_add_agent(struct controller_config *c, char *al_mac);
+bool uci_set_option(char *package_name, char *section_type,
+		char *search_key, char *search_val,
+		char *option, char *value);
 
 uint8_t cntlr_config_reload(struct controller_config *cfg);
 int cntlr_config_defaults(struct controller *c, struct controller_config *cfg);

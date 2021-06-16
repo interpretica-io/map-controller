@@ -262,8 +262,59 @@ struct uci_section *config_get_agent_section(struct uci_context *ctx,
 	return NULL;
 }
 
-int cntlr_config_add_agent(struct controller_config *c, char *al_mac,
-		char *band)
+bool uci_set_option(char *package_name, char *section_type,
+		char *search_key, char *search_val,
+		char *option, char *value)
+{
+	struct uci_context *ctx;
+	struct uci_package *pkg;
+	struct uci_element *e;
+
+	if (!package_name || !search_val || !option || !value)
+		return false;
+
+	ctx = uci_alloc_context();
+	if (!ctx)
+		return false;
+
+	if (uci_load(ctx, package_name, &pkg)) {
+		uci_free_context(ctx);
+		return false;
+	}
+
+	uci_foreach_element(&pkg->sections, e) {
+		struct uci_section *s = uci_to_section(e);
+
+		if (!strcmp(s->type, section_type)) {
+			struct uci_option *opt = uci_lookup_option(ctx, s,
+					search_key);
+
+			if (!opt || opt->type != UCI_TYPE_STRING)
+				continue;
+			if (strcmp(opt->v.string, search_val) == 0) {
+				struct uci_ptr ptr = {0};
+
+				ptr.value = value;
+				ptr.package = package_name;
+				ptr.section = s->e.name;
+				ptr.option = option;
+				ptr.target = UCI_TYPE_OPTION;
+				if (uci_lookup_ptr(ctx, &ptr, NULL, false) ||
+						!UCI_LOOKUP_COMPLETE)
+					break;
+				if (uci_set(ctx, &ptr) == UCI_OK)
+					uci_save(ctx, ptr.p);
+				break;
+			}
+		}
+	}
+	uci_commit(ctx, &pkg, false);
+	uci_unload(ctx, pkg);
+	uci_free_context(ctx);
+	return false;
+}
+
+int cntlr_config_add_agent(struct controller_config *c, char *al_mac)
 {
 	struct uci_context *ctx = NULL;
 	struct uci_package *pkg;
@@ -287,8 +338,6 @@ int cntlr_config_add_agent(struct controller_config *c, char *al_mac,
 		goto out_pkg;
 
 	ret = set_value(ctx, pkg, section, "agent_id", al_mac, UCI_TYPE_STRING);
-
-	ret = set_value(ctx, pkg, section, "band", band, UCI_TYPE_STRING);
 
 	uci_commit(ctx, &pkg, false);
 

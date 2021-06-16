@@ -244,9 +244,14 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 		if (tv[3][0]->data[i] ==
 				SUPPORTED_SERVICE_MULTIAP_AGENT) {
-			ret = cntlr_config_add_agent(&c->cfg, mac_str, freq_band);
-			if (!ret)
+			ret = cntlr_config_add_agent(&c->cfg, mac_str);
+			if (!ret) {
+				/* add 'band' config param */
+				uci_set_option("mapcontroller", "agent-policy",
+						"agent_id", mac_str,
+						"band", freq_band);
 				cntlr_config_reload(&c->cfg);
+			}
 		} else if (tv[3][0]->data[i] ==
 				SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
 			if (!memcmp(aladdr_origin, c->almac, 6)) {
