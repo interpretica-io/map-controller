@@ -506,7 +506,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	uint16_t attrlen = 0;
 	int ret, i = 0;
 
-	resp = cmdu_alloc_frame(3000);
+	resp = cmdu_alloc_frame(6400);
 	if (!resp) {
 		trace("%s: -ENOMEM\n", __func__);
 		return NULL;

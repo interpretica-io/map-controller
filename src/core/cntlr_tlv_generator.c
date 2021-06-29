@@ -227,7 +227,7 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	uint8_t out[256] = {0};
 	size_t olen = 256;
 
-	t = cmdu_reserve_tlv(frm, 2000);
+	t = cmdu_reserve_tlv(frm, 1000);
 	if (!t)
 		return -1;
 
