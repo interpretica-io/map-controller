@@ -362,25 +362,22 @@ out:
 struct cmdu_buff *cntlr_gen_bk_caps_query(struct controller *c,
 		uint8_t *origin, char *intf_name)
 {
-	return NULL;
-//	struct cmdu_cstruct *cmdu;
-//
-//	cmdu = calloc(1, sizeof(struct cmdu_cstruct));
-//	if (!cmdu) {
-//		trace("failed to malloc cmdu\n");
-//		return NULL;
-//	}
-//
-//	cmdu_defaults(c, cmdu, origin, intf_name,
-//			CMDU_BACKHAUL_STA_CAPABILITY_QUERY);
-//
-//	cmdu->num_tlvs = 0;
-//
-//	return cmdu;
-//
-//fail_cmdu:
-//	map_free_cmdu(cmdu);
-//	return NULL;
+	int ret, mid;
+	struct cmdu_buff *resp;
+
+	/* Allocate the cmdu_data structure */
+	resp = cmdu_alloc_frame(3000);
+	if (!resp) {
+		trace("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+	cmdu_set_type(resp, CMDU_BACKHAUL_STA_CAPABILITY_QUERY);
+	cmdu_set_mid(resp, mid);
+	strncpy(resp->dev_ifname, c->cfg.al_bridge, 15);
+
+	memcpy(resp->origin, origin, 6);
+	cmdu_put_eom(resp);
+	return resp;
 }
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,

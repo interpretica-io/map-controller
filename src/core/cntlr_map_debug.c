@@ -1275,21 +1275,35 @@ int debug_tunneled_message(void *cntlr, struct cmdu_buff *cmdu)
 int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
+	uint8_t *tv_data;
+	struct tlv *tv[1][16];
+	struct tlv_policy d_policy[] = {
+		[0] = { .type = MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY, .present = TLV_PRESENT_NUM }
+	};
+	int num = 0;
+
+	cmdu_parse_tlvs(cmdu, tv, d_policy, 1);
+
+	while (tv[0][num]) {
+		if (!tv[0][num]) {
+			dbg("No TLV_BACKHAUL_STA_RADIO_CAPABILITY received!\n");
+			return -1;
+		}
+		if (tv[0][num]->type != MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY) {
+			dbg("Wrong received TLV type!\n");
+			return -1;
+		}
+		tv_data = (uint8_t *)tv[0][num]->data;
+		struct tlv_bsta_radio_cap *p = (struct tlv_bsta_radio_cap *)tv_data;
+
+		trace("\nTLV type: MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY\n");
+		trace("\tradio: " MACFMT "\n", MAC2STR(p->radio));
+		trace("\tmacaddr_included: %d\n", p->macaddr_included);
+		if (p->macaddr_included)
+			trace("\tmacaddr: " MACFMT "\n", MAC2STR((uint8_t *)p->macaddr));
+		num++;
+	}
 	return 0;
-//	uint8_t *tlv;
-//	int i = 0;
-//
-//	for (i = 0; i < cmdu->num_tlvs; i++) {
-//		tlv = (uint8_t *) cmdu->tlvs[i];
-//		trace("\nCMDU type: %s\n", map_stringify_tlv_type(*tlv));
-//		struct tlv_backhaul_sta_radio_cap *p =
-//				(struct tlv_backhaul_sta_radio_cap *)tlv;
-//		trace("\tradio_id: " MACFMT "\n", MAC2STR(p->radio_id));
-//		trace("\tmac_include: %d\n", p->mac_include);
-//		if (p->mac_include)
-//			trace("\tmac: " MACFMT "\n", MAC2STR(p->mac));
-//	}
-//	return 0;
 }
 
 

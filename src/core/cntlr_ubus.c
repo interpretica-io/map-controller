@@ -1738,37 +1738,36 @@ static int cntlr_bk_caps(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
-	return 0;
-//	trace("%s:--->\n", __func__);
-//	struct blob_attr *tb[__BK_CAPS_POLICY_MAX];
-//	struct controller *c = container_of(obj, struct controller, obj);
-//	char agent[18] = { 0 };
-//	uint8_t agent_mac[6] = { 0 };
-//	struct cmdu_cstruct *cmdu_data;
-//
-//	blobmsg_parse(bk_caps_policy_params, __BK_CAPS_POLICY_MAX, tb,
-//			blob_data(msg), blob_len(msg));
-//
-//	// are the ubus method parameter empty?
-//	if (!tb[BK_CAPS_POLICY_AGENT]) {
-//		dbg("Must provide agent mac address\n");
-//		return UBUS_STATUS_INVALID_ARGUMENT;
-//	}
-//
-//	memset(agent, 0, sizeof(agent));
-//	strncpy(agent, blobmsg_data(tb[STA_METRIC_QUERY_AGENT]),
-//			sizeof(agent) - 1);
-//	if (!hwaddr_aton(agent, agent_mac))
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	cmdu_data = cntlr_gen_bk_caps_query(c, agent_mac, NULL);
-//	if (!cmdu_data)
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	send_cmdu(c, cmdu_data);
-//	map_free_cmdu(cmdu_data);
-//
-//	return UBUS_STATUS_OK;
+	trace("%s:--->\n", __func__);
+	struct blob_attr *tb[__BK_CAPS_POLICY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+	char agent[18] = { 0 };
+	uint8_t agent_mac[6] = { 0 };
+	struct cmdu_cstruct *cmdu_data;
+
+	blobmsg_parse(bk_caps_policy_params, __BK_CAPS_POLICY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	// are the ubus method parameter empty?
+	if (!tb[BK_CAPS_POLICY_AGENT]) {
+		dbg("Must provide agent mac address\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	memset(agent, 0, sizeof(agent));
+	strncpy(agent, blobmsg_data(tb[STA_METRIC_QUERY_AGENT]),
+			sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	cmdu_data = cntlr_gen_bk_caps_query(c, agent_mac, NULL);
+	if (!cmdu_data)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	send_cmdu(c, cmdu_data);
+	cmdu_free(cmdu_data);
+
+	return UBUS_STATUS_OK;
 }
 
 static int cntlr_topology_query(struct ubus_context *ctx, struct ubus_object *obj,
