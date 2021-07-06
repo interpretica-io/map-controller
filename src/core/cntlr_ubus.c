@@ -239,6 +239,38 @@ enum {
 	__BK_CAPS_POLICY_MAX,
 };
 
+enum {
+	BCN_METRICS_AGENT,
+	BCN_METRICS_STA,
+	BCN_METRICS_OPCLASS,
+	BCN_METRICS_CHANNEL,
+	BCN_METRICS_BSSID,
+	BCN_METRICS_REPORTING_DETAIL,
+	BCN_METRICS_SSID,
+	BCN_METRICS_CHAN_REPORT,
+	BCN_METRICS_ELEMENT_IDS,
+	__BCN_METRICS_QUERY_MAX,
+};
+
+static const struct blobmsg_policy
+		bcn_metrics_query_params[__BCN_METRICS_QUERY_MAX] = {
+	[BCN_METRICS_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[BCN_METRICS_STA] = { .name = "sta", .type = BLOBMSG_TYPE_STRING },
+	[BCN_METRICS_OPCLASS] = { .name = "opclass",
+			.type = BLOBMSG_TYPE_INT32 },
+	[BCN_METRICS_CHANNEL] = { .name = "channel",
+			.type = BLOBMSG_TYPE_INT32 },
+	[BCN_METRICS_BSSID] = { .name = "bssid", .type = BLOBMSG_TYPE_STRING },
+	[BCN_METRICS_REPORTING_DETAIL] = { .name = "reporting_detail",
+			.type = BLOBMSG_TYPE_INT32 },
+	[BCN_METRICS_SSID] = { .name = "ssid", .type = BLOBMSG_TYPE_STRING },
+	[BCN_METRICS_CHAN_REPORT] = { .name = "channel_report",
+			.type = BLOBMSG_TYPE_ARRAY },
+	[BCN_METRICS_ELEMENT_IDS] = { .name = "request_element",
+			.type = BLOBMSG_TYPE_ARRAY },
+
+};
+
 static const struct blobmsg_policy bk_caps_policy_params[__BK_CAPS_POLICY_MAX] = {
 	[BK_CAPS_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
 };
@@ -1584,6 +1616,187 @@ static int cntlr_sta_metric_query(struct ubus_context *ctx,
 //	return UBUS_STATUS_OK;
 }
 
+int cntlr_bcn_metrics_query(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_attr *tb[__BCN_METRICS_QUERY_MAX];
+	char agent[18] = {0};
+	char sta[18] = {0};
+	char bssid[18] = {0};
+	uint8_t agent_mac[6] = {0};
+	uint8_t sta_mac[6] = {0};
+	uint8_t bssid_mac[6] = {0};
+	uint8_t opclass = 0;
+	uint8_t channel = 0;
+	uint8_t reporting_detail = 0;
+	char ssid[33] = {0};
+	uint8_t num_report = 0;
+	struct sta_channel_report *reports = NULL;
+	uint8_t num_element = 0;
+	uint8_t *element = NULL;
+	int ret = UBUS_STATUS_OK;
+	struct cmdu_buff *cmdu = NULL;
+
+	trace("%s:--->\n", __func__);
+
+	blobmsg_parse(bcn_metrics_query_params, __BCN_METRICS_QUERY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[BCN_METRICS_AGENT]
+			|| !tb[BCN_METRICS_STA]
+			|| !tb[BCN_METRICS_BSSID]) {
+		fprintf(stderr, "Beacon metrics query:" \
+				" provide agent, STA and bssid" \
+				" in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	strncpy(agent, blobmsg_data(tb[BCN_METRICS_AGENT]),
+			sizeof(agent) - 1);
+	strncpy(sta, blobmsg_data(tb[BCN_METRICS_STA]),
+			sizeof(sta) - 1);
+	strncpy(bssid, blobmsg_data(tb[BCN_METRICS_BSSID]),
+			sizeof(bssid) - 1);
+
+	if (!hwaddr_aton(agent, agent_mac)
+			|| !hwaddr_aton(sta, sta_mac)
+			|| !hwaddr_aton(bssid, bssid_mac))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	if (tb[BCN_METRICS_OPCLASS])
+		opclass = (int) blobmsg_get_u32(
+				tb[BCN_METRICS_OPCLASS]);
+
+	if (tb[BCN_METRICS_CHANNEL])
+		channel = (int) blobmsg_get_u32(
+				tb[BCN_METRICS_CHANNEL]);
+
+	if (tb[BCN_METRICS_REPORTING_DETAIL])
+		reporting_detail = (int) blobmsg_get_u32(
+				tb[BCN_METRICS_REPORTING_DETAIL]);
+
+	if (tb[BCN_METRICS_SSID])
+		strncpy(ssid, blobmsg_data(tb[BCN_METRICS_SSID]),
+				sizeof(ssid) - 1);
+
+	/* Example ubus call:
+	 * ubus call map.controller bcn_metrics_query '{"agent":
+	 * "44:d4:37:42:47:b9", "sta":"44:d4:37:4d:84:83",
+	 * "bssid":"44:d4:37:42:47:bf", "ssid":"MAP-$BASEMAC-5GHz",
+	 * "channel_report":[{"opclass":81,"channels": [1, 6, 13]},
+	 * {"opclass":82, "channels": [1, 6, 13]}],
+	 * "reporting_detail":1, "request_element": [7, 33]}'
+	 */
+
+	if (tb[BCN_METRICS_CHAN_REPORT]) {
+		struct blob_attr *cur;
+		static const struct blobmsg_policy supp_attrs[2] = {
+				[0] = { .name = "opclass",
+						.type = BLOBMSG_TYPE_INT32 },
+				[1] = { .name = "channels",
+						.type = BLOBMSG_TYPE_ARRAY },
+		};
+		int rem, i = 0;
+
+		num_report = blobmsg_check_array(tb[BCN_METRICS_CHAN_REPORT],
+				BLOBMSG_TYPE_TABLE);
+
+		reports = calloc(num_report, sizeof(struct sta_channel_report));
+		if (!reports) {
+			ret = -ENOMEM;
+			goto out;
+		}
+
+		blobmsg_for_each_attr(cur, tb[BCN_METRICS_CHAN_REPORT], rem) {
+			int remm, j = 0;
+			struct blob_attr *data[2], *attr;
+
+			blobmsg_parse(supp_attrs, 2, data, blobmsg_data(cur),
+					blobmsg_data_len(cur));
+
+			if (!data[0] || !data[1])
+				continue;
+
+			reports[i].opclass = (uint8_t) blobmsg_get_u32(data[0]);
+			reports[i].num_channel = blobmsg_check_array(
+					data[1], BLOBMSG_TYPE_INT32);
+
+			// Iterate through all channels of the opclass
+			blobmsg_for_each_attr(attr, data[1], remm) {
+				if (blobmsg_type(attr) != BLOBMSG_TYPE_INT32)
+					continue;
+
+				/* Channel List */
+				reports[i].channel[j++]
+					= (uint8_t) blobmsg_get_u32(attr);
+			}
+
+			if (reports[i].num_channel != j) {
+				dbg("%s(): invalid channel!\n", __func__);
+				ret = UBUS_STATUS_INVALID_ARGUMENT;
+				goto out;
+			}
+
+			i++;
+		}
+
+		if (num_report != i) {
+			dbg("%s(): invalid report!\n", __func__);
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
+			goto out;
+		}
+	}
+
+	/* TODO: consider overriding reporting_detail */
+	if (tb[BCN_METRICS_ELEMENT_IDS] && reporting_detail == 1) {
+		struct blob_attr *attr_id;
+		int rem_id, k = 0;
+
+		num_element = blobmsg_check_array(
+				tb[BCN_METRICS_ELEMENT_IDS],
+				BLOBMSG_TYPE_INT32);
+
+		element = calloc(num_element, sizeof(uint8_t));
+
+		blobmsg_for_each_attr(attr_id,
+				tb[BCN_METRICS_ELEMENT_IDS], rem_id) {
+			if (blobmsg_type(attr_id) != BLOBMSG_TYPE_INT32)
+				continue;
+			element[k] = (uint8_t) blobmsg_get_u32(attr_id);
+			k++;
+		}
+
+		if (k != num_element) {
+			dbg("%s(): invalid element ID!\n", __func__);
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
+			goto out;
+		}
+	}
+
+	cmdu = cntlr_gen_beacon_metrics_query(c, agent_mac,
+				sta_mac, opclass, channel, bssid_mac,
+				reporting_detail, ssid, num_report, reports,
+				num_element, element);
+
+	if (!cmdu) {
+		ret = UBUS_STATUS_UNKNOWN_ERROR;
+		goto out;
+	}
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+out:
+	if (element)
+		free(element);
+	if (reports)
+		free(reports);
+
+	return ret;
+}
+
 static int cntlr_bk_caps(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -1696,6 +1909,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		UBUS_METHOD("scan", cntlr_scan, scan_policy_params),
 		UBUS_METHOD("sta_metric_query", cntlr_sta_metric_query,
 				sta_metric_query_params),
+		UBUS_METHOD("bcn_metrics_query", cntlr_bcn_metrics_query,
+				bcn_metrics_query_params),
 		UBUS_METHOD("bk_caps", cntlr_bk_caps,
 				bk_caps_policy_params),
 		UBUS_METHOD("topology_query", cntlr_topology_query,

@@ -154,6 +154,48 @@ struct cmdu_buff *cntlr_gen_client_capability_query(struct controller *c,
 //	return NULL;
 }
 
+struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
+		uint8_t *agent_mac, uint8_t *sta_addr, uint8_t opclass,
+		uint8_t channel, uint8_t *bssid,
+		uint8_t reporting_detail, char *ssid,
+		uint8_t num_report, struct sta_channel_report *report,
+		uint8_t num_element, uint8_t *element)
+{
+	struct cmdu_buff *resp = NULL;
+	int ret = 0;
+	uint16_t mid = 0;
+
+	trace("%s:--->\n", __func__);
+
+	if (!agent_mac || !sta_addr || !bssid)
+		return NULL;
+
+	resp = cmdu_alloc_simple(CMDU_BEACON_METRICS_QUERY, &mid);
+	if (!resp) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	/* Beacon metrics query TLV */
+	ret = cntlr_gen_tlv_beacon_metrics_query(c, resp,
+			sta_addr, opclass, channel, bssid,
+			reporting_detail, ssid, num_report,
+			report, num_element, element);
+
+	if (ret)
+		goto fail;
+
+	/* destination agent */
+	memcpy(resp->origin, agent_mac, 6);
+
+	cmdu_put_eom(resp);
+
+	return resp;
+fail:
+	cmdu_free(resp);
+	return NULL;
+}
+
 struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
 		uint8_t *origin, uint8_t *bkhaul, uint8_t *target_bssid,
 		uint8_t op_class, uint8_t channel)
@@ -586,6 +628,36 @@ struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 	}
 
 	memcpy(resp->origin, origin, 6);
+	cmdu_put_eom(resp);
+	return resp;
+}
+
+struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
+		struct cmdu_buff *rx_cmdu,
+		struct sta_error_response *sta_resp, uint32_t sta_count)
+{
+	struct cmdu_buff *resp = NULL;
+	uint16_t mid;
+	int j;
+
+	trace("%s:--->\n", __func__);
+
+	resp = cmdu_alloc_simple(CMDU_1905_ACK, &mid);
+	if (!resp) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	memcpy(resp->origin, rx_cmdu->origin, 6);
+
+	/* Error Code TLV 17.2.36 */
+	for (j = 0; j < sta_count; j++) {
+		if (cntlr_gen_tlv_error_code(c, resp,
+				sta_resp[j].sta_mac, sta_resp[j].response))
+			continue;
+
+	}
+
 	cmdu_put_eom(resp);
 	return resp;
 }

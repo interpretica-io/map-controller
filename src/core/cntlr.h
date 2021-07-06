@@ -156,6 +156,17 @@ struct controller {
 	bool subscribed;
 };
 
+struct sta_channel_report {
+	uint8_t opclass;
+	uint8_t num_channel;
+	uint8_t channel[128];
+};
+
+struct sta_error_response {
+	uint8_t sta_mac[6];
+	uint8_t response;
+};
+
 #define COMM_HANDLE(c)	(((struct controller *)(c))->ubus_ctx)
 
 extern int start_controller(void);

@@ -16,6 +16,12 @@ struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,
 		uint8_t *origin, char *intf_name);
 struct cmdu_buff *cntlr_gen_client_capability_query(struct controller *c,
 		uint8_t *origin, char *intf_name, uint8_t *sta, uint8_t *bssid);
+struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
+		uint8_t *agent_mac, uint8_t *sta_addr, uint8_t opclass,
+		uint8_t channel, uint8_t *bssid,
+		uint8_t reporting_detail, char *ssid,
+		uint8_t num_report, struct sta_channel_report *report,
+		uint8_t num_element, uint8_t *element);
 struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
 		uint8_t *origin, uint8_t *bssid,
 		uint8_t *bkhaul, uint8_t op_class, uint8_t channel);
@@ -38,4 +44,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		uint16_t mid);
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 		uint8_t *origin);
+struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
+		struct cmdu_buff *rx_cmdu,
+		struct sta_error_response *sta_resp, uint32_t sta_count);
 #endif

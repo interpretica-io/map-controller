@@ -62,6 +62,12 @@ struct tlv_profile2_steer_req *cntlr_gen_client_steering_req_pr2(
 struct tlv_client_assoc_ctrl_request *cntlr_gen_assoc_control_req(
 		uint8_t *bss_id, uint32_t assoc_cntl_mode, uint32_t assoc_timeout,
 		uint32_t sta_nr, uint8_t sta_id[][18]);
+int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *sta_addr,
+		uint8_t opclass, uint8_t channel,
+		uint8_t *bssid, uint8_t reporting_detail, char *ssid,
+		uint8_t num_report, struct sta_channel_report *report,
+		uint8_t num_element, uint8_t *element);
 struct tlv_ap_metric_query *cntlr_gen_ap_metric_query(struct controller *c,
 		uint8_t num_bss, uint8_t *bsslist);
 struct tlv_sta_mac *cntlr_gen_sta_mac(struct controller *c, uint8_t *sta);
@@ -71,4 +77,6 @@ int cntlr_gen_autoconf_freq_band(struct controller *c, struct cmdu_buff *frm,
 		uint8_t band);
 int cnltr_gen_searched_service(struct controller *c, struct cmdu_buff *frm,
 		uint8_t service);
+int agent_gen_tlv_error_code(struct controller *c,
+		struct cmdu_buff *cmdu, uint8_t *macaddr, uint8_t reason_code);
 #endif

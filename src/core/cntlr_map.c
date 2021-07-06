@@ -80,7 +80,7 @@ void send_cmdu_cb(struct ubus_request *req, int type, struct blob_attr *msg)
 	char *str;
 
 	if (!msg || !req->priv) {
-		fprintf(stderr, "%s:Message recieved is NULL\n", __func__);
+		fprintf(stderr, "%s:Message received is NULL\n", __func__);
 		return;
 	}
 
@@ -131,7 +131,6 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 	blobmsg_add_string(&b, "dst", dst_addr);
 
 	blobmsg_add_u32(&b, "mid", (uint32_t)cmdu_get_mid(cmdu));
-
 
 	trace("|%s:%d|cmdu:%u|egress:%s|dst:%s|mid:%u|fid:%u\n", __func__, __LINE__,
 			cmdu_get_type(cmdu),
@@ -392,6 +391,7 @@ out:
 int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
+
 	return 0;
 }
 
@@ -449,10 +449,116 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 	return 0;
 }
 
+int cntlr_send_1905_acknowledge(void *cntlr,
+	struct cmdu_buff *rx_cmdu,
+	struct sta_error_response *sta_resp, uint32_t sta_count)
+{
+	struct cmdu_buff *response;
+	struct controller *c = (struct controller *) cntlr;
+
+	trace("%s: --->\n", __func__);
+
+	response = cntlr_gen_cmdu_1905_ack(c, rx_cmdu, sta_resp, sta_count);
+	if (!response)
+		return -1;
+
+	send_cmdu(c, response);
+	cmdu_free(response);
+
+	return 0;
+}
+
 int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
-	return 0;
+	struct controller *c = (struct controller *) cntlr;
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = MAP_TLV_BEACON_METRICS_RESPONSE,
+				.present = TLV_PRESENT_ONE },
+	};
+	struct tlv_beacon_metrics_resp *resp;
+	struct tlv *tv[1][16] = {0};
+	char ev[1200] = {0};
+	uint8_t *ppos;
+	int i = 0;
+	int ret = 0;
+
+	if (!cntlr || !cmdu)
+		return -1;
+
+	/* If a Multi-AP Controller receives a Beacon Metrics Response message,
+	 * then it shall respond within one second with a 1905 Ack message.
+	 */
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
+
+	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 1);
+
+	if (ret || !tv[0][0])
+		return -1;
+
+	resp = (struct tlv_beacon_metrics_resp *) tv[0][0]->data;
+
+	const char *fmt =
+			"{\"sta_macaddr\":\""MACFMT"\"" \
+			",\"num_element\":%u" \
+			",\"element\":%u" \
+			",\"op_class\":%u" \
+			",\"channel\":%u" \
+			/*",\"phy_type\":%u" \*/
+			",\"rcpi\":%u" \
+			",\"rsni\":%u" \
+			",\"bssid\":\""MACFMT"\"}";
+
+	ppos = resp->element;
+
+	while (i < resp->num_element) {
+		struct bcn_meas_element {
+			uint8_t tag_number;
+			uint8_t tag_length;
+			uint8_t meas_token;
+			uint8_t meas_report_mode;
+			uint8_t meas_report_type;
+			uint8_t op_class;
+			uint8_t channel;
+			uint8_t start_time[8];
+			uint8_t duration[2];
+			uint8_t frame_info;
+			uint8_t rcpi;
+			uint8_t rsni;
+			uint8_t bssid[6];
+			uint8_t antena_id;
+			uint8_t tsf[4];
+			uint8_t frame[];
+		} *elem;
+
+		elem = (struct bcn_meas_element *) ppos;
+
+		if (elem->tag_number != 0x27) {
+			trace("|%s:%d| received beacon report with" \
+				"unexpected data\n", __func__, __LINE__);
+			return -1;
+		}
+
+		sprintf(ev, fmt,
+			MAC2STR(resp->sta_macaddr),
+			resp->num_element,
+			i,
+			elem->op_class,
+			elem->channel,
+			/*elem->frame_info,*/
+			elem->rcpi,
+			elem->rsni,
+			MAC2STR(elem->bssid));
+
+		dbg("%s: %s\n", __func__, ev);
+		cntlr_notify_event(c, "map.controller", ev);
+
+		/* Move to the next measurement report */
+		ppos = ppos + elem->tag_length + 2;
+		i++;
+	}
+
+	return ret;
 }
 
 int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
