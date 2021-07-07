@@ -1,0 +1,158 @@
+{
+	"mapagent": [
+	{
+	    "section": "mapcontroller",
+	    "description": "Mapcontroller daemon Configuration",
+	    "multi": false,
+	    "options": [
+	    {
+		"name": "enabled",
+		"type": "boolean",
+		"required": "no",
+		"default": true,
+		"description": "Enables mapcontroller daemon"
+	    },
+	    {
+		"name": "debug",
+		"type": "integer",
+		"required": "no",
+		"default": "0",
+		"description": "Mapcontroller debug level"
+	    },
+	    {
+		"name": "registrar",
+		"type": "integer",
+		"required": "no",
+		"default": "",
+		"description": "The bands on which mapcontroller acts as registrar"
+	    },
+	    {
+		"name": "al_bridge",
+		"type": "string",
+		"required": "no",
+		"default": "br-lan",
+		"description": "To be deprecated. No longer used"
+	    }
+	    ]
+	},
+	{
+	    "section": "vlan",
+	    "description": "Vlan configuration of a bridge",
+	    "multi": true,
+	    "options": [
+	    {
+		"name":"network",
+		"type":"string",
+		"required":"no",
+		"default": "lan",
+		"description": "The network name"
+	    },
+	    {
+		"name":"id",
+		"type":"integer",
+		"required":"no",
+		"default": "",
+		"description": "The vlan ID"
+	    }
+	    ]
+	},
+	{
+	    "section": "fh-credentials",
+	    "description": "Credentials to be configured as a fronthual interface",
+	    "multi": true,
+	    "options":[
+	    {
+		"name": "band",
+		"type": "integer",
+		"required": "yes",
+		"default": "",
+		"description": "Band for which the credentials applies"
+	    },
+	    {
+		"name": "ssid",
+		"type": "string",
+		"required": "yes",
+		"default": "",
+		"description": "SSID to be transferred"
+	    },
+	    {
+		"name": "encryption",
+		"type": "string",
+		"required": "no",
+		"default": "psk2+aes",
+		"description": "Encryption for the credentials"
+	    },
+	    {
+		"name": "key",
+		"type": "string",
+		"required": "yes",
+		"default": "",
+		"description": "Password for the SSID"
+	    },
+	    {
+		"name": "vlan",
+		"type": "integer",
+		"required": "yes",
+		"default": "",
+		"description": "Vlan section (mapped against ID)"
+	    }
+	    ]
+	},
+	{
+		"section": "bk-credentials",
+		"description": "Credentials to be configured as a backhaul interface",
+		"multi": true,
+		"options":[
+		{
+		    "name": "band",
+		    "type": "integer",
+		    "required": "yes",
+		    "default": "",
+		    "description": "Band for which the credentials applies"
+		},
+		{
+		    "name": "ssid",
+		    "type": "string",
+		    "required": "yes",
+		    "default": "",
+		    "description": "SSID to be transferred"
+		},
+		{
+		    "name": "encryption",
+		    "type": "string",
+		    "required": "no",
+		    "default": "psk2+aes",
+		    "description": "Encryption for the credentials"
+		},
+		{
+		    "name": "key",
+		    "type": "string",
+		    "required": "yes",
+		    "default": "",
+		    "description": "Password for the SSID"
+		},
+		{
+		    "name": "vlan",
+		    "type": "integer",
+		    "required": "yes",
+		    "default": "",
+		    "description": "Vlan section (mapped against ID)"
+		}
+		]
+	},
+	{
+		"section": "agent-policy",
+		"description": "An agent and its configuration policy as provided by mapcontroller",
+		"multi": true,
+		"options":[
+		{
+		    "name": "agent_id",
+		    "type": "string",
+		    "required": "yes",
+		    "default": "",
+		    "description": "AL-ID of this agent"
+		}
+		]
+	}
+	]
+    }
