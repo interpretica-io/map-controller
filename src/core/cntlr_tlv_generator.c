@@ -960,50 +960,57 @@ int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
 	return 0;
 }
 
-struct tlv_ap_metric_query *cntlr_gen_ap_metric_query(struct controller *c,
-		uint8_t num_bss, uint8_t *bsslist)
+int cntlr_gen_ap_metric_query(struct controller *c,
+		struct cmdu_buff *frm, uint8_t num_bss, uint8_t *bsslist)
 {
-	return NULL;
-//	uint8_t i;
-//	struct tlv_ap_metric_query *p;
-//
-//	p = calloc(1, sizeof(*p));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = MAP_TLV_AP_METRIC_QUERY;
-//	p->bssid_nr = num_bss;
-//	if (p->bssid_nr > 0) {
-//		p->ap_metric_query_bssid = calloc(p->bssid_nr,
-//				sizeof(*p->ap_metric_query_bssid));
-//		if (!p->ap_metric_query_bssid) {
-//			free(p);
-//			return NULL;
-//		}
-//	}
-//
-//	for (i = 0; i < p->bssid_nr; i++)
-//		memcpy(p->ap_metric_query_bssid[i].bssid, &bsslist[i * 6], 6);
-//
-//	return p;
+	int i, ret;
+	struct tlv *t;
+	struct tlv_ap_metric_query *data;
+
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_AP_METRIC_QUERY;
+	t->len = sizeof(*data) + (6 * num_bss);
+	data = (struct tlv_ap_metric_query *) t->data;
+
+	data->num_bss = num_bss;
+	for (i = 0; i < data->num_bss; i++)
+		memcpy(data->bss[i].bssid, &bsslist[i * 6], 6);
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
 
-struct tlv_sta_mac *cntlr_gen_sta_mac(struct controller *c, uint8_t *sta)
+int cntlr_gen_sta_mac(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *sta)
 {
-	return NULL;
-//	struct tlv_sta_mac *p;
-//
-//	if (!sta)
-//		return NULL;
-//
-//	p = calloc(1, sizeof(*p));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = MAP_TLV_STA_MAC_ADDRESS;
-//	memcpy(p->addr, sta, 6);
-//
-//	return p;
+	int ret;
+	struct tlv *t;
+	struct tlv_sta_mac *data;
+
+	t = cmdu_reserve_tlv(frm, 20);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_STA_MAC_ADDRESS;
+	t->len = sizeof(*data);
+	data = (struct tlv_sta_mac *) t->data;
+
+	memcpy(data->macaddr, sta, 6);
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
 
 int cntlr_gen_searched_role(struct controller *c, struct cmdu_buff *frm,

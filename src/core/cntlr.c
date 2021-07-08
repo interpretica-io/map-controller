@@ -2197,6 +2197,8 @@ static void mapclient_subscribe_for_cmdus(struct controller *c)
 			CMDU_TYPE_AP_AUTOCONFIGURATION_WSC,
 			CMDU_1905_ACK,
 			CMDU_BEACON_METRICS_RESPONSE,
+			CMDU_AP_METRICS_RESPONSE,
+			CMDU_ASSOC_STA_LINK_METRICS_RESPONSE,
 			-1);
 
 	trace("<----------------------------------- %s\n", __func__);

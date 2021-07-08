@@ -68,9 +68,10 @@ int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
 		uint8_t *bssid, uint8_t reporting_detail, char *ssid,
 		uint8_t num_report, struct sta_channel_report *report,
 		uint8_t num_element, uint8_t *element);
-struct tlv_ap_metric_query *cntlr_gen_ap_metric_query(struct controller *c,
-		uint8_t num_bss, uint8_t *bsslist);
-struct tlv_sta_mac *cntlr_gen_sta_mac(struct controller *c, uint8_t *sta);
+int cntlr_gen_ap_metric_query(struct controller *c,
+		struct cmdu_buff *frm, uint8_t num_bss, uint8_t *bsslist);
+int cntlr_gen_sta_mac(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *sta);
 int cntlr_gen_searched_role(struct controller *c, struct cmdu_buff *frm,
 		uint8_t role);
 int cntlr_gen_autoconf_freq_band(struct controller *c, struct cmdu_buff *frm,

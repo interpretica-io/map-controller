@@ -862,111 +862,110 @@ static int cntlr_ap_metric_query(struct ubus_context *ctx,
 		struct ubus_object *obj, struct ubus_request_data *req,
 		const char *method, struct blob_attr *msg)
 {
-	return 0;
-//	int rem, index;
-//	int num_bss = 0, num_radio = 0;
-//	uint8_t agent_mac[6] = {0};
-//	uint8_t *bsslist = NULL;
-//	uint8_t *radiolist = NULL;
-//	char agent[18] = {0};
-//	struct cmdu_cstruct *cmdu;
-//	struct blob_attr *attr = NULL;
-//	struct blob_attr *tb[__AP_METRIC_QUERY_MAX];
-//	struct controller *c = container_of(obj, struct controller, obj);
-//
-//	blobmsg_parse(ap_metric_query_params, __AP_METRIC_QUERY_MAX, tb,
-//			blob_data(msg), blob_len(msg));
-//
-//	if (!tb[AP_METRIC_QUERY_AGENT] || !tb[AP_METRIC_QUERY_BSS]) {
-//		fprintf(stderr, "Agent policy config: provide Agent and BSS " \
-//				"address in format 11:22:33...\n");
-//		return UBUS_STATUS_INVALID_ARGUMENT;
-//	}
-//
-//	strncpy(agent, blobmsg_data(tb[AP_METRIC_QUERY_AGENT]),
-//			sizeof(agent) - 1);
-//	if (!hwaddr_aton(agent, agent_mac))
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	/* fetch bsslist */
-//	blobmsg_for_each_attr(attr, tb[AP_METRIC_QUERY_BSS], rem) {
-//		uint8_t bssid[6] = {0};
-//		char bss[18] = {0};
-//
-//		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
-//			continue;
-//
-//		strncpy(bss, blobmsg_data(attr), sizeof(bss) - 1);
-//		if (!hwaddr_aton(bss, bssid)) {
-//			fprintf(stderr, "AP metric query: provide bss " \
-//					"address in format 11:22:33...\n");
-//
-//			if (bsslist)
-//				free(bsslist);
-//
-//			return UBUS_STATUS_UNKNOWN_ERROR;
-//		}
-//
-//		num_bss++;
-//		bsslist = (uint8_t *)realloc(bsslist,
-//				6 * num_bss * sizeof(uint8_t));
-//		if (!bsslist)
-//			return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//		index = (num_bss - 1) * 6;
-//		memcpy(bsslist + index, bssid, 6);
-//	}
-//
-//	if (num_bss == 0)
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	/* fetch radio id's */
-//	blobmsg_for_each_attr(attr, tb[AP_METRIC_QUERY_RADIO], rem) {
-//		uint8_t radioid[6] = {0};
-//		char radio[18] = {0};
-//
-//		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
-//			continue;
-//
-//		memset(radio, 0, sizeof(radio));
-//		strncpy(radio, blobmsg_data(attr), sizeof(radio)-1);
-//		if (!hwaddr_aton(radio, radioid)) {
-//			fprintf(stderr, "Agent policy config: provide radio " \
-//					"address in format 11:22:33...\n");
-//			goto fail_parsing;
-//		}
-//
-//		num_radio++;
-//		radiolist = (uint8_t *)realloc(radiolist,
-//				6 * num_radio * sizeof(uint8_t));
-//		if (!radiolist)
-//			goto fail_parsing;
-//
-//		index = (num_radio - 1) * 6;
-//		memcpy(radiolist + index, radioid, 6);
-//	}
-//
-//	cmdu = cntlr_gen_ap_metrics_query(c, agent_mac, NULL, num_bss,
-//			bsslist, num_radio, radiolist);
-//	if (!cmdu)
-//		goto fail_parsing;
-//
-//	send_cmdu(c, cmdu);
-//	map_free_cmdu(cmdu);
-//	if (radiolist)
-//		free(radiolist);
-//
-//	free(bsslist);
-//
-//	return UBUS_STATUS_OK;
-//
-//fail_parsing:
-//	if (radiolist)
-//		free(radiolist);
-//
-//	free(bsslist);
-//
-//	return UBUS_STATUS_UNKNOWN_ERROR;
+	int rem, index;
+	int num_bss = 0, num_radio = 0;
+	uint8_t agent_mac[6] = {0};
+	uint8_t *bsslist = NULL;
+	uint8_t *radiolist = NULL;
+	char agent[18] = {0};
+	struct cmdu_buff *cmdu;
+	struct blob_attr *attr = NULL;
+	struct blob_attr *tb[__AP_METRIC_QUERY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+
+	blobmsg_parse(ap_metric_query_params, __AP_METRIC_QUERY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[AP_METRIC_QUERY_AGENT] || !tb[AP_METRIC_QUERY_BSS]) {
+		fprintf(stderr, "Agent policy config: provide Agent and BSS " \
+				"address in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	strncpy(agent, blobmsg_data(tb[AP_METRIC_QUERY_AGENT]),
+			sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	/* fetch bsslist */
+	blobmsg_for_each_attr(attr, tb[AP_METRIC_QUERY_BSS], rem) {
+		uint8_t bssid[6] = {0};
+		char bss[18] = {0};
+
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+			continue;
+
+		strncpy(bss, blobmsg_data(attr), sizeof(bss) - 1);
+		if (!hwaddr_aton(bss, bssid)) {
+			fprintf(stderr, "AP metric query: provide bss " \
+					"address in format 11:22:33...\n");
+
+			if (bsslist)
+				free(bsslist);
+
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+
+		num_bss++;
+		bsslist = (uint8_t *)realloc(bsslist,
+				6 * num_bss * sizeof(uint8_t));
+		if (!bsslist)
+			return UBUS_STATUS_UNKNOWN_ERROR;
+
+		index = (num_bss - 1) * 6;
+		memcpy(bsslist + index, bssid, 6);
+	}
+
+	if (num_bss == 0)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	/* fetch radio id's */
+	blobmsg_for_each_attr(attr, tb[AP_METRIC_QUERY_RADIO], rem) {
+		uint8_t radioid[6] = {0};
+		char radio[18] = {0};
+
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+			continue;
+
+		memset(radio, 0, sizeof(radio));
+		strncpy(radio, blobmsg_data(attr), sizeof(radio)-1);
+		if (!hwaddr_aton(radio, radioid)) {
+			fprintf(stderr, "Agent policy config: provide radio " \
+					"address in format 11:22:33...\n");
+			goto fail_parsing;
+		}
+
+		num_radio++;
+		radiolist = (uint8_t *)realloc(radiolist,
+				6 * num_radio * sizeof(uint8_t));
+		if (!radiolist)
+			goto fail_parsing;
+
+		index = (num_radio - 1) * 6;
+		memcpy(radiolist + index, radioid, 6);
+	}
+
+	cmdu = cntlr_gen_ap_metrics_query(c, agent_mac, num_bss,
+			bsslist, num_radio, radiolist);
+	if (!cmdu)
+		goto fail_parsing;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+	if (radiolist)
+		free(radiolist);
+
+	free(bsslist);
+
+	return UBUS_STATUS_OK;
+
+fail_parsing:
+	if (radiolist)
+		free(radiolist);
+
+	free(bsslist);
+
+	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
 static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
@@ -1577,43 +1576,42 @@ static int cntlr_sta_metric_query(struct ubus_context *ctx,
 		struct ubus_object *obj, struct ubus_request_data *req,
 		const char *method, struct blob_attr *msg)
 {
-	return 0;
-//	struct cmdu_cstruct *cmdu;
-//	char mac_str[18];
-//	uint8_t agent_mac[6] = { 0 };
-//	uint8_t sta[6] = { 0 };
-//	struct blob_attr *tb[__STA_METRIC_QUERY_MAX];
-//	struct controller *c = container_of(obj, struct controller, obj);
-//
-//	blobmsg_parse(sta_metric_query_params, __STA_METRIC_QUERY_MAX, tb,
-//			blob_data(msg), blob_len(msg));
-//
-//	if (!tb[STA_METRIC_QUERY_AGENT] || !tb[STA_METRIC_QUERY_STA]) {
-//		fprintf(stderr, "STA link metric query: provide Agent and STA " \
-//				"address in format 11:22:33...\n");
-//		return UBUS_STATUS_INVALID_ARGUMENT;
-//	}
-//
-//	memset(mac_str, 0, sizeof(mac_str));
-//	strncpy(mac_str, blobmsg_data(tb[STA_METRIC_QUERY_AGENT]),
-//			sizeof(mac_str) - 1);
-//	if (!hwaddr_aton(mac_str, agent_mac))
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	memset(mac_str, 0, sizeof(mac_str));
-//	strncpy(mac_str, blobmsg_data(tb[STA_METRIC_QUERY_STA]),
-//			sizeof(mac_str) - 1);
-//	if (!hwaddr_aton(mac_str, sta))
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	cmdu = cntlr_gen_sta_metric_query(c, agent_mac, NULL, sta);
-//	if (!cmdu)
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	send_cmdu(c, cmdu);
-//	map_free_cmdu(cmdu);
-//
-//	return UBUS_STATUS_OK;
+	struct cmdu_buff *cmdu;
+	char mac_str[18];
+	uint8_t agent_mac[6] = { 0 };
+	uint8_t sta[6] = { 0 };
+	struct blob_attr *tb[__STA_METRIC_QUERY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+
+	blobmsg_parse(sta_metric_query_params, __STA_METRIC_QUERY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[STA_METRIC_QUERY_AGENT] || !tb[STA_METRIC_QUERY_STA]) {
+		fprintf(stderr, "STA link metric query: provide Agent and STA " \
+				"address in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	memset(mac_str, 0, sizeof(mac_str));
+	strncpy(mac_str, blobmsg_data(tb[STA_METRIC_QUERY_AGENT]),
+			sizeof(mac_str) - 1);
+	if (!hwaddr_aton(mac_str, agent_mac))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	memset(mac_str, 0, sizeof(mac_str));
+	strncpy(mac_str, blobmsg_data(tb[STA_METRIC_QUERY_STA]),
+			sizeof(mac_str) - 1);
+	if (!hwaddr_aton(mac_str, sta))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	cmdu = cntlr_gen_sta_metric_query(c, agent_mac, sta);
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return UBUS_STATUS_OK;
 }
 
 int cntlr_bcn_metrics_query(struct ubus_context *ctx, struct ubus_object *obj,
