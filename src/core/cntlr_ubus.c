@@ -24,8 +24,8 @@
 #include <timer_impl.h>
 #include <cmdu.h>
 #include <1905_tlvs.h>
-#include <map22.h>
-#include <map_module22.h>
+#include <map2.h>
+#include <map_module.h>
 
 #include "utils.h"
 #include "debug.h"

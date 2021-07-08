@@ -22,7 +22,7 @@
 #include <timer_impl.h>
 #include <cmdu.h>
 #include <1905_tlvs.h>
-#include <map22.h>
+#include <map2.h>
 #include <map_module.h>
 
 #include "cntlr_map_debug.h"
