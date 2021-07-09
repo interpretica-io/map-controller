@@ -2017,8 +2017,8 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 				if ((diff & CONFIG_DIFF_AGENT_POLICY) && !p->is_policy_diff)
 					continue;
 
-				cmdu = cntlr_gen_policy_config_req(c, NULL, p,
-						num_radio, radio_id, num_bk, bk_id);
+				cmdu = cntlr_gen_policy_config_req(c, p, num_radio,
+						radio_id, num_bk, bk_id);
 				if (cmdu) {
 					send_cmdu(c, cmdu);
 					cmdu_free(cmdu);

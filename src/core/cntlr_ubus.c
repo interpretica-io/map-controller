@@ -1287,119 +1287,116 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 				struct ubus_request_data *req, const char *method,
 				struct blob_attr *msg)
 {
-	return 0;
-//	char agent[18] = {0};
-//	char radio[18] = {0};
-//	char bss[18] = {0};
-//	uint8_t hwaddr[6] = {0};
-//	struct cmdu_cstruct *cmdu_data;
-//	struct agent_policy *a, *found = NULL;
-//	struct blob_attr *attr = NULL;
-//	uint8_t *radiolist = NULL;
-//	uint8_t *bsslist = NULL;
-//	int rem, num_radio = 0, num_bss = 0;
-//	struct blob_attr *tb[__AP_POLICY_CONFIG_MAX];
-//	struct controller *c = container_of(obj, struct controller, obj);
-//
-//	blobmsg_parse(ap_policy_config_params, __AP_POLICY_CONFIG_MAX, tb,
-//			blob_data(msg), blob_len(msg));
-//
-//	if (!tb[AP_POLICY_CONFIG_AGENT] || !tb[AP_POLICY_CONFIG_RADIOS]) {
-//		fprintf(stderr, "Agent policy config: provide Agent or Radio " \
-//				"address in format 11:22:33...\n");
-//		return UBUS_STATUS_INVALID_ARGUMENT;
-//	}
-//
-//	strncpy(agent, blobmsg_data(tb[AP_POLICY_CONFIG_AGENT]), sizeof(agent) - 1);
-//	if (!hwaddr_aton(agent, hwaddr))
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	list_for_each_entry(a, &c->cfg.policylist, list) {
-//		if (!memcmp(hwaddr, a->agent_id, sizeof(hwaddr))) {
-//			found = a;
-//			break;
-//		}
-//	}
-//
-//	if (!found)
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	/* fetch radio id's */
-//	blobmsg_for_each_attr(attr, tb[AP_POLICY_CONFIG_RADIOS], rem) {
-//		uint8_t bssid[6] = {0};
-//
-//		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
-//			continue;
-//
-//		memset(radio, 0, sizeof(radio));
-//		strncpy(radio, blobmsg_data(attr), sizeof(radio)-1);
-//		if (!hwaddr_aton(radio, bssid)) {
-//			fprintf(stderr, "Agent policy config: provide radio " \
-//					"address in format 11:22:33...\n");
-//			if (radiolist)
-//				free(radiolist);
-//
-//			return UBUS_STATUS_UNKNOWN_ERROR;
-//		}
-//
-//		num_radio++;
-//		radiolist = (uint8_t *)realloc(radiolist, 6 * num_radio * sizeof(uint8_t));
-//		if (!radiolist)
-//			return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//		memcpy(&radiolist[(num_radio-1)*6], bssid, 6);
-//	}
-//
-//	if (num_radio == 0)
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	/* fetch BSS list */
-//	blobmsg_for_each_attr(attr, tb[AP_POLICY_CONFIG_BSS], rem) {
-//		uint8_t bssid[6] = {0};
-//
-//		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
-//			continue;
-//
-//		memset(bss, 0, sizeof(bss));
-//		strncpy(bss, blobmsg_data(attr), sizeof(bss)-1);
-//		if (!hwaddr_aton(bss, bssid)) {
-//			fprintf(stderr, "Agent policy config: provide bssid " \
-//					"address in format 11:22:33...\n");
-//			goto fail_parsing;
-//		}
-//
-//		num_bss++;
-//		bsslist = (uint8_t *)realloc(bsslist, 6 * num_bss * sizeof(uint8_t));
-//		if (!bsslist)
-//			goto fail_parsing;
-//
-//		memcpy(&bsslist[(num_bss-1)*6], bssid, 6);
-//	}
-//
-//	cmdu_data = cntlr_gen_policy_config_req(c, NULL, found, num_radio,
-//			radiolist, num_bss, bsslist);
-//	if (!cmdu_data)
-//		goto fail_parsing;
-//
-//	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
-//
-//	send_cmdu(c, cmdu_data);
-//	map_free_cmdu(cmdu_data);
-//
-//	if (bsslist)
-//		free(bsslist);
-//
-//	free(radiolist);
-//
-//	return UBUS_STATUS_OK;
-//
-//fail_parsing:
-//	if (bsslist)
-//		free(bsslist);
-//
-//	free(radiolist);
-//
-//	return UBUS_STATUS_UNKNOWN_ERROR;
+	char agent[18] = {0};
+	char radio[18] = {0};
+	char bss[18] = {0};
+	uint8_t hwaddr[6] = {0};
+	struct cmdu_buff *cmdu;
+	struct agent_policy *a, *found = NULL;
+	struct blob_attr *attr = NULL;
+	uint8_t *radiolist = NULL;
+	uint8_t *bsslist = NULL;
+	int rem, num_radio = 0, num_bss = 0;
+	struct blob_attr *tb[__AP_POLICY_CONFIG_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+
+	blobmsg_parse(ap_policy_config_params, __AP_POLICY_CONFIG_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[AP_POLICY_CONFIG_AGENT] || !tb[AP_POLICY_CONFIG_RADIOS]) {
+		fprintf(stderr, "Agent policy config: provide Agent or Radio " \
+				"address in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	strncpy(agent, blobmsg_data(tb[AP_POLICY_CONFIG_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, hwaddr))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	list_for_each_entry(a, &c->cfg.policylist, list) {
+		if (!memcmp(hwaddr, a->agent_id, sizeof(hwaddr))) {
+			found = a;
+			break;
+		}
+	}
+
+	if (!found)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	/* fetch radio id's */
+	blobmsg_for_each_attr(attr, tb[AP_POLICY_CONFIG_RADIOS], rem) {
+		uint8_t bssid[6] = {0};
+
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+			continue;
+
+		memset(radio, 0, sizeof(radio));
+		strncpy(radio, blobmsg_data(attr), sizeof(radio)-1);
+		if (!hwaddr_aton(radio, bssid)) {
+			fprintf(stderr, "Agent policy config: provide radio " \
+					"address in format 11:22:33...\n");
+			if (radiolist)
+				free(radiolist);
+
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+
+		num_radio++;
+		radiolist = (uint8_t *)realloc(radiolist, 6 * num_radio * sizeof(uint8_t));
+		if (!radiolist)
+			return UBUS_STATUS_UNKNOWN_ERROR;
+
+		memcpy(&radiolist[(num_radio-1)*6], bssid, 6);
+	}
+
+	if (num_radio == 0)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	/* fetch BSS list */
+	blobmsg_for_each_attr(attr, tb[AP_POLICY_CONFIG_BSS], rem) {
+		uint8_t bssid[6] = {0};
+
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+			continue;
+
+		memset(bss, 0, sizeof(bss));
+		strncpy(bss, blobmsg_data(attr), sizeof(bss)-1);
+		if (!hwaddr_aton(bss, bssid)) {
+			fprintf(stderr, "Agent policy config: provide bssid " \
+					"address in format 11:22:33...\n");
+			goto fail_parsing;
+		}
+
+		num_bss++;
+		bsslist = (uint8_t *)realloc(bsslist, 6 * num_bss * sizeof(uint8_t));
+		if (!bsslist)
+			goto fail_parsing;
+
+		memcpy(&bsslist[(num_bss-1)*6], bssid, 6);
+	}
+
+	cmdu = cntlr_gen_policy_config_req(c, found, num_radio,
+			radiolist, num_bss, bsslist);
+	if (!cmdu)
+		goto fail_parsing;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	if (bsslist)
+		free(bsslist);
+
+	free(radiolist);
+
+	return UBUS_STATUS_OK;
+
+fail_parsing:
+	if (bsslist)
+		free(bsslist);
+
+	free(radiolist);
+
+	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
 static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,

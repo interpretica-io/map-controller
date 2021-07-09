@@ -29,7 +29,7 @@ struct cmdu_buff *cntlr_gen_ap_metrics_query(struct controller *c,
 		uint8_t *origin, int num_bss, uint8_t *bsslist,
 		int num_radio, uint8_t *radiolist);
 struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
-		char *intf_name, struct agent_policy *found,
+		struct agent_policy *found,
 		int num_radio, uint8_t *radiolist,
 		int num_bss, uint8_t *bsslist);
 struct cmdu_buff *cntlr_gen_sta_metric_query(struct controller *c,

@@ -106,16 +106,16 @@ int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
 	struct tlv_default_8021q_settings *data;
 	int ret;
 
-	t = cmdu_reserve_tlv(frm, 256);
+	t = cmdu_reserve_tlv(frm, 20);
 	if (!t)
 		return -1;
 
 	t->type = MAP_TLV_DEFAULT_8021Q_SETTINGS;
-	t->len = 3;
+	t->len = sizeof(*data);
 
 	data = (struct tlv_default_8021q_settings *) t->data;
-	data->pvid = a->pvid;
-	data->pcp = a->pcp_default;
+	BUF_PUT_BE16(data->pvid, a->pvid);
+	data->pcp = (a->pcp_default << 5) & PCP_MASK;
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
@@ -124,17 +124,6 @@ int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
 	}
 
 	return 0;
-//	struct tlv_default_8021q_settings *p;
-//
-//	p = (struct tlv_default_8021q_settings *) calloc(1, sizeof(*p));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = MAP_TLV_DEFAULT_8021Q_SETTINGS;
-//	p->primary_vid = a->pvid;
-//	p->pcp = a->pcp_default;
-//
-//	return p;
 }
 
 int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
@@ -378,21 +367,31 @@ int cntlr_gen_map_profile(struct controller *c, struct cmdu_buff *frm,
 	return 0;
 }
 
-struct tlv_ch_scan_rep_policy *cntlr_gen_ch_scan_rep_policy(
-		struct controller *c, struct agent_policy *a,
-		struct cmdu_buff *cmdu)
+int cntlr_gen_ch_scan_rep_policy( struct controller *c,
+		struct agent_policy *a, struct cmdu_buff *frm)
 {
-	return NULL;
-//	struct tlv_ch_scan_rep_policy *p;
-//
-//	p = calloc(1, sizeof(struct tlv_ch_scan_rep_policy));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = MAP_TLV_CHANNEL_SCAN_REPORTING_POLICY;
-//	p->ch_scans = a->report_scan;
-//
-//	return p;
+	int ret;
+	struct tlv *t;
+	struct tlv_channel_scan_report_policy *data;
+
+	t = cmdu_reserve_tlv(frm, 20);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_CHANNEL_SCAN_REPORTING_POLICY;
+	t->len = sizeof(*data);
+	data = (struct tlv_channel_scan_report_policy *) t->data;
+
+	if (a->report_scan)
+		data->report = REPORT_CHANNEL_SCANS;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
 
 int cntlr_gen_al_mac(struct controller *c, struct cmdu_buff *frm,
@@ -421,22 +420,33 @@ int cntlr_gen_al_mac(struct controller *c, struct cmdu_buff *frm,
 	return 0;
 }
 
-struct tlv_unsuccess_assoc_policy *cntlr_gen_unsuccess_assoc_policy(
-		struct controller *c, struct agent_policy *a,
-		struct cmdu_buff *cmdu)
+int cntlr_gen_unsuccess_assoc_policy(struct controller *c,
+		struct agent_policy *a, struct cmdu_buff *frm)
 {
-	return NULL;
-//	struct tlv_unsuccess_assoc_policy *p;
-//
-//	p = calloc(1, sizeof(struct tlv_unsuccess_assoc_policy));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = MAP_TLV_UNSUCCESS_ASSOCIATION_POLICY;
-//	p->report = a->report_sta_assocfails;
-//	p->max_reporting_rate = a->report_sta_assocfails_rate;
-//
-//	return p;
+	int ret;
+	struct tlv *t;
+	struct tlv_unsuccess_assoc_policy *data;
+
+	t = cmdu_reserve_tlv(frm, 20);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_UNSUCCESS_ASSOCIATION_POLICY;
+	t->len = sizeof(*data);
+	data = (struct tlv_unsuccess_assoc_policy *) t->data;
+
+	if (a->report_sta_assocfails)
+		data->report = UNSUCCESSFUL_ASSOC_REPORT;
+
+	BUF_PUT_BE32(data->max_report_rate, a->report_sta_assocfails_rate);
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
 
 int cntlr_gen_supported_freq_band(struct controller *c, struct cmdu_buff *frm,
@@ -464,133 +474,139 @@ int cntlr_gen_supported_freq_band(struct controller *c, struct cmdu_buff *frm,
 	return 0;
 }
 
-struct tlv_backhaul_bss_config *cntlr_gen_backhaul_bss_config(
-		struct controller *c, struct agent_policy *a,
-		struct cmdu_buff *cmdu, const uint8_t *bssid)
+int cntlr_gen_backhaul_bss_config(struct controller *c,
+		struct agent_policy *a, struct cmdu_buff *frm,
+		const uint8_t *bssid)
 {
-	return NULL;
-//	struct tlv_backhaul_bss_config *p;
-//
-//	p = calloc(1, sizeof(struct tlv_backhaul_bss_config));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = MAP_TLV_BACKHAUL_BSS_CONFIG;
-//	memcpy(p->bssid, bssid, 6);
-//	p->p1 = a->disallow_bsta_p1;
-//	p->p2 = a->disallow_bsta_p2;
-//
-//	return p;
+	int ret;
+	struct tlv *t;
+	struct tlv_bbss_config *data;
+
+	t = cmdu_reserve_tlv(frm, 20);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_BACKHAUL_BSS_CONFIG;
+	t->len = sizeof(*data);
+	data = (struct tlv_bbss_config *) t->data;
+
+	memcpy(data->bssid, bssid, 6);
+	if (a->disallow_bsta_p1)
+		data->config |= BBSS_CONFIG_P1_BSTA_DISALLOWED;
+
+	if (a->disallow_bsta_p2)
+		data->config |= BBSS_CONFIG_P2_BSTA_DISALLOWED;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
 
-struct tlv_steering_policy *cntlr_gen_steering_policy(
-		struct controller *c, struct agent_policy *a,
-		struct cmdu_buff *cmdu, int num_radio, uint8_t *radiolist)
+int cntlr_gen_steering_policy(struct controller *c, struct agent_policy *a,
+		struct cmdu_buff *frm, int num_radio, uint8_t *radiolist)
 {
-	return NULL;
-//	int i = 0, index;
-//	struct tlv_steering_policy *p;
-//	struct stax *x;
-//	uint8_t sta_mac[6] = {0};
-//
-//	p = calloc(1, sizeof(struct tlv_steering_policy));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = MAP_TLV_STEERING_POLICY;
-//
-//	p->local_disallowed_sta_nr = 0;
-//	list_for_each_entry(x, &a->steer_exlist, list) {
-//		p->local_disallowed_sta_nr++;
-//		index = p->local_disallowed_sta_nr - 1;
-//		p->local_disallowed_sta_macs = realloc(p->local_disallowed_sta_macs,
-//				p->local_disallowed_sta_nr * sizeof(*p->local_disallowed_sta_macs));
-//		if (!p->local_disallowed_sta_macs)
-//			goto fail_alloc;
-//
-//		hwaddr_aton(x->macstring, sta_mac);
-//		memcpy(p->local_disallowed_sta_macs[index].addr, sta_mac, 6);
-//	}
-//
-//	p->btm_disallowed_sta_nr = 0;
-//	list_for_each_entry(x, &a->btmsteer_exlist, list) {
-//		p->btm_disallowed_sta_nr++;
-//		index = p->btm_disallowed_sta_nr - 1;
-//		p->btm_disallowed_sta_macs = realloc(p->btm_disallowed_sta_macs,
-//				p->btm_disallowed_sta_nr * sizeof(*p->btm_disallowed_sta_macs));
-//		if (!p->btm_disallowed_sta_macs)
-//			goto fail_alloc;
-//
-//		hwaddr_aton(x->macstring, sta_mac);
-//		memcpy(p->btm_disallowed_sta_macs[index].addr, sta_mac, 6);
-//	}
-//
-//	p->control_policy_radio_nr = num_radio;
-//	p->control_policy = calloc(p->control_policy_radio_nr,
-//			sizeof(*p->control_policy));
-//	if (!p->control_policy)
-//		goto fail_alloc;
-//
-//	for (i = 0; i < p->control_policy_radio_nr; i++) {
-//		memcpy(p->control_policy[i].radio_id, &radiolist[i*6], 6);
-//		p->control_policy[i].steering_policy = a->policy;
-//		p->control_policy[i].channel_utilization_thres =
-//							a->util_threshold;
-//		p->control_policy[i].rcpi_steering_thres =
-//							a->rcpi_threshold;
-//	}
-//
-//	return p;
-//
-//fail_alloc:
-//	if (p->local_disallowed_sta_macs)
-//		free(p->local_disallowed_sta_macs);
-//	if (p->btm_disallowed_sta_macs)
-//		free(p->btm_disallowed_sta_macs);
-//
-//	free(p);
-//
-//	return NULL;
+	int ret, i;
+	int offset = 0;
+	struct tlv *t;
+	struct stax *x;
+	uint8_t sta_mac[6] = {0};
+	uint8_t num_nosteer_index = 0;
+	uint8_t num_nobtmsteer_index = 0;
+	uint8_t num_nosteer = 0;
+	uint8_t num_nobtmsteer = 0;
+
+	t = cmdu_reserve_tlv(frm, 256);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_STEERING_POLICY;
+
+	num_nosteer_index = offset++;
+	list_for_each_entry(x, &a->steer_exlist, list) {
+		num_nosteer++;
+		hwaddr_aton(x->macstring, sta_mac);
+		memcpy(t->data + offset, sta_mac, 6);
+		offset += 6;
+	}
+	t->data[num_nosteer_index] = num_nosteer;
+
+	num_nobtmsteer_index = offset++;
+	list_for_each_entry(x, &a->btmsteer_exlist, list) {
+		num_nobtmsteer++;
+		hwaddr_aton(x->macstring, sta_mac);
+		memcpy(t->data + offset, sta_mac, 6);
+		offset += 6;
+	}
+	t->data[num_nobtmsteer_index] = num_nobtmsteer;
+
+	t->data[offset++] = num_radio;
+	for (i = 0; i < num_radio; i++) {
+		memcpy(t->data + offset, &radiolist[i*6], 6);
+		offset += 6;
+		t->data[offset++] = a->policy;
+		t->data[offset++] = a->util_threshold;
+		t->data[offset++] = a->rcpi_threshold;
+	}
+
+	/* update the tlv len */
+	t->len = offset;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
 
-struct tlv_metric_report_policy *cntlr_gen_metric_report_policy(
-		struct controller *c, struct agent_policy *a,
-		struct cmdu_buff *cmdu, int num_radio, uint8_t *radiolist)
+int cntlr_gen_metric_report_policy(struct controller *c, struct agent_policy *a,
+		struct cmdu_buff *frm, int num_radio, uint8_t *radiolist)
 {
-	return NULL;
-//	int i = 0;
-//	struct tlv_metric_report_policy *p;
-//
-//	p = calloc(1, sizeof(struct tlv_metric_report_policy));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = MAP_TLV_METRIC_REPORTING_POLICY;
-//	p->interval = a->report_metric_periodic;
-//	p->metric_reporting_policy_radio_nr = num_radio;
-//	p->metric_reporting_policy = calloc(p->metric_reporting_policy_radio_nr,
-//					sizeof(*p->metric_reporting_policy));
-//
-//	if (!p->metric_reporting_policy) {
-//		free(p);
-//		return NULL;
-//	}
-//
-//	for (i = 0; i < p->metric_reporting_policy_radio_nr; i++) {
-//		memcpy(p->metric_reporting_policy[i].radio_id, &radiolist[i*6], 6);
-//		p->metric_reporting_policy[i].rcpi_thres =
-//						a->report_rcpi_threshold;
-//		p->metric_reporting_policy[i].rcpi_hysteresis_margin =
-//						a->rcpi_hysteresis_margin;
-//		p->metric_reporting_policy[i].channel_utilization_thres =
-//						a->report_util_threshold;
-//		p->metric_reporting_policy[i].is_assoc_sta_traffic_stats =
-//						a->include_sta_stats;
-//		p->metric_reporting_policy[i].is_assoc_sta_link_metrics =
-//						a->include_sta_metric;
-//	}
-//
-//	return p;
+	int ret, i;
+	struct tlv *t;
+	int offset = 0;
+	uint8_t include_flag = 0x00;
+
+	t = cmdu_reserve_tlv(frm, 256);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_METRIC_REPORTING_POLICY;
+
+	t->data[offset++] = a->report_metric_periodic;
+	t->data[offset++] = num_radio;
+
+	for (i = 0; i < num_radio; i++) {
+		memcpy(t->data + offset, &radiolist[i*6], 6);
+		offset += 6;
+		t->data[offset++] = a->report_rcpi_threshold;
+		t->data[offset++] = a->rcpi_hysteresis_margin;
+		t->data[offset++] = a->report_util_threshold;
+
+		if (a->include_sta_stats)
+			include_flag |= INCLUDE_STA_STATS;
+
+		if (a->include_sta_metric)
+			include_flag |= INCLUDE_STA_LINK_METRICS;
+
+		t->data[offset++] = include_flag;
+	}
+
+	/* update the tlv length */
+	t->len = offset;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
 
 struct tlv_supported_role *cntlr_gen_supported_role(struct controller *c,

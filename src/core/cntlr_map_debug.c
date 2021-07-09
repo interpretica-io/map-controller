@@ -1202,64 +1202,55 @@ int debug_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu)
 
 int debug_tunneled_message(void *cntlr, struct cmdu_buff *cmdu)
 {
+	struct tlv *tv[3][16] = { 0 };
+	struct tlv_policy tunnel_policy[] = {
+		[0] = { .type = MAP_TLV_SOURCE_INFO, .present = TLV_PRESENT_ONE },
+		[1] = { .type = MAP_TLV_TUNNELED_MSG_TYPE, .present = TLV_PRESENT_ONE },
+		[2] = { .type = MAP_TLV_TUNNELED, .present = TLV_PRESENT_ONE }
+	};
+
+	trace("%s: --->\n", __func__);
+	trace("parsing tunnel message |" MACFMT "\n",
+			MAC2STR(cmdu->origin));
+
+	cmdu_parse_tlvs(cmdu, tv, tunnel_policy, 3);
+
+	if (tv[0][0]) {
+		struct tlv_source_info *p =
+			(struct tlv_source_info *) tv[0][0]->data;
+
+		trace("\tmac: " MACFMT "\n", MAC2STR(p->macaddr));
+	}
+
+	if (tv[1][0]) {
+		struct tlv_tunnel_msg_type *p =
+			(struct tlv_tunnel_msg_type *) tv[1][0]->data;
+
+		trace("\ttunnel_protocol_type: %d\n", p->type);
+	}
+
+	if (tv[2][0]) {
+		struct tlv *t = (struct tlv *)tv[2][0];
+		char *framestr = NULL;
+		uint16_t frame_len;
+		struct tlv_tunneled *p =
+			(struct tlv_tunneled *) tv[2][0]->data;
+
+		frame_len = BUF_GET_BE16(t->len);
+		trace("\tlen: %d\n", frame_len);
+		if (frame_len > 0) {
+			framestr = calloc((2 * frame_len) + 1,
+					sizeof(char));
+		}
+
+		if (framestr) {
+			btostr(p->frame, frame_len, framestr);
+			trace("\tframe_body: %s\n", framestr);
+			free(framestr);
+		}
+	}
+
 	return 0;
-//	int i;
-//	uint8_t *tlv;
-//
-//	trace("%s: --->\n", __func__);
-//	trace("parsing tunnel message |" MACFMT "|CMDU: %s\n",
-//			MAC2STR(cmdu->origin),
-//			map_stringify_cmdu_type(cmdu->message_type));
-//
-//	for (i = 0; i < cmdu->num_tlvs; i++) {
-//		tlv = (uint8_t *)cmdu->tlvs[i];
-//		trace("TLV: %s\n", map_stringify_tlv_type(*tlv));
-//		switch (*tlv) {
-//		case MAP_TLV_SOURCE_INFO:
-//			{
-//				struct tlv_source_info *p =
-//					(struct tlv_source_info *)tlv;
-//
-//				trace("\tmac: " MACFMT "\n", MAC2STR(p->mac));
-//				break;
-//			}
-//		case MAP_TLV_TUNNELED_MSG_TYPE:
-//			{
-//				struct tlv_tunnel_msg_type *p =
-//					(struct tlv_tunnel_msg_type *)tlv;
-//
-//				trace("\ttunnel_protocol_type: %d\n",
-//						p->tunnel_protocol_type);
-//				break;
-//			}
-//		case MAP_TLV_TUNNELED:
-//			{
-//				char *framestr = NULL;
-//				int frame_len;
-//				struct tlv_tunneled *p = (struct tlv_tunneled *)tlv;
-//
-//				trace("\ttlv_len: %d\n", p->tlv_len);
-//				if (p->tlv_len > 0) {
-//					frame_len = (2 * p->tlv_len) + 1;
-//					framestr = calloc(frame_len, sizeof(char));
-//				}
-//
-//				if (framestr) {
-//					btostr(p->frame_body, p->tlv_len, framestr);
-//					trace("\tframe_body: %s\n", framestr);
-//					free(framestr);
-//				}
-//				break;
-//			}
-//		default:
-//			{
-//				trace("unknown TLV\n");
-//				break;
-//			}
-//		}
-//	}
-//
-//	return 0;
 }
 
 int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
