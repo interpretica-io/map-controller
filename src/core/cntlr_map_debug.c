@@ -1149,49 +1149,46 @@ int debug_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
+
+	struct tlv *tv[3][16];
+	struct tlv_policy disassoc_policy[] = {
+		[0] = { .type = MAP_TLV_STA_MAC_ADDRESS, .present = TLV_PRESENT_ONE },
+		[1] = { .type = MAP_TLV_REASON_CODE, .present = TLV_PRESENT_ONE },
+		[2] = { .type = MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS, .present = TLV_PRESENT_ONE }
+	};
+
+	cmdu_parse_tlvs(cmdu, tv, disassoc_policy, 3);
+
+	if (!tv[0][0] || !tv[1][0] || !tv[2][0])
+		return -1;
+
+	if (tv[0][0]) {
+		struct tlv_sta_mac *p = (struct tlv_sta_mac *)tv[0][0]->data;
+
+		trace("\taddr: " MACFMT "\n", MAC2STR(p->macaddr));
+	}
+
+	if (tv[1][0]) {
+		struct tlv_reason_code *p = (struct tlv_reason_code *)tv[1][0]->data;
+
+		trace("\treason_code: %d\n", BUF_GET_BE16(p->code));
+	}
+
+	if (tv[2][0]) {
+		struct tlv_assoc_sta_traffic_stats *p =
+			(struct tlv_assoc_sta_traffic_stats *)tv[2][0]->data;
+
+		trace("\taddr: " MACFMT "\n", MAC2STR(p->macaddr));
+		trace("\tbytes_sent: %d\n", BUF_GET_BE32(p->tx_bytes));
+		trace("\tbytes_received: %d\n", BUF_GET_BE32(p->rx_bytes));
+		trace("\tpackets_sent: %d\n", BUF_GET_BE32(p->tx_packets));
+		trace("\tpackets_received: %d\n", BUF_GET_BE32(p->rx_packets));
+		trace("\ttx_packets_err: %d\n", BUF_GET_BE32(p->tx_err_packets));
+		trace("\trx_packets_err: %d\n", BUF_GET_BE32(p->tx_err_packets));
+		trace("\tretransmission_cnt: %d\n", BUF_GET_BE32(p->rtx_packets));
+	}
+
 	return 0;
-//	uint8_t *tlv = NULL;
-//	int i;
-//
-//	for (i = 0; i < cmdu->num_tlvs; i++) {
-//		tlv = (uint8_t *) cmdu->tlvs[i];
-//		trace("\nCMDU type: %s\n", map_stringify_tlv_type(*tlv));
-//		switch (*tlv) {
-//		case MAP_TLV_STA_MAC_ADDRESS:
-//		{
-//			struct tlv_sta_mac *p =
-//					(struct tlv_sta_mac *)tlv;
-//			trace("\taddr: " MACFMT "\n", MAC2STR(p->addr));
-//			break;
-//		}
-//		case MAP_TLV_REASON_CODE:
-//		{
-//			struct tlv_reason_code *p2 =
-//					(struct tlv_reason_code *)tlv;
-//			trace("\treason_code: %d\n", p2->reason_code);
-//			break;
-//		}
-//		case MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS:
-//		{
-//			struct tlv_assoc_sta_traffic_stats *p1 =
-//					(struct tlv_assoc_sta_traffic_stats *)tlv;
-//			trace("\taddr: " MACFMT "\n", MAC2STR(p1->addr));
-//			trace("\tbytes_sent: %d\n", p1->bytes_sent);
-//			trace("\tbytes_received: %d\n", p1->bytes_received);
-//			trace("\tpackets_sent: %d\n", p1->packets_sent);
-//			trace("\tpackets_received: %d\n", p1->packets_received);
-//			trace("\ttx_packets_err: %d\n", p1->tx_packets_err);
-//			trace("\trx_packets_err: %d\n", p1->rx_packets_err);
-//			trace("\tretransmission_cnt: %d\n", p1->retransmission_cnt);
-//			break;
-//		}
-//		default:
-//			fprintf(stdout, "unknown TLV in CMDU:|%s|", map_stringify_cmdu_type(cmdu->message_type));
-//			break;
-//		}
-//		trace("\n");
-//	}
-//	return 0;
 }
 
 int debug_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu)
