@@ -1193,7 +1193,29 @@ int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu)
 
 int debug_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu)
 {
-	trace("%s: --->\n", __func__);
+	uint8_t *p;
+	int i, num_bss;
+	int offset = 0;
+	struct tlv *tv[1][16];
+	struct tlv_policy assoc_policy[] = {
+		[0] = { .type = MAP_TLV_ASSOCIATION_STATUS_NOTIF, .present = TLV_PRESENT_ONE }
+	};
+
+	trace("%s: ---> origin: " MACFMT "\n", __func__, MAC2STR(cmdu->origin));
+	cmdu_parse_tlvs(cmdu, tv, assoc_policy, 1);
+
+	if (!tv[0][0])
+		return -1;
+
+	p = (uint8_t *)tv[0][0]->data;
+	num_bss = p[offset++];
+	trace("num_bss: %d\n", num_bss);
+	for (i = 0; i < num_bss; i++) {
+		trace("\tbssid: " MACFMT "\n", MAC2STR(&p[offset]));
+		offset += 6;
+		trace("\tstatus: %d\n", p[offset++]);
+	}
+
 	return 0;
 }
 
