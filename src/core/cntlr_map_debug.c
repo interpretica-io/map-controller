@@ -455,149 +455,144 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 
 int debug_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 {
+	int idx, offset = 0;
+	int i, j;
+	struct tlv *tv[4][16] = { 0 };
+	struct tlv_policy pref_policy[] = {
+		[0] = { .type = MAP_TLV_CHANNEL_PREFERENCE, .present = TLV_PRESENT_MORE },
+		[1] = { .type = MAP_TLV_RADIO_OPERATION_RESTRICTION, .present = TLV_PRESENT_MORE },
+		[2] = { .type = MAP_TLV_CAC_COMPLETION_REPORT, .present = TLV_PRESENT_MORE },
+		[3] = { .type = MAP_TLV_CAC_STATUS_REPORT, .present = TLV_PRESENT_ONE },
+	};
+
 	trace("%s: --->\n", __func__);
-	return 0;
-//	trace("parsing channel pref of |%s:" MACFMT "|\n", cmdu->intf_name,
-//		MAC2STR(cmdu->origin));
-//
-//	int i, j, k;
-//	uint8_t *tlv = NULL;
-//
-//	for (i = 0; i < cmdu->num_tlvs; i++) {
-//		tlv = (uint8_t *) cmdu->tlvs[i];
-//		trace("CMDU type: %s\n", map_stringify_tlv_type(*tlv));
-//		switch (*tlv) {
-//		case MAP_TLV_CHANNEL_PREFERENCE:
-//			{
-//				struct tlv_channel_pref  *p =
-//					(struct tlv_channel_pref *)tlv;
-//
-//				trace("\tradio_id: " MACFMT "\n",
-//						MAC2STR(p->radio_id));
-//				trace("\tch_preference_op_class_nr: %d\n",
-//						p->ch_preference_op_class_nr);
-//
-//				for (j = 0; j < p->ch_preference_op_class_nr; j++) {
-//					trace("\t\top_class: %d\n",
-//						p->op_class[j].op_class);
-//					trace("\t\top_channel_nr: %d\n",
-//						p->op_class[j].channel_nr);
-//
-//					for (k = 0; k < p->op_class[j].channel_nr; k++) {
-//						trace("\t\t\tchannel: %d\n",
-//							p->op_class[j].channel_list[k]);
-//					}
-//					trace("\t\tpreference: %d\n",
-//						p->op_class[j].preference);
-//					trace("\t\tpreference_reason: %d\n",
-//						p->op_class[j].preference_reason);
-//				}
-//				break;
-//			}
-//		case MAP_TLV_RADIO_OPERATION_RESTRICTION:
-//			{
-//				struct tlv_radio_oper_restrict *p =
-//					(struct tlv_radio_oper_restrict *)tlv;
-//
-//				trace("\tradio_id: " MACFMT "\n",
-//					MAC2STR(p->radio_id));
-//				trace("\top_restricted_op_class_nr: %d\n",
-//					p->op_restricted_op_class_nr);
-//
-//				for (j = 0; j < p->op_restricted_op_class_nr; j++) {
-//					trace("\t\top_class: %d\n",
-//						p->restricted_op_class[j].op_class);
-//					trace("\t\top_channel_nr: %d\n",
-//						p->restricted_op_class[j].channel_nr);
-//
-//					for (k = 0; k < p->restricted_op_class[j].channel_nr; k++) {
-//						trace("\t\t\tchannel: %d\n",
-//							p->restricted_op_class[j].restricted_channels[k].channel);
-//						trace("\t\t\tmin_freq_sep: %d\n",
-//							p->restricted_op_class[j].restricted_channels[k].min_freq_sep);
-//					}
-//				}
-//				break;
-//			}
-//		case MAP_TLV_CAC_COMPLETION_REPORT:
-//			{
-//				struct tlv_cac_comp_report *p =
-//					(struct tlv_cac_comp_report *)tlv;
-//
-//				trace("\tnbr_radios: %d\n",
-//					p->nbr_radios);
-//
-//				for (j = 0; j < p->nbr_radios; j++) {
-//					trace("\t\tradio_id: " MACFMT "\n",
-//						MAC2STR(p->radio_data[j].radio_id));
-//					trace("\t\top_class: %d\n",
-//						p->radio_data[j].op_class);
-//					trace("\t\tchannel: %d\n",
-//						p->radio_data[j].ch);
-//					trace("\t\tcompletion_status %d\n",
-//						p->radio_data[j].completion_status);
-//					trace("\t\tnbr_pairs %d\n",
-//						p->radio_data[j].nbr_pairs);
-//
-//					for (k = 0; k < p->radio_data[j].nbr_pairs; k++) {
-//						trace("\t\t\top_class_detected: %d\n",
-//							p->radio_data[j].pair_data[k].op_class_detected);
-//						trace("\t\t\tch_detected: %d\n",
-//							p->radio_data[j].pair_data[k].ch_detected);
-//					}
-//				}
-//				break;
-//			}
-//		case MAP_TLV_CAC_STATUS_REPORT:
-//			{
-//				struct tlv_cac_status_report *p =
-//					(struct tlv_cac_status_report *)tlv;
-//
-//				trace("\tnbr_available_ch: %d\n",
-//					p->nbr_available_ch);
-//
-//				for (j = 0; j < p->nbr_available_ch; j++) {
-//					trace("\t\top_class: %d\n",
-//						p->ch_data[j].op_class);
-//					trace("\t\tchannel: %d\n",
-//						p->ch_data[j].ch);
-//					trace("\t\ttime: %d\n",
-//						p->ch_data[j].time);
-//				}
-//
-//				trace("\tnbr_pairs_duration: %d\n",
-//					p->nbr_pairs_duration);
-//
-//				for (j = 0; j < p->nbr_pairs_duration; j++) {
-//					trace("\t\top_class: %d\n",
-//						p->duration_pair_data[j].op_class);
-//					trace("\t\tchannel: %d\n",
-//						p->duration_pair_data[j].ch);
-//					trace("\t\ttime: %d\n",
-//						p->duration_pair_data[j].time);
-//				}
-//
-//				trace("\tnbr_pairs_coundown: %d\n",
-//					p->nbr_pairs_coundown);
-//
-//				for (j = 0; j < p->nbr_pairs_coundown; j++) {
-//					trace("\t\top_class: %d\n",
-//						p->count_pair_data[j].op_class);
-//					trace("\t\tchannel: %d\n",
-//						p->count_pair_data[j].ch);
-//					trace("\t\ttime: %d\n",
-//						p->count_pair_data[j].time);
-//				}
-//				break;
-//			}
-//		default:
-//				fprintf(stdout, "unknown TLV in CMDU:|%s|",
-//				map_stringify_cmdu_type(cmdu->message_type));
-//				break;
-//		}
-//		trace("\n");
-//	}
-//	return 0;
+	trace("parsing channel pref of |:" MACFMT "|\n",
+			MAC2STR(cmdu->origin));
+
+	cmdu_parse_tlvs(cmdu, tv, pref_policy, 4);
+
+	idx = 0;
+	while (tv[0][idx]) {
+		int num_opclass;
+		uint8_t mac[6] = { 0 };
+		struct tlv *t = (struct tlv *)tv[0][idx++];
+
+		offset = 0;
+		memcpy(mac, &t->data[offset], 6);
+		trace("\tradio_id: " MACFMT "\n", MAC2STR(mac));
+		offset += 6;
+		num_opclass = t->data[offset++];
+		trace("\tnum_opclass: %d\n", num_opclass);
+
+		for (i = 0; i < num_opclass; i++) {
+			uint8_t num_channel;
+			uint8_t preference;
+
+			trace("\t\tclass_id: %d\n", t->data[offset++]);
+			num_channel = t->data[offset++];
+			trace("\t\tnum_channel: %d\n", num_channel);
+
+			for (j = 0; j < num_channel; j++)
+				trace("\t\t\tchannel: %d\n", t->data[offset++]);
+
+			preference = t->data[offset++];
+			trace("\t\tpreference: %d\n",
+					(preference & CHANNEL_PREF_MASK) >> 4);
+			trace("\t\tpreference_reason: %d\n",
+					preference & CHANNEL_PREF_REASON);
+		}
+	}
+
+	idx = 0;
+	while (tv[1][idx]) {
+		uint8_t mac[6] = { 0 };
+		int num_opclass;
+		struct tlv *t = (struct tlv *)tv[1][idx++];
+
+		offset = 0;
+		memcpy(mac, &t->data[offset], 6);
+		offset += 6;
+		trace("\tradio_id: " MACFMT "\n", MAC2STR(mac));
+		num_opclass = t->data[offset++];
+		trace("\tnum_restricted_op_class: %d\n", num_opclass);
+
+		for (i = 0; i < num_opclass; i++) {
+			int num_channel;
+
+			trace("\t\top_class: %d\n", t->data[offset++]);
+			num_channel = t->data[offset++];
+			trace("\t\top_channel_nr: %d\n", num_channel);
+
+			for (j = 0; j < num_channel; j++) {
+				trace("\t\t\tchannel: %d\n", t->data[offset++]);
+				trace("\t\t\tmin_freq_sep: %d\n", t->data[offset++]);
+			}
+		}
+	}
+
+	if (tv[2][0]) {
+		uint8_t num_radio;
+		uint8_t num_pairs;
+		struct tlv *t = (struct tlv *)tv[2][0];
+
+		offset = 0;
+		num_radio = t->data[offset++];
+		trace("\tnbr_radios: %d\n", num_radio);
+
+		for (i = 0; i < num_radio; i++) {
+			uint8_t mac[6] = { 0 };
+
+			memcpy(mac, &t->data[offset], 6);
+			offset += 6;
+			trace("\t\tradio_id: " MACFMT "\n", MAC2STR(mac));
+			trace("\t\top_class: %d\n", t->data[offset++]);
+			trace("\t\tchannel: %d\n", t->data[offset++]);
+			trace("\t\tcompletion_status %d\n", t->data[offset++]);
+			num_pairs = t->data[offset++];
+			trace("\t\tnbr_pairs %d\n", num_pairs);
+
+			for (j = 0; j < num_pairs; j++) {
+				trace("\t\t\top_class_detected: %d\n",
+						t->data[offset++]);
+				trace("\t\t\tch_detected: %d\n",
+						t->data[offset++]);
+			}
+		}
+	}
+
+	if (tv[3][0]) {
+		uint8_t num_channels;
+		uint8_t num_pairs;
+		struct tlv *t = (struct tlv *)tv[3][0];
+
+		offset = 0;
+		num_channels = t->data[offset++];
+		trace("\tnbr_available_ch: %d\n", num_channels);
+		for (i = 0; i < num_channels; i++) {
+			trace("\t\top_class: %d\n", t->data[offset++]);
+			trace("\t\tchannel: %d\n", t->data[offset++]);
+			trace("\t\ttime: %d\n", BUF_GET_BE16(t->data[offset]));
+			offset += 2;
+		}
+
+		num_pairs = t->data[offset++];
+		trace("\tnbr_pairs_duration: %d\n", num_pairs);
+		for (i = 0; i < num_pairs; i++) {
+			trace("\t\top_class: %d\n", t->data[offset++]);
+			trace("\t\tchannel: %d\n", t->data[offset++]);
+			trace("\t\ttime: %d\n", BUF_GET_BE16(t->data[offset]));
+			offset += 2;
+		}
+
+		num_pairs = t->data[offset++];
+		trace("\tnbr_pairs_coundown: %d\n", num_pairs);
+		for (i = 0; i < num_pairs; i++) {
+			trace("\t\top_class: %d\n", t->data[offset++]);
+			trace("\t\tchannel: %d\n", t->data[offset++]);
+			trace("\t\ttime: %d\n", BUF_GET_BE16(t->data[offset]));
+			offset += 2;
+		}
+	}
 }
 
 int debug_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu)

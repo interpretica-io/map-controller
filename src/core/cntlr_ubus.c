@@ -407,40 +407,33 @@ static int cntlr_channel_pref(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
+	struct blob_attr *tb[__CHANNEL_PREF_POLICY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+	char agent[18] = {0};
+	uint8_t agent_mac[6] = {0};
+	struct cmdu_buff *cmdu;
+
+	blobmsg_parse(channel_pref_policy_params, __CHANNEL_PREF_POLICY_MAX, tb,
+		blob_data(msg), blob_len(msg));
+
+	if (!tb[CHANNEL_PREF_POLICY_AGENT])
+		goto error;
+
+	strncpy(agent, blobmsg_data(tb[CHANNEL_PREF_POLICY_AGENT]),
+			sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		goto error;
+
+	cmdu = cntlr_gen_channel_preference_query(c, agent_mac);
+	if (!cmdu)
+		goto error;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
 	return 0;
-//	struct blob_attr *tb[__CHANNEL_PREF_POLICY_MAX];
-//	struct controller *c = container_of(obj, struct controller, obj);
-//	char agent[18] = {0};
-//	struct cmdu_cstruct *cmdu_data;
-//
-//	cmdu_data = (struct cmdu_cstruct *)calloc(1,
-//			sizeof(struct cmdu_cstruct));
-//	if (!cmdu_data) {
-//		fprintf(stderr, "failed to malloc cmdu\n");
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//
-//	blobmsg_parse(channel_pref_policy_params, __CHANNEL_PREF_POLICY_MAX, tb,
-//		blob_data(msg), blob_len(msg));
-//
-//
-//	if (tb[CHANNEL_PREF_POLICY_AGENT]) {
-//		strncpy(agent, blobmsg_data(tb[CHANNEL_PREF_POLICY_AGENT]),
-//			sizeof(agent) - 1);
-//		if (!hwaddr_aton(agent, cmdu_data->origin))
-//			return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//
-//	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
-//
-//	cmdu_data->message_type = CMDU_CHANNEL_PREFERENCE_QUERY;
-//	cmdu_data->message_id = 2;
-//
-//	cmdu_data->num_tlvs = 0;
-//
-//	send_cmdu(c, cmdu_data);
-//
-//	return 0;
+error:
+	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
 static int cntlr_channel_select(struct ubus_context *ctx, struct ubus_object *obj,
@@ -1827,12 +1820,12 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 				ap_caps_policy_params),
 		UBUS_METHOD("sta_caps", cntlr_sta_caps,
 				sta_caps_policy_params),
-		UBUS_METHOD("channels", cntlr_channel_pref,
+		UBUS_METHOD("channel_pref", cntlr_channel_pref,
 				channel_pref_policy_params),
 		UBUS_METHOD("bk_steer", cntlr_bk_steer, bk_steer_policy_params),
 		UBUS_METHOD("agent_policy", cntlr_ap_policy_config,
 				ap_policy_config_params),
-		UBUS_METHOD("channel", cntlr_channel_select,
+		UBUS_METHOD("channel_select", cntlr_channel_select,
 				channel_select_policy_params),
 		UBUS_METHOD("reconfig_ap", cntlr_reconfig_ap,
 				reconfig_policy_params),

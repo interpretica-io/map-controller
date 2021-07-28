@@ -626,3 +626,20 @@ struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
 	return resp;
 }
 
+struct cmdu_buff *cntlr_gen_channel_preference_query(
+		struct controller *c, uint8_t *agent)
+{
+	uint16_t mid = 0;
+	struct cmdu_buff *req;
+
+	req = cmdu_alloc_simple(CMDU_CHANNEL_PREFERENCE_QUERY, &mid);
+	if (!req) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	memcpy(req->origin, agent, 6);
+	cmdu_put_eom(req);
+
+	return req;
+}

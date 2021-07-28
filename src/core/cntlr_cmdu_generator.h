@@ -51,4 +51,7 @@ struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
 		char *agent,
 		uint8_t num_radios, uint8_t *num_ch_to_scan,
 		uint8_t **channel, char (*radio)[18]);
+struct cmdu_buff *cntlr_gen_channel_preference_query(struct controller *c,
+		uint8_t *agent);
+
 #endif
