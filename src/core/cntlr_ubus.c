@@ -587,167 +587,142 @@ static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *o
 		struct ubus_request_data *req, const char *method,
 		struct blob_attr *msg)
 {
-	return 0;
-//	struct blob_attr *tb[__STEERING_POLICY_MAX];
-//	struct controller *c = container_of(obj, struct controller, obj);
-//	char agent[18] = {0};
-//	char bss_id[18] = {0};
-//	char sta_id[30][18] = {0};
-//	char sta_multi_id[30][18] = {0};
-//	char target_bbsid[30][18] = {0};
-//	char target_bbsid_multi[30][18] = {0};
-//	char to_id[18] = {0};
-//	struct cmdu_cstruct *cmdu_data;
-//	uint32_t timeout = 0;
-//	struct tlv_steer_Req *p = NULL;
-//	struct tlv_profile2_steer_req *p1 = NULL;
-//	uint32_t sta_nr = 0, bssid_nr = 0, sta_multi_nr = 0, bssid_multi_nr = 0;
-//	uint32_t request_mode = 0, request_mode_present = -1, tlv_index = 0;
-//	uint32_t sta_present = -1, sta_multi_present = -1, bssid_present = -1;
-//	uint32_t target_bssid_present = -1, target_bssid_multi_present = -1;
-//	struct blob_attr *cur;
-//	int rem, l = 0, j = 0, count = 0;
-//	uint32_t steer_timeout = 0, btm_timeout = 0;
-//
-//	cmdu_data = (struct cmdu_cstruct *)calloc(1,
-//			sizeof(struct cmdu_cstruct));
-//
-//	if (!cmdu_data) {
-//		fprintf(stderr, "failed to malloc cmdu\n");
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//
-//	blobmsg_parse(client_steering_policy_params, __STEERING_POLICY_MAX, tb,
-//		blob_data(msg), blob_len(msg));
-//
-//	if (tb[STEERING_POLICY_AGENT]) {
-//		strncpy(agent, blobmsg_data(tb[STEERING_POLICY_AGENT]),
-//			sizeof(agent) - 1);
-//		if (!hwaddr_aton(agent, cmdu_data->origin))
-//			goto fail_cmdu;
-//	}
-//	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
-//
-//	if (tb[STEERING_POLICY_FROM_BSSID]) {
-//		strncpy(bss_id, blobmsg_data(tb[STEERING_POLICY_FROM_BSSID]),
-//			sizeof(bss_id) - 1);
-//		bssid_present = 1;
-//	}
-//
-//	if (tb[STEERING_POLICY_STA]) {
-//		sta_present = 1;
-//		sta_nr = blobmsg_check_array(tb[STEERING_POLICY_STA],
-//				BLOBMSG_TYPE_STRING);
-//		l = 0;
-//		blobmsg_for_each_attr(cur, tb[STEERING_POLICY_STA], rem)
-//			strncpy(sta_id[l++], blobmsg_get_string(cur), 18);
-//	}
-//
-//	if (tb[STEERING_POLICY_TARGET_BSSID]) {
-//		target_bssid_present = 1;
-//		bssid_nr = blobmsg_check_array(tb[STEERING_POLICY_TARGET_BSSID],
-//				BLOBMSG_TYPE_STRING);
-//		l = 0;
-//		blobmsg_for_each_attr(cur, tb[STEERING_POLICY_TARGET_BSSID], rem)
-//			strncpy(target_bbsid[l++], blobmsg_get_string(cur), 18);
-//	}
-//
-//	if (tb[STEERING_POLICY_STEER_TIMEOUT])
-//		steer_timeout = (int) blobmsg_get_u32(
-//				tb[STEERING_POLICY_STEER_TIMEOUT]);
-//
-//	if (tb[STEERING_POLICY_REQUEST_MODE]) {
-//		request_mode = blobmsg_get_bool(tb[STEERING_POLICY_REQUEST_MODE]);
-//		request_mode_present = 1;
-//	}
-//
-//	if (tb[STEERING_POLICY_BTM_TIMEOUT])
-//		btm_timeout = (int) blobmsg_get_u32(tb[STEERING_POLICY_BTM_TIMEOUT]);
-//
-//#if PROFILE2
-//
-//	if (tb[STEERING_POLICY_TARGET_BSSID_MULTIBAND]) {
-//		target_bssid_multi_present = 1;
-//		bssid_multi_nr = blobmsg_check_array(
-//					tb[STEERING_POLICY_TARGET_BSSID_MULTIBAND],
-//					BLOBMSG_TYPE_INT32);
-//		l = 0;
-//		blobmsg_for_each_attr(cur,
-//			tb[STEERING_POLICY_TARGET_BSSID_MULTIBAND], rem)
-//			strncpy(target_bbsid_multi[l++],
-//			blobmsg_get_string(cur), 18);
-//	}
-//
-//	if (tb[STEERING_POLICY_STA_MULTIBAND]) {
-//		sta_multi_present = 1;
-//		sta_multi_nr = blobmsg_check_array(tb[STEERING_POLICY_STA_MULTIBAND],
-//				BLOBMSG_TYPE_INT32);
-//		l = 0;
-//		blobmsg_for_each_attr(cur, tb[STEERING_POLICY_STA_MULTIBAND], rem)
-//			strncpy(sta__multi_id[l++], blobmsg_get_string(cur), 18);
-//	}
-//
-//#endif
-//
-//	cmdu_data->message_type = CMDU_CLIENT_STEERING_REQUEST;
-//
-//	if (bssid_present == 1 && request_mode_present == 1) {
-//		trace("values  are requestmode %d timeout %d sta_cnt %d bssid_nr %d\n",
-//			request_mode, timeout, sta_nr,
-//			bssid_nr);
-//
-//		/* Client Steering Request TLV */
-//		p = cntlr_gen_client_steering_req(bss_id, steer_timeout,
-//			sta_nr, sta_id, bssid_nr,
-//			target_bbsid, request_mode);
-//		if (!p)
-//			goto fail_cmdu;
-//
-//		count++;
-//	}
-//
-//#if PROFILE2
-//
-//	//Here we need to add tlv for 17.2.57
-//	if (bssid_present == 1 && request_mode_present != 1 &&
-//		(target_bssid_multi_present != -1 ||
-//					sta_multi_present != -1)) {
-//
-//		/* Client Steering Request TLV 17.2.57 */
-//		p1 = cntlr_gen_client_steering_req_pr2(bss_id, steer_timeout,
-//			sta_multi_nr, sta_multi_id, bssid_multi_nr,
-//			target_bbsid_multi, request_mode);
-//		if (!p1)
-//			goto fail_cmdu;
-//
-//		count++;
-//	}
-//
-//#endif
-//	cmdu_data->num_tlvs = count;
-//	//strcpy(cmdu_data->intf_name,"lo");
-//
-//#ifndef PROFILE2
-//	//Here we need to check that in profile 1 atleast 1 tlv
-//	//should be there to send the CMDU
-//	if (cmdu_data->num_tlvs == 0) {
-//		fprintf(stderr, "|%s:%d| No TLvs\n", __func__, __LINE__);
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//#endif
-//	cmdu_data->tlvs = (uint8_t **)calloc(cmdu_data->num_tlvs,
-//				sizeof(uint8_t *));
-//	if (cmdu_data->tlvs && p != NULL)
-//		cmdu_data->tlvs[tlv_index++] = (uint8_t *)p;
-//	if (cmdu_data->tlvs && p1 != NULL)
-//		cmdu_data->tlvs[tlv_index++] = (uint8_t *)p1;
-//	send_cmdu(c, cmdu_data);
-//	map_free_cmdu(cmdu_data);
-//	return 0;
-//
-//fail_cmdu:
-//	map_free_cmdu(cmdu_data);
-//	return UBUS_STATUS_UNKNOWN_ERROR;
+	struct blob_attr *tb[__STEERING_POLICY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+	char agent[18] = {0};
+	char bss_id[18] = {0};
+	char sta_id[30][18] = {0};
+	char sta_multi_id[30][18] = {0};
+	char target_bbsid[30][18] = {0};
+	char target_bbsid_multi[30][18] = {0};
+	char to_id[18] = {0};
+	uint32_t timeout = 0;
+	uint32_t sta_nr = 0, bssid_nr = 0, sta_multi_nr = 0, bssid_multi_nr = 0;
+	uint32_t request_mode = 0, request_mode_present = -1;
+	uint32_t sta_present = -1, sta_multi_present = -1, bssid_present = -1;
+	uint32_t target_bssid_present = -1, target_bssid_multi_present = -1;
+	struct blob_attr *cur;
+	int rem, l = 0, j = 0, ret;
+	uint32_t steer_timeout = 0, btm_timeout = 0;
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0;
+
+	cmdu = cmdu_alloc_simple(CMDU_CLIENT_STEERING_REQUEST, &mid);
+	if (!cmdu) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	blobmsg_parse(client_steering_policy_params, __STEERING_POLICY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (tb[STEERING_POLICY_AGENT]) {
+		strncpy(agent, blobmsg_data(tb[STEERING_POLICY_AGENT]),
+				sizeof(agent) - 1);
+		if (!hwaddr_aton(agent, cmdu->origin))
+			goto fail_cmdu;
+	}
+
+	if (tb[STEERING_POLICY_FROM_BSSID]) {
+		strncpy(bss_id, blobmsg_data(tb[STEERING_POLICY_FROM_BSSID]),
+				sizeof(bss_id) - 1);
+		bssid_present = 1;
+	}
+
+	if (tb[STEERING_POLICY_STA]) {
+		sta_present = 1;
+		sta_nr = blobmsg_check_array(tb[STEERING_POLICY_STA],
+				BLOBMSG_TYPE_STRING);
+		l = 0;
+		blobmsg_for_each_attr(cur, tb[STEERING_POLICY_STA], rem)
+			strncpy(sta_id[l++], blobmsg_get_string(cur), 18);
+	}
+
+	if (tb[STEERING_POLICY_TARGET_BSSID]) {
+		target_bssid_present = 1;
+		bssid_nr = blobmsg_check_array(tb[STEERING_POLICY_TARGET_BSSID],
+				BLOBMSG_TYPE_STRING);
+		l = 0;
+		blobmsg_for_each_attr(cur, tb[STEERING_POLICY_TARGET_BSSID], rem)
+			strncpy(target_bbsid[l++], blobmsg_get_string(cur), 18);
+	}
+
+	if (tb[STEERING_POLICY_STEER_TIMEOUT])
+		steer_timeout = (int) blobmsg_get_u32(
+				tb[STEERING_POLICY_STEER_TIMEOUT]);
+
+	if (tb[STEERING_POLICY_REQUEST_MODE]) {
+		request_mode = blobmsg_get_bool(tb[STEERING_POLICY_REQUEST_MODE]);
+		request_mode_present = 1;
+	}
+
+	if (tb[STEERING_POLICY_BTM_TIMEOUT])
+		btm_timeout = (int) blobmsg_get_u32(tb[STEERING_POLICY_BTM_TIMEOUT]);
+
+#if PROFILE2
+
+	if (tb[STEERING_POLICY_TARGET_BSSID_MULTIBAND]) {
+		target_bssid_multi_present = 1;
+		bssid_multi_nr = blobmsg_check_array(
+				tb[STEERING_POLICY_TARGET_BSSID_MULTIBAND],
+				BLOBMSG_TYPE_INT32);
+		l = 0;
+		blobmsg_for_each_attr(cur,
+				tb[STEERING_POLICY_TARGET_BSSID_MULTIBAND], rem)
+			strncpy(target_bbsid_multi[l++],
+					blobmsg_get_string(cur), 18);
+	}
+
+	if (tb[STEERING_POLICY_STA_MULTIBAND]) {
+		sta_multi_present = 1;
+		sta_multi_nr = blobmsg_check_array(tb[STEERING_POLICY_STA_MULTIBAND],
+				BLOBMSG_TYPE_INT32);
+		l = 0;
+		blobmsg_for_each_attr(cur, tb[STEERING_POLICY_STA_MULTIBAND], rem)
+			strncpy(sta__multi_id[l++], blobmsg_get_string(cur), 18);
+	}
+
+#endif
+
+	if (bssid_present == 1 && request_mode_present == 1) {
+		trace("values  are requestmode %d timeout %d sta_cnt %d bssid_nr %d\n",
+			request_mode, timeout, sta_nr,
+			bssid_nr);
+
+		/* Client Steering Request TLV */
+		ret = cntlr_gen_steer_request(c, cmdu, bss_id,
+				steer_timeout, sta_nr, sta_id, bssid_nr,
+				target_bbsid, request_mode);
+		if (ret)
+			goto fail_cmdu;
+	}
+
+#if PROFILE2
+
+	//Here we need to add tlv for 17.2.57
+	if (bssid_present == 1 && request_mode_present != 1 &&
+		(target_bssid_multi_present != -1 ||
+					sta_multi_present != -1)) {
+
+		/* Client Steering Request TLV 17.2.57 */
+		ret = cntlr_gen_profile2_steer_request(c, cmdu, bss_id,
+				steer_timeout, sta_multi_nr, sta_multi_id,
+				bssid_multi_nr, target_bbsid_multi, request_mode);
+		if (ret)
+			goto fail_cmdu;
+	}
+
+#endif
+
+	cmdu_put_eom(cmdu);
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return UBUS_STATUS_OK;
+
+fail_cmdu:
+	cmdu_free(cmdu);
+	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
 static int client_assoc_cntlr(struct ubus_context *ctx, struct ubus_object *obj,

@@ -52,11 +52,11 @@ int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 		uint8_t num_radios, uint8_t *num_ch_to_scan, uint8_t **channel,
 		char (*radio)[18]);
-struct tlv_steer_request *cntlr_gen_client_steering_req(
+int cntlr_gen_steer_request(struct controller *c, struct cmdu_buff *frm,
 		char *bss_id, uint32_t steer_timeout,
 		uint32_t sta_nr, char sta_id[][18], uint32_t bssid_nr,
 		char target_bbsid[][18], uint32_t request_mode);
-struct tlv_profile2_steer_req *cntlr_gen_client_steering_req_pr2(
+int cntlr_gen_profile2_steer_request(struct controller *c, struct cmdu_buff *frm,
 		char *bss_id, uint32_t steer_timeout,
 		uint32_t sta_multi_nr, char sta_multi_id[][18], uint32_t bssid_multi_nr,
 		char target_bbsid_multi[][18], uint32_t request_mode);
