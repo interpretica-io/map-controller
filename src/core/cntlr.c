@@ -2207,6 +2207,8 @@ static void mapclient_subscribe_for_cmdus(struct controller *c)
 			CMDU_CHANNEL_PREFERENCE_REPORT,
 			CMDU_CLIENT_STEERING_BTM_REPORT,
 			CMDU_STEERING_COMPLETED,
+			CMDU_CHANNEL_SELECTION_RESPONSE,
+			CMDU_OPERATING_CHANNEL_REPORT,
 			-1);
 
 	trace("<----------------------------------- %s\n", __func__);

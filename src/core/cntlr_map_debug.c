@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <string.h>
 
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -598,81 +599,65 @@ int debug_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 int debug_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
+	trace("parsing channel selection response of |" MACFMT "|\n",
+			MAC2STR(cmdu->origin));
+
+	int idx;
+	struct tlv *tv[1][16];
+	struct tlv_policy channel_policy[] = {
+		[0] = { .type = MAP_TLV_CHANNEL_SELECTION_RESPONSE, .present = TLV_PRESENT_MORE }
+	};
+
+	cmdu_parse_tlvs(cmdu, tv, channel_policy, 1);
+
+	idx = 0;
+	while (tv[0][idx]) {
+		struct tlv_channel_selection_resp *p =
+			(struct tlv_channel_selection_resp *)tv[0][idx++]->data;
+
+		trace("\tradio_id: " MACFMT "\n", MAC2STR(p->radio));
+		trace("\tresponse_code: %d\n", p->response);
+	}
+
 	return 0;
-//	trace("parsing channel selection response of |%s:" MACFMT "|\n",
-//		cmdu->intf_name,
-//		MAC2STR(cmdu->origin));
-//
-//	int i;
-//	uint8_t *tlv = NULL;
-//
-//	for (i = 0; i < cmdu->num_tlvs; i++) {
-//		tlv = (uint8_t *) cmdu->tlvs[i];
-//		trace("CMDU type: %s\n", map_stringify_tlv_type(*tlv));
-//		switch (*tlv) {
-//		case MAP_TLV_CHANNEL_SELECTION_RESPONSE:
-//			{
-//				struct tlv_ch_selection_resp *p =
-//					(struct tlv_ch_selection_resp *)tlv;
-//
-//				trace("\tradio_id: " MACFMT "\n",
-//					MAC2STR(p->radio_id));
-//				trace("\tresponse_code: %d\n",
-//					p->response_code);
-//				break;
-//			}
-//		default:
-//			fprintf(stdout, "unknown TLV in CMDU:|%s|",
-//				map_stringify_cmdu_type(cmdu->message_type));
-//			break;
-//		}
-//		trace("\n");
-//	}
-//	return 0;
 }
 
 int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
+	trace("parsing operating channel report of |" MACFMT "|\n",
+		MAC2STR(cmdu->origin));
+
+	int idx;
+	struct tlv *tv[1][16];
+	struct tlv_policy op_policy[] = {
+		[0] = { .type = MAP_TLV_OPERATING_CHANNEL_REPORT, .present = TLV_PRESENT_MORE }
+	};
+
+	cmdu_parse_tlvs(cmdu, tv, op_policy, 1);
+
+	idx= 0;
+	while (tv[0][idx]) {
+		int i, num_opclass;
+		int offset = 0;
+		uint8_t mac[6] = {0};
+		uint8_t *p = (uint8_t *)tv[0][idx++]->data;
+
+		memcpy(mac, &p[offset], 6);
+		offset += 6;
+		trace("\tradio_id: " MACFMT "\n", MAC2STR(mac));
+		num_opclass = p[offset++];
+
+		trace("\tch_preference_op_class_nr: %d\n", num_opclass);
+		for (i = 0; i < num_opclass; i++) {
+			trace("\t\top_class: %d\n", p[offset++]);
+			trace("\t\top_channel: %d\n", p[offset++]);
+		}
+
+		trace("\tcurr_tx_power: %d\n", p[offset++]);
+	}
+
 	return 0;
-//	trace("parsing operating channel report of |%s:" MACFMT "|\n",
-//		cmdu->intf_name,
-//		MAC2STR(cmdu->origin));
-//
-//	int i, j;
-//	uint8_t *tlv = NULL;
-//
-//	for (i = 0; i < cmdu->num_tlvs; i++) {
-//		tlv = (uint8_t *) cmdu->tlvs[i];
-//		trace("CMDU type: %s\n", map_stringify_tlv_type(*tlv));
-//		switch (*tlv) {
-//		case MAP_TLV_OPERATING_CHANNEL_REPORT:
-//			{
-//				struct tlv_oper_ch_report *p =
-//					(struct tlv_oper_ch_report *)tlv;
-//
-//				trace("\tradio_id: " MACFMT "\n",
-//					MAC2STR(p->radio_id));
-//				trace("\tch_preference_op_class_nr: %d\n",
-//					p->op_ch_op_class_nr);
-//				for (j = 0; j < p->op_ch_op_class_nr; j++) {
-//					trace("\t\top_class: %d\n",
-//						p->op_ch_op_class[j].op_class);
-//					trace("\t\top_channel: %d\n",
-//						p->op_ch_op_class[j].channel);
-//				}
-//				trace("\tcurr_tx_power: %d\n",
-//					p->curr_tx_power);
-//				break;
-//			}
-//		default:
-//				fprintf(stdout, "unknown TLV in CMDU:|%s|",
-//				map_stringify_cmdu_type(cmdu->message_type));
-//				break;
-//		}
-//		trace("\n");
-//	}
-//	return 0;
 }
 
 int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)

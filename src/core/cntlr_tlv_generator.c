@@ -1168,3 +1168,72 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 
 	return 0;
 }
+
+
+int cntlr_gen_channel_pref(struct controller *c, struct cmdu_buff *frm,
+		uint8_t *radio_id, uint8_t class_id, uint8_t channel_nr,
+		uint8_t *chanlist, uint8_t pref)
+{
+	int ret, offset = 0;
+	int i, j, num_opclass = 1;
+	struct tlv *t;
+	uint8_t preference = 0x00;
+	uint8_t reason_code = 0x00;
+
+	t = cmdu_reserve_tlv(frm, 256);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_CHANNEL_PREFERENCE;
+
+	memcpy(&t->data[offset], radio_id, 6);	/* radio id */
+	offset += 6;
+	t->data[offset++] = num_opclass;	/* num opclass */
+
+	for (i = 0; i < num_opclass; i++) {
+		t->data[offset++] = class_id;	/* class id */
+		t->data[offset++] = channel_nr;	/* num channel */
+		for (j = 0; j < channel_nr; j++)
+			t->data[offset++] = chanlist[j];
+
+		preference |= ((pref << 4) & CHANNEL_PREF_MASK);	/* preference */
+		preference |= (reason_code & CHANNEL_PREF_REASON);	/* reason code */
+		t->data[offset++] = preference;
+	}
+
+	t->len = offset;
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
+
+int cntlr_gen_txpower_limit(struct controller *c, struct cmdu_buff *frm,
+		uint8_t *radio_id, uint8_t txpower_limit)
+{
+	int ret;
+	struct tlv *t;
+	struct tlv_txpower_limit *data;
+
+	t = cmdu_reserve_tlv(frm, 40);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_TRANSMIT_POWER_LIMIT;
+	t->len = sizeof(*data);
+	data = (struct tlv_txpower_limit *)t->data;
+
+	memcpy(data->radio, radio_id, 6);
+	data->limit = txpower_limit;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}

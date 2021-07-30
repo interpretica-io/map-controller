@@ -440,147 +440,102 @@ static int cntlr_channel_select(struct ubus_context *ctx, struct ubus_object *ob
 		struct ubus_request_data *req, const char *method,
 		struct blob_attr *msg)
 {
+	struct blob_attr *tb[__CHANNEL_SEL_POLICY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+	uint32_t count = 0, k = 0, j = 0;
+	char agent[18] = {0};
+	char radio_id[18] = {0};
+	uint8_t radio_mac[6] = {0};
+	uint8_t radio_present = 0;
+	uint8_t class_id = -1;
+	uint8_t channel_nr = 0, pref = -1, transmit_power = -1;
+	uint8_t *chanlist = NULL;
+	struct blob_attr *cur;
+	int rem, ret, l = 0;
+	uint16_t mid = 0;
+	struct cmdu_buff *cmdu;
+
+	cmdu = cmdu_alloc_simple(CMDU_CHANNEL_SELECTION_REQ, &mid);
+	if (!cmdu) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	blobmsg_parse(channel_select_policy_params, __CHANNEL_SEL_POLICY_MAX,
+			tb, blob_data(msg), blob_len(msg));
+
+	if (tb[CHANNEL_SEL_POLICY_AGENT]) {
+		strncpy(agent, blobmsg_data(tb[CHANNEL_SEL_POLICY_AGENT]),
+			sizeof(agent) - 1);
+		if (!hwaddr_aton(agent, cmdu->origin))
+			goto fail_cmdu;
+	}
+
+	if (tb[CHANNEL_SEL_POLICY_RADIO_ID]) {
+		strncpy(radio_id, blobmsg_data(tb[CHANNEL_SEL_POLICY_RADIO_ID]),
+			sizeof(radio_id) - 1);
+		if (!hwaddr_aton(radio_id, radio_mac))
+			goto fail_cmdu;
+
+		radio_present = 1;
+	}
+
+	if (tb[CHANNEL_SEL_POLICY_CLASS_ID])
+		class_id = (uint8_t) blobmsg_get_u32(tb[CHANNEL_SEL_POLICY_CLASS_ID]);
+
+	if (tb[CHANNEL_SEL_POLICY_CHANNEL]) {
+		channel_nr = blobmsg_check_array(tb[CHANNEL_SEL_POLICY_CHANNEL],
+				BLOBMSG_TYPE_INT32);
+		l = 0;
+
+		if (channel_nr > 0) {
+			chanlist = calloc(channel_nr, sizeof(uint8_t));
+			if (!chanlist)
+				goto fail_cmdu;
+		}
+
+		blobmsg_for_each_attr(cur, tb[CHANNEL_SEL_POLICY_CHANNEL], rem)
+			chanlist[l++] = (uint8_t) blobmsg_get_u32(cur);
+	}
+
+	if (tb[CHANNEL_SEL_POLICY_PREF])
+		pref = (uint8_t) blobmsg_get_u32(tb[CHANNEL_SEL_POLICY_PREF]);
+
+	if (tb[CHANNEL_SEL_POLICY_TRANSMIT_POWER])
+		transmit_power =
+			(uint8_t) blobmsg_get_u32(tb[CHANNEL_SEL_POLICY_TRANSMIT_POWER]);
+
+
+	if (radio_present == 1 && class_id != -1 && pref != -1) {
+		ret = cntlr_gen_channel_pref(c, cmdu, radio_mac, class_id,
+				channel_nr, chanlist, pref);
+		if (ret)
+			goto fail_cmdu;
+	}
+
+	if (radio_present == 1 && transmit_power != -1) {
+		ret = cntlr_gen_txpower_limit(c, cmdu,
+				radio_mac, transmit_power);
+		if (ret)
+			goto fail_cmdu;
+	}
+
+	if (chanlist)
+		free(chanlist);
+
+	cmdu_put_eom(cmdu);
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
 	return 0;
-//	struct blob_attr *tb[__CHANNEL_SEL_POLICY_MAX];
-//	struct controller *c = container_of(obj, struct controller, obj);
-//	struct tlv_channel_pref *p = NULL;
-//	struct tlv_tx_power_limit *p1 = NULL;
-//	uint32_t count = 0, tlv_index = 0, k = 0, j = 0;
-//	char agent[18] = {0};
-//	char radio_id[18] = {0};
-//	uint32_t radio_present = 0;
-//	uint32_t class_id = -1;
-//	uint32_t channel_nr = 0, pref = -1, transmit_power = -1;
-//	uint32_t channel[20];
-//	struct cmdu_cstruct *cmdu_data;
-//	struct blob_attr *cur;
-//	int rem, l = 0;
-//
-//	cmdu_data = (struct cmdu_cstruct *)calloc(1,
-//		sizeof(struct cmdu_cstruct));
-//
-//	if (!cmdu_data) {
-//		fprintf(stderr, "failed to malloc cmdu\n");
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//
-//	blobmsg_parse(channel_select_policy_params, __CHANNEL_SEL_POLICY_MAX,
-//			tb, blob_data(msg), blob_len(msg));
-//
-//	if (tb[CHANNEL_SEL_POLICY_AGENT]) {
-//		strncpy(agent, blobmsg_data(tb[CHANNEL_SEL_POLICY_AGENT]),
-//			sizeof(agent) - 1);
-//		if (!hwaddr_aton(agent, cmdu_data->origin))
-//			goto fail_cmdu;
-//	}
-//
-//	// TODO: ff:ff:ff:ff:ff:ff = send to all agents
-//	if (tb[CHANNEL_SEL_POLICY_RADIO_ID]) {
-//		strncpy(radio_id, blobmsg_data(tb[CHANNEL_SEL_POLICY_RADIO_ID]),
-//			sizeof(radio_id) - 1);
-//		radio_present = 1;
-//	}
-//
-//	if (tb[CHANNEL_SEL_POLICY_CLASS_ID])
-//		class_id = (int) blobmsg_get_u32(tb[CHANNEL_SEL_POLICY_CLASS_ID]);
-//
-//	if (tb[CHANNEL_SEL_POLICY_CHANNEL]) {
-//		channel_nr = blobmsg_check_array(tb[CHANNEL_SEL_POLICY_CHANNEL],
-//				BLOBMSG_TYPE_INT32);
-//		l = 0;
-//		blobmsg_for_each_attr(cur, tb[CHANNEL_SEL_POLICY_CHANNEL], rem)
-//			channel[l++] = blobmsg_get_u32(cur);
-//	}
-//
-//	if (tb[CHANNEL_SEL_POLICY_PREF])
-//		pref = (int) blobmsg_get_u32(tb[CHANNEL_SEL_POLICY_PREF]);
-//
-//	if (tb[CHANNEL_SEL_POLICY_TRANSMIT_POWER])
-//		transmit_power = (int) blobmsg_get_u32
-//			(tb[CHANNEL_SEL_POLICY_TRANSMIT_POWER]);
-//
-//	cmdu_data->message_type = CMDU_CHANNEL_SELECTION_REQ;
-//
-//	if (radio_present == 1 && class_id != -1 && pref != -1) {
-//		p = calloc(1, sizeof(struct tlv_channel_pref));
-//		if (!p) {
-//			fprintf(stderr, "failed to malloc cmdu\n");
-//			goto fail_cmdu;
-//		}
-//
-//		p->tlv_type = MAP_TLV_CHANNEL_PREFERENCE;
-//
-//		hwaddr_aton(radio_id, p->radio_id);
-//		p->ch_preference_op_class_nr = 1;
-//
-//		if (p->ch_preference_op_class_nr > 0)
-//			p->op_class = calloc(p->ch_preference_op_class_nr,
-//				sizeof(*p->op_class));
-//
-//		if (!p->op_class) {
-//			fprintf(stderr, "|%s:%d| out of memory!\n", __func__, __LINE__);
-//			p->ch_preference_op_class_nr = 0;
-//			goto fail_p;
-//		}
-//
-//		for (j = 0; j < p->ch_preference_op_class_nr; j++) {
-//			p->op_class[j].op_class = (uint8_t)class_id;
-//			p->op_class[j].channel_list = NULL;
-//			if (channel_nr != 0)
-//				p->op_class[j].channel_nr = channel_nr;
-//
-//			if (p->op_class[j].channel_nr > 0) {
-//
-//				p->op_class[j].channel_list =
-//						calloc(p->op_class[j].channel_nr,
-//						sizeof(uint8_t));
-//
-//				if (!p->op_class[j].channel_list) {
-//					fprintf(stderr, "|%s:%d| out of memory!\n",
-//							__func__, __LINE__);
-//					p->op_class[j].channel_nr = 0;
-//					goto fail_p;
-//				}
-//				for (k = 0; k < p->op_class[j].channel_nr; k++)
-//					p->op_class[j].channel_list[k] = (uint8_t) channel[k];
-//			}
-//			p->op_class[j].preference = (uint8_t) pref;
-//			p->op_class[j].preference_reason = 0x00;
-//		}
-//		count++;
-//	}
-//
-//	if (radio_present == 1 && transmit_power != -1) {
-//		p1 = calloc(1, sizeof(struct tlv_tx_power_limit));
-//		if (!p1) {
-//			fprintf(stderr, "failed to malloc cmdu\n");
-//			goto fail_p;
-//		}
-//
-//		p1->tlv_type = MAP_TLV_TRANSMIT_POWER_LIMIT;
-//		hwaddr_aton(radio_id, p1->radio_id);
-//		p1->tx_power_limit = (uint8_t)transmit_power;
-//		count++;
-//	}
-//
-//	cmdu_data->num_tlvs = count;
-//	if (count)
-//		cmdu_data->tlvs = (uint8_t **)calloc(cmdu_data->num_tlvs,
-//				sizeof(uint8_t *));
-//	if (cmdu_data->tlvs && p != NULL)
-//		cmdu_data->tlvs[tlv_index++] = (uint8_t *)p;
-//
-//	if (cmdu_data->tlvs && p1 != NULL)
-//		cmdu_data->tlvs[tlv_index++] = (uint8_t *)p1;
-//
-//	send_cmdu(c, cmdu_data);
-//	map_free_cmdu(cmdu_data);
-//	return 0;
-//fail_p:
-//	map_free_tlv_cstruct((uint8_t *) p);
-//fail_cmdu:
-//	map_free_cmdu(cmdu_data);
-//	return UBUS_STATUS_UNKNOWN_ERROR;
+
+fail_cmdu:
+	if (chanlist)
+		free(chanlist);
+
+	cmdu_free(cmdu);
+
+	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
 static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *obj,
