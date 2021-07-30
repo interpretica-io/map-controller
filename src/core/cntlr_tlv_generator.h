@@ -60,9 +60,10 @@ int cntlr_gen_profile2_steer_request(struct controller *c, struct cmdu_buff *frm
 		char *bss_id, uint32_t steer_timeout,
 		uint32_t sta_multi_nr, char sta_multi_id[][18], uint32_t bssid_multi_nr,
 		char target_bbsid_multi[][18], uint32_t request_mode);
-struct tlv_client_assoc_ctrl_request *cntlr_gen_assoc_control_req(
-		uint8_t *bss_id, uint32_t assoc_cntl_mode, uint32_t assoc_timeout,
-		uint32_t sta_nr, uint8_t sta_id[][18]);
+int cntlr_gen_client_assoc_ctrl_request(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *bssid,
+		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
+		uint8_t sta_nr, uint8_t *stalist);
 int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *sta_addr,
 		uint8_t opclass, uint8_t channel,

@@ -821,44 +821,43 @@ int cntlr_gen_profile2_steer_request(struct controller *c,
 	return 0;
 }
 
-struct tlv_client_assoc_ctrl_request *cntlr_gen_assoc_control_req(
-		uint8_t *bss_id, uint32_t assoc_cntl_mode, uint32_t assoc_timeout,
-		uint32_t sta_nr, uint8_t sta_id[][18])
+int cntlr_gen_client_assoc_ctrl_request(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *bssid,
+		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
+		uint8_t sta_nr, uint8_t *stalist)
 {
-	return NULL;
-//	struct tlv_client_assoc_control_req *p = NULL;
-//	int j = 0;
-//
-//	p = calloc(1, sizeof(struct tlv_client_assoc_control_req));
-//	if (!p) {
-//		dbg("failed to malloc cmdu\n");
-//		return NULL;
-//	}
-//
-//	p->tlv_type = MAP_TLV_CLIENT_ASSOCIATION_CONTROL_REQUEST;
-//	hwaddr_aton(bss_id, p->bssid);
-//	p->validity_period = assoc_timeout;
-//	p->assoc_control = assoc_cntl_mode;
-//	p->sta_list_cnt = sta_nr;
-//
-//	if (p->sta_list_cnt > 0) {
-//		p->client_assoc_ctrl_req_stas = calloc(p->sta_list_cnt,
-//							sizeof(*p->client_assoc_ctrl_req_stas));
-//		if (!p->client_assoc_ctrl_req_stas) {
-//			dbg("|%s:%d| out of memory!\n",
-//				__func__, __LINE__);
-//			p->sta_list_cnt = 0;
-//			goto fail_p;
-//		}
-//	}
-//	for (j = 0; j < p->sta_list_cnt; j++)
-//		hwaddr_aton(sta_id[j], p->client_assoc_ctrl_req_stas[j].addr);
-//
-//	return p;
-//fail_p:
-//	if (p != NULL)
-//		map_free_tlv_cstruct((uint8_t *) p);
-//	return NULL;
+	int i, ret, offset = 0;
+	struct tlv *t;
+	struct tlv_client_assoc_ctrl_request *data;
+
+	if (!stalist)
+		return -1;
+
+	t = cmdu_reserve_tlv(frm, 256);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_CLIENT_ASSOCIATION_CONTROL_REQUEST;
+	offset = sizeof(*data);
+	data = (struct tlv_client_assoc_ctrl_request *)t->data;
+
+	memcpy(data->bssid, bssid, 6);
+	data->control = assoc_cntl_mode;
+	BUF_PUT_BE16(data->validity_period, assoc_timeout);
+	data->num_sta = sta_nr;
+	for (i = 0; i < sta_nr; i++) {
+		memcpy(&t->data[offset], &stalist[i * 6], 6);
+		offset += 6;
+	}
+
+	t->len = offset;
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
 
 int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
