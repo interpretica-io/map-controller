@@ -672,9 +672,11 @@ int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 }
 
 int cntlr_gen_steer_request(struct controller *c,
-		struct cmdu_buff *frm, char *bss_id, uint32_t steer_timeout,
-		uint32_t sta_nr, char sta_id[][18], uint32_t bssid_nr,
-		char target_bbsid[][18], uint32_t request_mode)
+		struct cmdu_buff *frm, uint8_t tlv_type,
+		char *bss_id, uint32_t steer_timeout,
+		uint32_t sta_nr, char sta_id[][18],
+		uint32_t bssid_nr, char target_bbsid[][18],
+		uint32_t request_mode)
 {
 	int ret, offset = 0;
 	int i;
@@ -686,7 +688,7 @@ int cntlr_gen_steer_request(struct controller *c,
 	if (!t)
 		return -1;
 
-	t->type = MAP_TLV_STEERING_REQUEST;
+	t->type = tlv_type;
 
 	memset(mac, 0, sizeof(mac));
 	hwaddr_aton(bss_id, mac);
@@ -729,89 +731,15 @@ int cntlr_gen_steer_request(struct controller *c,
 			offset += 6;
 			t->data[offset++] = 0x00;	/* bss opclass */
 			t->data[offset++] = 0x00;	/* bss channel */
+
+			if (tlv_type = MAP_TLV_PROFILE2_STEERING_REQ)
+				t->data[offset++] = 0x00;	/* reason code */
 		}
 	} else
 		t->data[offset++] = 0x00;	/* BSSID list count */
 
 	t->len = offset;
 
-	ret = cmdu_put_tlv(frm, t);
-	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
-		return -1;
-	}
-
-	return 0;
-}
-
-int cntlr_gen_profile2_steer_request(struct controller *c,
-		struct cmdu_buff *frm, char *bss_id,
-		uint32_t steer_timeout, uint32_t sta_multi_nr,
-		char sta_multi_id[][18], uint32_t bssid_multi_nr,
-		char target_bbsid_multi[][18], uint32_t request_mode)
-{
-	int ret, offset = 0;
-	int i;
-	uint8_t mode = 0x00;
-	uint8_t mac[6];
-	struct tlv *t;
-
-	t = cmdu_reserve_tlv(frm, 256);
-	if (!t)
-		return -1;
-
-	t->type = MAP_TLV_PROFILE2_STEERING_REQ;
-
-	memset(mac, 0, sizeof(mac));
-	hwaddr_aton(bss_id, mac);
-	memcpy(&t->data[offset], mac, 6);	/* bssid */
-	offset += 6;
-
-	/* here we need to know if this is for
-	 * STA mandate or STA opportunity
-	 */
-	if (request_mode == 1) {
-		mode |= STEER_REQUEST_MODE;
-		t->data[offset++] = mode;	/* request mode */
-		BUF_PUT_BE16(t->data[offset], 0x0000);	/* opportunity window */
-		offset += 2;
-	} else if (request_mode == 0) {
-		t->data[offset++] = mode;	/* request mode */
-		BUF_PUT_BE16(t->data[offset++], steer_timeout);	/* opportunity window */
-		offset += 2;
-	} else {
-		dbg("Unknown request mode\n");
-		return -1;
-	}
-
-	BUF_PUT_BE16(t->data[offset], 0x0000);	/* dummy value; BTM Disassociation Timer */
-	offset += 2;
-	t->data[offset++] = (uint8_t) sta_multi_nr;	/* sta count */
-	for (i = 0; i < sta_multi_nr; i++) {
-		memset(mac, 0, sizeof(mac));
-		hwaddr_aton(sta_multi_id[i], mac);
-		memcpy(&t->data[offset], mac, 6);	/* sta mac */
-		offset += 6;
-	}
-
-	if (request_mode == 1) {
-		t->data[offset++] = (uint8_t) bssid_multi_nr;	/* BSSID list count */
-
-		for (i = 0; i < bssid_multi_nr; i++) {
-			memset(mac, 0, sizeof(mac));
-			hwaddr_aton(target_bbsid_multi[i], mac);
-			memcpy(&t->data[offset], mac, 6);	/* bssid */
-			offset += 6;
-			/* TODO: dummy values */
-			t->data[offset++] = 0x00;	/* bss opclass */
-			t->data[offset++] = 0x00;	/* bss channel */
-			t->data[offset++] = 0x00;	/* reason code */
-		}
-	} else
-		t->data[offset++] = 0x00;	/* BSSID list count */
-
-
-	t->len = offset;
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
 		dbg("%s: error: cmdu_put_tlv()\n", __func__);
