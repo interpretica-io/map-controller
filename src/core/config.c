@@ -541,7 +541,12 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_SEC]) {
 		const char *sec = tb[CRED_SEC]->v.string;
 
-		if (!strncmp(sec, "psk-mixed", 9)) {
+		if (!strncmp(sec, "sae-mixed", 9)) {
+			cred->sec |= WIFI_SECURITY_WPA3PSK;
+			cred->sec |= WIFI_SECURITY_WPA3PSK_T;
+		} else if (!strncmp(sec, "sae", 3)) {
+			cred->sec |= WIFI_SECURITY_WPA3PSK;
+		} else if (!strncmp(sec, "psk-mixed", 9)) {
 			cred->sec |= WIFI_SECURITY_WPAPSK;
 			cred->sec |= WIFI_SECURITY_WPA2PSK;
 		} else if (!strncmp(sec, "psk2", 4)) {
