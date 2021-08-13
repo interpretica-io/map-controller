@@ -103,18 +103,19 @@ out:
 struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,
 		uint8_t *origin, char *intf_name)
 {
-	return NULL;
-//	struct cmdu_cstruct *cmdu;
-//
-//	cmdu = (struct cmdu_cstruct *)calloc(1,	sizeof(struct cmdu_cstruct));
-//	if (!cmdu) {
-//		trace("failed to malloc cmdu\n");
-//		return NULL;
-//	}
-//
-//	cmdu_defaults(c, cmdu, origin, intf_name, CMDU_AP_CAPABILITY_QUERY);
-//
-//	return cmdu;
+	int ret, mid;
+	struct cmdu_buff *resp;
+
+	/* Allocate the cmdu_data structure */
+	resp = cmdu_alloc_simple(CMDU_AP_CAPABILITY_QUERY, &mid);
+	if (!resp) {
+		trace("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+	strncpy(resp->dev_ifname, c->cfg.al_bridge, 15);
+	memcpy(resp->origin, origin, 6);
+	cmdu_put_eom(resp);
+	return resp;
 }
 
 struct cmdu_buff *cntlr_gen_client_capability_query(struct controller *c,

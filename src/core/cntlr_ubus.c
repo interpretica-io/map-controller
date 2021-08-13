@@ -396,33 +396,33 @@ int cntlr_ap_caps(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
+	trace("|%s:%d| Parsing the message\n", __func__, __LINE__);
+	struct blob_attr *tb[__AP_POLICY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+	uint8_t hwaddr[6] = {0};
+	char agent[18] = {0};
+	struct cmdu_buff *cmdu;
+
+	blobmsg_parse(ap_caps_policy_params, __AP_POLICY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[AP_POLICY_AGENT]) {
+		dbg("Must provide agent mac address\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	strncpy(agent, blobmsg_data(tb[AP_POLICY_AGENT]),
+			sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, hwaddr))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	cmdu = cntlr_gen_ap_capability_query(c, hwaddr, NULL);
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
 	return 0;
-//	struct blob_attr *tb[__AP_POLICY_MAX];
-//	struct controller *c = container_of(obj, struct controller, obj);
-//	uint8_t hwaddr[6] = {0};
-//	struct cmdu_cstruct *cmdu;
-//
-//	blobmsg_parse(ap_caps_policy_params, __AP_POLICY_MAX, tb,
-//			blob_data(msg), blob_len(msg));
-//
-//	if (tb[AP_POLICY_AGENT]) {
-//		char agent[18] = {0};
-//
-//		strncpy(agent, blobmsg_data(tb[AP_POLICY_AGENT]),
-//				sizeof(agent) - 1);
-//		if (!hwaddr_aton(agent, hwaddr))
-//			return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//
-//
-//	cmdu = cntlr_gen_ap_capability_query(c, hwaddr, NULL);
-//	if (!cmdu)
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	send_cmdu(c, cmdu);
-//	map_free_cmdu(cmdu);
-//
-//	return 0;
 }
 
 static int cntlr_channel_pref(struct ubus_context *ctx, struct ubus_object *obj,
