@@ -592,38 +592,48 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
 	trace("parsing channel scan report of |" MACFMT "|\n", MAC2STR(cmdu->origin));
-
-	struct tlv *tv[2][16];
-	struct tlv_policy d_policy[] = {
-		[0] = { .type = MAP_TLV_TIMESTAMP, .present = TLV_PRESENT_ONE },
-		[1] = { .type = MAP_TLV_CHANNEL_SCAN_RES, .present = TLV_PRESENT_NUM }
-	};
-	int num = 0;
+	int i, num = 256;
 	int offset = 0;
 	uint8_t time_len;
 	uint16_t num_neightbor;
 	uint8_t ssid_len;
 	uint8_t bw_len;
 	uint8_t *tv_data;
+	struct tlv *tv_tsp[1][16];
+	struct tlv *tv_scan[256];
+	struct tlv_policy d_policy_tsp[] = {
+		[0] = {
+			.type = MAP_TLV_TIMESTAMP,
+			.present = TLV_PRESENT_ONE
+		}
+	};
 
-	cmdu_parse_tlvs(cmdu, tv, d_policy, 2);
+	struct tlv_policy d_policy_scan[] = {
+		[0] = {
+			.type = MAP_TLV_CHANNEL_SCAN_RES,
+			.present = TLV_PRESENT_MORE
+		}
+	};
 
-	if (!tv[0][0]) {
+	cmdu_parse_tlvs(cmdu, tv_tsp, d_policy_tsp, 1);
+	cmdu_parse_tlv_single(cmdu, tv_scan, d_policy_scan, &num);
+
+	if (!tv_tsp[0][0]) {
 		dbg("No TIMESTAMP_TLV received!\n");
 		return -1;
 	}
 
-	if (!tv[1][0]) {
+	if (!tv_scan[0]) {
 		dbg("No RESULT_TLV received!\n");
 		return -1;
 	}
-	if (tv[0][0]->type != MAP_TLV_TIMESTAMP) {
+	if (tv_tsp[0][0]->type != MAP_TLV_TIMESTAMP) {
 		dbg("Wrong received TLV type!\n");
 		return -1;
 	}
 
 	trace("\nTLV type: MAP_TLV_TIMESTAMP\n");
-	tv_data = (uint8_t *)tv[0][0]->data;
+	tv_data = (uint8_t *)tv_tsp[0][0]->data;
 	struct tlv_timestamp *p = (struct tlv_timestamp *)tv_data;
 
 	char timestamp[32] = {0};
@@ -632,13 +642,13 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 	trace("\ttimestamp: %s\n", timestamp);
 	trace("\n");
 
-	while (tv[1][num]) {
-		if (tv[1][num]->type != MAP_TLV_CHANNEL_SCAN_RES) {
+	for (i = 0; i < num; i++) {
+		if (tv_scan[i]->type != MAP_TLV_CHANNEL_SCAN_RES) {
 			dbg("Wrong received TLV type!\n");
 			return -1;
 		}
 		trace("\nTLV type: MAP_TLV_CHANNEL_SCAN_RES\n");
-		tv_data = (uint8_t *)tv[1][num]->data;
+		tv_data = (uint8_t *)tv_scan[i]->data;
 		struct tlv_channel_scan_result *p1 = (struct tlv_channel_scan_result *)tv_data;
 
 		trace("\tradio: " MACFMT "\n", MAC2STR(p1->radio));
@@ -681,7 +691,6 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 				offset++; /* sta_count is 2 byte*/
 			}
 		}
-		num++;
 		trace("\n");
 	}
 
