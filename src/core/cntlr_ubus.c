@@ -284,6 +284,28 @@ static const struct blobmsg_policy topology_query_params[__TOPOLOGY_QUERY_MAX] =
 	[TOPOLOGY_QUERY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
 };
 
+enum {
+	CAC_REQ_AGENT,
+	CAC_REQ_RADIOLIST,
+	__CAC_REQ_MAX,
+};
+
+static const struct blobmsg_policy cac_req_params[__CAC_REQ_MAX] = {
+	[CAC_REQ_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[CAC_REQ_RADIOLIST] = { .name = "radiolist", .type = BLOBMSG_TYPE_ARRAY },
+};
+
+enum {
+	CAC_TERM_AGENT,
+	CAC_TERM_RADIOLIST,
+	__CAC_TERM_MAX,
+};
+
+static const struct blobmsg_policy cac_term_params[__CAC_TERM_MAX] = {
+	[CAC_TERM_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[CAC_TERM_RADIOLIST] = { .name = "radiolist", .type = BLOBMSG_TYPE_ARRAY },
+};
+
 static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -1740,6 +1762,248 @@ static int cntlr_topology_query(struct ubus_context *ctx, struct ubus_object *ob
 	return UBUS_STATUS_OK;
 }
 
+/* structure for cac request & termination */
+struct _cac_data {
+	uint8_t radio[6];
+	uint8_t opclass;
+	uint8_t channel;
+	uint8_t cac_method;
+	uint8_t cac_action;
+};
+/* i.e.
+ * ubus call map.controller cac_req '{"agent":"96:d2:de:a8:a3:54","radiolist":
+ * [{"radio":"11:22:11:22:11:22","opclass":2,"channel":11,"cac_method":0,"cac_action":0},
+ * {"radio":"aa:bb:bb:cc:dd:ee","opclass":4,"channel":13,"cac_method":1,"cac_action":1}]}'
+ *
+ * TODO:
+ * need to extend netif_radio to store cac info i.e. cac state
+ * need to store cac capabilties to make sure cac should not be outside of agent's recently cac capabilities
+ */
+static int cntlr_cac_req(struct ubus_context *ctx, struct ubus_object *obj,
+				struct ubus_request_data *req, const char *method,
+				struct blob_attr *msg)
+{
+	trace("%s:--->\n", __func__);
+
+	uint8_t agent[6] = {0};
+	int rem, num_data = 0;
+	char mac[18] = {0};
+	void *tmp = NULL;
+	struct cmdu_buff *cmdu;
+	struct blob_attr *cur;
+	struct _cac_data *cac_data = NULL;
+	struct blob_attr *tb[__CAC_TERM_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+
+	blobmsg_parse(cac_term_params, __CAC_TERM_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[CAC_TERM_AGENT] || !tb[CAC_TERM_RADIOLIST]) {
+		dbg("required argument missing.!!\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	strncpy(mac, blobmsg_data(tb[CAC_TERM_AGENT]), sizeof(mac) - 1);
+	if (!hwaddr_aton(mac, agent))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	blobmsg_for_each_attr(cur, tb[CAC_TERM_RADIOLIST], rem) {
+		uint8_t radio_id[6] = {0};
+		int idx = 0;
+		uint8_t cac_method, cac_action;
+		struct blob_attr *tbb[5];
+		static const struct blobmsg_policy supp_attrs[] = {
+			[0] = { .name = "radio", .type = BLOBMSG_TYPE_STRING },
+			[1] = { .name = "opclass", .type = BLOBMSG_TYPE_INT32 },
+			[2] = { .name = "channel", .type = BLOBMSG_TYPE_INT32 },
+			[3] = { .name = "cac_method", .type = BLOBMSG_TYPE_INT32 },
+			[4] = { .name = "cac_action", .type = BLOBMSG_TYPE_INT32 },
+		};
+
+		blobmsg_parse(supp_attrs, 5, tbb,
+				blobmsg_data(cur), blobmsg_data_len(cur));
+		if (!tbb[0] || !tbb[1] || !tbb[2] || !tbb[3] || !tbb[4]) {
+			dbg("provide radiolist data in format:\n"
+					"[radio:,opclass:,channel:,"
+					"cac_method:,cac_action]\n");
+			continue;
+		}
+
+		memset(mac, 0, sizeof(mac));
+		strncpy(mac, blobmsg_data(tbb[0]), sizeof(mac) - 1);
+		if (!hwaddr_aton(mac, radio_id)) {
+			dbg("provide radio address in format 11:22:33...\n");
+			continue;
+		}
+
+		cac_method = (uint8_t)blobmsg_get_u32(tbb[3]);
+		cac_action = (uint8_t)blobmsg_get_u32(tbb[4]);
+		if ((cac_method != 0) && (cac_method != 2)) {
+			dbg("unsupported cac method: %d\n", cac_method);
+			dbg("supported cac method: '0' or '2'\n");
+			continue;
+		}
+
+		if ((cac_action < 0) || (cac_action > 1)) {
+			dbg("unsupported cac action: %d\n", cac_action);
+			dbg("supported cac action: '0' or '1'\n");
+			continue;
+		}
+
+		tmp = realloc(tmp, (num_data + 1) * sizeof(*cac_data));
+		if (!tmp) {
+			dbg("%s:%d -ENOMEM\n", __func__, __LINE__);
+			break;
+		}
+
+		cac_data = (struct _cac_data *)tmp;
+		idx = num_data;
+		memcpy(cac_data[idx].radio, radio_id, 6);
+		cac_data[idx].opclass = (uint8_t)blobmsg_get_u32(tbb[1]);
+		cac_data[idx].channel = (uint8_t)blobmsg_get_u32(tbb[2]);
+		cac_data[idx].cac_method = cac_method;
+		cac_data[idx].cac_action = cac_action;
+		num_data++;
+	}
+
+	if (!cac_data)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+#if 0
+	int x;
+
+	fprintf(stderr, "num_data: %d\n", num_data);
+	for (x = 0; x < num_data; x++) {
+		fprintf(stderr, "radio: " MACFMT "\t", MAC2STR(cac_data[x].radio));
+		fprintf(stderr, "opclass: %d\t", cac_data[x].opclass);
+		fprintf(stderr, "channel: %d\t", cac_data[x].channel);
+		fprintf(stderr, "cac_method: %d\t", cac_data[x].cac_method);
+		fprintf(stderr, "cac_action: %d\n", cac_data[x].cac_action);
+	}
+#endif
+
+	cmdu = cntlr_gen_cac_req(c, agent, num_data, (void *)cac_data);
+	if (!cmdu) {
+		free(cac_data);
+
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+	free(cac_data);
+
+	return UBUS_STATUS_OK;
+}
+
+/* i.e.
+ * ubus call map.controller cac_term '{"agent":"96:d2:de:a8:a3:54","radiolist":
+ * [{"radio":"11:22:11:22:11:22","opclass":2,"channel":11},
+ * {"radio":"aa:bb:bb:cc:dd:ee","opclass":4,"channel":13}]}'
+ */
+static int cntlr_cac_term(struct ubus_context *ctx, struct ubus_object *obj,
+				struct ubus_request_data *req, const char *method,
+				struct blob_attr *msg)
+{
+	trace("%s:--->\n", __func__);
+
+	uint8_t agent[6] = {0};
+	int rem, num_data = 0;
+	char mac[18] = {0};
+	void *tmp = NULL;
+	struct cmdu_buff *cmdu;
+	struct blob_attr *cur;
+	struct _cac_data *term_data = NULL;
+	struct blob_attr *tb[__CAC_TERM_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+
+	blobmsg_parse(cac_term_params, __CAC_TERM_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[CAC_TERM_AGENT] || !tb[CAC_TERM_RADIOLIST]) {
+		dbg("required argument missing.!!\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	strncpy(mac, blobmsg_data(tb[CAC_TERM_AGENT]), sizeof(mac) - 1);
+	if (!hwaddr_aton(mac, agent))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	blobmsg_for_each_attr(cur, tb[CAC_TERM_RADIOLIST], rem) {
+		uint8_t radio_id[6] = {0};
+		int idx = 0;
+		struct blob_attr *tbb[3];
+		static const struct blobmsg_policy supp_attrs[] = {
+			[0] = { .name = "radio", .type = BLOBMSG_TYPE_STRING },
+			[1] = { .name = "opclass", .type = BLOBMSG_TYPE_INT32 },
+			[2] = { .name = "channel", .type = BLOBMSG_TYPE_INT32 },
+		};
+
+		blobmsg_parse(supp_attrs, 3, tbb,
+				blobmsg_data(cur), blobmsg_data_len(cur));
+		if (!tbb[0] || !tbb[1] || !tbb[2]) {
+			dbg("provide radiolist data in format:\n"
+					"[radio:,opclass:,channel:]\n");
+			continue;
+		}
+
+		memset(mac, 0, sizeof(mac));
+		strncpy(mac, blobmsg_data(tbb[0]), sizeof(mac) - 1);
+		if (!hwaddr_aton(mac, radio_id)) {
+			dbg("provide radio address in format 11:22:33...\n");
+			continue;
+		}
+
+		tmp = realloc(tmp, (num_data + 1) * sizeof(*term_data));
+		if (!tmp) {
+			dbg("%s:%d -ENOMEM\n", __func__, __LINE__);
+			break;
+		}
+
+		term_data = (struct _term_data *)tmp;
+		idx = num_data;
+		memcpy(term_data[idx].radio, radio_id, 6);
+		term_data[idx].opclass = (uint8_t)blobmsg_get_u32(tbb[1]);
+		term_data[idx].channel = (uint8_t)blobmsg_get_u32(tbb[2]);
+
+		/* these fields are not required for cac termination
+		 * fill to allign with struct _cac_data
+		 */
+		term_data[idx].cac_method = 0xff;
+		term_data[idx].cac_action = 0xff;
+		num_data++;
+	}
+
+	if (!term_data)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+#if 0
+	int x;
+
+	fprintf(stderr, "num_data: %d\n", num_data);
+	for (x = 0; x < num_data; x++) {
+		fprintf(stderr, "radio: " MACFMT "\t", MAC2STR(term_data[x].radio));
+		fprintf(stderr, "opclass: %d\t", term_data[x].opclass);
+		fprintf(stderr, "channel: %d\t", term_data[x].channel);
+		fprintf(stderr, "cac_method: %02x\t", term_data[x].cac_method);
+		fprintf(stderr, "cac_action: %02x\n", term_data[x].cac_action);
+	}
+#endif
+
+	cmdu = cntlr_gen_cac_term(c, agent, num_data, (void *)term_data);
+	if (!cmdu) {
+		free(term_data);
+
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+	free(term_data);
+
+	return UBUS_STATUS_OK;
+}
+
 void cntlr_notify_event(struct controller *c, void *ev_type, void *ev_data)
 {
 	struct blob_buf b;
@@ -1758,7 +2022,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 	struct ubus_object *obj;
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
-	struct ubus_method m[15] = {
+	struct ubus_method m[18] = {
 		UBUS_METHOD_NOARG("status", cntlr_status),
 		UBUS_METHOD("ap_caps", cntlr_ap_caps,
 				ap_caps_policy_params),
@@ -1787,7 +2051,11 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		UBUS_METHOD("bk_caps", cntlr_bk_caps,
 				bk_caps_policy_params),
 		UBUS_METHOD("topology_query", cntlr_topology_query,
-			    topology_query_params),
+				topology_query_params),
+		UBUS_METHOD("cac_req", cntlr_cac_req,
+				cac_req_params),
+		UBUS_METHOD("cac_term", cntlr_cac_term,
+				cac_term_params),
 		/*
 		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,
 				config_policy_params),

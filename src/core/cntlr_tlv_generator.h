@@ -84,5 +84,7 @@ int cntlr_gen_channel_pref(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *chanlist, uint8_t pref);
 int cntlr_gen_txpower_limit(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *radio_id, uint8_t txpower_limit);
+int cntlr_gen_cac_tlv(struct controller *c, struct cmdu_buff *frm,
+		uint8_t tlv_type, int num_data, void *data);
 
 #endif

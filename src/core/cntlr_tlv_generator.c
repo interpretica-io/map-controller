@@ -1164,3 +1164,54 @@ int cntlr_gen_txpower_limit(struct controller *c, struct cmdu_buff *frm,
 
 	return 0;
 }
+
+int cntlr_gen_cac_tlv(struct controller *c, struct cmdu_buff *frm,
+		uint8_t tlv_type, int num_data, void *data)
+{
+	int i, ret, offset = 0;
+	struct tlv *t;
+	struct _cac_data {
+		uint8_t radio[6];
+		uint8_t opclass;
+		uint8_t channel;
+		uint8_t cac_method;
+		uint8_t cac_action;
+	} *cac_data = NULL;
+
+	if (!data)
+		return -1;
+
+	cac_data = (struct _cac_data *)data;
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	t->type = tlv_type;
+	t->data[offset++] = num_data;
+	for (i = 0; i < num_data; i++) {
+		uint8_t mode = 0x00;
+		uint8_t cac_method, cac_action;
+
+		memcpy(&t->data[offset], cac_data[i].radio, 6);
+		offset+= 6;
+		t->data[offset++] = cac_data[i].opclass;
+		t->data[offset++] = cac_data[i].channel;
+		cac_method = cac_data[i].cac_method;
+		cac_action = cac_data[i].cac_action;
+
+		if (tlv_type == MAP_TLV_CAC_REQ) {
+			mode = (cac_method << 5) & CAC_REQUEST_METHOD;
+			mode |= (cac_action << 3) & CAC_REQUEST_COMPLETE_ACTION;
+			t->data[offset++] = mode;
+		}
+	}
+
+	t->len = offset;
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}

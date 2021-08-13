@@ -643,3 +643,56 @@ struct cmdu_buff *cntlr_gen_channel_preference_query(
 
 	return req;
 }
+
+struct cmdu_buff* cntlr_gen_cac_req(struct controller *c, uint8_t *agent,
+		int num_data, void *data)
+{
+	uint16_t mid = 0;
+	int ret;
+	struct cmdu_buff *req;
+
+	if (!agent || !data)
+		return NULL;
+
+	req = cmdu_alloc_simple(CMDU_CAC_REQUEST, &mid);
+	if (!req)
+		return NULL;
+
+	memcpy(req->origin, agent, 6);
+
+	ret = cntlr_gen_cac_tlv(c, req, MAP_TLV_CAC_REQ,
+			num_data, data);
+	if (ret) {
+		cmdu_free(req);
+		return NULL;
+	}
+
+	return req;
+}
+
+struct cmdu_buff* cntlr_gen_cac_term(struct controller *c, uint8_t *agent,
+		int num_data, void *data)
+{
+	uint16_t mid = 0;
+	int ret;
+	struct cmdu_buff *req;
+
+	if (!agent || !data)
+		return NULL;
+
+	req = cmdu_alloc_simple(CMDU_CAC_TERMINATION, &mid);
+	if (!req)
+		return NULL;
+
+	memcpy(req->origin, agent, 6);
+
+	ret = cntlr_gen_cac_tlv(c, req, MAP_TLV_CAC_TERMINATION,
+			num_data, data);
+	if (ret) {
+		cmdu_free(req);
+		return NULL;
+	}
+
+	return req;
+
+}
