@@ -76,7 +76,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW, &mid);
 	if (!resp) {
 		trace("%s: -ENOMEM\n", __func__);
-		return -1;
+		return NULL;
 	}
 
 	ret = cntlr_gen_supp_role(c, resp, IEEE80211_ROLE_REGISTRAR);
@@ -490,13 +490,13 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	ret = wsc_msg_get_attr(msg, msglen, ATTR_RF_BANDS, &e_band, &attrlen);
 	if (ret) {
 		trace("Error getting band from wsc msg\n");
-		return ret;
+		goto out;
 	}
 
 	ret = wsc_msg_get_attr(msg, msglen, ATTR_MAC_ADDR, e_macaddr, &attrlen);
 	if (ret) {
 		trace("Error getting band from wsc msg\n");
-		return ret;
+		goto out;
 	}
 
 	ret = cntlr_gen_8021q_settings(c, resp, a);
@@ -607,16 +607,20 @@ struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
 	strncpy(resp->dev_ifname, c->cfg.al_bridge, 15);
 	ret = cntlr_gen_channel_scan_req(c, resp, num_radios, num_ch_to_scan, channel, radio);
 	if (ret)
-		return NULL;
+		goto error;
 
 	if (!hwaddr_aton(agent, origin)) {
 		dbg("failed to hwaddr cmdu origin\n");
-		return UBUS_STATUS_UNKNOWN_ERROR;
+		goto error;
 	}
 
 	memcpy(resp->origin, origin, 6);
 	cmdu_put_eom(resp);
+
 	return resp;
+error:
+	cmdu_free(resp);
+	return NULL;
 }
 
 struct cmdu_buff *cntlr_gen_channel_preference_query(

@@ -57,5 +57,7 @@ struct cmdu_buff* cntlr_gen_cac_req(struct controller *c, uint8_t *agent,
 		int num_data, void *data);
 struct cmdu_buff* cntlr_gen_cac_term(struct controller *c, uint8_t *agent,
 		int num_data, void *data);
+struct cmdu_buff *cntlr_gen_bk_caps_query(struct controller *c,
+		uint8_t *origin, char *intf_name);
 
 #endif

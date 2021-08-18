@@ -990,7 +990,7 @@ static int cntlr_reconfig_ap(struct ubus_context *ctx, struct ubus_object *obj,
 	char almac[18] = {0};
 	char agent[18] = {0};
 	uint8_t hwaddr[6] = {0}, alhwaddr[6] = {0};
-	struct cmdu_cstruct *cmdu;
+	struct cmdu_buff *cmdu;
 	int i, tlv_index = 0;
 
 	blobmsg_parse(reconfig_policy_params, __RECFG_POLICY_MAX, tb,
@@ -1195,7 +1195,7 @@ static int cntlr_bk_steer(struct ubus_context *ctx, struct ubus_object *obj,
 	struct controller *c = container_of(obj, struct controller, obj);
 	char agent_str[18] = {0}, bssid_str[18] = {0}, bkhaul_str[18] = {0};
 	uint8_t agent[6] = {0}, target_bssid[6] = {0}, bkhaul[6] = {0};
-	struct cmdu_cstruct *cmdu;
+	struct cmdu_buff *cmdu;
 	uint8_t op_class = 0, channel = 0;
 
 	blobmsg_parse(bk_steer_policy_params, __BK_STEER_POLICY_MAX, tb,
@@ -1701,7 +1701,7 @@ static int cntlr_bk_caps(struct ubus_context *ctx, struct ubus_object *obj,
 	struct controller *c = container_of(obj, struct controller, obj);
 	char agent[18] = { 0 };
 	uint8_t agent_mac[6] = { 0 };
-	struct cmdu_cstruct *cmdu_data;
+	struct cmdu_buff *cmdu_data;
 
 	blobmsg_parse(bk_caps_policy_params, __BK_CAPS_POLICY_MAX, tb,
 			blob_data(msg), blob_len(msg));
