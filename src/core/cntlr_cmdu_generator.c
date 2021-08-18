@@ -103,7 +103,8 @@ out:
 struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,
 		uint8_t *origin, char *intf_name)
 {
-	int ret, mid;
+	int ret;
+	uint16_t mid = 0;
 	struct cmdu_buff *resp;
 
 	/* Allocate the cmdu_data structure */
@@ -118,41 +119,32 @@ struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,
 	return resp;
 }
 
-struct cmdu_buff *cntlr_gen_client_capability_query(struct controller *c,
-		uint8_t *origin, char *intf_name, uint8_t *sta, uint8_t *bssid)
+struct cmdu_buff *cntlr_gen_client_caps_query(struct controller *c,
+		uint8_t *origin, uint8_t *sta, uint8_t *bssid)
 {
+	uint16_t mid = 0;
+	int ret;
+	struct cmdu_buff *req;
+
+	req = cmdu_alloc_simple(CMDU_CLIENT_CAPABILITY_QUERY, &mid);
+	if (!req) {
+		trace("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	memcpy(req->origin, origin, 6);
+
+	ret = cntlr_gen_client_info(c, req, sta, bssid);
+	if (ret)
+		goto error;
+
+	cmdu_put_eom(req);
+
+	return req;
+error:
+	cmdu_free(req);
+
 	return NULL;
-//	struct tlv_client_info *p;
-//	struct cmdu_cstruct *cmdu;
-//
-//	cmdu = (struct cmdu_cstruct *)calloc(1,
-//			sizeof(struct cmdu_cstruct));
-//	if (!cmdu) {
-//		trace("failed to malloc cmdu\n");
-//		return NULL;
-//	}
-//
-//	cmdu_defaults(c, cmdu, origin, intf_name, CMDU_CLIENT_CAPABILITY_QUERY);
-//
-//	p = cntlr_gen_client_info(c, sta, bssid);
-//	if (!p)
-//		goto fail_cmdu;
-//
-//	cmdu->num_tlvs = 1;
-//	cmdu->tlvs = (uint8_t **)calloc(cmdu->num_tlvs,
-//			sizeof(uint8_t *));
-//
-//	if (!cmdu->tlvs)
-//		goto fail_p;
-//
-//	cmdu->tlvs[0] = (uint8_t *)p;
-//
-//	return cmdu;
-//fail_p:
-//	map_free_tlv_cstruct((uint8_t *) p);
-//fail_cmdu:
-//	map_free_cmdu(cmdu);
-//	return NULL;
 }
 
 struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,

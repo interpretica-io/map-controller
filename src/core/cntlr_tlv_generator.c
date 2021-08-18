@@ -629,21 +629,30 @@ struct tlv_supported_role *cntlr_gen_supported_role(struct controller *c,
 //	return p;
 }
 
-struct tlv_client_info *cntlr_gen_client_info(struct controller *c,
+int cntlr_gen_client_info(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *sta, uint8_t *bssid)
 {
-	return NULL;
-//	struct tlv_client_info *p;
-//
-//	p = calloc(1, sizeof(struct tlv_client_info));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = MAP_TLV_CLIENT_INFO;
-//	memcpy(p->bssid, bssid, 6);
-//	memcpy(p->client_addr, sta, 6);
-//
-//	return p;
+	int ret;
+	struct tlv *t;
+	struct tlv_client_info *data;
+
+	t = cmdu_reserve_tlv(frm, 40);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_CLIENT_INFO;
+	t->len = sizeof(*data);
+	data = (struct tlv_client_info *)t->data;
+	memcpy(data->bssid, bssid, 6);
+	memcpy(data->macaddr, sta, 6);
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
 }
 
 int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
@@ -736,7 +745,7 @@ int cntlr_gen_steer_request(struct controller *c,
 			t->data[offset++] = 0x00;	/* bss opclass */
 			t->data[offset++] = 0x00;	/* bss channel */
 
-			if (tlv_type = MAP_TLV_PROFILE2_STEERING_REQ)
+			if (tlv_type == MAP_TLV_PROFILE2_STEERING_REQ)
 				t->data[offset++] = 0x00;	/* reason code */
 		}
 	} else

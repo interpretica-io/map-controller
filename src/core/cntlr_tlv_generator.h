@@ -44,7 +44,7 @@ int cntlr_gen_supported_freq_band(struct controller *c, struct cmdu_buff *frm,
 		uint8_t freq_band);
 struct tlv_supported_role *cntlr_gen_supported_role(struct controller *c,
 		uint8_t role);
-struct tlv_client_info *cntlr_gen_client_info(struct controller *c,
+int cntlr_gen_client_info(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *sta, uint8_t *bssid);
 int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *macaddr, uint8_t *target_bssid, uint8_t op_class,
@@ -86,5 +86,7 @@ int cntlr_gen_txpower_limit(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *radio_id, uint8_t txpower_limit);
 int cntlr_gen_cac_tlv(struct controller *c, struct cmdu_buff *frm,
 		uint8_t tlv_type, int num_data, void *data);
+int cntlr_gen_tlv_error_code(struct controller *c,
+	struct cmdu_buff *frm, uint8_t *macaddr, uint8_t reason_code);
 
 #endif

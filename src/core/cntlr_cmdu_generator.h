@@ -14,8 +14,8 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 		uint8_t *dst);
 struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,
 		uint8_t *origin, char *intf_name);
-struct cmdu_buff *cntlr_gen_client_capability_query(struct controller *c,
-		uint8_t *origin, char *intf_name, uint8_t *sta, uint8_t *bssid);
+struct cmdu_buff *cntlr_gen_client_caps_query(struct controller *c,
+		uint8_t *origin, uint8_t *sta, uint8_t *bssid);
 struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 		uint8_t *agent_mac, uint8_t *sta_addr, uint8_t opclass,
 		uint8_t channel, uint8_t *bssid,

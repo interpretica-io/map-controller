@@ -2211,6 +2211,7 @@ static void mapclient_subscribe_for_cmdus(struct controller *c)
 			CMDU_OPERATING_CHANNEL_REPORT,
 			CMDU_AP_CAPABILITY_QUERY,
 			CMDU_AP_CAPABILITY_REPORT,
+			CMDU_CLIENT_CAPABILITY_REPORT,
 			-1);
 
 	trace("<----------------------------------- %s\n", __func__);

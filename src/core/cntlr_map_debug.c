@@ -664,76 +664,55 @@ int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 
 int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 {
+	struct tlv *tv[3][16];
+	struct tlv_policy sta_policy[] = {
+		[0] = { .type = MAP_TLV_CLIENT_INFO, .present = TLV_PRESENT_ONE },
+		[1] = { .type = MAP_TLV_CLIENT_CAPABILITY_REPORT, .present = TLV_PRESENT_ONE },
+		[2] = { .type = MAP_TLV_ERROR_CODE, .present = TLV_PRESENT_ONE },
+	};
+
+	cmdu_parse_tlvs(cmdu, tv, sta_policy, 3);
+
+	if (tv[0][0]) {
+		struct tlv_client_info *p =
+			(struct tlv_client_info *)tv[0][0]->data;
+
+		trace("MAP_TLV_CLIENT_INFO:\n");
+		trace("\tbssid: " MACFMT "\n", MAC2STR(p->bssid));
+		trace("\tmacaddr: "MACFMT "\n", MAC2STR(p->macaddr));
+	}
+
+	if (tv[1][0]) {
+		int offset = 1; /* result */
+		struct tlv *t = tv[1][0];
+		struct tlv_client_cap_report *p =
+			(struct tlv_client_cap_report *)t->data;
+
+		trace("MAP_TLV_CLIENT_CAPABILITY_REPORT\n");
+		trace("\tresult: 0x%02x\n", p->result);
+		if (p->result == 0x00) {
+			char *frame;
+
+			frame = (char *)calloc(sizeof(char),
+					(2 * (t->len - offset)) + 1);
+			if (frame) {
+				btostr(p->frame + offset, t->len - offset, frame);
+				trace("\tframe: 0x%s\n", frame);
+				free(frame);
+			}
+		}
+	}
+
+	if (tv[2][0]) {
+		struct tlv_error_code *p =
+			(struct tlv_error_code *)tv[2][0]->data;
+
+		trace("MAP_TLV_ERROR_CODE\n");
+		trace("\treason: 0x%02x\n", p->reason);
+		trace("\tmacaddr: " MACFMT "\n", MAC2STR(p->macaddr));
+	}
+
 	return 0;
-//	int i;
-//	uint8_t *tlv = NULL;
-//
-//	trace("%s: --->\n", __func__);
-//	trace("parsing AP capabilities of |%s:" MACFMT "|\n",
-//			cmdu->intf_name, MAC2STR(cmdu->origin));
-//
-//	for (i = 0; i < cmdu->num_tlvs; i++) {
-//		tlv = cmdu->tlvs[i];
-//		trace("\nCMDU type: %s\n", map_stringify_tlv_type(*tlv));
-//		switch (*tlv) {
-//		case MAP_TLV_CLIENT_INFO:
-//			{
-//				struct tlv_client_info *p =
-//						(struct tlv_client_info *)tlv;
-//
-//				trace("\tbssid: " MACFMT "\n",
-//						MAC2STR(p->bssid));
-//				trace("\tclient_addr: " MACFMT "\n",
-//						MAC2STR(p->client_addr));
-//				break;
-//			}
-//		case MAP_TLV_CLIENT_CAPABILITY_REPORT:
-//			{
-//				struct tlv_client_cap_report *p =
-//						(struct tlv_client_cap_report *)tlv;
-//				char *frame;
-//				int offset = 1 + 2 + 1;
-//
-//				trace("\tresult_code: 0x%02x\n", p->result_code);
-//
-//				/* if tlv is shorter or equal to the offset len,
-//				 * then no frame is passed
-//				 */
-//				if (p->tlv_len <= offset)
-//					break;
-//
-//				frame = calloc(1,
-//						(2 * (p->tlv_len - offset)) + 1);
-//				if (!frame)
-//					break;
-//
-//				btostr(p->frame_body + offset,
-//						p->tlv_len - offset, frame);
-//
-//				trace("\tframe: 0x%s\n", frame);
-//				break;
-//			}
-//		case MAP_TLV_ERROR_CODE:
-//			{
-//				struct tlv_error_code *p =
-//						(struct tlv_error_code *)tlv;
-//
-//				trace("\treason_code: 0x%02x\n", p->reason_code);
-//				if (p->reason_code == 0x02)
-//					trace("\tclient_addr: " MACFMT "\n",
-//							MAC2STR(p->addr));
-//
-//				break;
-//			}
-//		default:
-//			fprintf(stdout, "unknown TLV in CMDU:|%s|",
-//					map_stringify_cmdu_type(cmdu->message_type));
-//			break;
-//		}
-//		trace("\n");
-//	}
-//
-//	return 0;
 }
 
 int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)

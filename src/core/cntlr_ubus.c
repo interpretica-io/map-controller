@@ -931,48 +931,47 @@ static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 		struct ubus_request_data *req, const char *method,
 		struct blob_attr *msg)
 {
-	return 0;
-//	struct blob_attr *tb[__STA_POLICY_MAX];
-//	uint8_t hw_bssid[6] = {0}, hw_sta[6] = {0}, hw_agent[6] = {0};
-//	struct controller *c = container_of(obj, struct controller, obj);
-//	char sta[18] = {0}, bssid[18] = {0};
-//	struct cmdu_cstruct *cmdu;
-//
-//	blobmsg_parse(sta_caps_policy_params, __STA_POLICY_MAX, tb,
-//			blob_data(msg), blob_len(msg));
-//
-//	if (!tb[STA_POLICY_STA] || !tb[STA_POLICY_BSSID]) {
-//		fprintf(stderr, "STA Capability Query: must provide STA and "\
-//				"BSSID\n");
-//		return UBUS_STATUS_INVALID_ARGUMENT;
-//	}
-//
-//	strncpy(sta, blobmsg_data(tb[STA_POLICY_STA]), sizeof(sta) - 1);
-//	strncpy(bssid, blobmsg_data(tb[STA_POLICY_BSSID]), sizeof(bssid) - 1);
-//
-//	if (tb[AP_POLICY_AGENT]) {
-//		char agent[18] = {0};
-//
-//		strncpy(agent, blobmsg_data(tb[AP_POLICY_AGENT]),
-//				sizeof(agent) - 1);
-//		if (!hwaddr_aton(agent, hw_agent))
-//			return UBUS_STATUS_UNKNOWN_ERROR;
-//	}
-//
-//	if (!hwaddr_aton(sta, hw_sta))
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	if (!hwaddr_aton(bssid, hw_bssid))
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	cmdu = cntlr_gen_client_capability_query(c, hw_agent, NULL, hw_sta,
-//			hw_bssid);
-//	if (!cmdu)
-//		return UBUS_STATUS_UNKNOWN_ERROR;
-//
-//	send_cmdu(c, cmdu);
-//	map_free_cmdu(cmdu);
-//	return 0;
+	uint8_t agent[6] = {0};
+	uint8_t sta[6] = {0};
+	uint8_t bssid[6] = {0};
+	char mac[18];
+	struct cmdu_buff *cmdu;
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_attr *tb[__STA_POLICY_MAX];
+
+	blobmsg_parse(sta_caps_policy_params, __STA_POLICY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[STA_POLICY_AGENT] || !tb[STA_POLICY_STA] ||
+			!tb[STA_POLICY_BSSID]) {
+		fprintf(stderr, "STA Capability Query: must provide Agent, "\
+				"STA and BSSID\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	memset(mac, 0, sizeof(mac));
+	strncpy(mac, blobmsg_data(tb[AP_POLICY_AGENT]), sizeof(mac) - 1);
+	if (!hwaddr_aton(mac, agent))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	memset(mac, 0, sizeof(mac));
+	strncpy(mac, blobmsg_data(tb[STA_POLICY_STA]), sizeof(mac) - 1);
+	if (!hwaddr_aton(mac, sta))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	memset(mac, 0, sizeof(mac));
+	strncpy(mac, blobmsg_data(tb[STA_POLICY_BSSID]), sizeof(mac) - 1);
+	if (!hwaddr_aton(mac, bssid))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	cmdu = cntlr_gen_client_caps_query(c, agent, sta, bssid);
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return UBUS_STATUS_OK;
 }
 
 static int cntlr_teardown_ap(struct ubus_context *ctx, struct ubus_object *obj,
@@ -1960,7 +1959,7 @@ static int cntlr_cac_term(struct ubus_context *ctx, struct ubus_object *obj,
 			break;
 		}
 
-		term_data = (struct _term_data *)tmp;
+		term_data = (struct _cac_data *)tmp;
 		idx = num_data;
 		memcpy(term_data[idx].radio, radio_id, 6);
 		term_data[idx].opclass = (uint8_t)blobmsg_get_u32(tbb[1]);
