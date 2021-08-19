@@ -683,7 +683,6 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	}
 
 	if (tv[1][0]) {
-		int offset = 1; /* result */
 		struct tlv *t = tv[1][0];
 		struct tlv_client_cap_report *p =
 			(struct tlv_client_cap_report *)t->data;
@@ -692,12 +691,16 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 		trace("\tresult: 0x%02x\n", p->result);
 		if (p->result == 0x00) {
 			char *frame;
+			uint16_t len = 0;
+
+			len = BUF_GET_BE16(t->len) - 1; /* result code */
+			trace("\tframe len: %d\n", len);
 
 			frame = (char *)calloc(sizeof(char),
-					(2 * (t->len - offset)) + 1);
+					((2 * len) + 1));
 			if (frame) {
-				btostr(p->frame + offset, t->len - offset, frame);
-				trace("\tframe: 0x%s\n", frame);
+				btostr(p->frame, len, frame);
+				trace("\tframe: %s\n", frame);
 				free(frame);
 			}
 		}
