@@ -215,7 +215,7 @@ int set_value_by_string(const char *package, const char *section,
 {
 	struct uci_ptr ptr = {0};
 	struct uci_context *ctx;
-	int rv;
+	int rv = -1;
 
 	ctx = uci_alloc_context();
 	if (!ctx)
@@ -347,14 +347,14 @@ out_pkg:
 
 void cntlr_config_dump(struct controller_config *c)
 {
-	int i;
-	struct stax *x = NULL;
 	struct iface_credential *cred;
 
 	dbg("Controller config ---------\n");
 	dbg("Enabled: %d\n", c->enabled);
 	dbg("Registrar @5Ghz: %d\n", c->has_registrar_5g);
 	dbg("Registrar @2Ghz: %d\n", c->has_registrar_2g);
+	dbg("Enable STA steer: %d\n", c->enable_sta_steer);
+	dbg("Enable BSTA steer: %d\n", c->enable_bsta_steer);
 
 	dbg("Credentials\n");
 	list_for_each_entry(cred, &c->bsslist, list) {
@@ -415,6 +415,9 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_REGISTRAR,
 		CNTLR_DEBUG,
 		CNTLR_AL_BRIDGE,
+		CNTLR_ENABLE_STA_STEER,
+		CNTLR_ENABLE_BSTA_STEER,
+		CNTLR_RCPI_STEER_THRESHOLD,
 		NUM_CNTLR_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
@@ -422,6 +425,9 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "registrar", .type = UCI_TYPE_STRING },
 		{ .name = "debug", .type = UCI_TYPE_STRING },
 		{ .name = "al_bridge", .type = UCI_TYPE_STRING },
+		{ .name = "enable_sta_steer", .type = UCI_TYPE_STRING },
+		{ .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
+		{ .name = "rcpi_threshold", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
@@ -456,6 +462,25 @@ static int cntlr_config_get_base(struct controller_config *c,
 		strncpy(c->al_bridge, iface, sizeof(c->al_bridge) - 1);
 	} else /* Default to br-lan if non-specfied */
 		strncpy(c->al_bridge, "br-lan", sizeof(c->al_bridge) - 1);
+
+	if (tb[CNTLR_ENABLE_STA_STEER]) {
+		const char *val = tb[CNTLR_ENABLE_STA_STEER]->v.string;
+
+		c->enable_sta_steer = atoi(val) == 1 ? true : false;
+	}
+
+	if (tb[CNTLR_ENABLE_BSTA_STEER]) {
+		const char *val = tb[CNTLR_ENABLE_BSTA_STEER]->v.string;
+
+		c->enable_bsta_steer = atoi(val) == 1 ? true : false;
+	}
+
+	if (tb[CNTLR_RCPI_STEER_THRESHOLD]) {
+		const char *val = tb[CNTLR_RCPI_STEER_THRESHOLD]->v.string;
+
+		c->rcpi_threshold = atoi(val);
+	} else
+		c->rcpi_threshold = 120;
 
 	return 0;
 }

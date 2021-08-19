@@ -77,22 +77,7 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 
 	if (tv[1][0]) {
-		/*
-struct tlv_ap_oper_bss {
-	uint8_t num_radio;
-	struct ap_oper_bss_radiolist {
-		uint8_t radio[6];
-		uint8_t num_bss;
-		struct ap_oper_bss_bss {
-			uint8_t bssid[6];
-			uint8_t ssidlen;
-			char ssid[32];
-		} bss[];
-	} radiolist[];
-} __attribute__((packed));
-		*/
 		struct tlv_ap_oper_bss *tlv = (struct tlv_ap_oper_bss *)tv[1][0]->data;
-		uint8_t *data = (uint8_t *) tlv + 1;
 		int i, offset = 0;
 
 		offset += 1;
@@ -134,19 +119,6 @@ struct tlv_ap_oper_bss {
 	}
 
 	if (tv[2][0]) {
-/*
-struct tlv_assoc_client {
-	uint8_t num_bss;
-	struct assoc_client_bss {
-		uint8_t bssid[6];
-		uint16_t num_client;
-		struct assoc_client_sta {
-			uint8_t macaddr[6];
-			uint16_t conntime;
-		} sta[];
-	} bss[];
-} __attribute__((packed));
-*/
 		struct tlv_assoc_client *tlv = (struct tlv_assoc_client *)tv[2][0]->data;
 		int i, offset = 0;
 
@@ -183,18 +155,11 @@ struct tlv_assoc_client {
 	}
 
 	if (tv[3][0]) {
-/*
-struct tlv_map_profile {
-	uint8_t profile;
-} __attribute__((packed));
-*/
 		struct tlv_map_profile *tlv = (struct tlv_map_profile *)tv[3][0]->data;
 
 		trace("TLV: map profile\n");
 		trace("\tprofile: %d\n", tlv->profile);
 	}
-
-	dbg("%s %d\n", __func__, __LINE__);
 
 	return 0;
 }
@@ -233,10 +198,12 @@ int debug_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
 	trace("parsing 1905 ack |" MACFMT "|\n", MAC2STR(cmdu->origin));
 
 	idx = 0;
+	dbg("%s %d\n", __func__, __LINE__);
 	while (tv[0][idx]) {
 		struct tlv_error_code *data;
+		dbg("%s %d\n", __func__, __LINE__);
 		struct tlv *t = (struct tlv *)tv[0][idx++];
-
+dbg("%s %d\n", __func__, __LINE__);
 		data = (struct tlv_error_code *)t->data;
 
 		trace("\nTLV type: MAP_TLV_ERROR_CODE\n");
@@ -592,6 +559,8 @@ int debug_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 			offset += 2;
 		}
 	}
+
+	return 0;
 }
 
 int debug_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu)

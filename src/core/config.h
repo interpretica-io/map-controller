@@ -98,6 +98,9 @@ struct controller_config {
 	bool has_registrar_2g;
 	int debug_level;
 	char al_bridge[16];
+	bool enable_sta_steer;
+	bool enable_bsta_steer;
+	int rcpi_threshold;
 	int num_bss;
 	int num_vlans;
 	int num_apolicy;

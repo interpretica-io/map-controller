@@ -52,24 +52,11 @@
 #include "cntlr_cmdu_generator.h"
 #include "cntlr_map.h"
 
-static void cmdu_defaults(struct controller *c, struct cmdu_buff *cmdu,
-		uint8_t *origin, char *intf_name, uint16_t type)
-{
-//	memcpy(cmdu->origin, origin, 6);
-//	if (intf_name)
-//		strncpy(cmdu->intf_name, intf_name,
-//				sizeof(cmdu->intf_name) - 1);
-//	else
-//		strncpy(cmdu->intf_name, c->cfg.al_bridge, sizeof(cmdu->intf_name) - 1);
-//
-//	cmdu->message_type = type;
-}
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 		uint8_t *dst)
 {
 	struct cmdu_buff *resp;
-	struct tlv *t;
 	int ret;
 	uint16_t mid = 0;
 
@@ -101,9 +88,8 @@ out:
 }
 
 struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,
-		uint8_t *origin, char *intf_name)
+		uint8_t *origin)
 {
-	int ret;
 	uint16_t mid = 0;
 	struct cmdu_buff *resp;
 
@@ -113,7 +99,7 @@ struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,
 		trace("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
-	strncpy(resp->dev_ifname, c->cfg.al_bridge, 15);
+
 	memcpy(resp->origin, origin, 6);
 	cmdu_put_eom(resp);
 	return resp;
@@ -163,12 +149,14 @@ struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 	if (!agent_mac || !sta_addr || !bssid)
 		return NULL;
 
+	dbg("%s %d\n", __func__, __LINE__);
+
 	resp = cmdu_alloc_simple(CMDU_BEACON_METRICS_QUERY, &mid);
 	if (!resp) {
 		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
-
+	dbg("%s %d\n", __func__, __LINE__);
 	/* Beacon metrics query TLV */
 	ret = cntlr_gen_tlv_beacon_metrics_query(c, resp,
 			sta_addr, opclass, channel, bssid,
@@ -177,7 +165,7 @@ struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 
 	if (ret)
 		goto fail;
-
+	dbg("%s %d\n", __func__, __LINE__);
 	/* destination agent */
 	memcpy(resp->origin, agent_mac, 6);
 
@@ -351,9 +339,9 @@ out:
 }
 
 struct cmdu_buff *cntlr_gen_bk_caps_query(struct controller *c,
-		uint8_t *origin, char *intf_name)
+		uint8_t *origin)
 {
-	int ret, mid;
+	uint16_t mid = 0;
 	struct cmdu_buff *resp;
 
 	/* Allocate the cmdu_data structure */
@@ -375,7 +363,6 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 		uint8_t profile, uint8_t band)
 {
 	struct cmdu_buff *frm = NULL;
-	struct tlv *t;
 	int ret = 0;
 	uint16_t mid = 0;
 	uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
@@ -425,7 +412,6 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 		uint8_t *dest, uint8_t band, uint16_t mid)
 {
 	struct cmdu_buff *resp;
-	struct tlv *t;
 	int ret;
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE, &mid);
@@ -465,13 +451,12 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 {
 	struct iface_credential *cred;
 	struct cmdu_buff *resp;
-	struct tlv *t;
 	uint16_t msglen;
 	uint8_t *msg;
 	uint8_t e_macaddr[6] = {0};
 	uint8_t e_band = 0;
 	uint16_t attrlen = 0;
-	int ret, i = 0;
+	int ret;
 
 	resp = cmdu_alloc_frame(6400);
 	if (!resp) {
@@ -530,7 +515,6 @@ out:
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 		uint8_t *origin)
 {
-	int ret;
 	struct cmdu_buff *resp;
 	uint16_t mid = 0;
 
@@ -565,11 +549,10 @@ struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
 
 	/* Error Code TLV 17.2.36 */
 	for (j = 0; j < sta_count; j++) {
-		if (cntlr_gen_tlv_error_code(c, resp,
-				sta_resp[j].sta_mac, sta_resp[j].response))
-			continue;
-
+		cntlr_gen_tlv_error_code(c, resp, sta_resp[j].sta_mac,
+				sta_resp[j].response);
 	}
+
 	cmdu_put_eom(resp);
 	return resp;
 }
@@ -578,7 +561,8 @@ struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
 		char *agent, uint8_t num_radios, uint8_t *num_ch_to_scan,
 		uint8_t **channel, char (*radio)[18])
 {
-	int ret, mid;
+	int ret;
+	uint16_t mid = 0;
 	struct cmdu_buff *resp;
 	uint8_t origin[6];
 
@@ -697,6 +681,40 @@ struct cmdu_buff *cntlr_gen_higher_layer_data(struct controller *c, uint8_t *add
 	if (ret)
 		goto error;
 
+	cmdu_put_eom(frm);
+	return frm;
+
+error:
+	cmdu_free(frm);
+	return NULL;
+}
+
+
+
+struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
+		uint8_t *origin, uint8_t *bssid, uint32_t steer_timeout,
+		uint32_t sta_nr, uint8_t stas[][6], uint32_t bssid_nr,
+		uint8_t target_bssid[][6], uint32_t request_mode)
+{
+	struct cmdu_buff *frm;
+	uint16_t mid = 0;
+	int ret;
+
+	frm = cmdu_alloc_simple(CMDU_CLIENT_STEERING_REQUEST, &mid);
+	if (!frm) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+	dbg("%s %d\n", __func__, __LINE__);
+	dbg("%s %d sta_id " MACFMT "\n", __func__, __LINE__, MAC2STR(stas[0]));
+	ret = cntlr_gen_steer_request(c, frm,
+			MAP_TLV_STEERING_REQUEST, bssid,
+			steer_timeout, sta_nr, stas, bssid_nr,
+			target_bssid, request_mode);
+	if (ret)
+		goto error;
+
+	memcpy(frm->origin, origin, 6);
 	cmdu_put_eom(frm);
 	return frm;
 

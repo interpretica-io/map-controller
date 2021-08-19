@@ -13,7 +13,7 @@
 struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 		uint8_t *dst);
 struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,
-		uint8_t *origin, char *intf_name);
+		uint8_t *origin);
 struct cmdu_buff *cntlr_gen_client_caps_query(struct controller *c,
 		uint8_t *origin, uint8_t *sta, uint8_t *bssid);
 struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
@@ -23,8 +23,8 @@ struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 		uint8_t num_report, struct sta_channel_report *report,
 		uint8_t num_element, uint8_t *element);
 struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
-		uint8_t *origin, uint8_t *bssid,
-		uint8_t *bkhaul, uint8_t op_class, uint8_t channel);
+		uint8_t *origin, uint8_t *bkhaul, uint8_t *target_bssid,
+		uint8_t op_class, uint8_t channel);
 struct cmdu_buff *cntlr_gen_ap_metrics_query(struct controller *c,
 		uint8_t *origin, int num_bss, uint8_t *bsslist,
 		int num_radio, uint8_t *radiolist);
@@ -58,7 +58,11 @@ struct cmdu_buff* cntlr_gen_cac_req(struct controller *c, uint8_t *agent,
 struct cmdu_buff* cntlr_gen_cac_term(struct controller *c, uint8_t *agent,
 		int num_data, void *data);
 struct cmdu_buff *cntlr_gen_bk_caps_query(struct controller *c,
-		uint8_t *origin, char *intf_name);
+		uint8_t *origin);
 struct cmdu_buff *cntlr_gen_higher_layer_data(struct controller *c,
 		uint8_t *addr, uint8_t proto, uint8_t *data, int len);
+struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
+		uint8_t *origin, uint8_t *bssid, uint32_t steer_timeout,
+		uint32_t sta_nr, uint8_t stas[][6], uint32_t bssid_nr,
+		uint8_t target_bssid[][6], uint32_t request_mode);
 #endif

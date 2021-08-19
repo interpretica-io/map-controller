@@ -19,27 +19,81 @@ extern const char *ubus_socket;
 typedef uint32_t object_t;
 #define OBJECT_INVALID	((uint32_t)-1)
 
+enum iface_type {
+	NETIF_FHBSS,
+	NETIF_BKBSS,
+	NETIF_BSTA
+};
+
+enum device_type {
+	NON_IEEE1905,
+	IEEE1905
+};
+
+struct bcn_metrics {
+	uint8_t opclass;
+	uint8_t channel;
+	uint8_t rcpi;
+	uint8_t rsni;
+	uint8_t bssid[6];
+
+	struct list_head list;
+};
+
+/*
+{"sta_macaddr":"ec:6c:9a:52:ac:bb","num_element":1,"element":0,"op_class":115,"channel":36,"rcpi":162,"rsni":90,"bssid":"0a:10:00:00:00:03"}
+*/
+struct sta {
+	uint8_t macaddr[6];
+	uint8_t bssid[6];
+	uint16_t conntime;
+
+	uint32_t time_delta;
+	uint32_t ul_thput;
+	uint32_t dl_thput;
+	uint8_t ul_rcpi;
+
+	//uint8_t num_bcn_metrics;
+	//struct bcn_metrics bcns[8];
+
+	struct list_head bcnlist;
+
+	struct netif_iface *fh; /* the AP interface the sta is connected at */
+
+	enum device_type type;
+	struct node *agent; /* the agent representing an IEEE1905 device, only applicable for backhaul stations */
+	struct uloop_timeout bcn_metrics_timer;
+
+	struct list_head list;
+};
+
 /* This struct maps to fronthaul AP-BSS interface
  * of neighboring nodes.
  */
-struct netif_fhbss {
+struct netif_iface {
 	char ifname[16];
 	char ssid[33];
+	int band;
 	uint32_t bssid_info;
-	unsigned char bssid[6];
+	uint8_t bssid[6];
 	uint8_t reg;
 	uint8_t phy;
 	int channel;
 	int capacity;
+	int type;
+	bool active;
 	struct timespec tsp;
+	struct node *agent;
 	struct list_head list;
+	uint8_t upstream_bssid[6]; /* in the case of the interface is a bsta interface */
 };
 
 /* cut-down version of what agents have */
 /* TODO - refine this struct */
 struct netif_link {
-	char name[16];
-	unsigned char hwaddr[6];
+//	char name[16];
+	unsigned char downstream[6];
+	unsigned char upstream[6];
 	int channel;
 #define NETIF_LINK_ETH	1
 #define NETIF_LINK_WIFI	2
@@ -52,8 +106,15 @@ struct netif_link {
 /* TODO - fill this structure */
 struct netif_radio {
 	char name[16];
-	unsigned char hwaddr[6];
+	uint8_t macaddr[6];
+	enum wifi_band band;
 	bool isup;
+	uint8_t num_opclass;
+	uint8_t opclass[8];
+	uint8_t channel[8];
+	uint8_t tx_power;
+	struct node *agent;
+	struct list_head iflist; /** list of netif_fhbss */
 	struct list_head list;
 };
 
@@ -94,7 +155,7 @@ struct watchnode {
 
 /* struct node - maps to a 1905 device */
 struct node {
-	unsigned char hwaddr[6];
+	uint8_t alid[6];
 	struct in_addr ipaddr;
 	enum nodetype type;
 	int depth;                         /** >= 0 or -1 for unknown */
@@ -102,19 +163,11 @@ struct node {
 	bool scan_supported;               /** whether scanning supported */
 	struct controller *cntlr;
 #define MAX_UOBJECTS	8
-	object_t uobj[MAX_UOBJECTS];
-	/* struct uobj_struct uobj[MAX_UOBJECTS]; */
 	struct uloop_timeout refresh_timer;
 	struct ubus_event_handler evh;
-	struct list_head backhaul_iflist;  /** list of netif_links */
-	struct list_head fronthaul_iflist; /** list of netif_fhbss */
-	struct list_head stalist;
+	struct list_head radiolist;        /** list of netif_radio */
+	//struct list_head stalist;
 	struct list_head list;
-	void *data;                        /** points to data */
-	int datalen;                       /** length of data */
-	unsigned char mobility_domain[2];
-	unsigned char oui0[32];
-	int ouis;
 };
 
 #define NODE_STATS_INTERVAL		30000       /** 30 secs */
@@ -132,20 +185,19 @@ struct controller {
 	struct ubus_object obj;
 	struct ubus_context *ubus_ctx;
 	/* struct ubus_event_handler ubus_ev; */  /** for local events */
-	struct ubus_event_handler ubusx_ev; /** for events from remote objs */
 	struct ubus_event_handler ieee1905_evh;
 	struct uloop_timeout heartbeat;
-	object_t topology;
 	int num_nodes;
 	struct list_head nodelist;
-	struct list_head radiolist;  /** TODOTODO -- list of radios */
-	struct list_head watchlist;
+	struct list_head stalist;
 	struct uloop_timeout radar_timer;
 	struct uloop_timeout discovery_timer;
 	struct uloop_timeout start_timer;
 	struct uloop_timeout signal_handler;
+	struct uloop_timeout query_nodes;
 	struct hlist_head *as_table; /** active sta hash table */
 	struct controller_config cfg;
+
 	/* Autoconfig */
 	uint16_t mid_5g;
 	uint16_t mid_2g;
@@ -170,5 +222,18 @@ struct sta_error_response {
 #define COMM_HANDLE(c)	(((struct controller *)(c))->ubus_ctx)
 
 extern int start_controller(void);
-
+struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr);
+struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
+		uint8_t *radio);
+struct node *find_node_by_mac(struct controller *c, uint8_t *mac);
+struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
+		uint8_t *radio);
+struct netif_iface *cntlr_radio_add_interface(struct controller *c,
+		struct netif_radio *r, uint8_t *hwaddr);
+struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac);
+struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr);
+struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
+struct netif_iface *cntlr_get_fbss_by_mac(struct controller *c, struct node *n,
+		uint8_t *mac);
+void free_bcn_metrics(struct controller *c, struct sta *s);
 #endif /* CNTLR_H */

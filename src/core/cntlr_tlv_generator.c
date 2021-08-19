@@ -149,7 +149,7 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
 	data = (struct tlv_traffic_sep_policy *) t->data;
 	data->num_ssid = 0;
 
-	ptr = data + 1;
+	ptr = (uint8_t *) data + 1;
 
 	list_for_each_entry(cred, &c->cfg.bsslist, list) {
 		uint8_t len;
@@ -188,11 +188,10 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 		uint8_t band)
 {
 	struct tlv *t;
-	struct tlv_wsc *data;
 	struct wps_credential cred = {0};
 	uint8_t *m2;
 	uint16_t m2_size;
-	int i, rv, ret;
+	int ret;
 	uint8_t oui[3] = {IOP_VENDOR_ID_1, IOP_VENDOR_ID_2, IOP_VENDOR_ID_3};
 	uint8_t out[256] = {0};
 	size_t olen = 256;
@@ -664,9 +663,9 @@ int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 
 int cntlr_gen_steer_request(struct controller *c,
 		struct cmdu_buff *frm, uint8_t tlv_type,
-		char *bss_id, uint32_t steer_timeout,
-		uint32_t sta_nr, char sta_id[][18],
-		uint32_t bssid_nr, char target_bbsid[][18],
+		uint8_t *bssid, uint32_t steer_timeout,
+		uint32_t sta_nr, uint8_t sta_id[][6],
+		uint32_t bssid_nr, uint8_t target_bbsid[][6],
 		uint32_t request_mode)
 {
 	int ret, offset = 0;
@@ -680,10 +679,11 @@ int cntlr_gen_steer_request(struct controller *c,
 		return -1;
 
 	t->type = tlv_type;
-
+dbg("%s %d\n", __func__, __LINE__);
 	memset(mac, 0, sizeof(mac));
-	hwaddr_aton(bss_id, mac);
-	memcpy(&t->data[offset], mac, 6);	/* bssid */
+	//hwaddr_aton(bss_id, mac);
+	memcpy(&t->data[offset], bssid, 6);	/* bssid */
+	dbg("%s %d\n", __func__, __LINE__);
 	offset += 6;
 	/* here we need to know if this is for
 	 * STA mandate or STA opportunity
@@ -706,9 +706,15 @@ int cntlr_gen_steer_request(struct controller *c,
 	offset += 2;
 	t->data[offset++] = (uint8_t) sta_nr;	/* sta count */
 	for (i = 0; i < sta_nr; i++) {
-		memset(mac, 0, sizeof(mac));
-		hwaddr_aton(sta_id[i], mac);
-		memcpy(&t->data[offset], mac, 6);	/* sta mac */
+		dbg("%s %d\n", __func__, __LINE__);
+
+		//memset(mac, 0, sizeof(mac));
+		//hwaddr_aton(sta_id[i], mac);
+		dbg("%s %d sta_id " MACFMT "\n", __func__, __LINE__, MAC2STR(sta_id[i]));
+
+		memcpy(&t->data[offset], sta_id[i], 6);	/* sta mac */
+		dbg("%s %d\n", __func__, __LINE__);
+
 		offset += 6;
 	}
 
@@ -716,9 +722,13 @@ int cntlr_gen_steer_request(struct controller *c,
 		t->data[offset++] = (uint8_t) bssid_nr;		/* BSSID list count */
 
 		for (i = 0; i < bssid_nr; i++) {
+			dbg("%s %d\n", __func__, __LINE__);
 			memset(mac, 0, sizeof(mac));
-			hwaddr_aton(target_bbsid[i], mac);
-			memcpy(&t->data[offset], mac, 6);	/* bssid */
+			//hwaddr_aton(target_bbsid[i], mac);
+			dbg("%s %d target_bssid " MACFMT "\n", __func__, __LINE__, MAC2STR(target_bbsid[i]));
+
+			memcpy(&t->data[offset], target_bbsid[i], 6);	/* bssid */
+			dbg("%s %d\n", __func__, __LINE__);
 			offset += 6;
 			t->data[offset++] = 0x00;	/* bss opclass */
 			t->data[offset++] = 0x00;	/* bss channel */
@@ -1040,7 +1050,6 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 	struct channel_scan_request_opclass *opclass_data;
 	uint8_t *channel_data;
 	int ret, offset;
-	uint8_t radiomac[6];
 
 	/* Allocate the TLV of the cmdu_data */
 	t = cmdu_reserve_tlv(frm, 512);

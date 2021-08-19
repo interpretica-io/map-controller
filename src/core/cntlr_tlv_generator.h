@@ -10,6 +10,18 @@
 #ifndef CNTLR_TLV_GEN_H
 #define CNTLR_TLV_GEN_H
 
+struct tlv_vendor_bbss {
+	uint8_t oui[3];
+	uint8_t num_radios;
+	struct radio {
+		uint8_t radio_id[6];
+		uint8_t num_bbss;
+		struct backhaul_bss {
+			uint8_t bssid[6];
+		} bbss[];
+	} radios[];
+} __attribute__((packed));
+
 uint8_t *extract_tlv_by_type(struct cmdu_buff *cmdu, uint8_t tlv_type);
 int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
 		struct agent_policy *a);
@@ -54,9 +66,9 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 		char (*radio)[18]);
 int cntlr_gen_steer_request(struct controller *c,
 		struct cmdu_buff *frm, uint8_t tlv_type,
-		char *bss_id, uint32_t steer_timeout,
-		uint32_t sta_nr, char sta_id[][18], uint32_t bssid_nr,
-		char target_bbsid[][18], uint32_t request_mode);
+		uint8_t *bss_id, uint32_t steer_timeout,
+		uint32_t sta_nr, uint8_t sta_id[][6], uint32_t bssid_nr,
+		uint8_t target_bbsid[][6], uint32_t request_mode);
 int cntlr_gen_client_assoc_ctrl_request(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *bssid,
 		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
