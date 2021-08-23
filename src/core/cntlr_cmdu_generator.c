@@ -289,11 +289,9 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 		goto out;
 
 	/* Traffic Seperation Policy TLV */
-#if 0
-	ret = cntlr_gen_traffic_sep_policy(c, frm);
+	ret = cntlr_gen_traffic_sep_policy(c, frm, found->band);
 	if (ret)
 		goto out;
-#endif
 
 	/* Channel Scan Reporting Policy TLV */
 	ret = cntlr_gen_ch_scan_rep_policy(c, found, frm);
