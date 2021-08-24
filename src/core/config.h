@@ -47,6 +47,7 @@ struct iface_credential {
 	uint8_t multi_ap;
 	enum aptype mode;
 	uint8_t disallow_bsta;
+	bool enabled;
 	struct netif_vlan *br;
 	struct list_head list;
 };

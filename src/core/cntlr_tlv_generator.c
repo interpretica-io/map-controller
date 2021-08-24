@@ -219,6 +219,7 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	uint8_t oui[3] = {IOP_VENDOR_ID_1, IOP_VENDOR_ID_2, IOP_VENDOR_ID_3};
 	uint8_t out[256] = {0};
 	size_t olen = 256;
+#define ATTR_ENABLED (0x4C) /* IOPSYS m2 vendor extension */
 
 	t = cmdu_reserve_tlv(frm, 1000);
 	if (!t)
@@ -248,6 +249,7 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 		ATTR_PROTO, strlen(iface_cred->br->proto), iface_cred->br->proto,
 		ATTR_BR_IP, 4, &iface_cred->br->ipaddr.addr.ip4.s_addr,
 		ATTR_VID, 2, &(iface_cred->br->id),
+		ATTR_ENABLED, 1, &(iface_cred->enabled),
 		-1);
 
 	ret = wsc_build_m2(msg, msglen, &cred, out, olen, &m2, &m2_size);

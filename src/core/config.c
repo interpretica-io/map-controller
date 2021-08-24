@@ -483,6 +483,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		CRED_VLAN,
 		CRED_MAP,
 		CRED_D_BSTA,
+		CRED_ENABLED,
 		NUM_CREDS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -492,7 +493,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		[CRED_KEY] = { .name = "key", .type = UCI_TYPE_STRING },
 		[CRED_VLAN] = { .name = "vlan", .type = UCI_TYPE_STRING },
 		[CRED_MAP] = { .name = "multi_ap", .type = UCI_TYPE_STRING },
-		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_STRING }
+		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_STRING },
+		[CRED_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING }
 	};
 	struct uci_option *tb[NUM_CREDS];
 	struct iface_credential *cred;
@@ -522,6 +524,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		cred->mode = AP_WIFI_BBSS;
 		iface_list = &c->bklist;
 	}
+
+	cred->enabled = true;
 
 	uci_parse_section(s, opts, NUM_CREDS, tb);
 
@@ -583,6 +587,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 	if (tb[CRED_D_BSTA])
 		cred->disallow_bsta = atoi(tb[CRED_D_BSTA]->v.string);
+
+	if (tb[CRED_ENABLED])
+		cred->enabled = atoi(tb[CRED_ENABLED]->v.string);
 
 	(*num)++;
 	list_add_tail(&cred->list, iface_list);
