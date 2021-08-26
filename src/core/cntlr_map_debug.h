@@ -28,6 +28,7 @@ int debug_unassoc_sta_link_metrics_response(void *cntlr,
 int debug_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu);
 int debug_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu);
 int debug_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu);
+int debug_hld_message(void *cntlr, struct cmdu_buff *cmdu);
 int debug_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu);
 int debug_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu);
 int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu);

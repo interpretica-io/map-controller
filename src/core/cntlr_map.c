@@ -582,6 +582,59 @@ int handle_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
+static int cntlr_hld_event(struct controller *c, uint8_t proto, uint8_t *data,
+			int data_len)
+{
+	const int len = data_len*2 + 128;
+	char *str;
+	int idx;
+
+	str = calloc(len, sizeof(char));
+	if (!str)
+		return -1;
+
+	idx = snprintf(str, len, "{\"protocol\":%d,\"data\":\"", proto);
+	btostr(data, data_len, str + idx);
+	idx += data_len*2;
+	snprintf(str + idx, len - idx, "\"}");
+
+	cntlr_notify_event(c, "map.controller.higher_layer_data", str);
+
+	free(str);
+
+	return 0;
+}
+
+int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
+{
+	struct controller *c = (struct controller *) cntlr;
+	struct tlv *t;
+	uint8_t proto;
+	uint8_t *data;
+	int data_len;
+	int ret;
+
+	trace("%s: --->\n", __func__);
+
+	t = cmdu_peek_tlv(rx_cmdu, MAP_TLV_HIGHER_LAYER_DATA);
+	if (!t) {
+		dbg("%s: higher layer data TLV not found\n", __func__);
+		return -1;
+	}
+
+	data_len = tlv_length(t) - 1;
+	proto = t->data[0];
+	data = t->data + 1;
+
+	dbg("%s TLV received proto %u data_len %u!!\n", __func__, proto, data_len);
+
+	ret = cntlr_hld_event(c, proto, data, data_len);
+	if (ret == 0)
+		cntlr_send_1905_acknowledge(c, rx_cmdu, NULL, 0);
+
+	return ret;
+}
+
 int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
@@ -809,6 +862,10 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 	[0x17] = {
 		.handle = handle_sta_steer_complete,
 		.debug = debug_sta_steer_complete
+	},
+	[0x18] = {
+		.handle = handle_hld_message,
+		.debug = debug_hld_message
 	},
 	[0x1a] = {
 		.handle = handle_backhaul_sta_steer_response,

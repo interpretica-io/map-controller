@@ -995,6 +995,31 @@ int debug_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
+int debug_hld_message(void *cntlr, struct cmdu_buff *cmdu)
+{
+	struct tlv *t;
+	uint8_t proto;
+	uint8_t *data;
+	int data_len;
+
+	trace("%s: --->\n", __func__);
+
+	t = cmdu_peek_tlv(cmdu, MAP_TLV_HIGHER_LAYER_DATA);
+	if (!t) {
+		dbg("%s: higher layer data TLV not found\n", __func__);
+		return -1;
+	}
+
+	data_len = tlv_length(t) - 1;
+	proto = t->data[0];
+	data = t->data + 1;
+
+	trace("%s TLV received proto %u data_len %u!!\n", __func__,
+		proto, data_len);
+	return 0;
+}
+
+
 int debug_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	return 0;

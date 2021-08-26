@@ -1228,3 +1228,23 @@ int cntlr_gen_cac_tlv(struct controller *c, struct cmdu_buff *frm,
 
 	return 0;
 }
+
+int cntlr_gen_tlv_higher_layer_data(struct controller *c, struct cmdu_buff *frm,
+		uint8_t proto, uint8_t *data, int len)
+{
+	struct tlv *t;
+
+	t = cmdu_reserve_tlv(frm, len + 1);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_HIGHER_LAYER_DATA;
+	t->len = len + 1;
+	t->data[0] = proto;
+	memcpy(t->data + 1, data, len);
+
+	if (cmdu_put_tlv(frm, t))
+		return -1;
+
+	return 0;
+}
