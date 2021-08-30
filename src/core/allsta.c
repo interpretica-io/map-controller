@@ -18,6 +18,9 @@
 #include "hlist.h"
 #include "allsta.h"
 
+/* hash table of all active stas in the network */
+struct hlist_head active_sta_htable[AS_HASHSIZE];
+
 void as_init_table(struct hlist_head **as_table)
 {
 	*as_table = active_sta_htable;

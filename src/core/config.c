@@ -39,8 +39,6 @@
 #include "cntlr.h"
 #include "config.h"
 
-int verbose;
-
 #define list_copy(a, b, type)                                           \
 	({                                                              \
 		typeof(type *) ____ptr, ____tmp;                        \

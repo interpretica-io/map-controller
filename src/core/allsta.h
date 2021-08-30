@@ -5,9 +5,6 @@
 
 #define as_hash(a) ((a[3] ^ a[4] ^ a[5]) % AS_HASHSIZE)
 
-/* hash table of all active stas in the network */
-struct hlist_head active_sta_htable[AS_HASHSIZE];
-
 /* struct active_sta - active sta entry */
 struct active_sta {
 	unsigned char hwaddr[6];

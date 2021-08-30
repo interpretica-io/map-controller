@@ -52,7 +52,6 @@
 #include "cntlr_cmdu_generator.h"
 #include "cntlr_tlv_generator.h"
 
-int verbose;
 typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_buff *cmdu);
 
 struct map_cmdu_calltable_t {

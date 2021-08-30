@@ -2,6 +2,8 @@
 #ifndef CNTLR_MAP_H
 #define CNTLR_MAP_H
 
+/* defined in main.c */
+extern int verbose;
 
 extern bool is_cmdu_for_us(void *module, uint16_t type);
 

@@ -10,6 +10,9 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+/* defined in main.c */
+extern int verbose;
+
 enum cred_diff {
 	CONFIG_DIFF_BASE             = 1 << 0,
 	CONFIG_DIFF_CREDENTIALS      = 1 << 1,
