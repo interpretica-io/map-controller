@@ -81,7 +81,27 @@ static void cntlr_terminate(struct controller *c)
 	exit(0);
 }
 
-/* find netif by macaddress */
+/* find interface by macaddress - no radio argument */
+struct netif_iface *find_interface_by_mac_nor(struct controller *c,
+		uint8_t *hwaddr)
+{
+	struct netif_iface *p;	/* fh anf bk iface */
+	struct netif_radio *r;
+	struct node *n;
+
+	list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(r, &n->radiolist, list) {
+			list_for_each_entry(p, &r->iflist, list) {
+				if (!memcmp(p->bssid, hwaddr, 6))
+					return p;
+			}
+		}
+	}
+
+	return NULL;
+}
+
+/* find interface by macaddress */
 struct netif_iface *find_interface_by_mac(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr)
 {
@@ -147,6 +167,19 @@ struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 	return NULL;
 }
 
+/* find link by macaddress */
+struct netif_link *find_link_by_mac(struct controller *c, uint8_t *upstream, uint8_t *downstream)
+{
+	struct netif_link *l;
+
+	list_for_each_entry(l, &c->linklist, list) {
+		if (!memcmp(l->upstream->bssid, upstream, 6) && !memcmp(l->downstream->bssid, downstream, 6))
+			return l;
+	}
+
+	return NULL;
+}
+
 /* find node by macaddress */
 struct node *find_node_by_mac(struct controller *c, uint8_t *mac)
 {
@@ -206,6 +239,25 @@ struct netif_iface *cntlr_get_fbss_by_mac(struct controller *c, struct node *n,
 struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac)
 {
 	struct node *n;
+	struct netif_radio *r;
+	struct netif_iface *p;
+
+	list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(r, &n->radiolist, list) {
+			list_for_each_entry(p, &r->iflist, list) {
+				if (!memcmp(p->bssid, mac, 6))
+					return p;
+			}
+		}
+	}
+
+	return NULL;
+}
+
+/* find node based on bssid */
+struct node *find_node_by_iface(struct controller *c, uint8_t *bssid)
+{
+	struct node *n;
 
 	list_for_each_entry(n, &c->nodelist, list) {
 		struct netif_radio *r;
@@ -214,8 +266,8 @@ struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac)
 			struct netif_iface *p;
 
 			list_for_each_entry(p, &r->iflist, list) {
-				if (!memcmp(p->bssid, mac, 6))
-					return p;
+				if (!memcmp(p->bssid, bssid, 6))
+					return n;
 			}
 		}
 	}
@@ -622,6 +674,216 @@ int invoke_disconnect_sta_by_bssid(struct controller *c, unsigned char *bssid,
 }
 
 
+#if 0
+static void disconnect_repeated_macs(struct controller *c, struct node *n,
+							unsigned char *sta)
+{
+	struct active_sta *as;
+	int hidx = as_hash(sta);
+
+	hlist_for_each_entry(as, &c->as_table[hidx], hlist) {
+		if (as->hwaddr[3] ^ sta[3] ||
+				as->hwaddr[4] ^ sta[4] ||
+				as->hwaddr[5] ^ sta[5])
+			continue;
+
+		if (as->hwaddr[1] != n->mobility_domain[0] ||
+				as->hwaddr[2] != n->mobility_domain[1])
+			continue;
+
+		if (!match_oui0((unsigned char *)n->oui0, as->hwaddr, n->ouis))
+			continue;
+
+		if (memcmp(sta, as->hwaddr, 6) == 0)
+			continue;
+
+		dbg("Disconnecting redundant repeated client " MACFMT "\n",
+				MAC2STR(as->hwaddr));
+
+		invoke_disconnect_sta_by_bssid(c, as->bssid, as->hwaddr);
+		invoke_disconnect_sta_by_bssid(c, as->old_bssid, as->hwaddr);
+	}
+}
+
+static int parse_sta_event(struct controller *c, const char *evtype,
+						struct blob_attr *msg)
+{
+	struct netif_fhbss *p;
+	char macaddr[18] = {0}, action[64] = {0}, vif[16] = {0};
+	unsigned char sta_macaddr[6], bssid[6] = {0};
+	bool found = false;
+	struct active_sta *as;
+	uint32_t lowrssi = 0;
+	int rv;
+	enum {
+		MACADDR,
+		ACTION,
+		VIF,
+		LOWRSSI,
+		__POLICY_MAX
+	};
+	const struct blobmsg_policy sta_policy[__POLICY_MAX] = {
+		[MACADDR] = {.name = "macaddr", .type = BLOBMSG_TYPE_STRING},
+		[ACTION] = {.name = "action", .type = BLOBMSG_TYPE_STRING},
+		[VIF] = {.name = "vif", .type = BLOBMSG_TYPE_STRING},
+		[LOWRSSI] = {.name = "lowrssi", .type = BLOBMSG_TYPE_INT32},
+	};
+	struct blob_attr *tb[__POLICY_MAX];
+
+	char sta_node[128] = {0};
+	char *sta_p;
+	struct in_addr ipn;
+	struct node *n;
+
+	sta_p = strstr(evtype, "wifi.sta");
+	snprintf(sta_node, sta_p - evtype, "%s", evtype);
+	if (strlen(sta_node) && !inet_aton(sta_node, &ipn)) {
+		warn("Invalid 'wifi.sta' prefix: %s\n", sta_node);
+		return -1;
+	}
+
+	if (strlen(sta_node))
+		n = find_node_by_ip(c, sta_node);
+	else
+		n = find_node_by_ip(c, "127.0.0.1");
+
+	rv = blobmsg_parse(sta_policy, __POLICY_MAX, tb,
+			blobmsg_data(msg), blobmsg_len(msg));
+	if (rv < 0) {
+		cntlr_dbg("Error parsing wifi.sta events!\n");
+		goto fail;
+	}
+
+	if (!tb[MACADDR] || !tb[VIF] || !tb[ACTION])
+		goto fail;
+
+	strncpy(macaddr, blobmsg_get_string(tb[MACADDR]), 17);
+	if (hwaddr_aton(macaddr, sta_macaddr) == NULL)
+		goto fail;
+
+	strncpy(vif, blobmsg_get_string(tb[VIF]), 15);
+
+	if (tb[LOWRSSI]) {
+		lowrssi = blobmsg_get_u32(tb[LOWRSSI]);
+		if (lowrssi != 0) {
+			cntlr_dbg("Received wifi.sta 'lowrssi' (%d) event " \
+					"+++++++++++++>\n", lowrssi);
+			return cntlr_handle_sta_rssi_low(c, n, sta_macaddr, lowrssi);
+		}
+	}
+
+	strncpy(action, blobmsg_get_string(tb[ACTION]), 63);
+
+	/* At this instant when the associated STA is checked to see if it is
+	 * backhaul wifi-iface of a node, the nodelist does not include this
+	 * STA.
+	 * We check again for pure STA from wifi.agent objects' appear/disappear
+	 * event handler.
+	 */
+	if (!endpoint_hwaddr(c, sta_macaddr)) {
+		cntlr_dbg("STA %s is NOT a pure STA!\n", macaddr);
+		goto fail;
+	}
+
+	/* TODO: wifi.sta events should contain bssid too */
+	list_for_each_entry(p, &n->iflist, list) {
+		if (strncmp(p->ifname, vif, 16) != 0)
+			continue;
+
+		memcpy(bssid, p->bssid, 6);
+		found = true;
+		break;
+	}
+
+	if (!found)
+		goto fail;
+
+	if (strncmp(action, "disassociated", strlen("disassociated") + 1) == 0) {
+		as = as_lookup(c->as_table, sta_macaddr);
+
+		/* if disassociate event came from most recently recorded bssid,
+		 * we must have missed the disassociate event from previous one
+		 */
+		if (as && memcmp(as->bssid, bssid, 6) == 0)
+			invoke_disconnect_sta_by_bssid(n->cntlr,
+							as->old_bssid,
+							as->hwaddr);
+
+		as_clean_entry(c->as_table, sta_macaddr, bssid);
+	} else if (strncmp(action, "associated", strlen("associated") + 1) == 0) {
+		as = as_lookup(c->as_table, sta_macaddr);
+		if (as) {
+			if (memcmp(as->bssid, bssid, 6) != 0) {
+				struct node *prev_ap;
+				char hwaddrstr[12 + 1] = {0};
+
+				/* if entry already exists, it must not have
+				 * receieved dissassoc event;
+				 * issue disconnect_sta to previous bssid.
+				 */
+				invoke_disconnect_sta_by_bssid(n->cntlr,
+								as->bssid,
+								as->hwaddr);
+
+				/* flush from arp table of previous bssid */
+				prev_ap = get_node_by_bssid(c, as->bssid);
+				if (!prev_ap)
+					return -1;
+
+				btostr(as->hwaddr, sizeof(as->hwaddr),
+						hwaddrstr);
+			}
+		}
+
+		/* disconnect redundant repeated addresses if real mac is seen
+		 * locally, or a repeated mac is seen
+		 */
+		/* TODO TODO: check this logic.. again */
+		if ((sta_macaddr[1] != n->mobility_domain[0] ||
+			sta_macaddr[2] != n->mobility_domain[1]) ||
+			(sta_macaddr[1] == n->mobility_domain[0] &&
+			 sta_macaddr[2] == n->mobility_domain[1] &&
+			match_oui0(n->oui0, sta_macaddr, n->ouis))) {
+
+			disconnect_repeated_macs(c, n, sta_macaddr);
+		}
+
+		as = as_insert(c->as_table, sta_macaddr, bssid);
+
+		/* instruct agents to start monitoring this sta */
+		cntlr_dbg("Start Monitoring for STA " MACFMT " ....\n",
+				MAC2STR(sta_macaddr));
+		cntlr_monitor_sta(c, sta_macaddr, n);
+	}
+
+	as_print(c->as_table);
+	return 0;
+fail:
+	return -1;
+}
+
+static void node_event_handler(struct ubus_context *ctx,
+					struct ubus_event_handler *ev,
+					const char *type,
+					struct blob_attr *msg)
+{
+	struct node *n = container_of(ev, struct node, evh);
+	char *str;
+
+	str = blobmsg_format_json(msg, true);
+	if (!str)
+		return;
+
+	cntlr_dbg("[ &node = %p ] Received event = '%s': %s\n", n, type, str);
+	if (strstr(type, "wifi.sta"))
+		parse_sta_event(n->cntlr, type, msg);
+
+	/* handle other events as needed */
+
+	free(str);
+}
+#endif
+
 struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 					      struct netif_radio *r,
 					      uint8_t *hwaddr)
@@ -639,6 +901,12 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 	if (!n)
 		return NULL;
 
+	n->metrics = calloc(12, sizeof(*n->metrics)); /* TODO: dummy value to 1 */
+	if (!n->metrics) {
+		trace("|%s:%d| Alloc error\n");
+		return NULL;
+	}
+
 	memcpy(n->bssid, hwaddr, 6);
 	n->type = NETIF_FHBSS;
 	n->active = true;
@@ -654,6 +922,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	struct netif_radio *r;
 
 	r = find_radio_by_node(c, n, radio);
+	// trace("-------------------> %s : raadio added "MACFMT"\n", MAC2STR(r->hwaddr));
 	if (r)
 		return r;
 
@@ -732,6 +1001,54 @@ void free_usta_metrics(struct controller *c, struct sta *s)
 		list_del(&u->list);
 		free(u);
 	}
+}
+
+struct netif_link *alloc_link_init(struct controller *c,
+		uint8_t *upstream, uint8_t *downstream)
+{
+	struct netif_link *l;
+	struct netif_iface *dif;
+	struct netif_iface *uif;
+
+	l = find_link_by_mac(c, upstream, downstream);
+	if (l)
+		return l;
+
+	l = calloc(1, sizeof(struct netif_link));
+	if (!l)
+		return NULL;
+
+	l->metrics = calloc(1, sizeof(struct link_metrics));
+	if (!l->metrics)
+		goto error;
+
+	l->upstream = find_interface_by_mac_nor(c, upstream);
+	if (!l->upstream)
+		goto error;
+
+	l->downstream = find_interface_by_mac_nor(c, downstream);
+	if (!l->downstream)
+		goto error;
+
+	trace("Adding link | " MACFMT " <---> " MACFMT " |\n", MAC2STR(l->upstream->bssid), MAC2STR(l->downstream->bssid));
+	list_add(&l->list, &c->linklist);
+
+	return l;
+
+error:
+	if(l != NULL) {
+		free(l);
+		if (l->metrics != NULL) {
+			free(l->metrics);
+			if(l->upstream != NULL) {
+				free(l->upstream);
+				if(l->downstream != NULL)
+					free(l->downstream);
+			}
+		}
+	}
+
+	return NULL;
 }
 
 void free_watchnode_cleanup(struct controller *c, struct watchnode *wn)
@@ -1094,6 +1411,276 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 	uloop_timeout_set(&c->signal_handler, 1 * 1000);
 }
 
+int update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetric *txl, int len)
+{
+	int i = 0;
+	int ret = 0;
+	int size = 0;
+	struct tx_link_info *txlinfo;
+	struct netif_link *txlink;
+	struct link_metrics *metrics;
+
+	/* For each tx link in the mesg */
+	size = len - (sizeof(struct tlv_tx_linkmetric));
+	size = size / (sizeof(struct tx_link_info));
+	for (int i = 0; i < size; i++) {
+		txlinfo = (struct tx_link_info *)&txl->link[i];
+		/* Find or alloc the backhaul link to the controller */
+		txlink = alloc_link_init(c, txlinfo->local_macaddr, txlinfo->neighbor_macaddr);
+		if (!txlink) {
+			trace("No link!\n");
+			return -1;
+		}
+		metrics = txlink->metrics;
+		metrics->l = txlink;
+		memcpy(metrics->l->upstream->bssid, txlinfo->local_macaddr, 6);
+		memcpy(metrics->l->downstream->bssid, txlinfo->neighbor_macaddr, 6);
+		metrics->type = BUF_GET_BE16(txlinfo->mediatype);
+		metrics->bridge = txlinfo->has_bridge;
+		metrics->packet_tx_error = BUF_GET_BE32(txlinfo->errors);
+		metrics->packet_trans = BUF_GET_BE32(txlinfo->packets);
+		metrics->thp = BUF_GET_BE16(txlinfo->max_throughput);
+		metrics->link_av = BUF_GET_BE16(txlinfo->availability);
+		metrics->phy_rate = BUF_GET_BE16(txlinfo->phyrate);
+	}
+	c->num_tx_links += size;
+	return 0;
+}
+
+int update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetric *rxl, int len)
+{
+	int i = 0;
+	int ret = 0;
+	int size = 0;
+	struct rx_link_info *rxlinfo;
+	struct netif_link *rxlink;
+	struct link_metrics *metrics;
+
+	/* For each rx link in the mesg */
+	size = len - (sizeof(struct tlv_rx_linkmetric));
+	size = size / (sizeof(struct rx_link_info));
+	for (int i = 0; i < size; i++) {
+		rxlinfo = (struct rx_link_info *)&rxl->link[i];
+		/* Find or alloc the backhaul link to the controller */
+		rxlink = alloc_link_init(c, rxlinfo->local_macaddr, rxlinfo->neighbor_macaddr);
+		if (!rxlink) {
+			trace("No link!\n");
+			return 0;
+		}
+		metrics = rxlink->metrics;
+		metrics->l = rxlink;
+		memcpy(metrics->l->upstream->bssid, rxlinfo->local_macaddr, 6);
+		memcpy(metrics->l->downstream->bssid, rxlinfo->neighbor_macaddr, 6);
+		metrics->type = BUF_GET_BE16(rxlinfo->mediatype);
+		metrics->packet_rec = BUF_GET_BE32(rxlinfo->packets);
+		metrics->packet_rx_error = BUF_GET_BE32(rxlinfo->errors);
+		metrics->rssi = rxlinfo->rssi;
+	}
+	c->num_rx_links += size;
+	return 0;
+}
+
+int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cstruct)
+{
+	trace("%s: --->\n", __func__);
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_TRANSMITTER_LINK_METRIC, .present = TLV_PRESENT_MORE},
+		[1] = { .type = TLV_TYPE_RECEIVER_LINK_METRIC, .present = TLV_PRESENT_MORE},
+	};
+	struct tlv *tv[2][16];
+	int num = 0;
+	int ret;
+	struct node *n;
+	int size = 0;
+
+	if (cstruct == NULL || c == NULL)
+		return;
+
+	/* Reset number of links */
+	c->num_tx_links = 0;
+	c->num_rx_links = 0;
+
+	/* Parsing 1905 Link Metrics TLV */
+	cmdu_parse_tlvs(cstruct, tv, a_policy, 2);
+
+	/* Storing 1905 Link Metrics TLV */
+	while (tv[0][num]) {
+		struct tlv_tx_linkmetric *txl =
+			(struct tlv_tx_linkmetric *)tv[0][num]->data;
+
+		if (hwaddr_is_zero(txl->aladdr) ||
+			hwaddr_is_zero(txl->neighbor_aladdr)) {
+			trace("%s: Discard Tx-link response\n", __func__);
+			return -1;
+		}
+		/* Storing tx 1905 Link Metric data */
+		ret = update_txlink_metric_data(c, tv[0][num]->data, BUF_GET_BE16(tv[0][num]->len));
+		if (ret) {
+			trace("|update_txlink_metric_data| Link not found!\n");
+			return -1;
+		}
+		num++;
+	}
+
+	num = 0;
+	while (tv[1][num]) {
+		struct tlv_rx_linkmetric *rxl =
+			(struct tlv_rx_linkmetric *)tv[1][num]->data;
+
+		if (hwaddr_is_zero(rxl->aladdr) ||
+			hwaddr_is_zero(rxl->neighbor_aladdr)) {
+			trace("%s: Discard Tx-link response\n", __func__);
+			return -1;
+		}
+		/* Storing rx 1905 Link Metric data */
+		ret = update_rxlink_metric_data(c, tv[0][num]->data, BUF_GET_BE16(tv[0][num]->len));
+		if (ret) {
+			trace("|update_txlink_metric_data| Link not found!\n");
+			return -1;
+		}
+		num++;
+	}
+	return 0;
+}
+
+static void send_buildcmdu_cb(struct ubus_request *req,
+		int type, struct blob_attr *msg)
+{
+	char *str;
+	char tlv_str[500];
+	int len, b_len;
+	uint16_t msg_type;
+	uint8_t *tlv = NULL;
+	struct cmdu_buff *cmdu = NULL;
+	struct controller *c;
+	uint16_t mid;
+	struct blob_attr *tb[2];
+	static const struct blobmsg_policy cb_attr[2] = {
+		[0] = { .name = "type", .type = BLOBMSG_TYPE_INT32 },
+		[1] = { .name = "data", .type = BLOBMSG_TYPE_STRING },
+	};
+
+	blobmsg_parse(cb_attr, 2, tb, blob_data(msg), blob_len(msg));
+
+	if (!tb[1] || !tb[0])
+		return;
+
+	c  = (struct controller *)req->priv;
+	msg_type = (uint16_t)blobmsg_get_u32(tb[0]);
+	strncpy(tlv_str, blobmsg_data(tb[1]), sizeof(tlv_str) - 1);
+
+	if (tlv_str == NULL)
+		return;
+	len = strlen(tlv_str);
+	dbg(" msg type is %d The TLV string is %s LENGTH Id %d\n", msg_type, tlv_str, len);
+	b_len = (len/2);
+	dbg("The binary length of the tlv is %d\n", b_len);
+	tlv = (uint8_t *) malloc((b_len) * sizeof(uint8_t));
+	if (tlv == NULL) {
+		err("No Memory\n");
+		if (tlv_str != NULL)
+			free(tlv_str);
+		return;
+	}
+	strtob(tlv_str, b_len, tlv);
+	if (tlv_str != NULL)
+		free(tlv_str);
+
+	cmdu = cmdu_alloc_custom(msg_type, &mid, NULL, c->almac, tlv, b_len);
+	handle_link_metrics_response(c, cmdu);
+
+	if (tlv != NULL)
+		free(tlv);
+	if (cmdu != NULL)
+		cmdu_free(cmdu);
+	return;
+}
+
+int send_buildcmdu(struct controller *c, uint16_t msg_type)
+{
+	struct blob_buf b = { 0 };
+	int ret = 0;
+	uint32_t id;
+
+	memset(&b, 0, sizeof(struct blob_buf));
+	blob_buf_init(&b, 0);
+
+	blobmsg_add_u32(&b, "type", (uint32_t)msg_type);
+
+	if (!c->ubus_ctx)
+		trace("I think that the ubus_ctx is NULL\n");
+	if (ubus_lookup_id(c->ubus_ctx, "ieee1905", &id)) {
+		dbg("[%s:%d] not present i1905", __func__, __LINE__);
+		goto out;
+	}
+
+	trace("\t\t%s: %d\n", __func__, __LINE__);
+
+	ret = ubus_invoke(c->ubus_ctx, id, "buildcmdu",
+			b.head, send_buildcmdu_cb, c, 5000);
+	if (ret) {
+		dbg("[%s:%d] ubus call failed for |i1905 buildcmdu|",
+			 __func__, __LINE__);
+		goto out;
+	}
+out:
+	blob_buf_free(&b);
+	return ret;
+}
+
+static void combined_link_metric_periodic_collection(struct controller *c)
+{
+	trace("%s: --->\n", __func__);
+	struct cmdu_buff *cmdu;
+	struct node *p;
+	struct netif_radio *radio;
+	struct netif_iface *bss;
+	uint8_t *bsslist = NULL, *radiolist = NULL;
+	int num_bss, num_radio;
+	int radio_index, bss_index;
+	uint8_t hwaddr[6];
+
+	/* AP metrics query for each agent */
+	/* For each agent */
+	list_for_each_entry(p, &c->nodelist, list) {
+		num_radio = 0;
+		num_bss = 0;
+		memcpy(hwaddr, p->alid, 6);
+		/* For each radio */
+		list_for_each_entry(radio, &p->radiolist, list) {
+			num_radio++;
+			/* Building a radiolist of all radios */
+			radiolist = (uint8_t *)realloc(radiolist, 6 * num_radio * sizeof(uint8_t));
+			if (!radiolist) {
+				trace("realloc of radiolist failed\n");
+			}
+			radio_index = (num_radio - 1) * 6;
+			memcpy(radiolist + radio_index, radio->macaddr, 6);
+			/* For each bss in radio */
+			list_for_each_entry(bss, &radio->iflist, list) {
+				if (bss->type) /*if bss is bsta */
+					continue;
+				num_bss++;
+				/* Building a bsslist of all BSS */
+				bsslist = (uint8_t *)realloc(bsslist, 6 * num_bss * sizeof(uint8_t));
+				if (!bsslist) {
+					trace("realloc of bsslist failed\n");
+				}
+				bss_index = (num_bss - 1) * 6;
+				memcpy(bsslist + bss_index, bss->bssid, 6);
+			}
+		}
+		cmdu = cntlr_gen_ap_metrics_query(c, hwaddr, num_bss, bsslist, num_radio, radiolist);
+		if (!cmdu)
+			trace("cmdu_gen failed!\n");
+		send_cmdu(c, cmdu);
+
+		/* 1905 Link metric query */
+		send_buildcmdu(c, CMDU_TYPE_LINK_METRIC_RESPONSE);
+		cmdu_free(cmdu);
+	}
+}
+
 static void cntlr_periodic_run(struct uloop_timeout *t)
 {
 	struct controller *c = container_of(t, struct controller, heartbeat);
@@ -1109,6 +1696,9 @@ static void cntlr_periodic_run(struct uloop_timeout *t)
 
 	/* TODO: update only when a node is added or removed */
 	//forall_node_update_neighbors(c);
+
+	/* Call AP metrics query and 1905 link metrics query for data collection */
+	combined_link_metric_periodic_collection(c);
 
 	uloop_timeout_set(&c->heartbeat, 10 * 1000);
 }
@@ -1363,6 +1953,7 @@ int start_controller(void)
 	INIT_LIST_HEAD(&c->nodelist);
 	INIT_LIST_HEAD(&c->bcnreqlist);
 	c->num_nodes = 0;
+	INIT_LIST_HEAD(&c->linklist);
 	as_init_table(&c->as_table);
 
 	ubus_add_uloop(ctx);

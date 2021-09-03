@@ -146,7 +146,6 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
 
 	data = (struct tlv_traffic_sep_policy *) t->data;
 	data->num_ssid = 0;
-
 	ptr = (uint8_t *) data + 1;
 
 	list_for_each_entry(cred, &c->cfg.aplist, list) {
@@ -899,6 +898,34 @@ int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
 	return 0;
 }
 
+int cntlr_gen_1905_link_metric_tlv(struct controller *c,
+		struct cmdu_buff *frm)
+{
+	int i, ret;
+	struct tlv *t;
+	struct tlv_linkmetric_query *data;
+
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	t->type = TLV_TYPE_LINK_METRIC_QUERY;
+	t->len = sizeof(*data);
+	data = (struct tlv_linkmetric_query *) t->data;
+	data->nbr_type = LINKMETRIC_QUERY_NEIGHBOR_ALL;
+	/* data->nbr_mac is not present because of
+		default LINKMETRIC_QUERY_NEIGHBOR_ALL */
+	data->query_type = LINKMETRIC_QUERY_TYPE_BOTH;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
+
 int cntlr_gen_ap_metric_query(struct controller *c,
 		struct cmdu_buff *frm, uint8_t num_bss, uint8_t *bsslist)
 {
@@ -922,6 +949,174 @@ int cntlr_gen_ap_metric_query(struct controller *c,
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
+	}
+
+	return 0;
+}
+
+int cntlr_gen_ap_metrics_tlv(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *listbss)
+{
+	int ret, index;
+	struct tlv *t;
+	struct tlv_ap_metrics *data;
+
+	struct netif_iface *ifc;
+	struct bss_metrics *metrics;
+
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_AP_METRICS;
+	t->len = sizeof(*data);
+	data = (struct tlv_ap_metrics *) t->data;
+	ifc = cntlr_iterate_fbss(c, listbss);
+	if (!ifc) {
+		trace("Incorrect bssid!\n");
+		return -1;
+	}
+	metrics = ifc->metrics;
+	index = 0;
+	memcpy(data->bssid, metrics->bssid, 6);
+	data->channel_utilization = metrics->ch_util;
+	data->num_station = metrics->num_sta;
+	data->esp_ac = metrics->esp_ac;
+	if (metrics->esp_ac & ESP_AC_BE) {
+			memcpy(data->esp + index, metrics->esp + index, 3);
+		}
+		if (metrics->esp_ac & ESP_AC_BK) {
+			memcpy(data->esp + index, metrics->esp + index, 3);
+			index += 3;
+		}
+		if (metrics->esp_ac & ESP_AC_VO) {
+			memcpy(data->esp + index, metrics->esp + index, 3);
+			index += 3;
+		}
+		if (metrics->esp_ac & ESP_AC_VI) {
+			memcpy(data->esp + index, metrics->esp + index, 3);
+		}
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
+
+int cntlr_gen_tx_link_metric_tlv(struct controller *c,
+		struct cmdu_buff *frm, struct netif_link *link_info)
+{
+	int ret;
+	struct tlv *t;
+	struct tlv_tx_linkmetric *data;
+	struct tx_link_info *info;
+	struct node *n;
+
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	t->type = TLV_TYPE_TRANSMITTER_LINK_METRIC;
+	data = (struct tlv_tx_linkmetric *) t->data;
+	n = find_node_by_iface(c, link_info->upstream->bssid);
+	memcpy(data->aladdr, n->alid, 6);
+	n = find_node_by_iface(c, link_info->downstream->bssid);
+	memcpy(data->neighbor_aladdr, n->alid, 6);
+	t->len = 12; /* link */
+	for (int i = 0; i < c->num_tx_links; i++) {
+		info = (struct tx_link_info *)&data->link[i];
+		memcpy(info->local_macaddr, link_info->upstream->bssid, 6);
+		memcpy(info->neighbor_macaddr, link_info->downstream->bssid, 6);
+		BUF_PUT_BE16(info->mediatype, link_info->metrics->type);
+		info->has_bridge = link_info->metrics->bridge;
+		BUF_PUT_BE32(info->errors, link_info->metrics->packet_tx_error);
+		BUF_PUT_BE32(info->packets, link_info->metrics->packet_trans);
+		BUF_PUT_BE16(info->max_throughput, link_info->metrics->thp);
+		BUF_PUT_BE16(info->availability, link_info->metrics->link_av);
+		BUF_PUT_BE16(info->phyrate, link_info->metrics->phy_rate);
+		t->len += 29;
+	}
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
+
+int cntlr_gen_rx_link_metric_tlv(struct controller *c,
+		struct cmdu_buff *frm, struct netif_link *link_info)
+{
+	int ret;
+	struct tlv *t;
+	struct tlv_rx_linkmetric *data;
+	struct rx_link_info *info;
+	struct link_metrics *metric_info;
+	struct node *n;
+
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	t->type = TLV_TYPE_RECEIVER_LINK_METRIC;
+	data = (struct tlv_rx_linkmetric *) t->data;
+	n = find_node_by_iface(c, link_info->upstream->bssid);
+	memcpy(data->aladdr, n->alid, 6);
+	n = find_node_by_iface(c, link_info->downstream->bssid);
+	memcpy(data->neighbor_aladdr, n->alid, 6);
+	t->len = 12; /* link */
+	for (int i = 0; i < c->num_rx_links; i++) {
+		info = (struct rx_link_info *)&data->link[i];
+		memcpy(info->local_macaddr, link_info->upstream->bssid, 6);
+		memcpy(info->neighbor_macaddr, link_info->downstream->bssid, 6);
+		BUF_PUT_BE16(info->mediatype, link_info->metrics->type);
+		BUF_PUT_BE32(info->errors, link_info->metrics->packet_rx_error);
+		BUF_PUT_BE32(info->packets, link_info->metrics->packet_rec);
+		info->rssi = link_info->metrics->rssi;
+		t->len += 23;
+	}
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
+
+int cntlr_gen_comb_infra_metrics(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *bssid)
+{
+	int i, ret;
+	struct node *p;
+	struct netif_radio *radio;
+	struct netif_iface *bss;
+	struct netif_link *l;
+
+	/* Add one AP Metrics TLV */
+	ret = cntlr_gen_ap_metrics_tlv(c, frm, bssid);
+	if (ret) {
+		trace("%s |%d|: tlv gen error\n", __func__, __LINE__);
+		return -1;
+	}
+
+	/* Add the 1905 Link Metric TLVs */
+	/* For each agent */
+	list_for_each_entry(l, &c->linklist, list) {
+		ret = cntlr_gen_tx_link_metric_tlv(c, frm, l);
+		if (ret) {
+			trace("%s |%d|: tlv gen error\n", __func__, __LINE__);
+			return -1;
+		}
+		ret = cntlr_gen_rx_link_metric_tlv(c, frm, l);
+		if (ret) {
+			trace("%s |%d|: tlv gen error\n", __func__, __LINE__);
+			return -1;
+		}
 	}
 
 	return 0;

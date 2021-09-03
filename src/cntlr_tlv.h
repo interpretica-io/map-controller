@@ -79,8 +79,18 @@ int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
 		uint8_t *bssid, uint8_t reporting_detail, char *ssid,
 		uint8_t num_report, struct sta_channel_report *report,
 		uint8_t num_element, uint8_t *element);
+int cntlr_gen_1905_link_metric_tlv(struct controller *c,
+		struct cmdu_buff *frm);
 int cntlr_gen_ap_metric_query(struct controller *c,
 		struct cmdu_buff *frm, uint8_t num_bss, uint8_t *bsslist);
+int cntlr_gen_ap_metrics_tlv(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *listbss);
+int cntlr_gen_tx_link_metric_tlv(struct controller *c,
+		struct cmdu_buff *frm, struct netif_link *link_info);
+int cntlr_gen_rx_link_metric_tlv(struct controller *c,
+		struct cmdu_buff *frm, struct netif_link *link_info);
+int cntlr_gen_comb_infra_metrics(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *bssid);
 int cntlr_gen_sta_mac(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *sta);
 int cntlr_gen_unassociated_sta_link_metrics(struct controller *c,

@@ -22,6 +22,7 @@ int debug_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu);
 int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu);
 int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu);
 int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu);
+int debug_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu);
 int debug_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu);
 int debug_unassoc_sta_link_metrics_response(void *cntlr,
 	struct cmdu_buff *cmdu);

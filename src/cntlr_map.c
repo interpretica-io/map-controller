@@ -157,7 +157,6 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 		for (i = 0; i < tlv->num_radios; i++) {
 			uint8_t num_bss = 0;
 			struct netif_radio *r;
-			//struct netif_iface *p;
 			int j;
 
 			r = cntlr_node_add_radio(c, n,
@@ -231,6 +230,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 				offset += 2; /* conntime */
 				bsta = cntlr_iterate_fbss(c, macaddr);
 				if (bsta) {
+					/* The client is an agent and the iface is a bSTA */
 					memcpy(bsta->upstream_bssid, bssid, 6);
 					bsta->type = NETIF_BSTA;
 					bsta->active = true;
@@ -803,6 +803,105 @@ int handle_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
+	trace("Storing AP metrics of |" MACFMT "|\n", MAC2STR(cmdu->origin));
+	int idx, index;
+	int loop = 0;
+	struct controller *c = (struct controller *) cntlr;
+	struct node *n;
+	struct netif_radio *r;
+	struct netif_iface *ifc;
+	struct bss_metrics *a;
+	struct link_metrics *link;
+	struct tlv *tv[6][16] = { 0 };
+	struct tlv_policy metric_policy[] = {
+		[0] = { .type = MAP_TLV_AP_METRICS, .present = TLV_PRESENT_MORE },
+		[1] = { .type = MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS, .present = TLV_PRESENT_MORE },
+		[2] = { .type = MAP_TLV_ASSOCIATED_STA_LINK_METRICS, .present = TLV_PRESENT_MORE },
+		[3] = { .type = MAP_TLV_AP_EXTENDED_METRICS, .present = TLV_PRESENT_MORE },
+		[4] = { .type = MAP_TLV_RADIO_METRICS, .present = TLV_PRESENT_MORE },
+		[5] = { .type = MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, .present = TLV_PRESENT_MORE }
+	};
+	struct tlv_ap_metrics *p;
+
+	if (!cmdu) {
+		trace("error: NO CMDU\n");
+		return -1;
+	}
+
+	/* Parsing AP Metrics TLV */
+	cmdu_parse_tlvs(cmdu, tv, metric_policy, 6);
+
+	/* Storing AP Metrics TLV */
+	idx = 0;
+	while (tv[0][idx]) {
+		p = (struct tlv_ap_metrics *) tv[0][idx++]->data;
+		if (!p)
+			return -1;
+		ifc = cntlr_iterate_fbss(c, p->bssid);
+		a = ifc->metrics;
+		index = 0;
+		memcpy(a->bssid, p->bssid, 6);
+		a->ch_util = p->channel_utilization;
+		a->num_sta = p->num_station;
+		a->esp_ac = p->esp_ac;
+		if (p->esp_ac & ESP_AC_BE) {
+			memcpy(a->esp + index, p->esp + index, 3);
+		}
+		if (p->esp_ac & ESP_AC_BK) {
+			memcpy(a->esp + index, p->esp + index, 3);
+			index += 3;
+		}
+		if (p->esp_ac & ESP_AC_VO) {
+			memcpy(a->esp + index, p->esp + index, 3);
+			index += 3;
+		}
+		if (p->esp_ac & ESP_AC_VI) {
+			memcpy(a->esp + index, p->esp + index, 3);
+		}
+	}
+
+		/* trying to print out what is stored */
+		// size_t out_len;
+		// index = 0;
+		// list_for_each_entry(n, &c->nodelist, list) {
+		// list_for_each_entry(r, &n->radiolist, list) {
+		// list_for_each_entry(ifc, &r->iflist, list) {
+
+		// a = ifc->metrics;
+		// unsigned char est_str[16];
+		// trace("STORED:\n");
+		// trace("\tbssid: " MACFMT "\n", MAC2STR(a->bssid));
+		// trace("\tchannel_utilization: %d\n", a->ch_util);
+		// trace("\tnum_station: %d\n", BUF_GET_BE16(a->num_sta));
+		// trace("\tesp_ac: %d\n", a->esp_ac);
+		// if (a->esp_ac & ESP_AC_BE) {
+		// 	out_len = sizeof(est_str);
+		// 	memset(est_str, 0, sizeof(est_str));
+		// 	base64_encode(a->esp_be, 3, est_str, &out_len);
+		// 	trace("\tservice_param_info_be:%s\n", (char *)est_str);
+		// }
+		// if (a->esp_ac & ESP_AC_BK) {
+		// 	out_len = sizeof(est_str);
+		// 	memset(est_str, 0, sizeof(est_str));
+		// 	base64_encode(a->esp + index, 3, est_str, &out_len);
+		// 	trace("\tservice_param_info_bk:%s\n", (char *)est_str);
+		// 	index += 3;
+		// }
+		// if (a->esp_ac & ESP_AC_VO) {
+		// 	out_len = sizeof(est_str);
+		// 	memset(est_str, 0, sizeof(est_str));
+		// 	base64_encode(a->esp + index, 3, est_str, &out_len);
+		// 	trace("\tservice_param_info_vo:%s\n", (char *)est_str);
+		// 	index += 3;
+		// }
+		// if (a->esp_ac & ESP_AC_VI) {
+		// 	out_len = sizeof(est_str);
+		// 	memset(est_str, 0, sizeof(est_str));
+		// 	base64_encode(a->esp + index, 3, est_str, &out_len);
+		// 	trace("\tservice_param_info_vi:%s\n", (char *)est_str);
+		// }
+		// }}}
+
 	return 0;
 }
 
@@ -1613,6 +1712,10 @@ static const struct map_cmdu_calltable_t i1905ftable[] = {
 		.handle = handle_topology_response,
 		.debug = debug_topology_response
 	},
+	// [0x06] = {
+	// 	.handle = handle_link_metric_response,
+	// 	.debug = debug_link_metrics_response
+	// },
 	[0x07] = {
 		.handle = handle_ap_autoconfig_search,
 		.debug = debug_ap_autoconfig_search

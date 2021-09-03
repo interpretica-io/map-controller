@@ -351,6 +351,28 @@ static const struct blobmsg_policy steer_summary_params[__STEER_SUMMARY_MAX] = {
 	[STEER_SUMMARY_STA] = { .name = "sta", .type = BLOBMSG_TYPE_STRING},
 };
 
+enum {
+	LINK_POLICY_TYPE,
+	LINK_POLICY_DATA,
+	__LINK_POLICY_MAX,
+};
+
+static const struct blobmsg_policy link_metric_policy_params[__LINK_POLICY_MAX] = {
+	[LINK_POLICY_TYPE] = { .name = "type", .type = BLOBMSG_TYPE_INT32 },
+	[LINK_POLICY_DATA] = { .name = "data", .type = BLOBMSG_TYPE_STRING },
+};
+
+enum {
+	COMB_POLICY_AGENT,
+	COMB_POLICY_BSSID,
+	__COMB_POLICY_MAX,
+};
+
+static const struct blobmsg_policy send_combined_metrics_params[__COMB_POLICY_MAX] = {
+	[COMB_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[COMB_POLICY_BSSID] = { .name = "bssid", .type = BLOBMSG_TYPE_STRING },
+};
+
 static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -2446,6 +2468,54 @@ void cntlr_notify_event(struct controller *c, void *ev_type, void *ev_data)
 	blob_buf_free(&b);
 }
 
+int cntlr_comb_metrics(struct ubus_context *ctx,
+		struct ubus_object *obj, struct ubus_request_data *req,
+		const char *method, struct blob_attr *msg)
+{
+	trace("%s: -->\n", __func__);
+	struct cmdu_buff *cmdu;
+	char mac_str[18], bssid_str[18];
+	uint8_t agent_mac[6] = { 0 };
+	uint8_t bssid_mac[6] = { 0 };
+	struct blob_attr *tb[__COMB_POLICY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+
+	blobmsg_parse(send_combined_metrics_params, __COMB_POLICY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+	if (!tb[COMB_POLICY_AGENT]) {
+		trace("Comb metric query: provide agent" \
+				"address in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (!tb[COMB_POLICY_BSSID]) {
+		trace("Comb metric query: provide bssid" \
+				"address in format 11:22:33...\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	memset(mac_str, 0, sizeof(mac_str));
+	strncpy(mac_str, blobmsg_data(tb[COMB_POLICY_AGENT]),
+			sizeof(mac_str) - 1);
+	if (!hwaddr_aton(mac_str, agent_mac))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	memset(bssid_str, 0, sizeof(bssid_str));
+	strncpy(bssid_str, blobmsg_data(tb[COMB_POLICY_BSSID]),
+			sizeof(bssid_str) - 1);
+	if (!hwaddr_aton(bssid_str, bssid_mac))
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	cmdu = cntlr_gen_comb_infra_metrics_query(c, agent_mac, bssid_mac);
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return UBUS_STATUS_OK;
+}
+
 int cntlr_publish_object(struct controller *c, const char *objname)
 {
 	struct ubus_object *obj;
@@ -2493,6 +2563,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 				cac_term_params),
 		UBUS_METHOD("higher_layer_data", higher_layer_data,
 				higher_layer_data_params),
+		UBUS_METHOD("send_combined_metrics", cntlr_comb_metrics,
+				send_combined_metrics_params),
 		/*
 		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,
 				config_policy_params),

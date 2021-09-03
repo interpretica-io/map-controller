@@ -225,6 +225,33 @@ struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
 	return resp;
 }
 
+struct cmdu_buff *cntlr_gen_1905_link_metric_query(struct controller *c,
+		uint8_t *origin)
+{
+	int i, ret;
+	uint16_t mid = 0;
+	struct cmdu_buff *req;
+
+	req = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_QUERY, &mid);
+	if (!req) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	memcpy(req->origin, origin, 6);
+
+	/* 1905 Link Metric Query TLV */
+	ret = cntlr_gen_1905_link_metric_tlv(c, req);
+	if (ret)
+		goto out;
+
+	cmdu_put_eom(req);
+	return req;
+out:
+	cmdu_free(req);
+	return NULL;
+}
+
 struct cmdu_buff *cntlr_gen_ap_metrics_query(struct controller *c,
 		uint8_t *origin, int num_bss, uint8_t *bsslist,
 		int num_radio, uint8_t *radiolist)
@@ -781,6 +808,33 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 	return frm;
 
 error:
+	cmdu_free(frm);
+	return NULL;
+}
+
+struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c, uint8_t *origin, uint8_t *bssid)
+{
+	struct cmdu_buff *frm;
+	uint16_t mid = 0;
+	int ret;
+
+	frm = cmdu_alloc_simple(CMDU_COMBINED_INFRA_METRICS, &mid);
+	if (!frm) {
+		trace("%s |%d|: cmdu alloc error\n", __func__, __LINE__);
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	ret = cntlr_gen_comb_infra_metrics(c, frm, bssid);
+	if (ret)
+		goto error;
+
+	memcpy(frm->origin, origin, 6);
+	cmdu_put_eom(frm);
+	return frm;
+
+error:
+	trace("%s |%d|: cmdu gen error\n", __func__, __LINE__);
 	cmdu_free(frm);
 	return NULL;
 }

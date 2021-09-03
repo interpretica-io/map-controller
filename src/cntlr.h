@@ -106,6 +106,29 @@ struct sta {
 	struct list_head list;
 };
 
+/** Latest combined infra metrics data **/
+struct bss_metrics {
+	// struct node *n;
+	// struct list_head list;
+	uint8_t bssid[6];
+	// bool active;	/* for add to list */
+	uint8_t ch_util;
+	uint16_t num_sta;	/** Number of STAs currently associated */
+#define ESP_AC_BE	0x80
+#define ESP_AC_BK	0x40
+#define ESP_AC_VO	0x20
+#define ESP_AC_VI	0x10
+	uint8_t esp_ac;	/** Estimated Service Parameters Information */
+	uint8_t esp_be[3];
+	uint8_t esp[];
+	// uint8_t upstream_bssid[6];
+};
+
+enum media_type {
+	ETH,
+	WIFI
+};
+
 /* This struct maps to fronthaul AP-BSS interface
  * of neighboring nodes.
  */
@@ -113,6 +136,7 @@ struct netif_iface {
 	char ifname[16];
 	char ssid[33];
 	int band;
+	enum media_type med_type;
 	uint32_t bssid_info;
 	uint8_t bssid[6];
 	uint8_t reg;
@@ -123,22 +147,46 @@ struct netif_iface {
 	bool active;
 	struct timespec tsp;
 	struct node *agent;
+	struct bss_metrics *metrics;	/** AP Metrics TLV data **/
 	struct list_head list;
 	uint8_t upstream_bssid[6]; /* in the case of the interface is a bsta interface */
+};
+
+/** Latest combined infra metrics data **/
+struct link_metrics {
+	// unsigned char downstream[6];
+	// unsigned char upstream[6];
+#define NETIF_LINK_ETH	1
+#define NETIF_LINK_WIFI	2
+	uint16_t type;	/** Media Type*/
+	/* tx link metrics */
+	bool bridge;
+	uint32_t packet_tx_error;
+	uint32_t packet_trans;
+	uint16_t thp;	/** MAC Throughput Capacity in Mbps */
+	uint16_t link_av;	/** Link Availability */
+	uint16_t phy_rate;	/* in Mpbs */
+	/* rx link metrics */
+	uint32_t packet_rx_error;
+	uint32_t packet_rec;
+	int8_t rssi;	/** in dBm */
+	struct netif_link *l;
+	struct list_head list;
 };
 
 /* cut-down version of what agents have */
 /* TODO - refine this struct */
 struct netif_link {
 //	char name[16];
-	unsigned char downstream[6];
-	unsigned char upstream[6];
+	struct netif_iface *downstream;
+	struct netif_iface *upstream;
 	int channel;
 #define NETIF_LINK_ETH	1
 #define NETIF_LINK_WIFI	2
 	/* int type; */
 	/* bool active; */
 	int capacity;
+	struct link_metrics *metrics;	/** 1905 Link Metric TLV data **/
 	struct list_head list;
 };
 
@@ -207,7 +255,7 @@ struct node {
 	struct agent_policy *ap;
 	uint8_t ap_cap;
 	struct list_head radiolist;        /** list of netif_radio */
-	//struct list_head stalist;
+	struct list_head stalist;
 	struct list_head list;
 };
 
@@ -229,9 +277,12 @@ struct controller {
 	struct ubus_event_handler ieee1905_evh;
 	struct uloop_timeout heartbeat;
 	int num_nodes;
+	int num_tx_links;
+	int num_rx_links;
 	struct list_head nodelist;
 	struct list_head stalist;
 	struct list_head bcnreqlist;
+	struct list_head linklist;
 	struct uloop_timeout radar_timer;
 	struct uloop_timeout discovery_timer;
 	struct uloop_timeout start_timer;
@@ -278,9 +329,16 @@ struct netif_iface *find_interface_by_ssid(struct controller *c,
 		struct node *n, char *ssid);
 struct netif_radio *find_radio_by_ssid(struct controller *c,
 		struct node *n, char *ssid);
+struct netif_link *alloc_link_init(struct controller *c,
+		uint8_t *upstream, uint8_t *downstream);
 struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 		uint8_t *radio);
 struct node *find_node_by_mac(struct controller *c, uint8_t *mac);
+struct node *find_node_by_iface(struct controller *c, uint8_t *bssid);
+struct netif_iface *find_interface_by_mac(struct controller *c,
+		struct netif_radio *r, uint8_t *hwaddr);
+struct netif_iface *find_interface_by_mac_nor(struct controller *c,
+		uint8_t *hwaddr);
 struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 		uint8_t *radio);
 struct netif_iface *cntlr_radio_add_interface(struct controller *c,

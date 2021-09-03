@@ -840,6 +840,11 @@ int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
+int debug_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
+{
+	return 0;
+}
+
 int debug_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	int i;

@@ -25,6 +25,8 @@ struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
 		uint8_t *origin, uint8_t *bkhaul, uint8_t *target_bssid,
 		uint8_t op_class, uint8_t channel);
+struct cmdu_buff *cntlr_gen_1905_link_metric_query(struct controller *c,
+		uint8_t *origin);
 struct cmdu_buff *cntlr_gen_ap_metrics_query(struct controller *c,
 		uint8_t *origin, int num_bss, uint8_t *bsslist,
 		int num_radio, uint8_t *radiolist);
@@ -68,4 +70,6 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 		uint8_t *origin, uint8_t *bssid, uint32_t steer_timeout,
 		uint32_t sta_nr, uint8_t stas[][6], uint32_t bssid_nr,
 		uint8_t target_bssid[][6], uint32_t request_mode);
+struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c,
+		uint8_t *origin, uint8_t *bssid_mac);
 #endif
