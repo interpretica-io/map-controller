@@ -151,30 +151,7 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
 
 	ptr = data + 1;
 
-	list_for_each_entry(cred, &c->cfg.fhlist, list) {
-		uint8_t len;
-
-		if (cred->band != band)
-			continue;
-
-		t->len++; /* len */
-		len = strlen((char *)cred->ssid);
-		*ptr = len;
-		ptr++;
-
-		t->len += len; /* ssid */
-		memcpy(ptr, cred->ssid, len);
-		ptr += len;
-
-		t->len += 2; /* vid */
-		buf_put_be16(ptr, cred->vlanid);
-		ptr += 2;
-
-		data->num_ssid++;
-		i++;
-	}
-
-	list_for_each_entry(cred, &c->cfg.bklist, list) {
+	list_for_each_entry(cred, &c->cfg.bsslist, list) {
 		uint8_t len;
 
 		if (cred->band != band)
@@ -234,11 +211,10 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	memcpy(cred.key, (char *)iface_cred->key, strlen((char *)iface_cred->key));
 	cred.keylen = strlen((char *)iface_cred->key);
 
+	/* backhaul BSS */
 	cred.mapie |= (iface_cred->multi_ap & 0x01) << 6;
-	cred.mapie |= (iface_cred->mode == AP_WIFI_BBSS ? (1 << 6) : 0);
 	/* fronthaul BSS */
 	cred.mapie |= (iface_cred->multi_ap & 0x02) << 4;
-	cred.mapie |= (iface_cred->mode == AP_WIFI_FBSS ? (1 << 5) : 0);
 	/* backhaul STA */
 	cred.mapie |= (iface_cred->disallow_bsta << 2);
 	/* teardown bit */

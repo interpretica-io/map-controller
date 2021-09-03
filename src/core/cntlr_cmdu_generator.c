@@ -509,23 +509,11 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	if (ret)
 		goto out;
 
-	/* Generate all fBSS wsc tlvs for this BSS */
-	list_for_each_entry(cred, &c->cfg.fhlist, list) {
+	list_for_each_entry(cred, &c->cfg.bsslist, list) {
 		if (cred->band != e_band)
 			continue;
 
 		/* Will return non-zero if band did not match OR on failure */
-		ret = cntlr_gen_wsc(c, resp, cred, msg, msglen, e_band);
-		if (ret)
-			continue;
-	}
-
-	/* Generate all bBSS wsc tlvs for this BSS */
-	list_for_each_entry(cred, &c->cfg.bklist, list) {
-		if (cred->band != e_band)
-			continue;
-
-		/* Will return null if band did not match OR on failure */
 		ret = cntlr_gen_wsc(c, resp, cred, msg, msglen, e_band);
 		if (ret)
 			continue;

@@ -24,6 +24,7 @@ enum cred_diff {
 enum aptype {
 	AP_WIFI_FBSS,
 	AP_WIFI_BBSS,
+	AP_WIFI_COMBINED,
 };
 
 struct stax {
@@ -97,13 +98,11 @@ struct controller_config {
 	bool has_registrar_2g;
 	int debug_level;
 	char al_bridge[16];
-	int num_fh;
-	int num_bk;
+	int num_bss;
 	int num_vlans;
 	int num_apolicy;
 	struct agent_policy apolicy;
-	struct list_head fhlist;
-	struct list_head bklist;
+	struct list_head bsslist;
 	struct list_head vlanlist;
 	struct list_head policylist;      /* custom list of agent_policy */
 };

@@ -356,17 +356,8 @@ void cntlr_config_dump(struct controller_config *c)
 	dbg("Registrar @5Ghz: %d\n", c->has_registrar_5g);
 	dbg("Registrar @2Ghz: %d\n", c->has_registrar_2g);
 
-	dbg("Credentials: Fronthaul\n");
-	list_for_each_entry(cred, &c->fhlist, list) {
-		dbg("  Band    : %d\n", cred->band);
-		dbg("  Security: 0x%x\n", cred->sec);
-		dbg("  Key     :\n");
-		dbg("  ssid    : %s\n", cred->ssid);
-		dbg("  vlan    : %d\n\n", cred->vlanid);
-	}
-
-	dbg("Credentials: Backhaul\n");
-	list_for_each_entry(cred, &c->bklist, list) {
+	dbg("Credentials\n");
+	list_for_each_entry(cred, &c->bsslist, list) {
 		dbg("  Band    : %d\n", cred->band);
 		dbg("  Security: 0x%x\n", cred->sec);
 		dbg("  Key     :\n");
@@ -412,8 +403,7 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *c)
 	memset(c, 0, sizeof(*c));
 	INIT_LIST_HEAD(&c->policylist);
 	INIT_LIST_HEAD(&c->vlanlist);
-	INIT_LIST_HEAD(&c->bklist);
-	INIT_LIST_HEAD(&c->fhlist);
+	INIT_LIST_HEAD(&c->bsslist);
 	return 0;
 }
 
@@ -496,32 +486,13 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	};
 	struct uci_option *tb[NUM_CREDS];
 	struct iface_credential *cred;
-	struct list_head *iface_list;
-	int *num;
 
-	if (!strcmp(s->type, "fh-credentials")) {
-		if (c->num_fh >= 32)
-			return -1;
+	if (c->num_bss >= 32)
+		return -1;
 
-		cred = calloc(1, sizeof(*cred));
-		if (!cred)
-			return -1;
-
-		num = &c->num_fh;
-		cred->mode = AP_WIFI_FBSS;
-		iface_list = &c->fhlist;
-	} else {
-		if (c->num_bk >= 32)
-			return -1;
-
-		cred = calloc(1, sizeof(*cred));
-		if (!cred)
-			return -1;
-
-		num = &c->num_bk;
-		cred->mode = AP_WIFI_BBSS;
-		iface_list = &c->bklist;
-	}
+	cred = calloc(1, sizeof(*cred));
+	if (!cred)
+		return -1;
 
 	cred->enabled = true;
 
@@ -580,8 +551,17 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_VLAN])
 		cred->vlanid = (uint16_t) atoi(tb[CRED_VLAN]->v.string);
 
-	if (tb[CRED_MAP])
+	if (tb[CRED_MAP]) {
 		cred->multi_ap = atoi(tb[CRED_MAP]->v.string);
+		if (cred->multi_ap == 1)
+			cred->mode = AP_WIFI_BBSS;
+		else if (cred->multi_ap == 2)
+			cred->mode = AP_WIFI_FBSS;
+		else if (cred->multi_ap == 3)
+			cred->mode = AP_WIFI_COMBINED;
+	} else {
+		cred->multi_ap = 2; /* default to fhbss */
+	}
 
 	if (tb[CRED_D_BSTA])
 		cred->disallow_bsta = atoi(tb[CRED_D_BSTA]->v.string);
@@ -589,8 +569,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_ENABLED])
 		cred->enabled = atoi(tb[CRED_ENABLED]->v.string);
 
-	(*num)++;
-	list_add_tail(&cred->list, iface_list);
+	c->num_bss++;
+	list_add_tail(&cred->list, &c->bsslist);
 	return 0;
 }
 
@@ -887,20 +867,14 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 	uint8_t diff = 0;
 
 	/* credentials diff */
-	if (prev->num_bk != cfg->num_bk || prev->num_fh != cfg->num_fh) {
+	if (prev->num_bss != cfg->num_bss) {
 		dbg("|%s:%d| number of credentials differed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_CREDENTIALS;
-	} else if (list_memcmp(&prev->fhlist, &cfg->fhlist,
+	} else if (list_memcmp(&prev->bsslist, &cfg->bsslist,
 				struct iface_credential,
 				(sizeof(struct list_head) + sizeof(struct netif_vlan *))
 			)) {
-		trace("|%s:%d| fronthaul credentials have changed\n", __func__, __LINE__);
-		diff |= CONFIG_DIFF_CREDENTIALS;
-	} else if (list_memcmp(&prev->bklist, &cfg->bklist,
-				struct iface_credential,
-				(sizeof(struct list_head) + sizeof(struct netif_vlan *))
-			)) {
-		trace("|%s:%d| backhaul credentials have changed\n", __func__, __LINE__);
+		trace("|%s:%d| bss credentials have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_CREDENTIALS;
 	}
 
@@ -936,18 +910,15 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 void config_copy_cntlr_config(struct controller_config *curr,
 		struct controller_config *old)
 {
-	INIT_LIST_HEAD(&old->fhlist);
-	INIT_LIST_HEAD(&old->bklist);
+	INIT_LIST_HEAD(&old->bsslist);
 	INIT_LIST_HEAD(&old->vlanlist);
 	INIT_LIST_HEAD(&old->policylist);
 
-	old->num_bk = curr->num_bk;
-	old->num_fh = curr->num_fh;
+	old->num_bss = curr->num_bss;
 	old->num_vlans = curr->num_vlans;
 	old->num_apolicy = curr->num_apolicy;
 
-	list_copy(&curr->fhlist, &old->fhlist, struct iface_credential);
-	list_copy(&curr->bklist, &old->bklist, struct iface_credential);
+	list_copy(&curr->bsslist, &old->bsslist, struct iface_credential);
 	list_copy(&curr->vlanlist, &old->vlanlist, struct netif_vlan);
 	list_copy(&curr->policylist, &old->policylist, struct agent_policy);
 }
@@ -972,7 +943,7 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 	config_copy_cntlr_config(cfg, &old);
 
 	/* reset counters */
-	cfg->num_bk = cfg->num_fh = cfg->num_vlans = 0;
+	cfg->num_bss = cfg->num_vlans = 0;
 	cfg->num_apolicy = 0;
 
 	uci_foreach_element(&pkg->sections, e) {
@@ -980,8 +951,7 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 
 		if (!strcmp(s->type, "controller")) {
 			cntlr_config_get_base(cfg, s);
-		} else if (!strcmp(s->type, "fh-credentials") ||
-				!strcmp(s->type, "bk-credentials")) {
+		} else if (!strcmp(s->type, "bss")) {
 			cntlr_config_get_credentials(cfg, s);
 		} else if (!strcmp(s->type, "agent-policy")) {
 			cntlr_config_get_agent_policy(cfg, s);
@@ -991,15 +961,13 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 	}
 
 	/* link credentials to their respective vlan sections */
-	config_map_creds_to_vlan(cfg, &cfg->bklist);
-	config_map_creds_to_vlan(cfg, &cfg->fhlist);
+	config_map_creds_to_vlan(cfg, &cfg->bsslist);
 
 	/* get bitmap of what sections changed */
 	diff = cntlr_config_diff(cfg, &old);
 
 	/* clean old lists */
-	clean_credslist(&old.bklist);
-	clean_credslist(&old.fhlist);
+	clean_credslist(&old.bsslist);
 	clean_vlanlist(&old.vlanlist);
 	clean_agent_policies(&old);
 	uci_free_context(ctx);
@@ -1010,8 +978,7 @@ int cntlr_config_clean(struct controller_config *cfg)
 {
 	clean_bridgelist(cfg);
 	clean_agent_policies(cfg);
-	clean_credslist(&cfg->bklist);
-	clean_credslist(&cfg->fhlist);
+	clean_credslist(&cfg->bsslist);
 	clean_vlanlist(&cfg->vlanlist);
 	return 0;
 }
