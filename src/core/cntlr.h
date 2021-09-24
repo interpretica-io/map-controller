@@ -165,6 +165,7 @@ struct node {
 #define MAX_UOBJECTS	8
 	struct uloop_timeout refresh_timer;
 	struct ubus_event_handler evh;
+	struct agent_policy *ap;
 	struct list_head radiolist;        /** list of netif_radio */
 	//struct list_head stalist;
 	struct list_head list;

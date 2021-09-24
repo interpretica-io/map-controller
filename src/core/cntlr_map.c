@@ -356,10 +356,6 @@ struct node *cntlr_add_agent(struct controller *c, uint8_t *hwaddr)
 		return NULL;
 	}
 
-	ret = cntlr_config_add_agent(&c->cfg, mac_str);
-	if (!ret)
-		cntlr_config_reload(&c->cfg);
-
 	return n;
 }
 
@@ -425,14 +421,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 	for (i = 1; i <= tv[3][0]->data[0]; i++) {
 		if (tv[3][0]->data[i] ==
 				SUPPORTED_SERVICE_MULTIAP_AGENT) {
-			if (cntlr_add_agent(c, aladdr_origin)) {
-				char mac_str[18] = {0};
-
-				hwaddr_ntoa(aladdr_origin, mac_str);
-				uci_set_option("mapcontroller", "agent-policy",
-					"agent_id", mac_str,
-					"band", freq_band);
-			}
+			cntlr_add_agent(c, aladdr_origin);
 		} else if (tv[3][0]->data[i] ==
 				SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
 			if (!memcmp(aladdr_origin, c->almac, 6)) {
@@ -536,7 +525,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 {
 	trace("%s: --->\n", __func__);
 	struct controller *c = (struct controller *) cntlr;
-	struct agent_policy *a;
+	struct node *n;
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, .present = TLV_PRESENT_ONE },
 		[1] = { .type = MAP_TLV_PROFILE2_AP_CAPABILITY, .present = TLV_PRESENT_ONE },
@@ -554,19 +543,20 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	if (!tv[0][0] || !tv[1][0] || !tv[2][0] || !tv[3][0])
 		return -1;
 
-	list_for_each_entry(a, &c->cfg.policylist, list) {
-		if (!memcmp(rx_cmdu->origin, a->agent_id, 6)) {
+	list_for_each_entry(n, &c->nodelist, list) {
+		if (!memcmp(rx_cmdu->origin, n->alid, 6)) {
 			agent_found = true;
 			break;
 		}
 	}
+
 	if (!agent_found)
 		return -1;
 
 	ap_caps = (struct tlv_ap_radio_basic_cap *) tv[0][0]->data;
 
 	trace("%s: prepare autoconfig wsc response\n", __func__);
-	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, a, rx_cmdu, tv[1][0],
+	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, n->ap, rx_cmdu, tv[1][0],
 		tv[3][0], cmdu_get_mid(rx_cmdu));
 	if (!cmdu)
 		return -1;
@@ -673,10 +663,8 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 		dbg("%s %d radio "MACFMT" is on band %d\n", __func__, __LINE__, MAC2STR(r->macaddr), r->band);
 	}
 
-
 	return 0;
 }
-
 
 int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 {

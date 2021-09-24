@@ -735,7 +735,7 @@ struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr)
 	n->cntlr = c;
 	n->depth = -1;
 	n->scan_supported = true;
-
+	n->ap = c->cfg.apolicy;
 	memcpy(n->alid, hwaddr, 6);
 
 	//INIT_LIST_HEAD(&n->stalist);
@@ -1680,6 +1680,30 @@ static void cntlr_query_nodes(struct uloop_timeout *t)
 	uloop_timeout_set(&c->query_nodes, 60 * 1000);
 }
 
+uint8_t cntlr_resync_config(struct controller *c)
+{
+	uint8_t diff;
+	struct node *n;
+	struct agent_policy *ap;
+
+	diff = cntlr_config_reload(&c->cfg);
+
+	list_for_each_entry(n, &c->nodelist, list)
+		n->ap = c->cfg.apolicy;
+
+	list_for_each_entry(ap, &c->cfg.policylist, list) {
+		struct agent *ax;
+
+		list_for_each_entry(ax, &ap->agentlist, list) {
+			n = find_node_by_mac(c, ax->agent_id);
+			if (n)
+				n->ap = ap;
+		}
+	}
+
+	return diff;
+}
+
 static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 {
 	struct controller *c = container_of(t, struct controller, signal_handler);
@@ -1706,7 +1730,7 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 
 		signal(SIGHUP, SIG_IGN);
 
-		diff = cntlr_config_reload(&c->cfg);
+		diff = cntlr_resync_config(c);
 		if (diff & CONFIG_DIFF_CREDENTIALS || diff & CONFIG_DIFF_VLAN) {
 			struct cmdu_buff *cmdu;
 			uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
@@ -1719,6 +1743,7 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 			}
 		} else if (diff & (CONFIG_DIFF_AGENT_POLICY | CONFIG_DIFF_AGENT_POLICY_CNT)) {
 			struct agent_policy *p;
+			struct node *n;
 			struct cmdu_buff *cmdu;
 			int num_radio = 1;
 			int num_bk = 1;
@@ -1739,18 +1764,21 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 			trace("agent policy config changed\n");
 
 			/* send the policy config cmdu to the marked agent */
-			list_for_each_entry(p, &c->cfg.policylist, list) {
-				if ((diff & CONFIG_DIFF_AGENT_POLICY) && !p->is_policy_diff)
+			list_for_each_entry(n, &c->nodelist, list) {
+				if ((diff & CONFIG_DIFF_AGENT_POLICY) && !n->ap->is_policy_diff)
 					continue;
 
-				cmdu = cntlr_gen_policy_config_req(c, p, num_radio,
-						radio_id, num_bk, bk_id);
+				cmdu = cntlr_gen_policy_config_req(c, n->alid,
+						n->ap, num_radio, radio_id, num_bk,
+						bk_id);
 				if (cmdu) {
 					send_cmdu(c, cmdu);
 					cmdu_free(cmdu);
 				}
+			}
 
-				/* reset is_policy_diff to false; */
+			/* reset is_policy_diff to false; */
+			list_for_each_entry(p, &c->cfg.policylist, list) {
 				p->is_policy_diff = false;
 			}
 		}
@@ -2028,7 +2056,16 @@ int start_controller(void)
 	ubus_call_object(c, ieee1905_obj, "info", parse_almac, c);
 
 	cntlr_config_defaults(c, &c->cfg);
-	cntlr_config_reload(&c->cfg);
+
+	cntlr_resync_config(c);
+	{
+		/* TODO: diff always 1 after first round, will cause failures on
+		 * first reload */
+		struct agent_policy *p;
+
+		list_for_each_entry(p, &c->cfg.policylist, list)
+				p->is_policy_diff = false;
+	}
 
 	if (!c->cfg.enabled)
 		goto out_exit;
@@ -2059,7 +2096,16 @@ int start_controller(void)
 	struct agent_policy *ap;
 
 	list_for_each_entry(ap, &c->cfg.policylist, list) {
-		alloc_node_init(c, ap->agent_id);
+		struct agent *ax;
+
+		list_for_each_entry(ax, &ap->agentlist, list) {
+			uint8_t mac[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+			/* skip default rule */
+			if (!memcmp(mac, ax->agent_id, 6))
+				continue;
+
+			alloc_node_init(c, ax->agent_id);
+		}
 	}
 
 	c->state = CNTLR_INIT;

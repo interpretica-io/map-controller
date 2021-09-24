@@ -32,6 +32,11 @@ struct stax {
 	struct list_head list;
 };
 
+struct agent {
+	uint8_t agent_id[6];     /* ':' separated mac address string */
+	struct list_head list;
+};
+
 
 struct netif_vlan {
 	char network[16];
@@ -57,39 +62,37 @@ struct iface_credential {
 };
 
 enum agent_steer_policy {
-	AGENT_STEER_DISALLOW,            /* agent shall not steer based on rcpi */
-	AGENT_STEER_RCPI_MANDATE,        /* agent shall steer based on rcpi */
-	AGENT_STEER_RCPI_ALLOW,          /* agent may steer based on rcpi */
+	AGENT_STEER_DISALLOW,                /* agent shall not steer based on rcpi */
+	AGENT_STEER_RCPI_MANDATE,            /* agent shall steer based on rcpi */
+	AGENT_STEER_RCPI_ALLOW,              /* agent may steer based on rcpi */
 };
 
 struct agent_policy {
-	uint8_t agent_id[6];              /* ieee1905 AL macaddress */
-	enum wifi_band band;              /* frequency band */
-	enum agent_steer_policy policy;   /* 0, 1, 2 - see MultiAP specs */
-	uint8_t util_threshold;           /* utilization as in BSS load IE */
-	uint8_t rcpi_threshold;           /* 0 - 220 */
-	bool report_scan;                 /* report independent scans */
-	bool report_sta_assocfails;       /* report STA assoc fails */
+	enum wifi_band band;                  /* frequency band */
+	enum agent_steer_policy policy;       /* 0, 1, 2 - see MultiAP specs */
+	uint8_t util_threshold;               /* utilization as in BSS load IE */
+	uint8_t rcpi_threshold;               /* 0 - 220 */
+	bool report_scan;                     /* report independent scans */
+	bool report_sta_assocfails;           /* report STA assoc fails */
 	uint32_t report_sta_assocfails_rate;  /* reporting rate for STA assoc fails (attempts per minute) */
-	uint8_t report_metric_periodic;   /* 0 = disable, else 1 - 255 in secs */
-	uint8_t report_rcpi_threshold;    /* 0, or 1 - 220 */
-	uint8_t report_util_threshold;    /* 0, or channel utilization value */
-	uint8_t rcpi_hysteresis_margin;   /* 0, or > 0 - hysteresis margin */
-	bool include_sta_stats;           /* sta stats in AP metric response */
-	bool include_sta_metric;          /* sta metric in AP metric response */
-	uint16_t pvid;                    /* primary vlan id */
-	uint8_t pcp_default;              /* default vlan pcp */
-	bool disallow_bsta_p1;            /* disallow profile1 bSTA link */
-	bool disallow_bsta_p2;            /* disallow profile2 bSTA link */
+	uint8_t report_metric_periodic;       /* 0 = disable, else 1 - 255 in secs */
+	uint8_t report_rcpi_threshold;        /* 0, or 1 - 220 */
+	uint8_t report_util_threshold;        /* 0, or channel utilization value */
+	uint8_t rcpi_hysteresis_margin;       /* 0, or > 0 - hysteresis margin */
+	bool include_sta_stats;               /* sta stats in AP metric response */
+	bool include_sta_metric;              /* sta metric in AP metric response */
+	bool disallow_bsta_p1;                /* disallow profile1 bSTA link */
+	bool disallow_bsta_p2;                /* disallow profile2 bSTA link */
 	int num_steer_stas;
 	int num_btmsteer_stas;
 	bool is_policy_diff;
 
-	struct list_head list;            /* link to next policy */
+	struct list_head list;                /* link to next policy */
 
 	/* custom policies follow */
-	struct list_head steer_exlist;	  /* exclude stas from steering */
-	struct list_head btmsteer_exlist; /* exclude stas from BTM steering */
+	struct list_head steer_exlist;	      /* exclude stas from steering */
+	struct list_head btmsteer_exlist;     /* exclude stas from BTM steering */
+	struct list_head agentlist;           /* agents to which the policy applies, none means wildcard */
 };
 
 struct controller_config {
@@ -97,15 +100,16 @@ struct controller_config {
 	bool has_registrar_5g;
 	bool has_registrar_2g;
 	int debug_level;
-	char al_bridge[16];
 	bool enable_sta_steer;
 	bool enable_bsta_steer;
 	int rcpi_threshold;
 	int num_bss;
 	int num_vlans;
 	int num_apolicy;
-	struct agent_policy apolicy;
-	struct list_head bsslist;
+	uint16_t pvid;
+	uint8_t pcp_default;
+	struct agent_policy *apolicy;
+	struct list_head aplist;
 	struct list_head vlanlist;
 	struct list_head policylist;      /* custom list of agent_policy */
 };

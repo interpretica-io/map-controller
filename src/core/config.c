@@ -87,6 +87,18 @@
 			pos = list_entry(pos->field.next, __typeof__(*pos), field),			\
 			pos1 = list_entry(pos1->field1.next, __typeof__(*pos1), field1))
 
+static int clean_agentlist(struct agent_policy *p)
+{
+	struct agent *a, *tmp;
+
+	list_for_each_entry_safe(a, tmp, &p->agentlist, list) {
+		list_del(&a->list);
+		free(a);
+	}
+
+	return 0;
+}
+
 static int clean_steer_btm_excl(struct agent_policy *p)
 {
 	struct stax *n, *tmp;
@@ -118,6 +130,7 @@ int clean_agent_policies(struct controller_config *cfg)
 	list_for_each_entry_safe(p, tmp, &cfg->policylist, list) {
 		clean_steer_btm_excl(p);
 		clean_steer_excl(p);
+		clean_agentlist(p);
 		list_del(&p->list);
 		free(p);
 	}
@@ -357,7 +370,7 @@ void cntlr_config_dump(struct controller_config *c)
 	dbg("Enable BSTA steer: %d\n", c->enable_bsta_steer);
 
 	dbg("Credentials\n");
-	list_for_each_entry(cred, &c->bsslist, list) {
+	list_for_each_entry(cred, &c->aplist, list) {
 		dbg("  Band    : %d\n", cred->band);
 		dbg("  Security: 0x%x\n", cred->sec);
 		dbg("  Key     :\n");
@@ -366,23 +379,22 @@ void cntlr_config_dump(struct controller_config *c)
 	}
 
 	dbg("Agents policy: Default\n");
-	dbg("  Id                    : " MACFMT "\n", MAC2STR(c->apolicy.agent_id));
-	dbg("  Steer-policy          : %d\n", c->apolicy.policy);
-	dbg("  Util-threshold        : %d\n", c->apolicy.util_threshold);
-	dbg("  RCPI-threshold        : %d\n", c->apolicy.rcpi_threshold);
-	dbg("  Report scan           : %d\n", c->apolicy.report_scan);
-	dbg("  Report assocfails     : %d\n", c->apolicy.report_sta_assocfails);
-	dbg("  Report assocfails rate: %d\n", c->apolicy.report_sta_assocfails_rate);
-	dbg("  Report metric         : %d\n", c->apolicy.report_metric_periodic);
-	dbg("  Report RCPI-thresh    : %d\n", c->apolicy.report_rcpi_threshold);
-	dbg("  Report Util-thresh    : %d\n", c->apolicy.report_util_threshold);
-	dbg("  RCPI hysteresis margin: %d\n", c->apolicy.rcpi_hysteresis_margin);
-	dbg("  Include STA stats     : %d\n", c->apolicy.include_sta_stats);
-	dbg("  Include STA metric    : %d\n", c->apolicy.include_sta_metric);
-	dbg("  Primary VLAN ID       : %d\n", c->apolicy.pvid);
-	dbg("  PCP Default           : %d\n", c->apolicy.pcp_default);
-	dbg("  Disallow bSTA P1      : %d\n", c->apolicy.disallow_bsta_p1);
-	dbg("  Disallow bSTA P2      : %d\n", c->apolicy.disallow_bsta_p2);
+	//dbg("  Id                    : " MACFMT "\n", MAC2STR(c->apolicy.agent_id));
+	dbg("  Steer-policy          : %d\n", c->apolicy->policy);
+	dbg("  Util-threshold        : %d\n", c->apolicy->util_threshold);
+	dbg("  RCPI-threshold        : %d\n", c->apolicy->rcpi_threshold);
+	dbg("  Report scan           : %d\n", c->apolicy->report_scan);
+	dbg("  Report assocfails     : %d\n", c->apolicy->report_sta_assocfails);
+	dbg("  Report assocfails rate: %d\n", c->apolicy->report_sta_assocfails_rate);
+	dbg("  Report metric         : %d\n", c->apolicy->report_metric_periodic);
+	dbg("  Report RCPI-thresh    : %d\n", c->apolicy->report_rcpi_threshold);
+	dbg("  Report Util-thresh    : %d\n", c->apolicy->report_util_threshold);
+	dbg("  RCPI hysteresis margin: %d\n", c->apolicy->rcpi_hysteresis_margin);
+	dbg("  Include STA stats     : %d\n", c->apolicy->include_sta_stats);
+	dbg("  Include STA metric    : %d\n", c->apolicy->include_sta_metric);
+	dbg("  Disallow bSTA P1      : %d\n", c->apolicy->disallow_bsta_p1);
+	dbg("  Disallow bSTA P2      : %d\n", c->apolicy->disallow_bsta_p2);
+	dbg("  Is policy diff        : %d\n", c->apolicy->is_policy_diff);
 
 #if 0
 	// INIT_LIST_HEAD(&c->apolicy.steer_exlist); // TODO: remove INIT_LIST_HEAD
@@ -403,7 +415,7 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *c)
 	memset(c, 0, sizeof(*c));
 	INIT_LIST_HEAD(&c->policylist);
 	INIT_LIST_HEAD(&c->vlanlist);
-	INIT_LIST_HEAD(&c->bsslist);
+	INIT_LIST_HEAD(&c->aplist);
 	return 0;
 }
 
@@ -414,20 +426,22 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_ENABLED,
 		CNTLR_REGISTRAR,
 		CNTLR_DEBUG,
-		CNTLR_AL_BRIDGE,
 		CNTLR_ENABLE_STA_STEER,
 		CNTLR_ENABLE_BSTA_STEER,
 		CNTLR_RCPI_STEER_THRESHOLD,
+		CNTLR_PVID,
+		CNTLR_PCP_DEFAULT,
 		NUM_CNTLR_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
 		{ .name = "enabled", .type = UCI_TYPE_STRING },
 		{ .name = "registrar", .type = UCI_TYPE_STRING },
 		{ .name = "debug", .type = UCI_TYPE_STRING },
-		{ .name = "al_bridge", .type = UCI_TYPE_STRING },
 		{ .name = "enable_sta_steer", .type = UCI_TYPE_STRING },
 		{ .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
 		{ .name = "rcpi_threshold", .type = UCI_TYPE_STRING },
+		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
+		{ .name = "primary_pcp", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
@@ -454,15 +468,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 			verbose = c->debug_level;
 	}
 
-
-	if (tb[CNTLR_AL_BRIDGE]) {
-		const char *iface;
-
-		iface = tb[CNTLR_AL_BRIDGE]->v.string;
-		strncpy(c->al_bridge, iface, sizeof(c->al_bridge) - 1);
-	} else /* Default to br-lan if non-specfied */
-		strncpy(c->al_bridge, "br-lan", sizeof(c->al_bridge) - 1);
-
 	if (tb[CNTLR_ENABLE_STA_STEER]) {
 		const char *val = tb[CNTLR_ENABLE_STA_STEER]->v.string;
 
@@ -482,6 +487,12 @@ static int cntlr_config_get_base(struct controller_config *c,
 	} else
 		c->rcpi_threshold = 120;
 
+	if (tb[CNTLR_PVID])
+		c->pvid = atoi(tb[CNTLR_PVID]->v.string);
+
+	if (tb[CNTLR_PCP_DEFAULT])
+		c->pcp_default = atoi(tb[CNTLR_PCP_DEFAULT]->v.string);
+
 	return 0;
 }
 
@@ -494,7 +505,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		CRED_SEC,
 		CRED_KEY,
 		CRED_VLAN,
-		CRED_MAP,
+		CRED_TYPE,
 		CRED_D_BSTA,
 		CRED_ENABLED,
 		NUM_CREDS,
@@ -504,9 +515,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		[CRED_SSID] = { .name = "ssid", .type = UCI_TYPE_STRING },
 		[CRED_SEC] = { .name = "encryption", .type = UCI_TYPE_STRING },
 		[CRED_KEY] = { .name = "key", .type = UCI_TYPE_STRING },
-		[CRED_VLAN] = { .name = "vlan", .type = UCI_TYPE_STRING },
-		[CRED_MAP] = { .name = "multi_ap", .type = UCI_TYPE_STRING },
-		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_STRING },
+		[CRED_VLAN] = { .name = "vid", .type = UCI_TYPE_STRING },
+		[CRED_TYPE] = { .name = "type", .type = UCI_TYPE_STRING },
+		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_LIST },
 		[CRED_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING }
 	};
 	struct uci_option *tb[NUM_CREDS];
@@ -576,26 +587,39 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_VLAN])
 		cred->vlanid = (uint16_t) atoi(tb[CRED_VLAN]->v.string);
 
-	if (tb[CRED_MAP]) {
-		cred->multi_ap = atoi(tb[CRED_MAP]->v.string);
-		if (cred->multi_ap == 1)
+	if (tb[CRED_TYPE]) {
+		const char *type = tb[CRED_TYPE]->v.string;
+
+		if (!strcmp(type, "fronthaul")) {
+			cred->multi_ap = 1;
 			cred->mode = AP_WIFI_BBSS;
-		else if (cred->multi_ap == 2)
+		} else if (!strcmp(type, "backhaul")) {
+			cred->multi_ap = 2;
 			cred->mode = AP_WIFI_FBSS;
-		else if (cred->multi_ap == 3)
+		} else if (!strcmp(type, "combined")) {
+			cred->multi_ap = 3;
 			cred->mode = AP_WIFI_COMBINED;
+		} else {
+			free(cred);
+			return -1;
+		}
 	} else {
 		cred->multi_ap = 2; /* default to fhbss */
+		cred->mode = AP_WIFI_FBSS;
 	}
 
-	if (tb[CRED_D_BSTA])
-		cred->disallow_bsta = atoi(tb[CRED_D_BSTA]->v.string);
+	if (tb[CRED_D_BSTA]) {
+		struct uci_element *x;
+
+		uci_foreach_element(&tb[CRED_D_BSTA]->v.list, x)
+			cred->disallow_bsta |= atoi(tb[CRED_D_BSTA]->v.string);
+	}
 
 	if (tb[CRED_ENABLED])
 		cred->enabled = atoi(tb[CRED_ENABLED]->v.string);
 
 	c->num_bss++;
-	list_add_tail(&cred->list, &c->bsslist);
+	list_add_tail(&cred->list, &c->aplist);
 	return 0;
 }
 
@@ -669,7 +693,6 @@ static int cntlr_config_get_vlan(struct controller_config *c,
 	return 0;
 }
 
-
 static int cntlr_config_get_agent_policy(struct controller_config *c,
 						struct uci_section *s)
 {
@@ -690,14 +713,12 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 		POL_RPT_HYS_MARGIN,
 		POL_INC_STA_STATS,
 		POL_INC_STA_METRIC,
-		POL_PVID,
-		POL_PCP_DEFAULT,
 		POL_DISALLOW_BSTA_P1,
 		POL_DISALLOW_BSTA_P2,
 		NUM_POLICIES,
 	};
 	const struct uci_parse_option opts[] = {
-		{ .name = "agent_id", .type = UCI_TYPE_STRING },
+		{ .name = "agent_id", .type = UCI_TYPE_LIST },
 		{ .name = "band", .type = UCI_TYPE_STRING },
 		{ .name = "steer_exclude", .type = UCI_TYPE_LIST },
 		{ .name = "steer_exclude_btm", .type = UCI_TYPE_LIST },
@@ -713,8 +734,6 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 		{ .name = "rcpi_hysteresis_margin", .type = UCI_TYPE_STRING },
 		{ .name = "include_sta_stats", .type = UCI_TYPE_STRING },
 		{ .name = "include_sta_metric", .type = UCI_TYPE_STRING },
-		{ .name = "pvid", .type = UCI_TYPE_STRING },
-		{ .name = "pcp_default", .type = UCI_TYPE_STRING },
 		{ .name = "disallow_bsta_p1", .type = UCI_TYPE_STRING },
 		{ .name = "disallow_bsta_p2", .type = UCI_TYPE_STRING },
 	};
@@ -722,21 +741,49 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 	struct agent_policy *a;
 	struct uci_element *x;
 
-	a = calloc(1, sizeof(*a));
-	if (!a)
-		return -1;
-
-	c->num_apolicy++;
-	INIT_LIST_HEAD(&a->steer_exlist);
-	INIT_LIST_HEAD(&a->btmsteer_exlist);
-
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
 
 	if (tb[POL_AGENT_ID]) {
-		const char *val = tb[POL_AGENT_ID]->v.string;
+		a = calloc(1, sizeof(*a));
+		if (!a)
+			return -1;
 
-		hwaddr_aton(val, a->agent_id);
+		list_add(&a->list, &c->policylist);
+		c->num_apolicy++;
+
+		INIT_LIST_HEAD(&a->agentlist);
+		uci_foreach_element(&tb[POL_AGENT_ID]->v.list, x) {
+			struct agent *ax;
+
+			ax = calloc(1, sizeof(struct agent));
+			if (!ax)
+				continue;
+
+			hwaddr_aton(x->name, ax->agent_id);
+
+			list_add(&ax->list, &a->agentlist);
+		}
+	} else {
+		struct agent *ax;
+		uint8_t mac[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+
+		/* add as default? add ff:ff:ff:ff:ff:ff? */
+		a = c->apolicy;
+		INIT_LIST_HEAD(&a->agentlist);
+
+		ax = calloc(1, sizeof(struct agent));
+		if (!ax)
+			return -1;
+
+		memcpy(ax->agent_id, mac, 6);
+
+		list_add(&ax->list, &a->agentlist);
+		list_add(&a->list, &c->policylist);
 	}
+
+
+	INIT_LIST_HEAD(&a->steer_exlist);
+	INIT_LIST_HEAD(&a->btmsteer_exlist);
 
 	if (tb[POL_BAND]) {
 		if (atoi(tb[POL_BAND]->v.string) == 5)
@@ -819,13 +866,6 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 					true : false;
 	}
 
-	if (tb[POL_PVID])
-		a->pvid = atoi(tb[POL_PVID]->v.string);
-
-	if (tb[POL_PCP_DEFAULT])
-		a->pcp_default = atoi(tb[POL_PCP_DEFAULT]->v.string);
-
-
 	if (tb[POL_DISALLOW_BSTA_P1]) {
 		a->disallow_bsta_p1 =
 			atoi(tb[POL_DISALLOW_BSTA_P1]->v.string) == 1 ?
@@ -838,7 +878,6 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 					true : false;
 	}
 
-	list_add(&a->list, &c->policylist);
 	return 0;
 }
 
@@ -895,7 +934,7 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 	if (prev->num_bss != cfg->num_bss) {
 		dbg("|%s:%d| number of credentials differed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_CREDENTIALS;
-	} else if (list_memcmp(&prev->bsslist, &cfg->bsslist,
+	} else if (list_memcmp(&prev->aplist, &cfg->aplist,
 				struct iface_credential,
 				(sizeof(struct list_head) + sizeof(struct netif_vlan *))
 			)) {
@@ -919,9 +958,13 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 	if (prev->num_apolicy != cfg->num_apolicy) {
 		dbg("|%s:%d| number of agent policy differed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_AGENT_POLICY_CNT;
-	} else if (list_policy_memcmp(&prev->policylist, &cfg->policylist,
-				struct agent_policy, (sizeof(struct list_head) +
-					sizeof(struct list_head) + sizeof(struct list_head)))) {
+	}
+	if (list_policy_memcmp(&prev->policylist, &cfg->policylist,
+				struct agent_policy,
+				(sizeof(struct list_head) +
+				sizeof(struct list_head) +
+				sizeof(struct list_head) +
+				sizeof(struct list_head) + sizeof(bool)))) {
 		trace("|%s:%d| agent_policy section have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_AGENT_POLICY;
 	} else {
@@ -935,7 +978,7 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 void config_copy_cntlr_config(struct controller_config *curr,
 		struct controller_config *old)
 {
-	INIT_LIST_HEAD(&old->bsslist);
+	INIT_LIST_HEAD(&old->aplist);
 	INIT_LIST_HEAD(&old->vlanlist);
 	INIT_LIST_HEAD(&old->policylist);
 
@@ -943,7 +986,7 @@ void config_copy_cntlr_config(struct controller_config *curr,
 	old->num_vlans = curr->num_vlans;
 	old->num_apolicy = curr->num_apolicy;
 
-	list_copy(&curr->bsslist, &old->bsslist, struct iface_credential);
+	list_copy(&curr->aplist, &old->aplist, struct iface_credential);
 	list_copy(&curr->vlanlist, &old->vlanlist, struct netif_vlan);
 	list_copy(&curr->policylist, &old->policylist, struct agent_policy);
 }
@@ -969,16 +1012,19 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 
 	/* reset counters */
 	cfg->num_bss = cfg->num_vlans = 0;
-	cfg->num_apolicy = 0;
+	cfg->num_apolicy = 1;
+	cfg->apolicy = calloc(1, sizeof(struct agent_policy));
+	if (!cfg->apolicy)
+		return -1;
 
 	uci_foreach_element(&pkg->sections, e) {
 		struct uci_section *s = uci_to_section(e);
 
 		if (!strcmp(s->type, "controller")) {
 			cntlr_config_get_base(cfg, s);
-		} else if (!strcmp(s->type, "bss")) {
+		} else if (!strcmp(s->type, "ap")) {
 			cntlr_config_get_credentials(cfg, s);
-		} else if (!strcmp(s->type, "agent-policy")) {
+		} else if (!strcmp(s->type, "policy")) {
 			cntlr_config_get_agent_policy(cfg, s);
 		} else if (!strcmp(s->type, "vlan")) {
 			cntlr_config_get_vlan(cfg, s);
@@ -986,13 +1032,13 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 	}
 
 	/* link credentials to their respective vlan sections */
-	config_map_creds_to_vlan(cfg, &cfg->bsslist);
+	config_map_creds_to_vlan(cfg, &cfg->aplist);
 
 	/* get bitmap of what sections changed */
 	diff = cntlr_config_diff(cfg, &old);
 
 	/* clean old lists */
-	clean_credslist(&old.bsslist);
+	clean_credslist(&old.aplist);
 	clean_vlanlist(&old.vlanlist);
 	clean_agent_policies(&old);
 	uci_free_context(ctx);
@@ -1003,7 +1049,7 @@ int cntlr_config_clean(struct controller_config *cfg)
 {
 	clean_bridgelist(cfg);
 	clean_agent_policies(cfg);
-	clean_credslist(&cfg->bsslist);
+	clean_credslist(&cfg->aplist);
 	clean_vlanlist(&cfg->vlanlist);
 	return 0;
 }

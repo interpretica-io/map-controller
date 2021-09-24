@@ -242,7 +242,7 @@ out:
 }
 
 struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
-		struct agent_policy *found,
+		uint8_t *agent_id, struct agent_policy *found,
 		int num_radio, uint8_t *radiolist,
 		int num_bss, uint8_t *bsslist)
 {
@@ -256,7 +256,7 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 		return NULL;
 	}
 
-	memcpy(frm->origin, found->agent_id, 6);
+	memcpy(frm->origin, agent_id, 6);
 
 	/* Steering Policy TLV */
 	ret = cntlr_gen_steering_policy(c, found, frm,
@@ -352,7 +352,6 @@ struct cmdu_buff *cntlr_gen_bk_caps_query(struct controller *c,
 	}
 	cmdu_set_type(resp, CMDU_BACKHAUL_STA_CAPABILITY_QUERY);
 	cmdu_set_mid(resp, mid);
-	strncpy(resp->dev_ifname, c->cfg.al_bridge, 15);
 
 	memcpy(resp->origin, origin, 6);
 	cmdu_put_eom(resp);
@@ -494,7 +493,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	if (ret)
 		goto out;
 
-	list_for_each_entry(cred, &c->cfg.bsslist, list) {
+	list_for_each_entry(cred, &c->cfg.aplist, list) {
 		if (cred->band != e_band)
 			continue;
 
@@ -574,7 +573,6 @@ struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
 	}
 	cmdu_set_type(resp, CMDU_CHANNEL_SCAN_REQUEST);
 	cmdu_set_mid(resp, mid);
-	strncpy(resp->dev_ifname, c->cfg.al_bridge, 15);
 	ret = cntlr_gen_channel_scan_req(c, resp, num_radios, num_ch_to_scan, channel, radio);
 	if (ret)
 		goto error;
@@ -689,8 +687,6 @@ error:
 	return NULL;
 }
 
-
-
 struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 		uint8_t *origin, uint8_t *bssid, uint32_t steer_timeout,
 		uint32_t sta_nr, uint8_t stas[][6], uint32_t bssid_nr,
@@ -705,7 +701,7 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
-	dbg("%s %d\n", __func__, __LINE__);
+
 	dbg("%s %d sta_id " MACFMT "\n", __func__, __LINE__, MAC2STR(stas[0]));
 	ret = cntlr_gen_steer_request(c, frm,
 			MAP_TLV_STEERING_REQUEST, bssid,

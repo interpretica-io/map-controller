@@ -118,8 +118,8 @@ int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
 	t->len = sizeof(*data);
 
 	data = (struct tlv_default_8021q_settings *) t->data;
-	BUF_PUT_BE16(data->pvid, a->pvid);
-	data->pcp = (a->pcp_default << 5) & PCP_MASK;
+	BUF_PUT_BE16(data->pvid, c->cfg.pvid);
+	data->pcp = (c->cfg.pcp_default << 5) & PCP_MASK;
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
@@ -151,7 +151,7 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
 
 	ptr = (uint8_t *) data + 1;
 
-	list_for_each_entry(cred, &c->cfg.bsslist, list) {
+	list_for_each_entry(cred, &c->cfg.aplist, list) {
 		uint8_t len;
 
 		if (cred->band != band)

@@ -1274,7 +1274,7 @@ static int cntlr_config_ap(struct ubus_context *ctx, struct ubus_object *obj,
 
 	cmdu->num_tlvs++;
 	p1->tlv_type = MAP_TLV_DEFAULT_8021Q_SETTINGS;
-	p1->primary_vid = a->pvid;
+	p1->primary_vid = c->cfg->pvid;
 	p1->pcp = a->pcp_default;
 
 	p2 = (struct tlv_traffic_sep_policy *) calloc(1, sizeof(*p2));
@@ -1392,13 +1392,13 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 	char bss[18] = {0};
 	uint8_t hwaddr[6] = {0};
 	struct cmdu_buff *cmdu;
-	struct agent_policy *a, *found = NULL;
 	struct blob_attr *attr = NULL;
 	uint8_t *radiolist = NULL;
 	uint8_t *bsslist = NULL;
 	int rem, num_radio = 0, num_bss = 0;
 	struct blob_attr *tb[__AP_POLICY_CONFIG_MAX];
 	struct controller *c = container_of(obj, struct controller, obj);
+	struct agent_policy *a, *found = c->cfg.apolicy;
 
 	blobmsg_parse(ap_policy_config_params, __AP_POLICY_CONFIG_MAX, tb,
 			blob_data(msg), blob_len(msg));
@@ -1414,14 +1414,15 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 		return UBUS_STATUS_UNKNOWN_ERROR;
 
 	list_for_each_entry(a, &c->cfg.policylist, list) {
-		if (!memcmp(hwaddr, a->agent_id, sizeof(hwaddr))) {
-			found = a;
-			break;
+		struct agent *ax;
+
+		list_for_each_entry(ax, &a->agentlist, list) {
+			if (!memcmp(hwaddr, ax->agent_id, sizeof(hwaddr))) {
+				found = a;
+				break;
+			}
 		}
 	}
-
-	if (!found)
-		return UBUS_STATUS_UNKNOWN_ERROR;
 
 	/* fetch radio id's */
 	blobmsg_for_each_attr(attr, tb[AP_POLICY_CONFIG_RADIOS], rem) {
@@ -1475,7 +1476,7 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 		memcpy(&bsslist[(num_bss-1)*6], bssid, 6);
 	}
 
-	cmdu = cntlr_gen_policy_config_req(c, found, num_radio,
+	cmdu = cntlr_gen_policy_config_req(c, hwaddr, found, num_radio,
 			radiolist, num_bss, bsslist);
 	if (!cmdu)
 		goto fail_parsing;
