@@ -223,7 +223,6 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 		ATTR_BRIDGE, strlen(iface_cred->br->network), iface_cred->br->network,
 		ATTR_PROTO, strlen(iface_cred->br->proto), iface_cred->br->proto,
 		ATTR_BR_IP, 4, &iface_cred->br->ipaddr.addr.ip4.s_addr,
-		ATTR_VID, 2, &(iface_cred->br->id),
 		ATTR_ENABLED, 1, &(iface_cred->enabled),
 		-1);
 

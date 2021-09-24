@@ -505,6 +505,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		CRED_SEC,
 		CRED_KEY,
 		CRED_VLAN,
+		CRED_NETWORK,
 		CRED_TYPE,
 		CRED_D_BSTA,
 		CRED_ENABLED,
@@ -516,6 +517,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		[CRED_SEC] = { .name = "encryption", .type = UCI_TYPE_STRING },
 		[CRED_KEY] = { .name = "key", .type = UCI_TYPE_STRING },
 		[CRED_VLAN] = { .name = "vid", .type = UCI_TYPE_STRING },
+		[CRED_NETWORK] = { .name = "network", .type = UCI_TYPE_STRING },
 		[CRED_TYPE] = { .name = "type", .type = UCI_TYPE_STRING },
 		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_LIST },
 		[CRED_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING }
@@ -587,6 +589,12 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_VLAN])
 		cred->vlanid = (uint16_t) atoi(tb[CRED_VLAN]->v.string);
 
+	if (tb[CRED_NETWORK])
+		strncpy((char *)cred->network, tb[CRED_NETWORK]->v.string,
+				sizeof(cred->network));
+	else
+		strncpy((char *) cred->network, "lan", sizeof(cred->network));
+
 	if (tb[CRED_TYPE]) {
 		const char *type = tb[CRED_TYPE]->v.string;
 
@@ -623,64 +631,49 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	return 0;
 }
 
-static struct netif_vlan *cntlr_config_get_vlan_by_id(struct controller_config *cfg,
-		uint8_t id)
+static struct netif_vlan *cntlr_config_get_vlan_by_name(struct controller_config *cfg,
+		char *name)
 {
 	struct netif_vlan *vlan;
 
 	list_for_each_entry(vlan, &cfg->vlanlist, list) {
-		if (vlan->id == id)
+		if (!strncmp(vlan->network, name, sizeof(vlan->network)))
 			return vlan;
 	}
 
 	return NULL;
 }
 
-static int cntlr_config_get_vlan(struct controller_config *c,
+static int cntlr_config_get_network(struct controller_config *c,
 						struct uci_section *s)
 {
 	enum {
-		VLAN_NETWORK,
 		VLAN_PROTO,
-		VLAN_ID,
 		VLAN_IP_ADDR,
 		NUM_OPTS,
 	};
 	const struct uci_parse_option opts[] = {
-		[VLAN_NETWORK] = { .name = "network", .type = UCI_TYPE_STRING },
 		[VLAN_PROTO] = { .name = "proto", .type = UCI_TYPE_STRING },
-		[VLAN_ID] = { .name = "id", .type = UCI_TYPE_STRING },
 		[VLAN_IP_ADDR] = { .name = "ipaddr", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_OPTS];
 	struct netif_vlan *vlan;
+	const char *name = "lan";
 
 	uci_parse_section(s, opts, NUM_OPTS, tb);
 
-	if (tb[VLAN_ID]) {
-		uint8_t id;
+	name = s->e.name;
 
-		id = atoi(tb[VLAN_ID]->v.string);
-		vlan = cntlr_config_get_vlan_by_id(c, id);
-		if (!vlan) {
-			vlan = calloc(1, sizeof(*vlan));
-			if (!vlan)
-				return -1;
+	vlan = cntlr_config_get_vlan_by_name(c, name);
+	if (!vlan) {
+		vlan = calloc(1, sizeof(*vlan));
+		if (!vlan)
+			return -1;
 
-			vlan->id = id;
-			c->num_vlans++;
-			list_add(&vlan->list, &c->vlanlist);
-		}
-	} else {
-		dbg("No vlan ID provided with vlan section!\n");
-		return -1;
+		strncpy(vlan->network, name, sizeof(vlan->network) - 1);
+		c->num_vlans++;
+		list_add(&vlan->list, &c->vlanlist);
 	}
-
-	if (tb[VLAN_NETWORK])
-		strncpy((char *) vlan->network, tb[VLAN_NETWORK]->v.string,
-				sizeof(vlan->network) - 1);
-	else
-		strncpy((char *) vlan->network, "br-lan", sizeof(vlan->network) - 1);
 
 	if (tb[VLAN_PROTO])
 		strncpy((char *) vlan->proto, tb[VLAN_PROTO]->v.string,
@@ -881,7 +874,7 @@ static int cntlr_config_get_agent_policy(struct controller_config *c,
 	return 0;
 }
 
-static void config_map_creds_to_vlan(struct controller_config *cfg,
+static void config_map_creds_to_network(struct controller_config *cfg,
 		struct list_head *credslist)
 {
 	struct iface_credential *cred;
@@ -889,7 +882,7 @@ static void config_map_creds_to_vlan(struct controller_config *cfg,
 	list_for_each_entry(cred, credslist, list) {
 		struct netif_vlan *vlan;
 
-		vlan = cntlr_config_get_vlan_by_id(cfg, cred->vlanid);
+		vlan = cntlr_config_get_vlan_by_name(cfg, cred->network);
 		if (!vlan)
 			continue;
 
@@ -1026,13 +1019,13 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 			cntlr_config_get_credentials(cfg, s);
 		} else if (!strcmp(s->type, "policy")) {
 			cntlr_config_get_agent_policy(cfg, s);
-		} else if (!strcmp(s->type, "vlan")) {
-			cntlr_config_get_vlan(cfg, s);
+		} else if (!strcmp(s->type, "interface")) {
+			cntlr_config_get_network(cfg, s);
 		}
 	}
 
 	/* link credentials to their respective vlan sections */
-	config_map_creds_to_vlan(cfg, &cfg->aplist);
+	config_map_creds_to_network(cfg, &cfg->aplist);
 
 	/* get bitmap of what sections changed */
 	diff = cntlr_config_diff(cfg, &old);

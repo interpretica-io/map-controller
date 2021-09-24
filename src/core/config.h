@@ -41,7 +41,6 @@ struct agent {
 struct netif_vlan {
 	char network[16];
 	char proto[8];
-	uint16_t id;
 	struct ip_address ipaddr;
 	struct list_head list;
 };
@@ -53,6 +52,7 @@ struct iface_credential {
 	uint8_t bssid[6];
 	uint8_t ssid[33];
 	uint16_t vlanid;
+	uint8_t network[16];
 	uint8_t multi_ap;
 	enum aptype mode;
 	uint8_t disallow_bsta;
