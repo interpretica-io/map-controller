@@ -620,7 +620,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		struct uci_element *x;
 
 		uci_foreach_element(&tb[CRED_D_BSTA]->v.list, x)
-			cred->disallow_bsta |= atoi(tb[CRED_D_BSTA]->v.string);
+			cred->disallow_bsta |= atoi(x->name);
 	}
 
 	if (tb[CRED_ENABLED])
