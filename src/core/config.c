@@ -598,10 +598,10 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_TYPE]) {
 		const char *type = tb[CRED_TYPE]->v.string;
 
-		if (!strcmp(type, "fronthaul")) {
+		if (!strcmp(type, "backhaul")) {
 			cred->multi_ap = 1;
 			cred->mode = AP_WIFI_BBSS;
-		} else if (!strcmp(type, "backhaul")) {
+		} else if (!strcmp(type, "fronthaul")) {
 			cred->multi_ap = 2;
 			cred->mode = AP_WIFI_FBSS;
 		} else if (!strcmp(type, "combined")) {
