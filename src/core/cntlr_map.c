@@ -431,11 +431,35 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 			}
 
 			if (c->state == CNTLR_INIT) {
+				uint32_t uci_obj;
+				int ret;
+
 				trace("Disable and exit\n");
 				set_value_by_string("mapcontroller",
 						"controller",
 						"enabled", "0",
 						UCI_TYPE_STRING);
+
+				ret = ubus_lookup_id(c->ubus_ctx, "uci", &uci_obj);
+				if (ret) {
+					struct blob_buf bb = {0};
+
+					blob_buf_init(&bb, 0);
+					blobmsg_add_string(&bb, "config",
+							"mapcontroller");
+					ret = ubus_invoke(c->ubus_ctx, uci_obj,
+							"commit", bb.head,
+							NULL, NULL,
+							2 * 1000);
+					if (ret) {
+						err("Failed to get 'commit' (ret = %d), exit anyway\n",
+								ret);
+						blob_buf_free(&bb);
+						exit(0);
+					}
+					blob_buf_free(&bb);
+				}
+
 				exit(0);
 			} else {
 				char data[128] = {0};
