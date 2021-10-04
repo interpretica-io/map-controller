@@ -31,7 +31,6 @@
 #include "debug.h"
 #include "config.h"
 #include "cntlr.h"
-#include "hlist.h"
 #include "allsta.h"
 #include "cntlr_map.h"
 #include "cntlr_ubus.h"

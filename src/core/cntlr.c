@@ -41,7 +41,6 @@
 #include "config.h"
 #include "cntlr.h"
 #include "comm.h"
-#include "hlist.h"
 #include "allsta.h"
 #include "cntlr_ubus.h"
 #include "cntlr_map.h"

@@ -15,7 +15,6 @@
 #include <easy/easy.h>
 #include "utils.h"
 #include "debug.h"
-#include "hlist.h"
 #include "allsta.h"
 
 /* hash table of all active stas in the network */
