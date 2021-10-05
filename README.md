@@ -10,72 +10,128 @@ distributing wireless credentials, vlan configuration and more.
 
 ## Overview
 
-This READMe will show how to properly setup the mapcontroller configuration file
+This README will show how to properly setup the mapcontroller configuration file
 and trigger mapcontroller functionality.
 
 ## UCI Configuration
 
-A default configuration file may look as such:
+A default configuration file which will propagate one fronthaul and one backhaul
+interface for the 5GHz and 2.4GHz bands respectively may look as such:
 
 ```
 config controller 'controller'
 	option enabled '1'
 	option registrar '5 2'
 	option debug '0'
-	option al_bridge 'br-lan'
+	option enable_sta_steer '0'
+	option enable_bsta_steer '0'
+	option primary_vid '1'
+	option primary_pcp '0'
 
-config vlan 'lan'
+config interface 'lan'
+	option proto 'dhcp'
+
+config ap
+	option band '5'
+	option ssid 'MAP-EC6C9A52B027-5GHz'
+	option encryption 'sae-mixed'
+	option vid '1'
+	option type 'fronthaul'
 	option network 'lan'
-	option id '1'
+	option key '7NTx-APvX-pba7-tvd7'
 
-config fh-credentials
-	option band '5'
-	option ssid 'MAP-44D4376AF600-5GHz'
-	option encryption 'psk2'
-	option key '5YXJOLWWQPGL2H'
-	option vlan '1'
-
-config fh-credentials
+config ap
 	option band '2'
-	option ssid 'MAP-44D4376AF600-2.4GHz'
-	option encryption 'psk2'
-	option key '5YXJOLWWQPGL2H'
-	option vlan '1'
+	option ssid 'MAP-EC6C9A52B027-2.4GHz'
+	option encryption 'sae-mixed'
+	option vid '1'
+	option type 'fronthaul'
+	option network 'lan'
+	option key '7NTx-APvX-pba7-tvd7'
 
-config bk-credentials
+config ap
 	option band '5'
-	option ssid 'MAP-44D4376AF600-BH-5GHz'
-	option encryption 'psk2'
-	option multi_ap '1'
-	option vlan '1'
-	option key '5f9f0ce167b43ec3b71915db7561932cb5d1f618ed8a83afd4f6d5db6f08cca8'
+	option ssid 'MAP-EC6C9A52B027-BH-5GHz'
+	option encryption 'sae'
+	option type 'backhaul'
+	option vid '1'
+	option network 'lan'
+	option key '0138a5f1b2bea4941be88001a55954ca228629eeaf51d66656893791a60bfed'
 
-config bk-credentials
+config ap
 	option band '2'
-	option ssid 'MAP-44D4376AF600-BH-2.4GHz'
-	option encryption 'psk2'
-	option multi_ap '1'
-	option disallow_bsta '0'
-	option vlan '1'
-	option key '5f9f0ce167b43ec3b71915db7561932cb5d1f618ed8a83afd4f6d5db6f08cca8'
+	option ssid 'MAP-EC6C9A52B027-BH-2.4GHz'
+	option encryption 'sae'
+	option type 'backhaul'
+	list disallow_bsta '0'
+	option vid '1'
+	option network 'lan'
+	option key '0138a5f1b2bea4941be88001a55954ca228629eeaf51d66656893791a60bfed'
+
+config policy 'policy'
+	list steer_exclude '00:11:22:33:44:55'
+	list steer_exclude_btm '00:aa:bb:cc:dd:ee'
+	option steer_policy '2'
+	option util_threshold '200'
+	option rcpi_threshold '30'
+	option report_scan '0'
+	option report_sta_assocfails '1'
+	option report_sta_assocfails_rate '2'
+	option report_metric_periodic '0'
+	option report_rcpi_threshold '0'
+	option report_util_threshold '0'
+	option rcpi_hysteresis_margin '0'
+	option include_sta_stats '0'
+	option include_sta_metric '0'
+	option disallow_bsta_p1 '0'
+	option disallow_bsta_p2 '0'
 ```
 
 The important part of this configuration file is to properly setup the wireless
 credentials.
 
+### Credentials
+
+The section `ap` holds the wireless credentials that will be passed to agents in
+the network, which will setup the local wireless configuration accordingly.
+
+
 ### Fronthaul Credentials
 
-The section`fh-credentials` refers to fronthaul credentials (`multi_ap '2'`
-by default). The two fh-credentials sections in the provided example above will
-in practice be setup as follows in the wireless configuration by map-agent:
+Fronthaul AP credentials are identified by `type 'fronthaul'`. In the wireless
+uci configuration, these are mapped to the option `multi_ap '2'`, which will
+be the APs that regular clients connect to.
+
+As such, the following mapagent sections will be correspodning to the respective
+wireless sections:
+
+```
+config ap
+	option band '5'
+	option ssid 'MAP-EC6C9A52B027-5GHz'
+	option encryption 'sae-mixed'
+	option vid '1'
+	option type 'fronthaul'
+	option network 'lan'
+	option key '7NTx-APvX-pba7-tvd7'
+
+config ap
+	option band '2'
+	option ssid 'MAP-EC6C9A52B027-2.4GHz'
+	option encryption 'sae-mixed'
+	option vid '1'
+	option type 'fronthaul'
+	option network 'lan'
+	option key '7NTx-APvX-pba7-tvd7'
+```
 
 ```
 config wifi-iface 'wl1_ap'
 	option ifname 'wl1'
 	option network 'lan'
-	option ssid 'MAP-44D4376AF600-2.4GHz'
-	option key '5YXJOLWWQPGL2H'
-	option encryption 'psk2+aes'
+	option ssid 'MAP-EC6C9A52B027-5GHz'
+	option key '7NTx-APvX-pba7-tvd7'
+	option encryption 'sae-mixed+aes'
 	option mode 'ap'
 	option device 'wl1'
 	option multi_ap '2'
@@ -84,15 +140,15 @@ config wifi-iface 'wl1_ap'
 	option uuid 'cfa7df87-06a3-5daf-911f-44d4376af600'
 	option wps '1'
 	option wps_pushbutton '1'
-	option multi_ap_backhaul_ssid 'MAP-44D4376AF600-BH-2.4GHz'
-	option multi_ap_backhaul_key '53c2b08edd53b55d6628c340ce12d0f185ba467d0c928a7fb241becec7d6ee06'
+	option multi_ap_backhaul_ssid 'MAP-EC6C9A52B027-BH-5GHz'
+	option multi_ap_backhaul_key '0138a5f1b2bea4941be88001a55954ca228629eeaf51d66656893791a60bfed'
 
 config wifi-iface 'wl0_ap'
 	option ifname 'wl0'
 	option network 'lan'
-	option ssid 'MAP-44D4376AF600-5GHz'
-	option key '5YXJOLWWQPGL2H'
-	option encryption 'psk2+aes'
+	option ssid 'MAP-EC6C9A52B027-2.4GHz'
+	option key '7NTx-APvX-pba7-tvd7'
+	option encryption 'sae-mixed+aes'
 	option mode 'ap'
 	option device 'wl0'
 	option multi_ap '2'
@@ -101,72 +157,94 @@ config wifi-iface 'wl0_ap'
 	option uuid 'cfa7df87-06a3-5daf-911f-44d4376af600'
 	option wps '1'
 	option wps_pushbutton '1'
-	option multi_ap_backhaul_ssid 'MAP-44D4376AF600-BH-5GHz'
-	option multi_ap_backhaul_key '53c2b08edd53b55d6628c340ce12d0f185ba467d0c928a7fb241becec7d6ee06'
+	option multi_ap_backhaul_ssid 'MAP-EC6C9A52B027-BH-2.4GHz'
+	option multi_ap_backhaul_key '0138a5f1b2bea4941be88001a55954ca228629eeaf51d66656893791a60bfed'
 ```
 
 ### Backhaul Credentials
 
-The section `bk-credentials` refers to backhaul credentials (`multi_ap '1'` by
-default). The two bk-credentials sections in the provided example will in
-practice be setup as follows in the wireless configuration by map-agent:
+Backhaul AP credentials are identified by `type 'backhaul'`. In the wireless
+uci configuration, these are mapped to the option `multi_ap '1'`, which will
+be the APs that backhaul STA clients will connect to, in a Multi-AP environment.
+
+The following mapagent sections will be correspodning to the respective
+wireless sections:
+
+```
+config ap
+	option band '5'
+	option ssid 'MAP-EC6C9A52B027-BH-5GHz'
+	option encryption 'sae'
+	option type 'backhaul'
+	option vid '1'
+	option network 'lan'
+	option key '0138a5f1b2bea4941be88001a55954ca228629eeaf51d66656893791a60bfed'
+
+config ap
+	option band '2'
+	option ssid 'MAP-EC6C9A52B027-BH-2.4GHz'
+	option encryption 'sae'
+	option type 'backhaul'
+	list disallow_bsta '0'
+	option vid '1'
+	option network 'lan'
+	option key '0138a5f1b2bea4941be88001a55954ca228629eeaf51d66656893791a60bfed'
+```
 
 ```
 config wifi-iface 'wl1_1_ap'
 	option ifname 'wl1.1'
 	option network 'lan'
-	option ssid 'MAP-44D4376AF600-BH-2.4GHz'
-	option key '53c2b08edd53b55d6628c340ce12d0f185ba467d0c928a7fb241becec7d6ee06'
-	option encryption 'psk2+aes'
+	option ssid 'MAP-EC6C9A52B027-BH-5GHz'
+	option key '0138a5f1b2bea4941be88001a55954ca228629eeaf51d66656893791a60bfed'
+	option encryption 'sae+aes'
 	option mode 'ap'
 	option device 'wl1'
 	option multi_ap '1'
 	option ieee80211k '1'
 	option ieee80211v '1'
 	option uuid 'cfa7df87-06a3-5daf-911f-44d4376af600'
-	option hidden '1'
 
 config wifi-iface 'wl0_1_ap'
 	option ifname 'wl0.1'
 	option network 'lan'
-	option ssid 'MAP-44D4376AF600-BH-5GHz'
-	option key '53c2b08edd53b55d6628c340ce12d0f185ba467d0c928a7fb241becec7d6ee06'
-	option encryption 'psk2+aes'
+	option ssid 'MAP-EC6C9A52B027-BH-2.4GHz'
+	option key '0138a5f1b2bea4941be88001a55954ca228629eeaf51d66656893791a60bfed'
+	option encryption 'sae+aes'
 	option mode 'ap'
 	option device 'wl0'
 	option multi_ap '1'
 	option ieee80211k '1'
 	option ieee80211v '1'
 	option uuid 'cfa7df87-06a3-5daf-911f-44d4376af600'
-	option hidden '1'
 ```
 
 ### Combined Front/Back
 
-If combined fronthaul and backhaul interfaces are to be used, specify a
-`config fh-credentials` section, and add an option `multi_ap '3'` to that
-section:
+If combined fronthaul and backhaul interfaces are to be used, a `config ap`
+section with the option `type 'combined'` shall be provided:
 
 ```
-config fh-credentials
+config ap
 	option band '5'
-	option ssid 'MAP-44D4376AF600-COMBINED-5GHz'
-	option encryption 'psk2'
-	option key '5YXJOLWWQPGL2H'
-	option vlan '1'
-        option multi_ap '3'
+	option ssid 'MAP-EC6C9A52B027-COMBINED-5GHz'
+	option encryption 'sae'
+	option type 'combined'
+	option vid '1'
+	option network 'lan'
+	option key '0138a5f1b2bea4941be88001a55954ca228629eeaf51d66656893791a60bfed'
 ```
 
-In turn map-agent will create the interface with multi_ap to set to 3, meaning
-combined fronthaul/backhaul interface.
+In turn map-agent will create the interface with the option `multi_ap '3'`,
+meaning combined fronthaul/backhaul interface.
 
 ```
 config wifi-iface 'wl0_ap'
 	option ifname 'wl0'
 	option network 'lan'
-	option ssid 'MAP-44D4376AF600-COMBINED-5GHz'
-	option key '5YXJOLWWQPGL2H'
-	option encryption 'psk2+aes'
+	option ssid 'MAP-EC6C9A52B027-COMBINED-5GHz'
+	option key '0138a5f1b2bea4941be88001a55954ca228629eeaf51d66656893791a60bfed'
+	option encryption 'sae+aes'
 	option mode 'ap'
 	option device 'wl0'
 	option multi_ap '3'

@@ -24,41 +24,62 @@
 		"type": "integer",
 		"required": "no",
 		"default": "",
-		"description": "The bands on which mapcontroller acts as registrar"
+		"description": "The bands on which mapcontroller acts as registrar, separated by space"
 	    },
 	    {
-		"name": "al_bridge",
-		"type": "string",
+		"name": "primary_vid",
+		"type": "integer",
 		"required": "no",
-		"default": "br-lan",
-		"description": "To be deprecated. No longer used"
+		"default": "0",
+		"description": "Primary VLAN ID"
+	    },
+	    {
+		"name": "primary_pcp",
+		"type": "integer",
+		"required": "no",
+		"default": "0",
+		"description": "PCP for primary VLAN ID"
+	    },
+	    {
+		"name": "enable_sta_steer",
+		"type": "boolean",
+		"required": "no",
+		"default": "0",
+		"description": "Whether controller mandated RCPI based STA steering shall be enabled"
+	    },
+	    {
+		"name": "enable_bsta_steer",
+		"type": "boolean",
+		"required": "no",
+		"default": "0",
+		"description": "Whether controller mandated RCPI based backhaul STA steering shall be enabled"
 	    }
 	    ]
 	},
 	{
-	    "section": "vlan",
-	    "description": "Vlan configuration of a bridge",
+	    "section": "interface",
+	    "description": "Bridge interface configuration. MUST BE A NAMED SECTION",
 	    "multi": true,
 	    "options": [
 	    {
-		"name":"network",
+		"name":"proto",
 		"type":"string",
 		"required":"no",
-		"default": "lan",
-		"description": "The network name"
+		"default": "dhcp",
+		"description": "The protocol to be used by the bridge. If bridge exists protocol will not be overwritten"
 	    },
 	    {
-		"name":"id",
-		"type":"integer",
+		"name":"ipaddr",
+		"type":"string",
 		"required":"no",
-		"default": "",
-		"description": "The vlan ID"
+		"default": null,
+		"description": "IPv4 adress to be used by the bridge. If bridge exists IP address will not be overwritten"
 	    }
 	    ]
 	},
 	{
-	    "section": "fh-credentials",
-	    "description": "Credentials to be configured as a fronthual interface",
+	    "section": "ap",
+	    "description": "Wireless credentials to be configured",
 	    "multi": true,
 	    "options":[
 	    {
@@ -90,67 +111,158 @@
 		"description": "Password for the SSID"
 	    },
 	    {
-		"name": "vlan",
-		"type": "integer",
+		"name": "network",
+		"type": "string",
 		"required": "yes",
-		"default": "",
-		"description": "Vlan section (mapped against ID)"
+		"default": "lan",
+		"description": "Interface section (mapped against name)"
+	    },
+	    {
+		"name": "type",
+		"type": "string",
+		"required": "no",
+		"default": "fronthaul",
+		"description": "Interface type, may be set to fronthaul, backhaul or combined"
+	    },
+	    {
+		"name": "vid",
+		"type": "integer",
+		"required": "no",
+		"default": "0",
+		"description": "VLAN ID of the configured interface"
+	    },
+	    {
+		"name": "disallow_bsta",
+		"type": "list",
+		"required": "no",
+		"default": "0",
+		"description": "List of profiles to disallow connection over the interface"
 	    }
 	    ]
 	},
 	{
-		"section": "bk-credentials",
-		"description": "Credentials to be configured as a backhaul interface",
-		"multi": true,
-		"options":[
-		{
-		    "name": "band",
-		    "type": "integer",
-		    "required": "yes",
-		    "default": "",
-		    "description": "Band for which the credentials applies"
-		},
-		{
-		    "name": "ssid",
-		    "type": "string",
-		    "required": "yes",
-		    "default": "",
-		    "description": "SSID to be transferred"
-		},
-		{
-		    "name": "encryption",
-		    "type": "string",
-		    "required": "no",
-		    "default": "psk2+aes",
-		    "description": "Encryption for the credentials"
-		},
-		{
-		    "name": "key",
-		    "type": "string",
-		    "required": "yes",
-		    "default": "",
-		    "description": "Password for the SSID"
-		},
-		{
-		    "name": "vlan",
-		    "type": "integer",
-		    "required": "yes",
-		    "default": "",
-		    "description": "Vlan section (mapped against ID)"
-		}
-		]
-	},
-	{
-		"section": "agent-policy",
-		"description": "An agent and its configuration policy as provided by mapcontroller",
+		"section": "policy",
+		"description": "A policy as provided by mapcontroller to a mapagent",
 		"multi": true,
 		"options":[
 		{
 		    "name": "agent_id",
-		    "type": "string",
-		    "required": "yes",
+		    "type": "list",
+		    "required": "no",
 		    "default": "",
-		    "description": "AL-ID of this agent"
+		    "description": "List of AL-IDs to which the policy should be provided. If excluded, the policy applies to all agents not listed in another section"
+		},
+		{
+			"name": "steer_exclude",
+			"type": "list",
+			"required": "no",
+			"default": "",
+			"description": "List of clients to be excluded from steering. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "steer_exclude_btm",
+			"type": "list",
+			"required": "no",
+			"default": "",
+			"description": "List of clients to be excluded from BTM steering. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "steer_policy",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "0 = agent initiated steering disallowed, 1 = agent initiated RCPI steering mandated, 2 = agent initiated RCPI based steering allowed"
+		},
+		{
+			"name": "util_threshold",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Channel utilization threshold. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "rcpi_threshold",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Threshold at which agent will perform steering"
+		},
+		{
+			"name": "report_scan",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Whether independent channel shall be reported. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "report_sta_assocfails",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Whether sta association fails shall be reported. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "report_sta_assocfails_rate",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Maximum frequency at which sta association fails shall be reported. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "report_metric_periodic",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "The interval at which AP Metrics shall be reported. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "report_rcpi_threshold",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Threshold at which agent will report unsolicated STA associated client statistics"
+		},
+		{
+			"name": "report_util_threshold",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Threshold at which utilization will be reported. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "rcpi_hysteresis_margin",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Threshold at which hysteresis will be reported. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "include_sta_stats",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Whether to include STA traffic stats TLV with the AP metrics response. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "include_sta_metric",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Whether to include associated STA link metrics TLV in the AP metrics response. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "disallow_bsta_p1",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Whether to disallow profile 1 bsta connections. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "disallow_bsta_p2",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Whether to disallow profile 2 bsta connections. NOT YET IMPLEMENTED"
 		}
 		]
 	}
