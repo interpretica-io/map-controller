@@ -27,6 +27,30 @@ enum aptype {
 	AP_WIFI_COMBINED,
 };
 
+enum wifi_freqband {
+	BAND_2       = 1 << 0,        /**< 0x1 for 2.4Ghz band. */
+	BAND_5       = 1 << 1,        /**< 0x2 for 5Ghz band. */
+	BAND_DUAL    = 3,             /**< 0x3 for both 2.4 and 5Ghz bands */
+	BAND_60      = 1 << 2,        /**< 0x4 for 60Ghz */
+	BAND_6       = 1 << 3,        /**< 0x8 for 6Ghz */
+	BAND_UNKNOWN = 1 << 4,        /**< 0x10 (and above) for unknown band */
+};
+
+enum wifi_security_type {
+	WIFI_SECURITY_NONE,
+	WIFI_SECURITY_WEP64,
+	WIFI_SECURITY_WEP128,
+	WIFI_SECURITY_WPAPSK,
+	WIFI_SECURITY_WPA2PSK,
+	WIFI_SECURITY_FT_WPA2PSK,
+	WIFI_SECURITY_WPA3PSK,
+	WIFI_SECURITY_WPA3PSK_T,
+	WIFI_SECURITY_FT_WPA3PSK,
+	WIFI_SECURITY_WPA,
+	WIFI_SECURITY_WPA2,
+	WIFI_SECURITY_WPA3,
+};
+
 struct stax {
 	char macstring[32];     /* ':' separated mac address string */
 	struct list_head list;
@@ -46,8 +70,8 @@ struct netif_vlan {
 };
 
 struct iface_credential {
-	enum wifi_band band;
-	enum wifi_security sec;
+	enum wifi_freqband band;
+	enum wifi_security_type sec;
 	uint8_t key[65];
 	uint8_t bssid[6];
 	uint8_t ssid[33];
@@ -68,7 +92,7 @@ enum agent_steer_policy {
 };
 
 struct agent_policy {
-	enum wifi_band band;                  /* frequency band */
+	enum wifi_freqband band;              /* frequency band */
 	enum agent_steer_policy policy;       /* 0, 1, 2 - see MultiAP specs */
 	uint8_t util_threshold;               /* utilization as in BSS load IE */
 	uint8_t rcpi_threshold;               /* 0 - 220 */

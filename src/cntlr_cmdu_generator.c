@@ -31,7 +31,6 @@
 #include <uci.h>
 
 #include <easy/easy.h>
-#include <wifi.h>
 
 #include <timer_impl.h>
 #include <cmdu.h>

@@ -20,7 +20,6 @@
 #include <uci.h>
 
 #include <easy/easy.h>
-#include <wifi.h> // TODO: remove wifi.h
 #include <timer_impl.h>
 #include <cmdu.h>
 #include <1905_tlvs.h>

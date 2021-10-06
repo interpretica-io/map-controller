@@ -107,7 +107,7 @@ struct netif_link {
 struct netif_radio {
 	char name[16];
 	uint8_t macaddr[6];
-	enum wifi_band band;
+	enum wifi_freqband band;
 	bool isup;
 	uint8_t num_opclass;
 	uint8_t opclass[8];

@@ -27,8 +27,7 @@
 #include <libubus.h>
 #include <uci.h>
 
-#include <easy/easy.h> // TODO: remove wifi.h
-#include <wifi.h> // TODO: remove wifi.h
+#include <easy/easy.h>
 
 #include "debug.h"
 #include "utils.h"

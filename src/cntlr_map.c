@@ -29,7 +29,6 @@
 #include <uci.h>
 
 #include <easy/easy.h>
-#include <wifi.h> // TODO: remove wifi.h
 
 #include <timer_impl.h>
 #include <cmdu.h>
@@ -341,7 +340,6 @@ out:
 struct node *cntlr_add_agent(struct controller *c, uint8_t *hwaddr)
 {
 	struct node *n;
-	int ret;
 	char mac_str[18] = {0};
 
 	if (!hwaddr_ntoa(hwaddr, mac_str))
@@ -600,7 +598,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	trace("%s: --->\n", __func__);
 	trace("parsing AP capabilities of |" MACFMT "|\n", MAC2STR(cmdu->origin));
 	struct node *n;
-	int i, j;
+	int i;
 	int index = 0;
 	int offset = 0;
 	struct controller *c = (struct controller *) cntlr;

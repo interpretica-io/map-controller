@@ -27,7 +27,6 @@
 #include <libubus.h>
 
 #include <easy/easy.h>
-#include <wifi.h> // TODO: remove wifi.h
 
 #include <i1905_wsc.h>
 
@@ -51,9 +50,9 @@
 
 /**
  * TODO: move to appropriate utils file
- * Convert wifi.h security format to WSC format
+ * Convert wifi_security_type format to WSC format
  */
-uint16_t wifi_sec_to_auth_types(enum wifi_security sec)
+uint16_t wifi_sec_to_auth_types(enum wifi_security_type sec)
 {
 	uint16_t auth_type = 0;
 

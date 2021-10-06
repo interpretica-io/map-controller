@@ -27,7 +27,6 @@
 #include <libubus.h>
 
 #include <easy/easy.h>
-#include <wifi.h>	// FIXME: should not be included
 
 #include <timer_impl.h>
 #include <cmdu.h>
