@@ -11,8 +11,8 @@ OBJS = \
 	cntlr_ubus.o \
 	cntlr.o \
 	cntlr_map.o \
-	cntlr_tlv_generator.o \
-	cntlr_cmdu_generator.o \
+	cntlr_tlv.o \
+	cntlr_cmdu.o \
 	cntlr_map_debug.o \
 	config.o \
 	main.o

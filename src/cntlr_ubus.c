@@ -33,11 +33,10 @@
 #include "allsta.h"
 #include "cntlr_map.h"
 #include "cntlr_ubus.h"
-#include "cntlr_tlv_generator.h"
+#include "cntlr_tlv.h"
 
-//#include "map_module.h"
-#include "cntlr_tlv_generator.h"
-#include "cntlr_cmdu_generator.h"
+#include "cntlr_tlv.h"
+#include "cntlr_cmdu.h"
 
 #define MULTICAST_ADDR_STR "01:80:c2:00:00:13"
 

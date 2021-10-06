@@ -1,5 +1,5 @@
 /*
- * cntlr_tlv_generator.h - tlv building function declarations
+ * cntlr_tlv.h - tlv building function declarations
  *
  * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
  *

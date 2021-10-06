@@ -1,5 +1,5 @@
 /*
- * cntlr_tlv_generator.c - tlv building function
+ * cntlr_tlv.c - tlv building function
  *
  * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
  *
@@ -38,7 +38,6 @@
 
 #include <uci.h>
 
-//#include "map_module.h"
 #include "utils.h"
 #include "debug.h"
 #include "config.h"
@@ -46,7 +45,7 @@
 #include "cntlr_ubus.h"
 
 #include "cntlr_map_debug.h"
-#include "cntlr_tlv_generator.h"
+#include "cntlr_tlv.h"
 
 /**
  * TODO: move to appropriate utils file

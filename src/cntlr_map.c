@@ -36,7 +36,6 @@
 #include <map2.h>
 #include <map_module.h>
 
-//#include "map_module.h"
 #include "utils.h"
 #include "debug.h"
 #include "liblist.h"
@@ -45,8 +44,8 @@
 #include "cntlr_ubus.h"
 
 #include "cntlr_map_debug.h"
-#include "cntlr_cmdu_generator.h"
-#include "cntlr_tlv_generator.h"
+#include "cntlr_cmdu.h"
+#include "cntlr_tlv.h"
 
 typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_buff *cmdu);
 

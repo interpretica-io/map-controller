@@ -1,5 +1,5 @@
 /*
- * cntlr_tlv_generator.c - tlv building function
+ * cntlr_cmdu.c - cmdu building function
  *
  * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
  *
@@ -38,14 +38,13 @@
 #include <map2.h>
 #include <map_module.h>
 
-//#include "map_module.h"
 #include "utils.h"
 #include "debug.h"
 #include "liblist.h"
 #include "config.h"
 #include "cntlr.h"
-#include "cntlr_tlv_generator.h"
-#include "cntlr_cmdu_generator.h"
+#include "cntlr_tlv.h"
+#include "cntlr_cmdu.h"
 #include "cntlr_map.h"
 
 

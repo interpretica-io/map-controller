@@ -42,7 +42,7 @@
 #include "allsta.h"
 #include "cntlr_ubus.h"
 #include "cntlr_map.h"
-#include "cntlr_cmdu_generator.h"
+#include "cntlr_cmdu.h"
 
 #define map_plugin	"ieee1905.map"
 
