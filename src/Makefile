@@ -1,30 +1,21 @@
 EXECS = mapcontroller
-CFLAGS+=-I. -Iinclude -Iutils -Icore -Iipc -D_GNU_SOURCE
+CFLAGS+=-I. -Iutils -D_GNU_SOURCE
 CFLAGS+= -g -Wall
 
 OBJS = \
 	utils/debug.o \
 	utils/liblist.o \
 	utils/utils.o \
-	utils/alloctrace.o
-
-
-IPC_OBJS = \
-	ipc/comm.o \
-	ipc/worker.o \
-	ipc/msgqueue.o \
-	ipc/comm_ubus.o
-
-CNTLR_OBJS = \
-	core/allsta.o \
-	core/cntlr_ubus.o \
-	core/cntlr.o \
-	core/cntlr_map.o \
-	core/cntlr_tlv_generator.o \
-	core/cntlr_cmdu_generator.o \
-	core/cntlr_map_debug.o \
-	core/config.o \
-	core/main.o
+	utils/alloctrace.o \
+	allsta.o \
+	cntlr_ubus.o \
+	cntlr.o \
+	cntlr_map.o \
+	cntlr_tlv_generator.o \
+	cntlr_cmdu_generator.o \
+	cntlr_map_debug.o \
+	config.o \
+	main.o
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -rdynamic -ldl
@@ -44,7 +35,7 @@ all: $(EXECS) plugins
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-mapcontroller: $(OBJS) $(IPC_OBJS) $(CNTLR_OBJS)
+mapcontroller: $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 plugins:
@@ -65,8 +56,8 @@ check: FORCE
 		. 2> cppcheck.out
 
 test: CFLAGS += -fPIC
-test: ${OBJS} $(IPC_OBJS) $(CNTLR_OBJS)
-	${CC} ${LDFLAGS} -shared -o libmapcontroller.so ${OBJS} $(IPC_OBJS) $(CNTLR_OBJS) ${LIBS}
+test: ${OBJS}
+	${CC} ${LDFLAGS} -shared -o libmapcontroller.so ${OBJS} ${LIBS}
 
 unit-test: coverage
 	make -C ../test/cmocka unit-test MAPCNTLR_LIB_DIR=$(PWD)
@@ -78,7 +69,7 @@ coverage: test mapcontroller
 
 
 clean:
-	rm -f *.o *.so utils/*.o utils/*.so ipc/*.o core/*.o $(EXECS)
+	rm -f *.o *.so utils/*.o utils/*.so $(EXECS)
 	for i in $(plugin_subdirs); do [ -d $$i ] && $(MAKE) -C $$i clean; done
 
 FORCE:

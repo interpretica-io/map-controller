@@ -324,12 +324,11 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			struct blob_attr *msg)
 {
 	struct controller *c = container_of(obj, struct controller, obj);
-	struct hlist_head *stalist = c->as_table;
+	//struct hlist_head *stalist = c->as_table;
 	struct blob_buf bb;
 	struct node *n;
 	struct sta *s;
 	void *a, *b;
-	int i;
 
 	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
@@ -339,8 +338,6 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 	list_for_each_entry(n, &c->nodelist, list) {
 		void *t, *tt;
 		char hwaddrstr[18] = {0};
-		char objstr[16] = {0};
-		char mdidstr[16] = {0};
 		struct netif_radio *p;
 
 		hwaddr_ntoa(n->alid, hwaddrstr);
@@ -626,7 +623,6 @@ static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *o
 {
 	struct blob_attr *tb[__STEERING_POLICY_MAX];
 	struct controller *c = container_of(obj, struct controller, obj);
-	uint8_t agent[6] = {0};
 	uint8_t bss_id[6] = {0};
 	uint8_t sta_id[18][6] = {0};
 	uint8_t sta_multi_id[18][6] = {0};
@@ -691,7 +687,11 @@ static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *o
 	if (tb[STEERING_POLICY_BTM_TIMEOUT])
 		btm_timeout = (int) blobmsg_get_u32(tb[STEERING_POLICY_BTM_TIMEOUT]);
 
-#if PROFILE2
+	UNUSED(btm_timeout);
+	UNUSED(target_bssid_present);
+	UNUSED(sta_present);
+
+#ifdef PROFILE2
 
 	if (tb[STEERING_POLICY_TARGET_BSSID_MULTIBAND]) {
 		target_bssid_multi_present = 1;
@@ -732,7 +732,7 @@ static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *o
 			goto fail_cmdu;
 	}
 
-#if PROFILE2
+#ifdef PROFILE2
 
 	//Here we need to add tlv for 17.2.57
 	if (bssid_present == 1 && request_mode_present != 1 &&
@@ -748,6 +748,9 @@ static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *o
 			goto fail_cmdu;
 	}
 
+	UNUSED(target_bssid_multi_present);
+	UNUSED(bssid_multi_nr);
+	UNUSED(sta_multi_nr);
 #endif
 
 	cmdu_put_eom(cmdu);
@@ -1044,11 +1047,10 @@ static int cntlr_reconfig_ap(struct ubus_context *ctx, struct ubus_object *obj,
 {
 	struct controller *c = container_of(obj, struct controller, obj);
 	struct blob_attr *tb[__RECFG_POLICY_MAX];
-	char almac[18] = {0};
 	char agent[18] = {0};
 	uint8_t hwaddr[6] = {0}, alhwaddr[6] = {0};
 	struct cmdu_buff *cmdu;
-	int i, tlv_index = 0;
+	//int i, tlv_index = 0;
 
 	blobmsg_parse(reconfig_policy_params, __RECFG_POLICY_MAX, tb,
 			blob_data(msg), blob_len(msg));
@@ -1692,8 +1694,7 @@ int cntlr_bcn_metrics_query(struct ubus_context *ctx, struct ubus_object *obj,
 		strncpy(bssid, blobmsg_data(tb[BCN_METRICS_BSSID]),
 				sizeof(bssid) - 1);
 	else
-		strncpy(bssid, "ff:ff:ff:ff:ff:ff",
-				sizeof(bssid) - 1);
+		strcpy(bssid, "ff:ff:ff:ff:ff:ff");
 
 	if (!hwaddr_aton(agent, agent_mac)
 			|| !hwaddr_aton(sta, sta_mac)
@@ -1886,7 +1887,7 @@ static int cntlr_topology_query(struct ubus_context *ctx, struct ubus_object *ob
 		strncpy(agent, blobmsg_data(tb[TOPOLOGY_QUERY_AGENT]),
 			sizeof(agent) - 1);
 	} else {
-		strncpy(agent, MULTICAST_ADDR_STR, sizeof(agent) - 1);
+		strcpy(agent, MULTICAST_ADDR_STR);
 	}
 	if (!hwaddr_aton(agent, agent_mac))
 		return UBUS_STATUS_UNKNOWN_ERROR;

@@ -42,9 +42,6 @@
 #include "debug.h"
 #include "liblist.h"
 #include "config.h"
-#include "comm.h"
-#include "msgqueue.h"
-#include "worker.h"
 #include "cntlr.h"
 #include "cntlr_ubus.h"
 
@@ -161,7 +158,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 		for (i = 0; i < tlv->num_radios; i++) {
 			uint8_t num_bss = 0;
 			struct netif_radio *r;
-			struct netif_iface *p;
+			//struct netif_iface *p;
 			int j;
 
 			r = cntlr_node_add_radio(c, n,
@@ -378,7 +375,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 	int ret = 0, i;
 	char freq_band[8] = {0};
 
-	ret = cmdu_parse_tlvs(rx_cmdu, tv, a_policy, 6);
+	cmdu_parse_tlvs(rx_cmdu, tv, a_policy, 6);
 
 	if (!tv[0][0] || !tv[1][0] || !tv[2][0] || !tv[3][0] || !tv[4][0]
 			|| !tv[5][0])
@@ -432,7 +429,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 			if (c->state == CNTLR_INIT) {
 				uint32_t uci_obj;
-				int ret;
+				int res;
 
 				trace("Disable and exit\n");
 				set_value_by_string("mapcontroller",
@@ -440,24 +437,24 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 						"enabled", "0",
 						UCI_TYPE_STRING);
 
-				ret = ubus_lookup_id(c->ubus_ctx, "uci", &uci_obj);
-				if (!ret) {
+				res = ubus_lookup_id(c->ubus_ctx, "uci", &uci_obj);
+				if (!res) {
 					struct blob_buf bb = {0};
 
 					blob_buf_init(&bb, 0);
 					blobmsg_add_string(&bb, "config",
 							"mapcontroller");
-					ret = ubus_invoke(c->ubus_ctx, uci_obj,
+					res = ubus_invoke(c->ubus_ctx, uci_obj,
 							"commit", bb.head,
 							NULL, NULL,
 							2 * 1000);
-					if (ret)
+					if (res)
 						err("Failed to get 'commit' (ret = %d), exit anyway\n",
-								ret);
+								res);
 					blob_buf_free(&bb);
 				}
 
-				exit(0);
+				exit(0); /* TODO: exiting! */
 			} else {
 				char data[128] = {0};
 
@@ -481,6 +478,9 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 	ret = send_cmdu(c, cmdu);
 
 	cmdu_free(cmdu);
+
+	UNUSED(ret);	//XXX
+
 	return 0;
 }
 
@@ -950,7 +950,7 @@ int cntlr_check_sta_steer(struct controller *c, struct sta *s)
 
 	if (!best) {
 		dbg("%s %d\n", __func__, __LINE__);
-		return;
+		return 0;
 	}
 
 	//if (!hwaddr_is_zero(best->bssid) &&  memcmp(best->bssid, s->bssid, 6)) {
@@ -960,7 +960,7 @@ int cntlr_check_sta_steer(struct controller *c, struct sta *s)
 			trace("|%s:%d| better bssid found, but will not steer "MACFMT",\
 			       because the 'enable_sta_steer' is not set!\n",
 			       __func__, __LINE__, MAC2STR(s->macaddr));
-			return;
+			return 0;
 		}
 
 		dbg("%s %d new bssid, wow! try to steer "MACFMT " " MACFMT " " MACFMT "\n", __func__,
@@ -968,13 +968,18 @@ int cntlr_check_sta_steer(struct controller *c, struct sta *s)
 
 
 		cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
-				s->bssid, 0, 1,	s->macaddr, 1, best->bssid, 1);
+						s->bssid, 0,
+						1, (uint8_t (*)[6])s->macaddr,
+						1, (uint8_t (*)[6])best->bssid,
+						1);
 		if (cmdu) {
 			send_cmdu(c, cmdu);
 			cmdu_free(cmdu);
 		}
 	//}
 	dbg("%s %d\n", __func__, __LINE__);
+
+	return 0;
 }
 
 int cntlr_check_bsta_steer(struct controller *c, struct sta *s)
@@ -1347,7 +1352,7 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 				trace("\t\trcpi: %d\n", (int)tv_data[offset++]);
 				bw_len = tv_data[offset++];
 				trace("\t\tlen: %d\n", bw_len);
-				trace("\t\tbwstr: %d\n", atoi(&tv_data[offset]));
+				trace("\t\tbwstr: %d\n", atoi((char *)&tv_data[offset]));
 				offset += bw_len;
 				trace("\t\tinfo: %d\n", tv_data[offset++]);
 				trace("\t\tch_util: %d\n", tv_data[offset++]);
@@ -1422,7 +1427,7 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 		if (p->macaddr_included) {
 			struct netif_iface *fh;
 
-			fh = cntlr_radio_add_interface(c, r, p->macaddr);
+			fh = cntlr_radio_add_interface(c, r, (uint8_t *)p->macaddr);
 			if (!fh)
 				continue;
 

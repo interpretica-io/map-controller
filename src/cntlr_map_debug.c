@@ -89,8 +89,7 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 			uint8_t num_bss = 0;
 			int j;
 
-			trace("\t\tradio_id: " MACFMT "\n",
-				MAC2STR(&tlv[offset]));
+			trace("\t\tradio_id: " MACFMT "\n", MAC2STR(&tlv[offset]));
 			offset += 6;
 
 			memcpy(&num_bss, &tlv[offset], 1);
@@ -355,6 +354,8 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 		uint8_t *tv_data = (uint8_t *)tv[5][0]->data;
 		struct tlv_channel_scan_capability *p =
 			(struct tlv_channel_scan_capability *)tv_data;
+
+		UNUSED(p);
 	}
 	/* Parse CAC Capabilities TLV */
 	if (tv[6][0]) {
@@ -982,6 +983,8 @@ int debug_hld_message(void *cntlr, struct cmdu_buff *cmdu)
 	data_len = tlv_length(t) - 1;
 	proto = t->data[0];
 	data = t->data + 1;
+
+	UNUSED(data);
 
 	trace("%s TLV received proto %u data_len %u!!\n", __func__,
 		proto, data_len);

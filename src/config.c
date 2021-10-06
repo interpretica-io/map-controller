@@ -33,9 +33,6 @@
 #include "debug.h"
 #include "utils.h"
 #include "config.h"
-#include "comm.h"
-#include "msgqueue.h"
-#include "worker.h"
 #include "cntlr.h"
 #include "config.h"
 
@@ -632,7 +629,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 }
 
 static struct netif_vlan *cntlr_config_get_vlan_by_name(struct controller_config *cfg,
-		char *name)
+							const char *name)
 {
 	struct netif_vlan *vlan;
 
