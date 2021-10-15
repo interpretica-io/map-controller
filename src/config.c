@@ -364,6 +364,8 @@ void cntlr_config_dump(struct controller_config *c)
 	dbg("Registrar @2Ghz: %d\n", c->has_registrar_2g);
 	dbg("Enable STA steer: %d\n", c->enable_sta_steer);
 	dbg("Enable BSTA steer: %d\n", c->enable_bsta_steer);
+	dbg("Use bcn metrics to steer: %d\n", c->use_bcn_metrics);
+	dbg("Use uSTA metrics to steer: %d\n", c->use_usta_metrics);
 
 	dbg("Credentials\n");
 	list_for_each_entry(cred, &c->aplist, list) {
@@ -424,6 +426,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_DEBUG,
 		CNTLR_ENABLE_STA_STEER,
 		CNTLR_ENABLE_BSTA_STEER,
+		CNTLR_USE_BCN_METRICS,
+		CNTLR_USE_USTA_METRICS,
 		CNTLR_RCPI_STEER_THRESHOLD,
 		CNTLR_PVID,
 		CNTLR_PCP_DEFAULT,
@@ -435,6 +439,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "debug", .type = UCI_TYPE_STRING },
 		{ .name = "enable_sta_steer", .type = UCI_TYPE_STRING },
 		{ .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
+		{ .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
+		{ .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
 		{ .name = "rcpi_threshold", .type = UCI_TYPE_STRING },
 		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
 		{ .name = "primary_pcp", .type = UCI_TYPE_STRING },
@@ -474,6 +480,18 @@ static int cntlr_config_get_base(struct controller_config *c,
 		const char *val = tb[CNTLR_ENABLE_BSTA_STEER]->v.string;
 
 		c->enable_bsta_steer = atoi(val) == 1 ? true : false;
+	}
+
+	if (tb[CNTLR_USE_BCN_METRICS]) {
+		const char *val = tb[CNTLR_USE_BCN_METRICS]->v.string;
+
+		c->use_bcn_metrics = atoi(val) == 1 ? true : false;
+	}
+
+	if (tb[CNTLR_USE_USTA_METRICS]) {
+		const char *val = tb[CNTLR_USE_USTA_METRICS]->v.string;
+
+		c->use_usta_metrics = atoi(val) == 1 ? true : false;
 	}
 
 	if (tb[CNTLR_RCPI_STEER_THRESHOLD]) {

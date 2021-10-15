@@ -25,6 +25,8 @@ config controller 'controller'
 	option debug '0'
 	option enable_sta_steer '0'
 	option enable_bsta_steer '0'
+	option use_bcn_metrics '0'
+	option use_usta_metrics '0'
 	option primary_vid '1'
 	option primary_pcp '0'
 
@@ -277,20 +279,25 @@ all agents to be reconfigured.
 
 ```
 root@iopsys:~# ubus -v list map.controller
-'map.controller' @2d8adaa3
+'map.controller' @601d80a0
 	"status":{}
 	"ap_caps":{"agent":"String"}
 	"sta_caps":{"agent":"String","sta":"String","bssid":"String"}
-	"channels":{"agent":"String"}
+	"channel_pref":{"agent":"String"}
 	"bk_steer":{"agent":"String","bssid":"String","channel":"Integer","op_class":"Integer","bksta":"String"}
 	"agent_policy":{"agent":"String","radiolist":"Array","bsslist":"Array"}
-	"channel":{"agent":"String","radio_id":"String","class_id":"Integer","channel":"Array","preference":"Integer","transmit_power":"Integer"}
+	"channel_select":{"agent":"String","radio_id":"String","class_id":"Integer","channel":"Array","preference":"Integer","transmit_power":"Integer"}
 	"reconfig_ap":{"agent":"String"}
-	"client_steering":{"agent":"String","src_bssid":"String","sta":"Array","target_bssid":"Array","steer_timeout":"Integer","btm_timeout":"Integer","steer_req_mode":"Boolean"}
+	"steer":{"agent":"String","src_bssid":"String","sta":"Array","target_bssid":"Array","steer_timeout":"Integer","btm_timeout":"Integer","steer_req_mode":"Boolean"}
 	"client_assoc_cntlr":{"agent":"String","bssid":"String","assoc_cntl_mode":"Integer","assoc_valid_timeout":"Integer","stalist":"Array"}
 	"ap_metric_query":{"agent":"String","bsslist":"Array","radiolist":"Array"}
 	"scan":{"agent":"String","radio":"Array","channel":"Array"}
 	"sta_metric_query":{"agent":"String","sta":"String"}
+	"unassoc_sta_lm_query":{"agent":"String","opclass":"Integer","metrics":"Array"}
+	"bcn_metrics_query":{"agent":"String","sta":"String","opclass":"Integer","channel":"Integer","bssid":"String","reporting_detail":"Integer","ssid":"String","channel_report":"Array","request_element":"Array"}
 	"bk_caps":{"agent":"String"}
 	"topology_query":{"agent":"String"}
+	"cac_req":{"agent":"String","radiolist":"Array"}
+	"cac_term":{"agent":"String","radiolist":"Array"}
+	"higher_layer_data":{"agent":"String","protocol":"Integer","data":"String"}
 ```

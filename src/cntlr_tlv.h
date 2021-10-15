@@ -83,6 +83,9 @@ int cntlr_gen_ap_metric_query(struct controller *c,
 		struct cmdu_buff *frm, uint8_t num_bss, uint8_t *bsslist);
 int cntlr_gen_sta_mac(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *sta);
+int cntlr_gen_unassociated_sta_link_metrics(struct controller *c,
+		struct cmdu_buff *frm, uint8_t opclass,
+		uint8_t num_metrics, struct unassoc_sta_metric *metrics);
 int cntlr_gen_searched_role(struct controller *c, struct cmdu_buff *frm,
 		uint8_t role);
 int cntlr_gen_autoconf_freq_band(struct controller *c, struct cmdu_buff *frm,

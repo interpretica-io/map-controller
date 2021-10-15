@@ -649,6 +649,13 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	if (!n)
 		return -1;
 
+	/* AP Capability TLV */
+	if (tv[0][0]) {
+		struct tlv_ap_cap *p = (struct tlv_ap_cap *)tv[0][0]->data;
+
+		dbg("%s %d AP capability is 0x%02x\n", __func__, __LINE__, p->cap);
+		n->ap_cap = p->cap;
+	}
 
 	index = 0;
 	/* Parse AP Radio Basic Capabilities TLV */
@@ -758,6 +765,109 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
+static int cntlr_request_usta_metrics(struct controller *c,
+		struct node *n, struct sta *s)
+{
+	struct cmdu_buff *usta_cmdu = NULL;
+	struct unassoc_sta_metric metrics[1] = {};
+	struct netif_radio *r;
+	struct netif_iface *fh;
+	int j;
+
+	trace("%s: --->\n", __func__);
+
+	if (!n || !s)
+		return -1;
+
+	trace("%s %d ap_cap = 0x%02x\n", __func__, __LINE__, n->ap_cap);
+
+	if (n->ap_cap & UNASSOC_STA_REPORTING_OFFCHAN)
+		/* TODO: off channel measurements */
+		dbg("%s: Offchannel Unassoc STA metric not supported");
+
+	if (n->ap_cap & UNASSOC_STA_REPORTING_ONCHAN) {
+
+		r = find_radio_by_ssid(c, n, s->fh->ssid);
+		fh = find_interface_by_ssid(c, n, s->fh->ssid);
+
+		if (!r || !fh)
+			return -1;
+
+		for (j = 0; j < r->num_opclass; j++) {
+			metrics[0].channel = fh->channel;
+			metrics[0].num_sta = 1;
+			memcpy(metrics[0].sta[0].macaddr, s->macaddr, 6);
+
+			usta_cmdu = cntlr_gen_unassoc_sta_metric_query(c,
+					n->alid, r->opclass[j], 1, metrics);
+
+			if (usta_cmdu) {
+				send_cmdu(c, usta_cmdu);
+				cmdu_free(usta_cmdu);
+			}
+		}
+
+	} else {
+		dbg("%s: Unassoc STA metric not supported by " MACFMT "\n",
+		    __func__, MAC2STR(n->alid));
+	}
+
+	return 0;
+}
+
+static int cntlr_request_bcn_metrics(struct controller *c, struct sta *s)
+{
+	struct cmdu_buff *bcn_cmdu;
+	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+	uint8_t *opclasses, num_opclasses;
+	int i;
+
+	dbg("%s %d band = %d\n", __func__, __LINE__, s->fh->band);
+	if (s->fh->band == BAND_5) {
+		num_opclasses = 4;
+		opclasses = calloc(1, num_opclasses);
+		if (!opclasses)
+			return -1;
+
+		// 115, 118, 121, 124
+		opclasses[0] = 115;
+		opclasses[1] = 118;
+		opclasses[2] = 121;
+		opclasses[3] = 124;
+	} else if (s->fh->band == BAND_2) {
+		num_opclasses = 1;
+		opclasses = calloc(1, num_opclasses);
+		if (!opclasses)
+			return -1;
+
+		// 81
+		opclasses[0] = 81;
+	} else
+		return -1;
+
+
+	/* TODO: use one query with num_report & report instead
+	 *       of sending separate bmq for each opclass
+	 *       as in ubus call: "channel_report":[{"opclass":
+	 *       81, "channels": [1, 6, 13]}, {"opclass":82, ...
+	 */
+	for (i = 0; i < num_opclasses; i++) {
+		bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
+				s->fh->agent->alid,
+				s->macaddr, opclasses[i], 0,
+				wildcard, 0, s->fh->ssid, 0,
+				NULL, 0, 0);
+		if (bcn_cmdu) {
+			send_cmdu(c, bcn_cmdu);
+			cmdu_free(bcn_cmdu);
+		}
+	}
+
+	free(opclasses);
+
+	return 0;
+}
+
 int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	int i;
@@ -805,94 +915,69 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		}
 
 		if (s->type == IEEE1905 && s->ul_rcpi < c->cfg.rcpi_threshold) {
-			struct cmdu_buff *bcn_cmdu;
-			uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 
 			if (!c->cfg.enable_bsta_steer) {
-				trace("|%s:%d| rcpi below %d, but will not query for beacon \
-				       metrics to steer as 'enable_bsta_steer' not set!\n",
+				trace("|%s:%d| rcpi below %d, but will not query for any \
+				       metrics as 'enable_bsta_steer' is not set!\n",
 				       __func__, __LINE__, c->cfg.rcpi_threshold);
 				return 0;
 			}
 
-			free_bcn_metrics(c, s);
-			dbg("%s %d\n", __func__, __LINE__);
-			bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
+			if (!c->cfg.use_bcn_metrics) {
+				struct cmdu_buff *bcn_cmdu;
+				uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+
+				free_bcn_metrics(c, s);
+				dbg("%s %d\n", __func__, __LINE__);
+				bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
 					s->fh->agent->alid, s->macaddr, 0, 0,
 					wildcard, 0, s->fh->ssid, 0, NULL, 0, 0);
-			if (bcn_cmdu) {
-				send_cmdu(c, bcn_cmdu);
-				cmdu_free(bcn_cmdu);
-			}
-		} else if (s->type == NON_IEEE1905 && s->ul_rcpi < c->cfg.rcpi_threshold) {
-			struct cmdu_buff *bcn_cmdu;
-			int i;
-			uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
-			uint8_t *opclasses, num_opclasses;
-
-			if (!c->cfg.enable_sta_steer) {
-				trace("|%s:%d| rcpi below %d, but will not query for beacon \
-				       metrics to steer as 'enable_sta_steer' not set!\n",
-				       __func__, __LINE__, c->cfg.rcpi_threshold);
-				return 0;
-			}
-
-			dbg("%s %d band = %d\n", __func__, __LINE__, s->fh->band);
-			if (s->fh->band == BAND_5) {
-				num_opclasses = 4;
-				opclasses = calloc(1, num_opclasses);
-				if (!opclasses)
-					return -1;
-
-				// 115, 118, 121, 124
-				opclasses[0] = 115;
-				opclasses[1] = 118;
-				opclasses[2] = 121;
-				opclasses[3] = 124;
-			} else if (s->fh->band == BAND_2) {
-				num_opclasses = 1;
-				opclasses = calloc(1, num_opclasses);
-				if (!opclasses)
-					return -1;
-
-				// 81
-				opclasses[0] = 81;
-			} else
-				return -1;
-
-			free_bcn_metrics(c, s);
-			/* TODO: use one query with num_report & report instead
-			 *       of sending separate bmq for each opclass
-			 *       as in ubus call: "channel_report":[{"opclass":
-			 *       81, "channels": [1, 6, 13]}, {"opclass":82, ...
-			 */
-			for (i = 0; i < num_opclasses; i++) {
-				bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
-						s->fh->agent->alid,
-						s->macaddr, opclasses[i], 0,
-						wildcard, 0, s->fh->ssid, 0,
-						NULL, 0, 0);
 				if (bcn_cmdu) {
 					send_cmdu(c, bcn_cmdu);
 					cmdu_free(bcn_cmdu);
 				}
 			}
 
-			free(opclasses);
-			trace("%s %d\n", __func__, __LINE__);
-			uloop_timeout_set(&s->bcn_metrics_timer, 2 * 1000);
+			if (!c->cfg.use_usta_metrics) {
+				/* TODO: Unassociated bsta metrics (?)
+				 * free_usta_metrics(c, s);
+				 * cntlr_gen_unassoc_sta_metric_query
+				 */
+			}
+
+		} else if (s->type == NON_IEEE1905 && s->ul_rcpi < c->cfg.rcpi_threshold) {
+
+			if (!c->cfg.enable_sta_steer) {
+				trace("|%s:%d| rcpi below %d, but will not query for any \
+				      metrics as 'enable_sta_steer' is not set!\n",
+				      __func__, __LINE__, c->cfg.rcpi_threshold);
+				return 0;
+			}
+
+			/* Get bcn metrics */
+			if (!c->cfg.use_bcn_metrics) {
+				trace("%s %d\n", __func__, __LINE__);
+
+				free_bcn_metrics(c, s);
+				cntlr_request_bcn_metrics(c, s);
+				uloop_timeout_set(&s->bcn_metrics_timer, 2 * 1000);
+			}
+
+			/* Get usta metrics for each agent in mesh */
+			if (!c->cfg.use_usta_metrics) {
+				struct node *no;
+
+				trace("%s %d\n", __func__, __LINE__);
+				free_usta_metrics(c, s);
+				list_for_each_entry(no, &c->nodelist, list) {
+					cntlr_request_usta_metrics(c, no, s);
+				}
+			}
 		}
 		trace("%s %d\n", __func__, __LINE__);
 	}
 
 trace("%s %d\n", __func__, __LINE__);
-	return 0;
-}
-
-int handle_unassoc_sta_link_metrics_response(void *cntlr,
-		struct cmdu_buff *cmdu)
-{
-	trace("%s: --->\n", __func__);
 	return 0;
 }
 
@@ -916,126 +1001,183 @@ int cntlr_send_1905_acknowledge(void *cntlr,
 	return 0;
 }
 
-int cntlr_check_sta_steer(struct controller *c, struct sta *s)
+struct una_sta_metrics *cntlr_find_usta_metric(struct controller *c,
+		struct sta *s, uint8_t *mac)
 {
-	struct bcn_metrics *best = NULL, *b;
+	struct una_sta_metrics *u;
+
+	dbg("%s %d\n", __func__, __LINE__);
+	list_for_each_entry(u, &s->unassoclist, list) {
+		dbg("%s %d mac "MACFMT" alid " MACFMT"\n", __func__, __LINE__,
+				MAC2STR(u->agent->alid), MAC2STR(mac));
+		if (!memcmp(u->agent->alid, mac, 6))
+			return u;
+	}
+
+	return NULL;
+}
+
+#define USTA_STEER_UL_RCPI_DELTA 10
+
+/* use unassociated STA measurements to steer */
+void cntlr_check_usta_steer(struct controller *c, struct sta *s)
+{
+	struct una_sta_metrics *best = NULL, *u;
 	struct node *n = s->fh->agent;
+	struct netif_iface *best_fh;
 
-	dbg("%s %d for "MACFMT" attached to bssid " MACFMT "\n", __func__, __LINE__, MAC2STR(s->macaddr), MAC2STR(s->bssid));
-	dbg("%s %d node = "MACFMT"\n", __func__, __LINE__, MAC2STR(n->alid));
+	dbg("%s %d\n", __func__, __LINE__);
 
-	//for (i = 0; i < s->num_bcn_metrics; i++) {
-	list_for_each_entry(b, &s->bcnlist, list) {
-		dbg("%s %d bcn "MACFMT" \n", __func__, __LINE__,
-				MAC2STR(b->bssid));
+	if (!c->cfg.use_usta_metrics) {
+		dbg("%s %d Will not use unassociated STA metrics \
+		    data to steer\n", __func__, __LINE__);
+		return;
+	}
+
+	dbg("%s %d for "MACFMT" attached to bssid " MACFMT " node = " \
+	    MACFMT "\n", __func__, __LINE__, MAC2STR(s->macaddr),
+	    MAC2STR(s->bssid), MAC2STR(n->alid));
+
+	list_for_each_entry(u, &s->unassoclist, list) {
+		dbg("%s %d check usta node "MACFMT"\n",
+		    __func__, __LINE__, MAC2STR(u->agent->alid));
+
 		if (!best) {
-			best = b;
+			best = u;
 			continue;
 		}
 
-		dbg("%s %d best rcpi %u this rcpi %u\n", __func__, __LINE__,
-				best->rcpi, b->rcpi);
+		dbg("%s %d best ul_rcpi %u this ul_rcpi %u\n", __func__, __LINE__,
+				best->ul_rcpi, u->ul_rcpi);
 
-		if ((best->rcpi - b->rcpi) > 10) {
-			dbg("%s %d new best bcn "MACFMT" with rcpi %d\n",
+		if ((best->ul_rcpi - u->ul_rcpi) > USTA_STEER_UL_RCPI_DELTA) {
+			dbg("%s %d new best usta node "MACFMT" with ul_rcpi %d\n",
 					__func__, __LINE__,
-					MAC2STR(b->bssid),
-					b->rcpi);
-			best = b;
+					MAC2STR(u->agent->alid),
+					u->ul_rcpi);
+			best = u;
 		}
 	}
 
 	if (!best) {
 		dbg("%s %d\n", __func__, __LINE__);
-		return 0;
+		return;
 	}
 
-	//if (!hwaddr_is_zero(best->bssid) &&  memcmp(best->bssid, s->bssid, 6)) {
+	/* Get appropriate netif on best node based on current ssid */
+	best_fh = find_interface_by_ssid(c, best->agent, s->fh->ssid);
+
+	if (best_fh && !hwaddr_is_zero(best_fh->bssid)
+			&& memcmp(best_fh->bssid, s->bssid, 6)) {
+
 		struct cmdu_buff *cmdu;
 
-		if (!c->cfg.enable_sta_steer) {
+		if ((s->type == IEEE1905 && !c->cfg.enable_bsta_steer) ||
+		    (s->type == NON_IEEE1905 && !c->cfg.enable_sta_steer)) {
 			trace("|%s:%d| better bssid found, but will not steer "MACFMT",\
-			       because the 'enable_sta_steer' is not set!\n",
+			       because the 'enable_(b)sta_steer' is not set!\n",
 			       __func__, __LINE__, MAC2STR(s->macaddr));
-			return 0;
+			return;
 		}
 
-		dbg("%s %d new bssid, wow! try to steer "MACFMT " " MACFMT " " MACFMT "\n", __func__,
-				__LINE__, MAC2STR(s->macaddr), MAC2STR(best->bssid), MAC2STR(s->bssid));
+		dbg("%s %d better bssid found! try to steer " MACFMT " \
+		    from " MACFMT " to " MACFMT "\n",
+		    __func__, __LINE__,
+		    MAC2STR(s->macaddr), MAC2STR(s->bssid), MAC2STR(best_fh->bssid));
 
+		if (s->type == IEEE1905)
+			cmdu = cntlr_gen_backhaul_steer_request(c, s->agent->alid,
+					s->macaddr, best_fh->bssid, 0, 0);
+		else
+			cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
+					s->bssid, 0,
+					1, (uint8_t (*)[6])s->macaddr,
+					1, (uint8_t (*)[6])best_fh->bssid,
+					1);
 
-		cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
-						s->bssid, 0,
-						1, (uint8_t (*)[6])s->macaddr,
-						1, (uint8_t (*)[6])best->bssid,
-						1);
 		if (cmdu) {
 			send_cmdu(c, cmdu);
 			cmdu_free(cmdu);
 		}
-	//}
+	}
 	dbg("%s %d\n", __func__, __LINE__);
-
-	return 0;
 }
 
-int cntlr_check_bsta_steer(struct controller *c, struct sta *s)
+int handle_unassoc_sta_link_metrics_response(void *cntlr,
+		struct cmdu_buff *cmdu)
 {
-	struct bcn_metrics *best = NULL, *b;
-	struct node *n;
+	struct controller *c = (struct controller *) cntlr;
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = MAP_TLV_UNASSOCIATED_STA_LINK_METRICS_RESPONSE, .present = TLV_PRESENT_ONE },
+	};
+	struct tlv *tv[1][16] = {0};
+	int i = 0;
+	int ret = 0;
 
-	dbg("%s %d for "MACFMT"\n", __func__, __LINE__, MAC2STR(s->macaddr));
+	trace("%s: --->\n", __func__);
 
-	n = find_node_by_mac(c, s->agent->alid);
-	if (!n)
+	if (!cntlr || !cmdu)
 		return -1;
 
-	dbg("%s %d node = "MACFMT"\n", __func__, __LINE__, MAC2STR(n->alid));
+	/* If a Multi-AP Controller receives an Unassociated STA
+	 * Link Metrics Response message, then it shall respond
+	 * within one second with a 1905 Ack message.
+	 */
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
 
-	list_for_each_entry(b, &s->bcnlist, list) {
-		dbg("%s %d bcn "MACFMT" \n", __func__, __LINE__, MAC2STR(b->bssid));
-		if (!best) {
-			best = b;
-			continue;
-		}
-		dbg("%s %d best rcpi %u this rcpi %u\n", __func__, __LINE__,
-				best->rcpi, b->rcpi);
-		if ((best->rcpi - b->rcpi) > 10) {
-			dbg("%s %d new best bcn "MACFMT" with rcpi %d\n",
-					__func__, __LINE__,
-					MAC2STR(b->bssid),
-					b->rcpi);
-			best = b;
+	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 1);
+
+	if (ret || !tv[0][0])
+		return -1;
+
+
+	if (tv[0][0]) {
+		int offset = 0;
+		uint8_t *tv_data = (uint8_t *)tv[0][0]->data;
+		struct tlv_unassoc_sta_link_metrics_resp *resp =
+			(struct tlv_unassoc_sta_link_metrics_resp  *)tv_data;
+
+		offset = sizeof(*resp);
+		for (i = 0; i < resp->num_sta; i++) {
+			struct una_sta_metrics *u;
+			struct unassoc_sta_link_metrics_sta *b =
+				(struct unassoc_sta_link_metrics_sta *)&tv_data[offset];
+			struct sta *s = cntlr_find_sta(c, b->macaddr);
+
+			if (!s) {
+				dbg("|%s:%d| unassociated STA "MACFMT" not found!\n",
+				__func__, __LINE__, MAC2STR(b->macaddr));
+				continue;
+			}
+
+			u = cntlr_find_usta_metric(c, s, cmdu->origin); /* alid */
+			if (!u) {
+				u = calloc(1, sizeof(*u));
+				if (!u)
+					continue;
+
+				list_add(&u->list, &s->unassoclist);
+				u->agent = find_node_by_mac(c, cmdu->origin);
+				dbg("%s %d\n", __func__, __LINE__);
+			}
+
+			u->channel = b->channel;
+			u->time_delta = BUF_GET_BE32(b->time_delta);
+			u->ul_rcpi = b->ul_rcpi;
+
+			trace("\t\tu->agent.alid: " MACFMT "\n", MAC2STR(u->agent->alid));
+			trace("\t\tu->channel: %d\n", u->channel);
+			trace("\t\tu->time_delta: %lu\n",BUF_GET_BE32(u->time_delta));
+			trace("\t\tu->ul_rcpi: %d\n", u->ul_rcpi);
+
+			offset += sizeof(*b);
+
+			/* Steer if (b)STA would benefit from it */
+			cntlr_check_usta_steer(c, s);
 		}
 	}
 
-	if (!best) {
-		dbg("%s %d\n", __func__, __LINE__);
-		return 0;
-	}
-
-	if (memcmp(best->bssid, s->bssid, 6)) {
-		if (!c->cfg.enable_bsta_steer) {
-			trace("|%s:%d| new bssid, but will not try to steer "MACFMT",\
-			       because the 'enable_bsta_steer' is not set!\n",
-			       __func__, __LINE__, MAC2STR(s->macaddr));
-			return 0;
-		}
-		struct cmdu_buff *cmdu;
-
-		dbg("%s %d new bssid, wow! try to steer "MACFMT"\n", __func__, __LINE__, MAC2STR(s->macaddr));
-		cmdu = cntlr_gen_backhaul_steer_request(c, s->agent->alid,
-				s->macaddr, best->bssid, 0, 0);
-		if (!cmdu)
-			return -1;
-
-		dbg("%s %d\n", __func__, __LINE__);
-		send_cmdu(c, cmdu);
-		cmdu_free(cmdu);
-	}
-	dbg("%s %d\n", __func__, __LINE__);
-
-	return 0;
+	return ret;
 }
 
 struct bcn_metrics *cntlr_find_sta_bcn_metric(struct controller *c,
@@ -1175,10 +1317,6 @@ dbg("%s %d\n", __func__, __LINE__);
 		dbg("%s %d\n", __func__, __LINE__);
 	}
 dbg("%s %d\n", __func__, __LINE__);
-//	if (s->type == IEEE1905)
-//		cntlr_check_bsta_steer(c, s);
-//	else
-//		cntlr_check_sta_steer(c, s);
 
 	return ret;
 }

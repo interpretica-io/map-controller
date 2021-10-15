@@ -126,6 +126,8 @@ struct controller_config {
 	int debug_level;
 	bool enable_sta_steer;
 	bool enable_bsta_steer;
+	bool use_bcn_metrics;
+	bool use_usta_metrics;
 	int rcpi_threshold;
 	int num_bss;
 	int num_vlans;

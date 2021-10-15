@@ -40,6 +40,16 @@ struct bcn_metrics {
 	struct list_head list;
 };
 
+struct una_sta_metrics {
+	/* node the measurement has been done on */
+	struct node *agent;
+	uint8_t channel;
+	uint32_t time_delta;
+	uint8_t ul_rcpi;
+
+	struct list_head list;
+};
+
 /*
 {"sta_macaddr":"ec:6c:9a:52:ac:bb","num_element":1,"element":0,"op_class":115,"channel":36,"rcpi":162,"rsni":90,"bssid":"0a:10:00:00:00:03"}
 */
@@ -57,6 +67,8 @@ struct sta {
 	//struct bcn_metrics bcns[8];
 
 	struct list_head bcnlist;
+
+	struct list_head unassoclist;
 
 	struct netif_iface *fh; /* the AP interface the sta is connected at */
 
@@ -166,6 +178,7 @@ struct node {
 	struct uloop_timeout refresh_timer;
 	struct ubus_event_handler evh;
 	struct agent_policy *ap;
+	uint8_t ap_cap;
 	struct list_head radiolist;        /** list of netif_radio */
 	//struct list_head stalist;
 	struct list_head list;
@@ -215,6 +228,15 @@ struct sta_channel_report {
 	uint8_t channel[128];
 };
 
+#define MAX_UNASSOC_STAMACS 10
+struct unassoc_sta_metric {
+	uint8_t channel;
+	uint8_t num_sta;
+	struct {
+		uint8_t macaddr[6];
+	} sta[MAX_UNASSOC_STAMACS];
+};
+
 struct sta_error_response {
 	uint8_t sta_mac[6];
 	uint8_t response;
@@ -224,6 +246,10 @@ struct sta_error_response {
 
 extern int start_controller(void);
 struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr);
+struct netif_iface *find_interface_by_ssid(struct controller *c,
+		struct node *n, char *ssid);
+struct netif_radio *find_radio_by_ssid(struct controller *c,
+		struct node *n, char *ssid);
 struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 		uint8_t *radio);
 struct node *find_node_by_mac(struct controller *c, uint8_t *mac);
@@ -237,4 +263,5 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
 struct netif_iface *cntlr_get_fbss_by_mac(struct controller *c, struct node *n,
 		uint8_t *mac);
 void free_bcn_metrics(struct controller *c, struct sta *s);
+void free_usta_metrics(struct controller *c, struct sta *s);
 #endif /* CNTLR_H */

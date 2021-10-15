@@ -81,7 +81,7 @@ static void cntlr_terminate(struct controller *c)
 	exit(0);
 }
 
-/* find node by macaddress */
+/* find netif by macaddress */
 struct netif_iface *find_interface_by_mac(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr)
 {
@@ -95,7 +95,45 @@ struct netif_iface *find_interface_by_mac(struct controller *c,
 	return NULL;
 }
 
-/* find node by macaddress */
+/* find radio by ssid */
+struct netif_radio *find_radio_by_ssid(struct controller *c,
+		struct node *n, char *ssid)
+{
+	struct netif_radio *r;
+
+	list_for_each_entry(r, &n->radiolist, list) {
+
+		struct netif_iface *p;
+
+		list_for_each_entry(p, &r->iflist, list) {
+			if (!memcmp(p->ssid, ssid, 33))
+				return r;
+		}
+	}
+
+	return NULL;
+}
+
+/* find netif by ssid */
+struct netif_iface *find_interface_by_ssid(struct controller *c,
+		struct node *n, char *ssid)
+{
+	struct netif_radio *r;
+
+	list_for_each_entry(r, &n->radiolist, list) {
+
+		struct netif_iface *p;
+
+		list_for_each_entry(p, &r->iflist, list) {
+			if (!memcmp(p->ssid, ssid, 33))
+				return p;
+		}
+	}
+
+	return NULL;
+}
+
+/* find radio by node */
 struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 		uint8_t *radio)
 {
@@ -122,7 +160,7 @@ struct node *find_node_by_mac(struct controller *c, uint8_t *mac)
 	return NULL;
 }
 
-/* find node by macaddress */
+/* find sta by macaddress */
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 {
 	struct sta *s;
@@ -236,7 +274,6 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 	struct bcn_metrics *best = NULL, *b;
 	struct node *n = s->fh->agent;
 	struct controller *c = n->cntlr;
-	int i;
 
 	dbg("%s %d for "MACFMT" attached to bssid " MACFMT "\n", __func__, __LINE__, MAC2STR(s->macaddr), MAC2STR(s->bssid));
 	dbg("%s %d node = "MACFMT"\n", __func__, __LINE__, MAC2STR(n->alid));
@@ -309,6 +346,7 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 		return NULL;
 
 	INIT_LIST_HEAD(&s->bcnlist);
+	INIT_LIST_HEAD(&s->unassoclist);
 	memcpy(s->macaddr, macaddr, 6);
 	list_add(&s->list, &c->stalist);
 	s->bcn_metrics_timer.cb = cntlr_bcn_metrics_parse;
@@ -339,6 +377,27 @@ static int cntlr_monitor_sta(struct controller *c, uint8_t *sta,
 	}
 
 	return 0;
+}
+#endif
+
+#if 0
+static void forall_node_get_usta_metrics(struct controller *c)
+{
+	struct sta *s;
+
+	list_for_each_entry(s, &c->stalist, list) {
+		;
+		struct cmdu_buff *cmdu;
+
+		/* TODO: */
+		//cmdu = cntlr_gen_unassoc_sta_metric_query(c, s->fh->agent->alid, s->macaddr,
+		// opclass, num_metrics, metrics);
+		if (!cmdu)
+			continue;
+
+		send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
+	}
 }
 #endif
 
@@ -643,6 +702,16 @@ void free_bcn_metrics(struct controller *c, struct sta *s)
 	list_for_each_entry_safe(b, tmp, &s->bcnlist, list) {
 		list_del(&b->list);
 		free(b);
+	}
+}
+
+void free_usta_metrics(struct controller *c, struct sta *s)
+{
+	struct una_sta_metrics *u, *tmp;
+
+	list_for_each_entry_safe(u, tmp, &s->unassoclist, list) {
+		list_del(&u->list);
+		free(u);
 	}
 }
 
@@ -1016,6 +1085,9 @@ static void cntlr_periodic_run(struct uloop_timeout *t)
 
 	forall_node_get_bcn_metrics(c);
 
+	/* TODO: */
+	//forall_node_get_usta_metrics(c);
+
 	/* TODO: update only when a node is added or removed */
 	//forall_node_update_neighbors(c);
 
@@ -1151,6 +1223,7 @@ static void controller_subscribe_for_cmdus(struct controller *c)
 			CMDU_BEACON_METRICS_RESPONSE,
 			CMDU_AP_METRICS_RESPONSE,
 			CMDU_ASSOC_STA_LINK_METRICS_RESPONSE,
+			CMDU_UNASSOC_STA_LINK_METRIC_RESPONSE,
 			CMDU_CHANNEL_SCAN_REQUEST,
 			CMDU_CHANNEL_SCAN_REPORT,
 			CMDU_CLIENT_DISASSOCIATION_STATS,

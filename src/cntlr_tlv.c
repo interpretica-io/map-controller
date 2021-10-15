@@ -937,6 +937,54 @@ int cntlr_gen_sta_mac(struct controller *c,
 	return 0;
 }
 
+int cntlr_gen_unassociated_sta_link_metrics(struct controller *c,
+		struct cmdu_buff *frm, uint8_t opclass,
+		uint8_t num_metrics, struct unassoc_sta_metric *metrics)
+{
+	int ret, i, j, num_sta;
+	struct tlv *t;
+	struct tlv_unassoc_sta_link_metrics_query *data;
+
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_UNASSOCIATED_STA_LINK_METRICS_QUERY;
+	t->len = sizeof(struct tlv_unassoc_sta_link_metrics_query);
+
+	data = (struct tlv_unassoc_sta_link_metrics_query *) t->data;
+	data->opclass = opclass;
+	data->num_channel = num_metrics;
+
+	for (i = 0; i < num_metrics; i++) {
+		t->len += 2; /* two bytes: channel & num_sta */
+
+		data->ch[i].channel = metrics[i].channel;
+		num_sta = metrics[i].num_sta;
+
+		if (num_sta > MAX_UNASSOC_STAMACS) {
+			dbg("%s: error: num_sta (%d) greater than %d\n",
+				__func__, num_sta, MAX_UNASSOC_STAMACS);
+			num_sta = MAX_UNASSOC_STAMACS;
+		}
+
+		t->len += (num_sta * 6); /* six bytes: macaddr */
+
+		data->ch[i].num_sta = num_sta;
+		for (j = 0; j < num_sta; j++)
+			memcpy(data->ch[i].sta[j].macaddr,
+			       metrics[i].sta[j].macaddr, 6);
+	}
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
+
 int cntlr_gen_searched_role(struct controller *c, struct cmdu_buff *frm,
 		uint8_t role)
 {

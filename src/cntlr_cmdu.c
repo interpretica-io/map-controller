@@ -333,6 +333,49 @@ out:
 	return NULL;
 }
 
+struct cmdu_buff *cntlr_gen_unassoc_sta_metric_query(struct controller *c,
+		uint8_t *origin, uint8_t opclass,
+		uint8_t num_metrics, struct unassoc_sta_metric *metrics)
+{
+	int ret;
+	uint16_t mid = 0;
+	struct cmdu_buff *frm;
+	struct node *n;
+
+	/* A Multi-AP Controller shall not send an Unassociated
+	 * STA Link Metrics Query message to a Multi-AP Agent that
+	 * does not indicate support for Unassociated STA Link
+	 * Metrics in the AP Capability TLV.
+	 */
+	n = find_node_by_mac(c, origin);
+	dbg("%s %d ap_cap = 0x%02x\n", __func__, __LINE__, n->ap_cap);
+	if (!(n->ap_cap & (UNASSOC_STA_REPORTING_ONCHAN | UNASSOC_STA_REPORTING_OFFCHAN))) {
+		dbg("%s: Unassoc STA metric not supported by " MACFMT "\n",
+		    __func__, MAC2STR(origin));
+		return NULL;
+	}
+
+	frm = cmdu_alloc_simple(CMDU_UNASSOC_STA_LINK_METRIC_QUERY, &mid);
+	if (!frm) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	memcpy(frm->origin, origin, 6);
+
+	/* Unassociated STA link metrics query TLV */
+	ret = cntlr_gen_unassociated_sta_link_metrics(c, frm,
+				opclass, num_metrics, metrics);
+	if (ret)
+		goto out;
+
+	cmdu_put_eom(frm);
+	return frm;
+
+out:
+	return NULL;
+}
+
 struct cmdu_buff *cntlr_gen_bk_caps_query(struct controller *c,
 		uint8_t *origin)
 {

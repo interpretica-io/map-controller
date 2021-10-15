@@ -34,6 +34,9 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 		int num_bss, uint8_t *bsslist);
 struct cmdu_buff *cntlr_gen_sta_metric_query(struct controller *c,
 		uint8_t *origin, uint8_t *sta);
+struct cmdu_buff *cntlr_gen_unassoc_sta_metric_query(struct controller *c,
+		uint8_t *origin, uint8_t opclass,
+		uint8_t num_metrics, struct unassoc_sta_metric *metrics);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 		uint8_t profile, uint8_t band);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,

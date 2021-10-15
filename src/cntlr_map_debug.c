@@ -919,6 +919,41 @@ int debug_unassoc_sta_link_metrics_response(void *cntlr,
 		struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
+
+	int i;
+	int offset = 0;
+	struct tlv *tv[1][16];
+	struct tlv_policy sta_policy[] = {
+		[0] = { .type = MAP_TLV_UNASSOCIATED_STA_LINK_METRICS_RESPONSE, .present = TLV_PRESENT_ONE },
+	};
+
+	trace("parsing unassociated sta link metric response |" \
+		   MACFMT "\n", MAC2STR(cmdu->origin));
+	cmdu_parse_tlvs(cmdu, tv, sta_policy, 1);
+
+	if (tv[0][0]) {
+		uint8_t *tv_data = (uint8_t *)tv[0][0]->data;
+		struct tlv_unassoc_sta_link_metrics_resp *p =
+			(struct tlv_unassoc_sta_link_metrics_resp *)tv_data;
+
+		trace("MAP_TLV_UNASSOCIATED_STA_LINK_METRICS:\n");
+		trace("\topclass: %d\n", p->opclass);
+		trace("\tnum_sta: %d\n", p->num_sta);
+
+		offset = sizeof(*p);
+		for (i = 0; i < p->num_sta; i++) {
+			struct unassoc_sta_link_metrics_sta *b =
+				(struct unassoc_sta_link_metrics_sta *)&tv_data[offset];
+
+			trace("\t\tmacaddr: " MACFMT "\n", MAC2STR(b->macaddr));
+			trace("\t\tchannel: %d\n", b->channel);
+			trace("\t\ttime_delta: %lu\n",
+					BUF_GET_BE32(b->time_delta));
+			trace("\t\tul_rcpi: %d\n", b->ul_rcpi);
+			offset += sizeof(*b);
+		}
+	}
+
 	return 0;
 }
 
