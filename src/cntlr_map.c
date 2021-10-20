@@ -92,6 +92,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	if (tv[7][0]) {
 		struct tlv_ap_oper_bss *tlv = (struct tlv_ap_oper_bss *)tv[7][0]->data;
+		uint8_t *tv_data = (uint8_t *)tlv;
 		int i, offset = 0;
 
 		offset += 1; /* num_radio */
@@ -102,7 +103,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 			struct netif_iface *p;
 			int j;
 
-			r = cntlr_node_add_radio(c, n, (uint8_t *)&tlv[offset]);
+			r = cntlr_node_add_radio(c, n, &tv_data[offset]);
 			if (!r)
 				continue;
 
@@ -116,22 +117,22 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 				p->type = NETIF_FHBSS;
 			}
 
-			memcpy(&num_bss, &tlv[offset], 1);
+			memcpy(&num_bss, &tv_data[offset], 1);
 			offset += 1; /* num_bss */
 
 			for (j = 0; j < num_bss; j++) {
 				uint8_t ssidlen = 0;
 				struct netif_iface *fh;
 
-				fh = cntlr_radio_add_interface(c, r, (uint8_t *)&tlv[offset]);
+				fh = cntlr_radio_add_interface(c, r, &tv_data[offset]);
 				if (!fh)
 					continue;
 
 				offset += 6; /* macaddr */
-				memcpy(&ssidlen, &tlv[offset], 1);
+				memcpy(&ssidlen, &tv_data[offset], 1);
 				offset += 1; /* ssidlen */
 				memset(fh->ssid, 0, sizeof(fh->ssid));
-				memcpy(fh->ssid, &tlv[offset], ssidlen);
+				memcpy(fh->ssid, &tv_data[offset], ssidlen);
 				offset += 32; /* ssid */
 			}
 		}
@@ -187,6 +188,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	if (tv[8][0]) {
 		struct tlv_assoc_client *tlv = (struct tlv_assoc_client *)tv[8][0]->data;
+		uint8_t *tv_data = (uint8_t *)tlv;
 		int i, offset = 0;
 
 		offset += 1; /* num_bss */
@@ -200,7 +202,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 			memcpy(bssid, &tv[8][0]->data[offset], 6);
 
 			offset += 6; /* radio id */
-			num_client = BUF_GET_BE16(tlv[offset]);
+			num_client = BUF_GET_BE16(tv_data[offset]);
 
 			offset += 2; /* num_client */
 			fh = cntlr_iterate_fbss(c, bssid);
@@ -225,7 +227,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 				offset += 6; /* macaddr */
 
-				s->conntime = BUF_GET_BE16(tlv[offset]);
+				s->conntime = BUF_GET_BE16(tv_data[offset]);
 				offset += 2; /* conntime */
 				bsta = cntlr_iterate_fbss(c, macaddr);
 				if (bsta) {
