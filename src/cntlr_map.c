@@ -440,6 +440,10 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 				if (!res) {
 					struct blob_buf bb = {0};
 
+					/* trigger commit in order to reload mapcontroller
+					* and not cause crash reports by procd
+					*/
+
 					blob_buf_init(&bb, 0);
 					blobmsg_add_string(&bb, "config",
 							"mapcontroller");
@@ -527,9 +531,33 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 	trace("Received AP-Autoconfig Response which was not from self\n");
 
 	if (c->state == CNTLR_INIT) {
+		uint32_t uci_obj;
+		int res;
+
 		trace("Disable and exit\n");
 		set_value_by_string("mapcontroller", "controller", "enabled", "0",
 				UCI_TYPE_STRING);
+		res = ubus_lookup_id(c->ubus_ctx, "uci", &uci_obj);
+		if (!res) {
+			struct blob_buf bb = {0};
+
+			/* trigger commit in order to reload mapcontroller
+			 * and not cause crash reports by procd
+			 */
+
+			blob_buf_init(&bb, 0);
+			blobmsg_add_string(&bb, "config",
+					"mapcontroller");
+			res = ubus_invoke(c->ubus_ctx, uci_obj,
+					"commit", bb.head,
+					NULL, NULL,
+					2 * 1000);
+			if (res)
+				err("Failed to get 'commit' (ret = %d), "\
+					"exit anyway\n", res);
+			blob_buf_free(&bb);
+		}
+
 		exit(0);
 	} else {
 		char data[128] = {0};
@@ -1709,7 +1737,8 @@ bool is_cmdu_for_us(void *module, uint16_t type)
 
 	/* discard responses that are not to ACS during initilization */
 	if (c->state == CNTLR_INIT &&
-			type != CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE) {
+			(type != CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE &&
+			 type != CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH)) {
 		trace("Controller is initializing, waitfor ACS response or "\
 				"start timer (%ds) to finish\n",
 				uloop_timeout_remaining(&c->start_timer));
