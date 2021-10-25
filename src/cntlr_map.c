@@ -1018,7 +1018,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		trace("%s %d\n", __func__, __LINE__);
 	}
 
-trace("%s %d\n", __func__, __LINE__);
+	trace("%s %d\n", __func__, __LINE__);
 	return 0;
 }
 
@@ -1036,9 +1036,7 @@ int cntlr_send_1905_acknowledge(void *cntlr,
 		return -1;
 
 	send_cmdu(c, response);
-	dbg("%s %d\n", __func__, __LINE__);
 	cmdu_free(response);
-	dbg("%s %d\n", __func__, __LINE__);
 	return 0;
 }
 
@@ -1047,7 +1045,6 @@ struct una_sta_metrics *cntlr_find_usta_metric(struct controller *c,
 {
 	struct una_sta_metrics *u;
 
-	dbg("%s %d\n", __func__, __LINE__);
 	list_for_each_entry(u, &s->unassoclist, list) {
 		dbg("%s %d mac "MACFMT" alid " MACFMT"\n", __func__, __LINE__,
 				MAC2STR(u->agent->alid), MAC2STR(mac));
@@ -1066,8 +1063,6 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 	struct una_sta_metrics *best = NULL, *u;
 	struct node *n = s->fh->agent;
 	struct netif_iface *best_fh;
-
-	dbg("%s %d\n", __func__, __LINE__);
 
 	if (!c->cfg.use_usta_metrics) {
 		dbg("%s %d Will not use unassociated STA metrics \
@@ -1100,10 +1095,8 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		}
 	}
 
-	if (!best) {
-		dbg("%s %d\n", __func__, __LINE__);
+	if (!best)
 		return;
-	}
 
 	/* Get appropriate netif on best node based on current ssid */
 	best_fh = find_interface_by_ssid(c, best->agent, s->fh->ssid);
@@ -1141,7 +1134,6 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 			cmdu_free(cmdu);
 		}
 	}
-	dbg("%s %d\n", __func__, __LINE__);
 }
 
 int handle_unassoc_sta_link_metrics_response(void *cntlr,
@@ -1284,7 +1276,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				__func__, __LINE__, MAC2STR(resp->sta_macaddr));
 		return -1;
 	}
-dbg("%s %d\n", __func__, __LINE__);
+
 	//s->num_bcn_metrics = resp->num_element;
 
 	while (i < resp->num_element) {
@@ -1307,7 +1299,7 @@ dbg("%s %d\n", __func__, __LINE__);
 			uint8_t frame[];
 		} *elem;
 		struct bcn_metrics *b;
-dbg("%s %d\n", __func__, __LINE__);
+
 		elem = (struct bcn_meas_element *) ppos;
 
 		if (elem->tag_number != 0x27) {
@@ -1341,12 +1333,11 @@ dbg("%s %d\n", __func__, __LINE__);
 			b = calloc(1, sizeof(*b));
 			if (!b)
 				continue;
-dbg("%s %d\n", __func__, __LINE__);
+
 			list_add(&b->list, &s->bcnlist);
 			memcpy(b->bssid, elem->bssid, 6);
-			dbg("%s %d\n", __func__, __LINE__);
 		}
-dbg("%s %d\n", __func__, __LINE__);
+
 		b->channel = elem->channel;
 		b->opclass = elem->op_class;
 		b->rcpi = elem->rcpi;
@@ -1355,9 +1346,7 @@ dbg("%s %d\n", __func__, __LINE__);
 		/* Move to the next measurement report */
 		ppos = ppos + elem->tag_length + 2;
 		i++;
-		dbg("%s %d\n", __func__, __LINE__);
 	}
-dbg("%s %d\n", __func__, __LINE__);
 
 	return ret;
 }
