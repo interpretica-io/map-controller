@@ -417,6 +417,12 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 	for (i = 1; i <= tv[3][0]->data[0]; i++) {
 		if (tv[3][0]->data[i] ==
 				SUPPORTED_SERVICE_MULTIAP_AGENT) {
+			if (c->state == CNTLR_INIT) {
+				dbg("|%s:%d| Discard ap-autoconfig search from"\
+						" agent during INIT phase\n",
+						__func__, __LINE__);
+				return -1;
+			}
 			cntlr_add_agent(c, aladdr_origin);
 		} else if (tv[3][0]->data[i] ==
 				SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
@@ -464,7 +470,12 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 				snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(rx_cmdu->origin));
 				cntlr_notify_event(c, "wifi.controller", data);
 			}
+		} else {
+			dbg("|%s:%d| Invalid Supported Service value, return\n",
+					__func__, __LINE__);
+			return -1;
 		}
+
 		break;
 	}
 
