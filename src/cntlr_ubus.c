@@ -333,6 +333,24 @@ static const struct blobmsg_policy higher_layer_data_params[_HLD_MAX] = {
 	[HLD_DATA] = { .name = "data", .type = BLOBMSG_TYPE_STRING },
 };
 
+enum {
+	STEER_HISTORY_STA,
+	__STEER_HISTORY_MAX,
+};
+
+static const struct blobmsg_policy steer_history_params[__STEER_HISTORY_MAX] = {
+	[STEER_HISTORY_STA] = { .name = "sta", .type = BLOBMSG_TYPE_STRING },
+};
+
+enum {
+	STEER_SUMMARY_STA,
+	__STEER_SUMMARY_MAX,
+};
+
+static const struct blobmsg_policy steer_summary_params[__STEER_SUMMARY_MAX] = {
+	[STEER_SUMMARY_STA] = { .name = "sta", .type = BLOBMSG_TYPE_STRING},
+};
+
 static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -463,6 +481,111 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 	blob_buf_free(&bb);
 	return UBUS_STATUS_OK;
 }
+
+
+static int cntlr_steer_history(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_attr *tb[__STEER_HISTORY_MAX];
+	struct blob_buf bb = {0};
+	struct sta *s;
+	void *a, *b;
+	uint8_t macaddr[6] = {0};
+	char sta[18] = {0};
+
+	blobmsg_parse(steer_history_params, __STEER_HISTORY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (tb[STEER_HISTORY_STA]) {
+		strncpy(sta, blobmsg_data(tb[STEER_HISTORY_STA]),
+				sizeof(sta) - 1);
+		if (!hwaddr_aton(sta, macaddr)) {
+			dbg("|%s:%d|Must provide valid STA address!\n",
+					__func__, __LINE__);
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+
+	}
+	blob_buf_init(&bb, 0);
+
+	a = blobmsg_open_array(&bb, "sta");
+//	list_for_each_entry(s, &c->stalist, list) {
+		void *ttt, *tttt, *t;
+
+//		if (!hwaddr_is_zero(macaddr) && memcmp(s->macaddr, macaddr, 6))
+//			continue;
+		t = blobmsg_open_table(&bb, "");
+		if (tb[STEER_HISTORY_STA])
+			ttt = blobmsg_open_array(&bb, sta);
+		else
+			ttt = blobmsg_open_array(&bb, "aa:bb:cc:ff:ff:ff");
+		tttt = blobmsg_open_table(&bb, "");
+		/* TODO: fix dummy values */
+		blobmsg_add_string(&bb, "time", "2021-10-25T10:58:52Z");
+		blobmsg_add_string(&bb, "ap", "e6:6c:9a:52:ac:ba");
+		blobmsg_add_string(&bb, "trigger", "link_quality");
+		blobmsg_add_string(&bb, "method", "btm");
+		blobmsg_add_string(&bb, "target_ap", "bb:cc:ff:11:22:33");
+		blobmsg_add_u32(&bb, "duration", 8);
+		blobmsg_close_table(&bb, tttt);
+		blobmsg_close_array(&bb, ttt);
+		blobmsg_close_table(&bb, t);
+//	}
+
+	blobmsg_close_array(&bb, a);
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+	return UBUS_STATUS_OK;
+}
+
+static int cntlr_steer_summary(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_attr *tb[__STEER_SUMMARY_MAX];
+	struct blob_buf bb = {0};
+	struct sta *s;
+	void *a, *b;
+	uint8_t macaddr[6] = {0};
+	char sta[18] = {0};
+
+	blobmsg_parse(steer_summary_params, __STEER_SUMMARY_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (tb[STEER_SUMMARY_STA]) {
+		strncpy(sta, blobmsg_data(tb[STEER_SUMMARY_STA]),
+				sizeof(sta) - 1);
+		if (!hwaddr_aton(sta, macaddr)) {
+			dbg("|%s:%d|Must provide valid STA address!\n",
+					__func__, __LINE__);
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+	}
+
+	blob_buf_init(&bb, 0);
+
+	if (!hwaddr_is_zero(macaddr))
+		blobmsg_add_string(&bb, "macaddr", sta);
+
+	/* TODO: fix dummy values */
+	blobmsg_add_u32(&bb, "fail_no_candidate", 10);
+	blobmsg_add_u32(&bb, "assoc_cntlr_attempts", 15);
+	blobmsg_add_u32(&bb, "assoc_cntlr_success", 13);
+	blobmsg_add_u32(&bb, "assoc_cntlr_fail", 2);
+	blobmsg_add_u32(&bb, "btm_attempts", 25);
+	blobmsg_add_u32(&bb, "btm_success", 19);
+	blobmsg_add_u32(&bb, "btm_fail", 6);
+	blobmsg_add_u32(&bb, "btm_query_resp", 3);
+	if (!hwaddr_is_zero(macaddr))
+		blobmsg_add_u32(&bb, "time_since_steer", 95);
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+	return UBUS_STATUS_OK;
+}
+
 
 int cntlr_ap_caps(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
@@ -2329,6 +2452,10 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 	struct ubus_method *obj_methods;
 	struct ubus_method m[] = {
 		UBUS_METHOD_NOARG("status", cntlr_status),
+		UBUS_METHOD("steer_summary", cntlr_steer_summary,
+				steer_summary_params),
+		UBUS_METHOD("steer_history", cntlr_steer_history,
+				steer_history_params),
 		UBUS_METHOD("ap_caps", cntlr_ap_caps,
 				ap_caps_policy_params),
 		UBUS_METHOD("sta_caps", cntlr_sta_caps,
