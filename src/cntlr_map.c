@@ -856,19 +856,38 @@ static int cntlr_request_usta_metrics(struct controller *c,
 	return 0;
 }
 
-static int cntlr_request_bcn_metrics(struct controller *c, struct sta *s)
+static void cntlr_request_bcn_metrics_bsta(struct controller *c, struct sta *s)
 {
 	struct cmdu_buff *bcn_cmdu;
 	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
-	uint8_t *opclasses, num_opclasses;
-	int i;
+
+	dbg("%s: --->\n", __func__);
+
+	bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
+			s->fh->agent->alid, s->macaddr, 0, 0,
+			wildcard, 0, s->fh->ssid, 0, NULL, 0, NULL);
+
+	if (bcn_cmdu) {
+		send_cmdu(c, bcn_cmdu);
+		cmdu_free(bcn_cmdu);
+	}
+}
+
+static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
+{
+	struct cmdu_buff *bcn_cmdu;
+	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+	uint8_t *opclasses, num_reports;
+	struct sta_channel_report *reports = NULL;
+	int i, ret = 0;
 
 	dbg("%s %d band = %d\n", __func__, __LINE__, s->fh->band);
+
 	if (s->fh->band == BAND_5) {
-		num_opclasses = 4;
-		opclasses = calloc(1, num_opclasses);
+		num_reports = 4;
+		opclasses = calloc(1, num_reports);
 		if (!opclasses)
-			return -1;
+			return -ENOMEM;
 
 		// 115, 118, 121, 124
 		opclasses[0] = 115;
@@ -876,37 +895,45 @@ static int cntlr_request_bcn_metrics(struct controller *c, struct sta *s)
 		opclasses[2] = 121;
 		opclasses[3] = 124;
 	} else if (s->fh->band == BAND_2) {
-		num_opclasses = 1;
-		opclasses = calloc(1, num_opclasses);
+		num_reports = 1;
+		opclasses = calloc(1, num_reports);
 		if (!opclasses)
-			return -1;
+			return -ENOMEM;
 
 		// 81
 		opclasses[0] = 81;
-	} else
+	} else {
 		return -1;
-
-
-	/* TODO: use one query with num_report & report instead
-	 *       of sending separate bmq for each opclass
-	 *       as in ubus call: "channel_report":[{"opclass":
-	 *       81, "channels": [1, 6, 13]}, {"opclass":82, ...
-	 */
-	for (i = 0; i < num_opclasses; i++) {
-		bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
-				s->fh->agent->alid,
-				s->macaddr, opclasses[i], 0,
-				wildcard, 0, s->fh->ssid, 0,
-				NULL, 0, 0);
-		if (bcn_cmdu) {
-			send_cmdu(c, bcn_cmdu);
-			cmdu_free(bcn_cmdu);
-		}
 	}
 
-	free(opclasses);
+	reports = calloc(num_reports, sizeof(struct sta_channel_report));
+	if (!reports) {
+		ret = -ENOMEM;
+		goto out;
+	}
 
-	return 0;
+	for (i = 0; i < num_reports; i++) {
+		reports[i].opclass = opclasses[i];
+		reports[i].num_channel = 0;
+	}
+
+	bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
+			s->fh->agent->alid,
+			s->macaddr, 0, 255,
+			wildcard, 0, s->fh->ssid,
+			num_reports, reports, 0, NULL);
+
+	if (bcn_cmdu) {
+		send_cmdu(c, bcn_cmdu);
+		cmdu_free(bcn_cmdu);
+	}
+
+out:
+	free(opclasses);
+	if (reports)
+		free(reports);
+
+	return ret;
 }
 
 int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
@@ -923,7 +950,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	};
 
 	trace("%s: --->\n", __func__);
-	trace("parsing sta link metric response |" MACFMT "\n",
+	dbg("parsing sta link metric response |" MACFMT "\n",
 			MAC2STR(cmdu->origin));
 	cmdu_parse_tlvs(cmdu, tv, sta_policy, 3);
 
@@ -958,67 +985,54 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		if (s->type == IEEE1905 && s->ul_rcpi < c->cfg.rcpi_threshold) {
 
 			if (!c->cfg.enable_bsta_steer) {
-				trace("|%s:%d| rcpi below %d, but will not query for any \
+				dbg("|%s:%d| rcpi below %d, but will not query for any \
 				       metrics as 'enable_bsta_steer' is not set!\n",
 				       __func__, __LINE__, c->cfg.rcpi_threshold);
 				return 0;
 			}
 
-			if (!c->cfg.use_bcn_metrics) {
-				struct cmdu_buff *bcn_cmdu;
-				uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
-
+			/* Get bcn metrics for bsta */
+			if (c->cfg.use_bcn_metrics) {
+				dbg("|%s:%d| request bcn metrics from bsta\n",
+				    __func__, __LINE__);
 				free_bcn_metrics(c, s);
-				dbg("%s %d\n", __func__, __LINE__);
-				bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
-					s->fh->agent->alid, s->macaddr, 0, 0,
-					wildcard, 0, s->fh->ssid, 0, NULL, 0, 0);
-				if (bcn_cmdu) {
-					send_cmdu(c, bcn_cmdu);
-					cmdu_free(bcn_cmdu);
-				}
-			}
-
-			if (!c->cfg.use_usta_metrics) {
-				/* TODO: Unassociated bsta metrics (?)
-				 * free_usta_metrics(c, s);
-				 * cntlr_gen_unassoc_sta_metric_query
-				 */
+				cntlr_request_bcn_metrics_bsta(c, s);
+				/* TODO: set timeout here (?) */
 			}
 
 		} else if (s->type == NON_IEEE1905 && s->ul_rcpi < c->cfg.rcpi_threshold) {
 
 			if (!c->cfg.enable_sta_steer) {
-				trace("|%s:%d| rcpi below %d, but will not query for any \
+				dbg("|%s:%d| rcpi below %d, but will not query for any \
 				      metrics as 'enable_sta_steer' is not set!\n",
 				      __func__, __LINE__, c->cfg.rcpi_threshold);
 				return 0;
 			}
 
 			/* Get bcn metrics */
-			if (!c->cfg.use_bcn_metrics) {
-				trace("%s %d\n", __func__, __LINE__);
+			if (c->cfg.use_bcn_metrics) {
+				dbg("|%s:%d| request bcn metrics from sta\n",
+				    __func__, __LINE__);
 
 				free_bcn_metrics(c, s);
-				cntlr_request_bcn_metrics(c, s);
-				uloop_timeout_set(&s->bcn_metrics_timer, 2 * 1000);
+				if (cntlr_request_bcn_metrics_sta(c, s) == 0)
+					uloop_timeout_set(&s->bcn_metrics_timer, 2 * 1000);
 			}
 
 			/* Get usta metrics for each agent in mesh */
-			if (!c->cfg.use_usta_metrics) {
+			if (c->cfg.use_usta_metrics) {
 				struct node *no;
 
-				trace("%s %d\n", __func__, __LINE__);
+				dbg("|%s:%d| request usta metrics from sta\n",
+				      __func__, __LINE__);
 				free_usta_metrics(c, s);
 				list_for_each_entry(no, &c->nodelist, list) {
 					cntlr_request_usta_metrics(c, no, s);
 				}
 			}
 		}
-		trace("%s %d\n", __func__, __LINE__);
 	}
 
-	trace("%s %d\n", __func__, __LINE__);
 	return 0;
 }
 
@@ -1217,31 +1231,33 @@ struct bcn_metrics *cntlr_find_sta_bcn_metric(struct controller *c,
 		struct sta *s, uint8_t *mac)
 {
 	struct bcn_metrics *b;
+
 	dbg("%s %d\n", __func__, __LINE__);
+
 	list_for_each_entry(b, &s->bcnlist, list) {
 		dbg("%s %d mac "MACFMT" bssid " MACFMT"\n", __func__, __LINE__,
 				MAC2STR(b->bssid), MAC2STR(mac));
 		if (!memcmp(b->bssid, mac, 6))
 			return b;
 	}
-dbg("%s %d\n", __func__, __LINE__);
+
 	return NULL;
 }
 
 int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
-	trace("%s: --->\n", __func__);
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = MAP_TLV_BEACON_METRICS_RESPONSE, .present = TLV_PRESENT_ONE },
 	};
 	struct tlv_beacon_metrics_resp *resp;
 	struct tlv *tv[1][16] = {0};
-	char ev[1200] = {0};
 	uint8_t *ppos;
-	int i = 0;
-	int ret = 0;
 	struct sta *s;
+	struct bcnreq *br;
+	int i, ret = 0;
+
+	trace("%s: --->\n", __func__);
 
 	if (!cntlr || !cmdu)
 		return -1;
@@ -1258,18 +1274,16 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	resp = (struct tlv_beacon_metrics_resp *) tv[0][0]->data;
 
-	const char *fmt =
-			"{\"sta_macaddr\":\""MACFMT"\"" \
-			",\"num_element\":%u" \
-			",\"element\":%u" \
-			",\"op_class\":%u" \
-			",\"channel\":%u" \
-			/*",\"phy_type\":%u" \*/
-			",\"rcpi\":%u" \
-			",\"rsni\":%u" \
-			",\"bssid\":\""MACFMT"\"}";
+	br = cntlr_find_bcnreq(c, resp->sta_macaddr, cmdu->origin);
+	if (!br || timestamp_expired(&br->tsp, 10000)) {
+		dbg("|%s:%d| no active request for metrics "\
+			"of STA "MACFMT" on agent "MACFMT"\n",
+			__func__, __LINE__,
+			MAC2STR(resp->sta_macaddr),
+			MAC2STR(cmdu->origin));
+		return -1;
+	}
 
-	ppos = resp->element;
 	s = cntlr_find_sta(c, resp->sta_macaddr);
 	if (!s) {
 		dbg("|%s:%d| beacon metrics client "MACFMT" not found!\n",
@@ -1279,25 +1293,9 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	//s->num_bcn_metrics = resp->num_element;
 
-	while (i < resp->num_element) {
-		struct bcn_meas_element {
-			uint8_t tag_number;
-			uint8_t tag_length;
-			uint8_t meas_token;
-			uint8_t meas_report_mode;
-			uint8_t meas_report_type;
-			uint8_t op_class;
-			uint8_t channel;
-			uint8_t start_time[8];
-			uint8_t duration[2];
-			uint8_t frame_info;
-			uint8_t rcpi;
-			uint8_t rsni;
-			uint8_t bssid[6];
-			uint8_t antena_id;
-			uint8_t tsf[4];
-			uint8_t frame[];
-		} *elem;
+	ppos = resp->element;
+	for (i = 0; i < resp->num_element; i++) {
+		struct bcn_meas_element *elem;
 		struct bcn_metrics *b;
 
 		elem = (struct bcn_meas_element *) ppos;
@@ -1309,23 +1307,10 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		}
 
 		if (hwaddr_is_zero(elem->bssid)) {
-			i++;
+			/* Move to the next measurement report */
+			ppos = ppos + elem->tag_length + 2;
 			continue;
 		}
-
-		sprintf(ev, fmt,
-			MAC2STR(resp->sta_macaddr),
-			resp->num_element,
-			i,
-			elem->op_class,
-			elem->channel,
-			/*elem->frame_info,*/
-			elem->rcpi,
-			elem->rsni,
-			MAC2STR(elem->bssid));
-
-		dbg("%s: %s\n", __func__, ev);
-		cntlr_notify_event(c, "map.controller", ev);
 
 		b = cntlr_find_sta_bcn_metric(c, s, elem->bssid);
 		if (!b) {
@@ -1345,7 +1330,6 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 
 		/* Move to the next measurement report */
 		ppos = ppos + elem->tag_length + 2;
-		i++;
 	}
 
 	return ret;

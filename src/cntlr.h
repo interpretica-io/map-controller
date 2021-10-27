@@ -40,6 +40,33 @@ struct bcn_metrics {
 	struct list_head list;
 };
 
+struct bcn_meas_element {
+	uint8_t tag_number;
+	uint8_t tag_length;
+	uint8_t meas_token;
+	uint8_t meas_report_mode;
+	uint8_t meas_report_type;
+	uint8_t op_class;
+	uint8_t channel;
+	uint8_t start_time[8];
+	uint8_t duration[2];
+	uint8_t frame_info;
+	uint8_t rcpi;
+	uint8_t rsni;
+	uint8_t bssid[6];
+	uint8_t antena_id;
+	uint8_t tsf[4];
+	uint8_t frame[];
+};
+
+struct bcnreq {
+	uint8_t sta_mac[6];
+	uint8_t agent_mac[6];
+	struct timespec tsp;
+
+	struct list_head list;
+};
+
 struct una_sta_metrics {
 	/* node the measurement has been done on */
 	struct node *agent;
@@ -204,6 +231,7 @@ struct controller {
 	int num_nodes;
 	struct list_head nodelist;
 	struct list_head stalist;
+	struct list_head bcnreqlist;
 	struct uloop_timeout radar_timer;
 	struct uloop_timeout discovery_timer;
 	struct uloop_timeout start_timer;
@@ -260,6 +288,7 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac);
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr);
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
+struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid);
 struct netif_iface *cntlr_get_fbss_by_mac(struct controller *c, struct node *n,
 		uint8_t *mac);
 void free_bcn_metrics(struct controller *c, struct sta *s);

@@ -173,6 +173,20 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 	return NULL;
 }
 
+struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid)
+{
+	struct bcnreq *br;
+
+	dbg("%s: --->\n", __func__);
+
+	list_for_each_entry(br, &c->bcnreqlist, list) {
+		if (!memcmp(br->sta_mac, sta, 6) && !memcmp(br->agent_mac, alid, 6))
+			return br;
+	}
+
+	return NULL;
+}
+
 #if 0
 /* find node by macaddress */
 struct netif_iface *cntlr_get_fbss_by_mac(struct controller *c, struct node *n,
@@ -269,29 +283,33 @@ static int forall_node_update_neighbors(struct controller *c)
 
 static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 {
-	trace("%s %d\n", __func__, __LINE__);
+	trace("%s:--->\n", __func__);
+
 	struct sta *s = container_of(t, struct sta, bcn_metrics_timer);
 	struct bcn_metrics *best = NULL, *b;
 	struct node *n = s->fh->agent;
 	struct controller *c = n->cntlr;
 
-	dbg("%s %d for "MACFMT" attached to bssid " MACFMT "\n", __func__, __LINE__, MAC2STR(s->macaddr), MAC2STR(s->bssid));
-	dbg("%s %d node = "MACFMT"\n", __func__, __LINE__, MAC2STR(n->alid));
+	dbg("|%s:%d| for "MACFMT" attached to bssid " MACFMT "\n",
+	    __func__, __LINE__,
+	    MAC2STR(s->macaddr), MAC2STR(s->bssid));
+	dbg("|%s:%d| node = "MACFMT"\n", __func__, __LINE__,
+	    MAC2STR(n->alid));
 
 	//for (i = 0; i < s->num_bcn_metrics; i++) {
 	list_for_each_entry(b, &s->bcnlist, list) {
-		dbg("%s %d bcn "MACFMT" \n", __func__, __LINE__,
+		dbg("|%s:%d| bcn "MACFMT" \n", __func__, __LINE__,
 				MAC2STR(b->bssid));
 		if (!best) {
 			best = b;
 			continue;
 		}
 
-		dbg("%s %d best rcpi %u this rcpi %u\n", __func__, __LINE__,
+		dbg("|%s:%d| best rcpi %u this rcpi %u\n", __func__, __LINE__,
 				best->rcpi, b->rcpi);
 
 		if ((best->rcpi - b->rcpi) > 10) {
-			dbg("%s %d new best bcn "MACFMT" with rcpi %d\n",
+			dbg("|%s:%d| new best bcn "MACFMT" with rcpi %d\n",
 					__func__, __LINE__,
 					MAC2STR(b->bssid),
 					b->rcpi);
@@ -300,7 +318,7 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 	}
 
 	if (!best) {
-		dbg("%s %d\n", __func__, __LINE__);
+		dbg("|%s:%d| no best bcn!\n", __func__, __LINE__);
 		return;
 	}
 
@@ -315,7 +333,7 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 			return;
 		}
 
-		dbg("%s %d new bssid, wow! try to steer "MACFMT " " MACFMT " " MACFMT "\n", __func__,
+		dbg("|%s:%d| new bssid, wow! try to steer "MACFMT " " MACFMT " " MACFMT "\n", __func__,
 				__LINE__, MAC2STR(s->macaddr), MAC2STR(best->bssid), MAC2STR(s->bssid));
 
 		memcpy(stas[0], s->macaddr, 6);
@@ -329,7 +347,7 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 			cmdu_free(cmdu);
 		}
 	}
-	dbg("%s %d\n", __func__, __LINE__);
+	dbg("%s exiting\n", __func__);
 }
 
 
@@ -675,6 +693,7 @@ struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr)
 	//INIT_LIST_HEAD(&n->stalist);
 	INIT_LIST_HEAD(&n->radiolist);
 	list_add(&n->list, &c->nodelist);
+	c->num_nodes++;
 
 	dbg("%s %d --------------------------- " MACFMT "\n", __func__, __LINE__, MAC2STR(hwaddr));
 
@@ -1342,6 +1361,8 @@ int start_controller(void)
 	c->ubus_ctx = ctx;
 	INIT_LIST_HEAD(&c->stalist);
 	INIT_LIST_HEAD(&c->nodelist);
+	INIT_LIST_HEAD(&c->bcnreqlist);
+	c->num_nodes = 0;
 	as_init_table(&c->as_table);
 
 	ubus_add_uloop(ctx);

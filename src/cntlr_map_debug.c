@@ -959,8 +959,65 @@ int debug_unassoc_sta_link_metrics_response(void *cntlr,
 
 int debug_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = MAP_TLV_BEACON_METRICS_RESPONSE, .present = TLV_PRESENT_ONE },
+	};
+	struct tlv *tv[1][16] = {0};
+	int ret = 0;
+
 	trace("%s: --->\n", __func__);
-	return 0;
+	dbg("parsing beacon metrics response |" \
+		   MACFMT "\n", MAC2STR(cmdu->origin));
+
+	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 1);
+
+	if (!ret && tv[0][0]) {
+		uint8_t *tv_data = (uint8_t *)tv[0][0]->data;
+		struct tlv_beacon_metrics_resp *resp =
+			(struct tlv_beacon_metrics_resp *) tv_data;
+		uint8_t *ppos = resp->element;
+		struct bcn_meas_element {
+			uint8_t tag_number;
+			uint8_t tag_length;
+			uint8_t meas_token;
+			uint8_t meas_report_mode;
+			uint8_t meas_report_type;
+			uint8_t op_class;
+			uint8_t channel;
+			uint8_t start_time[8];
+			uint8_t duration[2];
+			uint8_t frame_info;
+			uint8_t rcpi;
+			uint8_t rsni;
+			uint8_t bssid[6];
+			uint8_t antena_id;
+			uint8_t tsf[4];
+			uint8_t frame[];
+		} *elem;
+		int i;
+
+		trace("MAP_TLV_BEACON_METRICS_RESPONSE:\n");
+		trace("\tsta_macaddr: " MACFMT "\n", MAC2STR(resp->sta_macaddr));
+		trace("\tnum_element: %d\n", resp->num_element);
+
+		for (i = 0; i < resp->num_element; i++) {
+			elem = (struct bcn_meas_element *) ppos;
+
+			if (elem->tag_number == 0x27) {
+				trace("\t\telement: %d\n", i);
+				trace("\t\top_class: %d\n", elem->op_class);
+				trace("\t\tchannel: %d\n", elem->channel);
+				trace("\t\trcpi: %d\n", elem->rcpi);
+				trace("\t\trsni: %d\n", elem->rsni);
+				trace("\t\tbssid: " MACFMT "\n", MAC2STR(elem->bssid));
+			}
+
+			/* Move to the next measurement report */
+			ppos = ppos + elem->tag_length + 2;
+		}
+	}
+
+	return ret;
 }
 
 int debug_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)

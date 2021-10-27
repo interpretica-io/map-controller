@@ -366,6 +366,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 	blob_buf_init(&bb, 0);
 
 	blobmsg_add_u32(&bb, "num_nodes", c->num_nodes);
+	//blobmsg_add_u32(&bb, "num_nodes", list_num_entries(&c->nodelist));
 	a = blobmsg_open_array(&bb, "node");
 	list_for_each_entry(n, &c->nodelist, list) {
 		void *t, *tt;

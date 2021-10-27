@@ -185,6 +185,21 @@ int timestamp_expired(struct timespec *a, unsigned int tmo_ms)
 
 /** list utility functions */
 /**
+ * list_num_entries - gets number of entries on the list
+ * @h:			head of the list
+ */
+int list_num_entries(struct list_head *h)
+{
+	struct list_head *e;
+	int count = 0;
+
+	list_for_each(e, h)
+		count++;
+
+	return count;
+}
+
+/**
  * list_dup - duplicates a list
  * @h:			head of the list
  * @new:		head of the duplicate list

@@ -128,6 +128,32 @@ error:
 	return NULL;
 }
 
+struct bcnreq *cntlr_add_bcnreq(struct controller *c, uint8_t *sta_mac, uint8_t *agent_mac)
+{
+	struct bcnreq *br;
+
+	dbg("%s: adding STA " MACFMT " to list of active bcn requests\n",
+		    __func__, MAC2STR(sta_mac));
+
+	br = cntlr_find_bcnreq(c, sta_mac, agent_mac);
+	if (br) {
+		timestamp_update(&br->tsp);
+		return br;
+	}
+
+	br = calloc(1, sizeof(struct bcnreq));
+	if (!br)
+		return NULL;
+
+	memcpy(br->sta_mac, sta_mac, 6);
+	memcpy(br->agent_mac, agent_mac, 6);
+	timestamp_update(&br->tsp);
+
+	list_add(&br->list, &c->bcnreqlist);
+
+	return br;
+}
+
 struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 		uint8_t *agent_mac, uint8_t *sta_addr, uint8_t opclass,
 		uint8_t channel, uint8_t *bssid,
@@ -165,6 +191,8 @@ struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 	memcpy(resp->origin, agent_mac, 6);
 
 	cmdu_put_eom(resp);
+
+	cntlr_add_bcnreq(c, sta_addr, agent_mac);
 
 	return resp;
 fail:

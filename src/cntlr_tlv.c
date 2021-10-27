@@ -832,13 +832,25 @@ int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
 	data_p = &(ssidq->ssidlen) + 1 + ssid_len;
 
 	/* Channel reports */
-	if (num_report && report) {
+	if (channel != 255 || !num_report || !report) {
+		/* 17.2.27: If the value of Channel Number field is not set
+		 *          to 255, Number of AP Channel Reports is set to 0.
+		 */
+		dbg("%s: no reports will be included!\n", __func__);
+
 		/* data->num_report */
-		*data_p = num_report;
-		data_p++;
+		*(data_p++) = 0;
+
+		/* decrease by one report already counted for in sizeof (query) */
+		t->len -= sizeof(struct ap_channel_report);
+
+	} else {
+
+		/* data->num_report */
+		*(data_p++) = num_report;
 
 		/* data->report */
-		/* -1: one report always counted for in sizeof query struct */
+		/* -1: one report always counted for in sizeof (query) */
 		t->len += (num_report - 1) * sizeof(struct ap_channel_report);
 
 		for (i = 0; i < num_report; i++) {
@@ -851,7 +863,7 @@ int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
 			ch_rep->len = 1 + num_channel;
 			memcpy(ch_rep->channel, report[i].channel, num_channel);
 
-			/* Increase t->len by number of channels */
+			/* Increase t->len by number of channels = sizeof(channel[]) */
 			t->len += num_channel;
 			/* (len + opclass) + channel[] */
 			data_p += 2 + num_channel;
@@ -859,19 +871,22 @@ int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
 	}
 
 	/* Request elements */
-	if (reporting_detail == 1 && num_element) {
+	if (reporting_detail != 1 || !num_element || !element) {
+		/* 17.2.27: If the value of Reporting Detail fields is not
+		 *          set to 1, Number of element IDs is set to 0.
+		 */
+		dbg("%s: no element IDs will be included!\n", __func__);
 		/* data->num_element */
-		*data_p = num_element;
-		/* num_element already counted for in len */
-		data_p++;
+		*(data_p++) = 0;
+	} else {
+		/* data->num_element */
+		*(data_p++) = num_element;
 
-		if (element) {
-			/* data->element */
-			t->len += num_element;
-			for (i = 0; i < num_element; i++) {
-				*data_p = element[i];
-				data_p++;
-			}
+		/* data->element */
+		t->len += num_element;
+		for (i = 0; i < num_element; i++) {
+			*data_p = element[i];
+			data_p++;
 		}
 	}
 

@@ -164,6 +164,7 @@ int list_join_uniq(void *priv, struct list_head *a, struct list_head *b,
 		void (*free_entry_a)(struct list_head *),
 		void (*free_entry_b)(struct list_head *));
 
+int list_num_entries(struct list_head *h);
 
 int list_dup(struct list_head *h, struct list_head *new,
 		void *(*alloc_entry)(void),
