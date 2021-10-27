@@ -135,7 +135,7 @@ struct controller_config {
 	int num_apolicy;
 	uint16_t pvid;
 	uint8_t pcp_default;
-	struct agent_policy *apolicy;
+	struct agent_policy *apolicy;     /* global agent policy */
 	struct list_head aplist;
 	struct list_head vlanlist;
 	struct list_head policylist;      /* custom list of agent_policy */

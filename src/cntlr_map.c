@@ -588,8 +588,6 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 		break;
 	}
 
-	/* TODO: don't answer if searched service does not include controller */
-
 	trace("%s: sending autoconfig response for band = %d\n",
 			__func__, freq->band);
 	cmdu = cntlr_gen_ap_autoconfig_response(cntlr, aladdr_origin,
@@ -704,7 +702,8 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	struct tlv *tv[4][16] = {0};
 	bool agent_found;
 	struct tlv_ap_radio_basic_cap *ap_caps;
-	int ret = -1;
+	struct agent_policy *ap;
+	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
 	cmdu_parse_tlvs(rx_cmdu, tv, a_policy, 4);
 
@@ -729,9 +728,23 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	if (!cmdu)
 		return -1;
 
-	ret = send_cmdu(c, cmdu);
+	send_cmdu(c, cmdu);
+
 	cmdu_free(cmdu);
-	return ret;
+
+	ap = agent_find_policy(c, rx_cmdu->origin);
+	if (!ap)
+		return -1;
+
+	trace("%s: sending policy config request\n", __func__);
+	cmdu = cntlr_gen_policy_config_req(cntlr, rx_cmdu->origin, ap, 1,
+			wildcard, 1, wildcard);
+	if (!cmdu)
+		return -1;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+	return 0;
 }
 
 

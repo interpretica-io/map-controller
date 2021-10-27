@@ -295,6 +295,22 @@ static struct node *find_node_by_ip(struct controller *c, const char *ip)
 	return NULL;
 }
 
+struct agent_policy *agent_find_policy(struct controller *c, uint8_t *agent)
+{
+	struct agent_policy *a;
+
+	list_for_each_entry(a, &c->cfg.policylist, list) {
+		struct agent *ax;
+
+		list_for_each_entry(ax, &a->agentlist, list) {
+			if (!memcmp(agent, ax->agent_id, 6))
+				return a;
+		}
+	}
+
+	return c->cfg.apolicy;
+}
+
 #if 0
 /* find node by any of its fh-bssid */
 struct node *get_node_by_bssid(struct controller *c, unsigned char *bssid)

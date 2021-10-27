@@ -345,6 +345,7 @@ struct netif_iface *find_interface_by_mac(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr);
 struct netif_iface *find_interface_by_mac_nor(struct controller *c,
 		uint8_t *hwaddr);
+struct agent_policy *agent_find_policy(struct controller *c, uint8_t *agent);
 struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 		uint8_t *radio);
 struct netif_iface *cntlr_radio_add_interface(struct controller *c,

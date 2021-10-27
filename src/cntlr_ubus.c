@@ -1556,7 +1556,7 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 	int rem, num_radio = 0, num_bss = 0;
 	struct blob_attr *tb[__AP_POLICY_CONFIG_MAX];
 	struct controller *c = container_of(obj, struct controller, obj);
-	struct agent_policy *a, *found = c->cfg.apolicy;
+	struct agent_policy *a;
 
 	blobmsg_parse(ap_policy_config_params, __AP_POLICY_CONFIG_MAX, tb,
 			blob_data(msg), blob_len(msg));
@@ -1571,16 +1571,10 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 	if (!hwaddr_aton(agent, hwaddr))
 		return UBUS_STATUS_UNKNOWN_ERROR;
 
-	list_for_each_entry(a, &c->cfg.policylist, list) {
-		struct agent *ax;
 
-		list_for_each_entry(ax, &a->agentlist, list) {
-			if (!memcmp(hwaddr, ax->agent_id, sizeof(hwaddr))) {
-				found = a;
-				break;
-			}
-		}
-	}
+	a = agent_find_policy(c, hwaddr);
+	if (!a)
+		a = c->cfg.apolicy;
 
 	/* fetch radio id's */
 	blobmsg_for_each_attr(attr, tb[AP_POLICY_CONFIG_RADIOS], rem) {
@@ -1634,7 +1628,7 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 		memcpy(&bsslist[(num_bss-1)*6], bssid, 6);
 	}
 
-	cmdu = cntlr_gen_policy_config_req(c, hwaddr, found, num_radio,
+	cmdu = cntlr_gen_policy_config_req(c, hwaddr, a, num_radio,
 			radiolist, num_bss, bsslist);
 	if (!cmdu)
 		goto fail_parsing;
