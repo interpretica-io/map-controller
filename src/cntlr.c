@@ -341,6 +341,7 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 	struct bcn_metrics *best = NULL, *b;
 	struct node *n = s->fh->agent;
 	struct controller *c = n->cntlr;
+	struct netif_iface *bss;
 
 	dbg("|%s:%d| for "MACFMT" attached to bssid " MACFMT "\n",
 	    __func__, __LINE__,
@@ -352,6 +353,12 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 	list_for_each_entry(b, &s->bcnlist, list) {
 		dbg("|%s:%d| bcn "MACFMT" \n", __func__, __LINE__,
 				MAC2STR(b->bssid));
+
+		bss = cntlr_iterate_fbss(c, b->bssid);
+		if (!bss)
+			/* Skip - bss not in the mesh */
+			continue;
+
 		if (!best) {
 			best = b;
 			continue;
@@ -374,7 +381,7 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 		return;
 	}
 
-	if (!hwaddr_is_zero(best->bssid) &&  memcmp(best->bssid, s->bssid, 6)) {
+	if (!hwaddr_is_zero(best->bssid) && memcmp(best->bssid, s->bssid, 6)) {
 		struct cmdu_buff *cmdu;
 		uint8_t stas[1][6];
 
