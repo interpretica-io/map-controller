@@ -538,14 +538,13 @@ out:
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		struct agent_policy *a, struct cmdu_buff *rx_cmdu,
-		struct tlv *basic_cap, struct tlv *wsc,
+		uint8_t *radio_id, struct tlv *wsc,
 		uint16_t mid)
 {
 	struct iface_credential *cred;
 	struct cmdu_buff *resp;
 	uint16_t msglen;
 	uint8_t *msg;
-	uint8_t e_macaddr[6] = {0};
 	uint8_t e_band = 0;
 	uint16_t attrlen = 0;
 	int ret;
@@ -568,12 +567,6 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		goto out;
 	}
 
-	ret = wsc_msg_get_attr(msg, msglen, ATTR_MAC_ADDR, e_macaddr, &attrlen);
-	if (ret) {
-		trace("Error getting band from wsc msg\n");
-		goto out;
-	}
-
 	ret = cntlr_gen_8021q_settings(c, resp, a);
 	if (ret)
 		goto out;
@@ -582,7 +575,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	if (ret)
 		goto out;
 
-	ret = cntlr_gen_ap_radio_identifier(c, resp, e_macaddr); /* TODO: send e_macaddr? */
+	ret = cntlr_gen_ap_radio_identifier(c, resp, radio_id);
 	if (ret)
 		goto out;
 

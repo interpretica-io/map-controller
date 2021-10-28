@@ -45,7 +45,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 		uint8_t *dest, uint8_t band, uint16_t mid);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		struct agent_policy *a, struct cmdu_buff *rec_cmdu,
-		struct tlv *basic_cap, struct tlv *wsc,
+		uint8_t *radio_id, struct tlv *wsc,
 		uint16_t mid);
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 		uint8_t *origin);

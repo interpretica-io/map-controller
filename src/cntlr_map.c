@@ -615,8 +615,8 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	ap_caps = (struct tlv_ap_radio_basic_cap *) tv[0][0]->data;
 
 	trace("%s: prepare autoconfig wsc response\n", __func__);
-	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, n->ap, rx_cmdu, tv[1][0],
-		tv[3][0], cmdu_get_mid(rx_cmdu));
+	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, n->ap, rx_cmdu,
+			ap_caps->radio, tv[3][0], cmdu_get_mid(rx_cmdu));
 	if (!cmdu)
 		return -1;
 
