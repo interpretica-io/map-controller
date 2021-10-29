@@ -14,6 +14,10 @@
 #define cntlr_warn(...)    warn(red "CNTLR: " __VA_ARGS__)
 #define cntlr_info(...)    info(blue "CNTLR: " nocl __VA_ARGS__)
 
+#include <timer_impl.h>
+#include <cmdu_ackq.h>
+#include <map_module.h>
+
 extern const char *ubus_socket;
 
 typedef uint32_t object_t;
@@ -290,6 +294,7 @@ struct controller {
 	struct uloop_timeout query_nodes;
 	struct hlist_head *as_table; /** active sta hash table */
 	struct controller_config cfg;
+	struct cmdu_ackq cmdu_ack_q;
 
 	/* Autoconfig */
 	uint16_t mid_5g;
@@ -297,6 +302,7 @@ struct controller {
 
 	/* i1905.map registration */
 	uint32_t map_oid;
+	mapmodule_cmdu_mask_t cmdu_mask;
 	struct ubus_subscriber sub;
 	bool subscribed;
 };

@@ -12,6 +12,9 @@ extern int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 				  int len);
 
 void send_cmdu_cb(struct ubus_request *req, int type, struct blob_attr *msg);
+uint16_t send_cmdu_ubus(struct controller *a, struct cmdu_buff *cmdu);
 uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu);
 
+struct cntlr_ackq_cookie *cntlr_alloc_ackq_cookie(struct cmdu_buff *cmdu);
+void cntlr_free_ackq_cookie(struct agent_ackq_cookie *c);
 #endif /* CNTLR_MAP_H */

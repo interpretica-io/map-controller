@@ -619,7 +619,7 @@ struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
 		struct sta_error_response *sta_resp, uint32_t sta_count)
 {
 	struct cmdu_buff *resp = NULL;
-	uint16_t mid;
+	uint16_t mid = cmdu_get_mid(rx_cmdu);
 	int j;
 
 	trace("%s:--->\n", __func__);

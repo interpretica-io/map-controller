@@ -124,6 +124,7 @@ struct controller_config {
 	bool has_registrar_5g;
 	bool has_registrar_2g;
 	int debug_level;
+	int resend_num;
 	bool enable_sta_steer;
 	bool enable_bsta_steer;
 	bool use_bcn_metrics;

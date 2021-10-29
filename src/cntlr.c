@@ -65,6 +65,7 @@ void stop_cntlr(struct controller *c)
 
 	ubus_unregister_event_handler(c->ubus_ctx, &c->ieee1905_evh);
 	cntlr_remove_object(c);
+	cmdu_ackq_free(&c->cmdu_ack_q);
 	uloop_done();
 	cntlr_config_clean(&c->cfg);
 	ubus_free(c->ubus_ctx);
@@ -1856,6 +1857,7 @@ static void controller_subscribe_for_cmdus(struct controller *c)
 			CMDU_CLIENT_CAPABILITY_REPORT,
 			CMDU_HIGHER_LAYER_DATA,
 			-1);
+	memcpy(c->cmdu_mask, m.cmdu_mask, sizeof(c->cmdu_mask));
 
 	trace("<----------------------------------- %s\n", __func__);
 
@@ -1927,6 +1929,36 @@ static int cntlr_wait_for_ieee1905(struct controller *c)
 	return ubus_call_object(c, ieee1905_obj, "info", ieee1905_info_cb, c);
 }
 
+static int cntlr_ackq_timeout_cb(struct cmdu_ackq *q, struct cmdu_ackq_entry *e)
+{
+	struct controller *a = container_of(q, struct controller, cmdu_ack_q);
+	struct cmdu_buff *cmdu = (struct cmdu_buff *) e->cookie;
+	int ret;
+
+	trace("%s: ---> cmdu = %04x to "MACFMT" \n", __func__,
+		cmdu_get_type(cmdu), MAC2STR(cmdu->origin));
+
+	if (e->resend_cnt-- > 0) {
+		ret = send_cmdu_ubus(a, cmdu);
+		if (ret < 0)
+			err("%s fail to send cmdu\n", __func__);
+
+		return CMDU_ACKQ_TMO_REARM;
+	}
+
+	return CMDU_ACKQ_TMO_DELETE;
+}
+
+static void cntlr_ackq_delete_cb(struct cmdu_ackq *q, struct cmdu_ackq_entry *e)
+{
+	struct cmdu_buff *cmdu = (struct cmdu_buff *) e->cookie;
+
+	trace("%s: ---> cmdu = %04x to "MACFMT" \n", __func__,
+		cmdu_get_type(cmdu), MAC2STR(cmdu->origin));
+
+	cmdu_free(cmdu);
+}
+
 int start_controller(void)
 {
 	struct controller *c;
@@ -1962,6 +1994,10 @@ int start_controller(void)
 	c->num_nodes = 0;
 	INIT_LIST_HEAD(&c->linklist);
 	as_init_table(&c->as_table);
+
+	cmdu_ackq_init(&c->cmdu_ack_q);
+	c->cmdu_ack_q.timeout_cb = cntlr_ackq_timeout_cb;
+	c->cmdu_ack_q.delete_cb = cntlr_ackq_delete_cb;
 
 	ubus_add_uloop(ctx);
 

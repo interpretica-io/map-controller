@@ -424,6 +424,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_ENABLED,
 		CNTLR_REGISTRAR,
 		CNTLR_DEBUG,
+		CNTLR_RESEND_NUM,
 		CNTLR_ENABLE_STA_STEER,
 		CNTLR_ENABLE_BSTA_STEER,
 		CNTLR_USE_BCN_METRICS,
@@ -437,6 +438,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "enabled", .type = UCI_TYPE_STRING },
 		{ .name = "registrar", .type = UCI_TYPE_STRING },
 		{ .name = "debug", .type = UCI_TYPE_STRING },
+		{ .name = "resend_num", .type = UCI_TYPE_STRING },
 		{ .name = "enable_sta_steer", .type = UCI_TYPE_STRING },
 		{ .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
 		{ .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
@@ -468,6 +470,12 @@ static int cntlr_config_get_base(struct controller_config *c,
 		c->debug_level = atoi(debug);
 		if (c->debug_level > verbose)
 			verbose = c->debug_level;
+	}
+
+	if (tb[CNTLR_RESEND_NUM]) {
+		const char *val = tb[CNTLR_RESEND_NUM]->v.string;
+
+		c->resend_num = atoi(val);
 	}
 
 	if (tb[CNTLR_ENABLE_STA_STEER]) {
