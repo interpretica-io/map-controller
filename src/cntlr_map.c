@@ -347,7 +347,7 @@ void send_cmdu_cb(struct ubus_request *req, int type, struct blob_attr *msg)
 	json_object_put(jobj);
 }
 
-uint16_t send_cmdu_ubus(struct controller *a, struct cmdu_buff *cmdu)
+int send_cmdu_ubus(struct controller *a, struct cmdu_buff *cmdu)
 {
 	struct blob_buf b = { 0 };
 	char dst_addr[18] = { 0 };
@@ -425,9 +425,11 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 			cookie = cmdu_clone(cmdu);
 	}
 
-	msgid = send_cmdu_ubus(a, cmdu);
-	if (msgid < 0)
+	ret = send_cmdu_ubus(a, cmdu);
+	if (ret < 0)
 		goto error;
+
+	msgid = ret;
 
 	if (cookie) {
 		ret = cmdu_ackq_enqueue(&a->cmdu_ack_q, resp_type,
