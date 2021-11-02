@@ -115,8 +115,8 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 				trace("\t\t\tssid: %.*s\n",
 					ssidlen,
-					&pos[offset]);
-				offset += 32;
+					&tlv[offset]);
+				offset += ssidlen;
 			}
 		}
 	}

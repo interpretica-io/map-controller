@@ -133,7 +133,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 				offset += 1; /* ssidlen */
 				memset(fh->ssid, 0, sizeof(fh->ssid));
 				memcpy(fh->ssid, &tv_data[offset], ssidlen);
-				offset += 32; /* ssid */
+				offset += ssidlen; /* ssid */
 			}
 		}
 	}
