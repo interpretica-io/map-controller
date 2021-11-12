@@ -31,7 +31,7 @@ struct cmdu_buff *cntlr_gen_ap_metrics_query(struct controller *c,
 		uint8_t *origin, int num_bss, uint8_t *bsslist,
 		int num_radio, uint8_t *radiolist);
 struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
-		uint8_t *agent_id, struct agent_policy *found,
+		uint8_t *agent_id, struct node_policy *found,
 		int num_radio, uint8_t *radiolist,
 		int num_bss, uint8_t *bsslist);
 struct cmdu_buff *cntlr_gen_sta_metric_query(struct controller *c,
@@ -44,7 +44,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 		uint8_t *dest, uint8_t band, uint16_t mid);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
-		struct agent_policy *a, struct cmdu_buff *rec_cmdu,
+		struct node_policy *a, struct cmdu_buff *rec_cmdu,
 		uint8_t *radio_id, struct tlv *wsc,
 		uint16_t mid);
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,

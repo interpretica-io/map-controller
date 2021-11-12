@@ -452,6 +452,7 @@ error:
 struct node *cntlr_add_agent(struct controller *c, uint8_t *hwaddr)
 {
 	struct node *n;
+	struct node_policy *np;
 	char mac_str[18] = {0};
 
 	if (!hwaddr_ntoa(hwaddr, mac_str))
@@ -463,6 +464,9 @@ struct node *cntlr_add_agent(struct controller *c, uint8_t *hwaddr)
 		return NULL;
 	}
 
+	cntlr_config_add_agent(&c->cfg, mac_str);
+
+	cntlr_resync_config(c);
 	return n;
 }
 
@@ -558,8 +562,8 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 					struct blob_buf bb = {0};
 
 					/* trigger commit in order to reload mapcontroller
-					* and not cause crash reports by procd
-					*/
+					 * and not cause crash reports by procd
+					 */
 
 					blob_buf_init(&bb, 0);
 					blobmsg_add_string(&bb, "config",
@@ -602,7 +606,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 	cmdu_free(cmdu);
 
-	UNUSED(ret);	//XXX
+	UNUSED(ret);
 
 	return 0;
 }
@@ -704,8 +708,8 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	struct tlv *tv[4][16] = {0};
 	bool agent_found;
 	struct tlv_ap_radio_basic_cap *ap_caps;
-	struct agent_policy *ap;
-	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+	uint8_t wildcard[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+	struct node_policy *np;
 
 	cmdu_parse_tlvs(rx_cmdu, tv, a_policy, 4);
 
@@ -725,7 +729,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	ap_caps = (struct tlv_ap_radio_basic_cap *) tv[0][0]->data;
 
 	trace("%s: prepare autoconfig wsc response\n", __func__);
-	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, n->ap, rx_cmdu,
+	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, n->np, rx_cmdu,
 			ap_caps->radio, tv[3][0], cmdu_get_mid(rx_cmdu));
 	if (!cmdu)
 		return -1;
@@ -734,13 +738,13 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 	cmdu_free(cmdu);
 
-	ap = agent_find_policy(c, rx_cmdu->origin);
-	if (!ap)
+	np = agent_find_policy(c, rx_cmdu->origin);
+	if (!np)
 		return -1;
 
 	trace("%s: sending policy config request\n", __func__);
-	cmdu = cntlr_gen_policy_config_req(cntlr, rx_cmdu->origin, ap, 1,
-			wildcard, 1, wildcard);
+	cmdu = cntlr_gen_policy_config_req(cntlr, rx_cmdu->origin, np, 1,
+			ap_caps->radio, 1, wildcard);
 	if (!cmdu)
 		return -1;
 
@@ -1194,6 +1198,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		uint8_t *tv_data = (uint8_t *)tv[0][0]->data;
 		struct tlv_assoc_sta_link_metrics *p =
 			(struct tlv_assoc_sta_link_metrics *)tv_data;
+		struct radio_policy *rp;
 
 		s = cntlr_find_sta(c, p->macaddr);
 		if (!s)
@@ -1213,12 +1218,16 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			offset += sizeof(*b);
 		}
 
-		if (s->type == IEEE1905 && s->ul_rcpi < c->cfg.apolicy->rcpi_threshold) {
+		rp = agent_find_radio_policy(c, s->bssid);
+		if (!rp)
+			return -1;
+
+		if (s->type == IEEE1905 && s->ul_rcpi < rp->rcpi_threshold) {
 
 			if (!c->cfg.enable_bsta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any \
 				       metrics as 'enable_bsta_steer' is not set!\n",
-				       __func__, __LINE__, c->cfg.apolicy->rcpi_threshold);
+				       __func__, __LINE__, rp->rcpi_threshold);
 				return 0;
 			}
 
@@ -1231,12 +1240,12 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				/* TODO: set timeout here (?) */
 			}
 
-		} else if (s->type == NON_IEEE1905 && s->ul_rcpi < c->cfg.apolicy->rcpi_threshold) {
+		} else if (s->type == NON_IEEE1905 && s->ul_rcpi < rp->rcpi_threshold) {
 
 			if (!c->cfg.enable_sta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any \
 				      metrics as 'enable_sta_steer' is not set!\n",
-				      __func__, __LINE__, c->cfg.apolicy->rcpi_threshold);
+				      __func__, __LINE__, rp->rcpi_threshold);
 				return 0;
 			}
 

@@ -295,20 +295,33 @@ static struct node *find_node_by_ip(struct controller *c, const char *ip)
 	return NULL;
 }
 
-struct agent_policy *agent_find_policy(struct controller *c, uint8_t *agent)
+struct node_policy *agent_find_policy(struct controller *c, uint8_t *agent)
 {
-	struct agent_policy *a;
+	struct node_policy *a;
 
-	list_for_each_entry(a, &c->cfg.policylist, list) {
-		struct agent *ax;
+	list_for_each_entry(a, &c->cfg.nodelist, list) {
+		if (!memcmp(agent, a->agent_id, 6))
+			return a;
+	}
 
-		list_for_each_entry(ax, &a->agentlist, list) {
-			if (!memcmp(agent, ax->agent_id, 6))
-				return a;
+	return NULL;
+}
+
+struct radio_policy *agent_find_radio_policy(struct controller *c, uint8_t *bssid)
+{
+	struct node_policy *a;
+
+	list_for_each_entry(a, &c->cfg.nodelist, list) {
+		struct radio_policy *r;
+
+		list_for_each_entry(r, &a->radiolist, list) {
+			if (!memcmp(bssid, r->macaddr, 6))
+				return r;
 		}
 	}
 
-	return c->cfg.apolicy;
+
+	return NULL;
 }
 
 #if 0
@@ -1044,7 +1057,7 @@ struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr)
 	n->cntlr = c;
 	n->depth = -1;
 	n->scan_supported = true;
-	n->ap = c->cfg.apolicy;
+	n->np = NULL; //c->cfg.apolicy;
 	memcpy(n->alid, hwaddr, 6);
 
 	//INIT_LIST_HEAD(&n->stalist);
@@ -1399,27 +1412,22 @@ static void cntlr_query_nodes(struct uloop_timeout *t)
 uint8_t cntlr_resync_config(struct controller *c)
 {
 	uint8_t diff;
-	struct node *n;
-	struct agent_policy *ap;
+	struct node_policy *np;
 
 	diff = cntlr_config_reload(&c->cfg);
 
-	list_for_each_entry(n, &c->nodelist, list)
-		n->ap = c->cfg.apolicy;
+	list_for_each_entry(np, &c->cfg.nodelist, list) {
+		struct node *n;
 
-	list_for_each_entry(ap, &c->cfg.policylist, list) {
-		struct agent *ax;
-
-		list_for_each_entry(ax, &ap->agentlist, list) {
-			n = find_node_by_mac(c, ax->agent_id);
-			if (n)
-				n->ap = ap;
-		}
+		n = find_node_by_mac(c, np->agent_id);
+		if (n)
+			n->np = np;
 	}
 
 	return diff;
 }
 
+#define RADIO_MAX 8
 static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 {
 	struct controller *c = container_of(t, struct controller, signal_handler);
@@ -1458,11 +1466,9 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 				cmdu_free(cmdu);
 			}
 		} else if (diff & (CONFIG_DIFF_AGENT_POLICY | CONFIG_DIFF_AGENT_POLICY_CNT)) {
-			struct agent_policy *p;
+			struct node_policy *p;
 			struct node *n;
-			struct cmdu_buff *cmdu;
-			int num_radio = 1;
-			int num_bk = 1;
+
 
 			/* TODO/CLEANUP:
 			 * as of now, no information is being stored about
@@ -1474,18 +1480,29 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 			 * ((later on radio id & bss id info for specific agent
 			 * will be stored using in Topology Response CMDU.))
 			 */
-			uint8_t radio_id[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-			uint8_t bk_id[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
 			trace("agent policy config changed\n");
 
 			/* send the policy config cmdu to the marked agent */
 			list_for_each_entry(n, &c->nodelist, list) {
-				if ((diff & CONFIG_DIFF_AGENT_POLICY) && !n->ap->is_policy_diff)
+				struct cmdu_buff *cmdu;
+				int num_bk = 1;
+				uint8_t bk_id[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+				struct radio_policy *rp;
+				uint8_t radio_id[RADIO_MAX][6] = {0};
+				int num_radio = 0;
+
+				if ((diff & CONFIG_DIFF_AGENT_POLICY) && !n->np->is_policy_diff)
 					continue;
 
+				list_for_each_entry(rp, &n->np->radiolist, list) {
+					memcpy(&radio_id[num_radio++],
+					       rp->macaddr,
+					       6);
+				}
+
 				cmdu = cntlr_gen_policy_config_req(c, n->alid,
-						n->ap, num_radio, radio_id, num_bk,
+						n->np, num_radio, radio_id, num_bk,
 						bk_id);
 				if (cmdu) {
 					send_cmdu(c, cmdu);
@@ -1494,7 +1511,9 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 			}
 
 			/* reset is_policy_diff to false; */
-			list_for_each_entry(p, &c->cfg.policylist, list) {
+			list_for_each_entry(p, &c->cfg.nodelist, list) {
+				struct radio_policy *rp;
+
 				p->is_policy_diff = false;
 			}
 		}
@@ -1664,20 +1683,15 @@ static void send_buildcmdu_cb(struct ubus_request *req,
 
 	if (tlv_str == NULL)
 		return;
+
 	len = strlen(tlv_str);
-	dbg(" msg type is %d The TLV string is %s LENGTH Id %d\n", msg_type, tlv_str, len);
 	b_len = (len/2);
-	dbg("The binary length of the tlv is %d\n", b_len);
 	tlv = (uint8_t *) malloc((b_len) * sizeof(uint8_t));
 	if (tlv == NULL) {
 		err("No Memory\n");
-		if (tlv_str != NULL)
-			free(tlv_str);
 		return;
 	}
 	strtob(tlv_str, b_len, tlv);
-	if (tlv_str != NULL)
-		free(tlv_str);
 
 	cmdu = cmdu_alloc_custom(msg_type, &mid, NULL, c->almac, tlv, b_len);
 	handle_link_metrics_response(c, cmdu);
@@ -2090,35 +2104,39 @@ int start_controller(void)
 
 	cntlr_config_defaults(c, &c->cfg);
 
-	cntlr_resync_config(c);
 	{
 		/* TODO: diff always 1 after first round, will cause failures on
 		 * first reload */
-		struct agent_policy *p;
+		struct node_policy *np;
 
-		list_for_each_entry(p, &c->cfg.policylist, list)
-				p->is_policy_diff = false;
+		list_for_each_entry(np, &c->cfg.nodelist, list) {
+			struct radio_policy *rp;
+
+			np->is_policy_diff = false;
+			alloc_node_init(c, np->agent_id);
+		}
 	}
+	cntlr_resync_config(c);
 
 	if (!c->cfg.enabled)
 		goto out_exit;
 
 	//cntlr_register_events(c);
 
-	struct agent_policy *ap;
-
-	list_for_each_entry(ap, &c->cfg.policylist, list) {
-		struct agent *ax;
-
-		list_for_each_entry(ax, &ap->agentlist, list) {
-			uint8_t mac[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-			/* skip default rule */
-			if (!memcmp(mac, ax->agent_id, 6))
-				continue;
-
-			alloc_node_init(c, ax->agent_id);
-		}
-	}
+//	struct node_policy *np;
+//
+//	list_for_each_entry(np, &c->cfg.nodelist, list) {
+//		struct agent *ax;
+//
+//		list_for_each_entry(ax, &np->agentlist, list) {
+//			uint8_t mac[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+//			/* skip default rule */
+//			if (!memcmp(mac, ax->agent_id, 6))
+//				continue;
+//
+//			alloc_node_init(c, ax->agent_id);
+//		}
+//	}
 
 	c->state = CNTLR_INIT;
 	c->discovery_timer.cb = cntlr_discovery;

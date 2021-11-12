@@ -302,7 +302,8 @@ struct node {
 #define MAX_UOBJECTS	8
 	struct uloop_timeout refresh_timer;
 	struct ubus_event_handler evh;
-	struct agent_policy *ap;
+	//struct agent_policy *ap;
+	struct node_policy *np;
 	uint8_t ap_cap;
 	struct list_head radiolist;        /** list of netif_radio */
 	struct list_head stalist;
@@ -391,7 +392,8 @@ struct netif_iface *find_interface_by_mac(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr);
 struct netif_iface *find_interface_by_mac_nor(struct controller *c,
 		uint8_t *hwaddr);
-struct agent_policy *agent_find_policy(struct controller *c, uint8_t *agent);
+struct node_policy *agent_find_policy(struct controller *c, uint8_t *agent);
+struct radio_policy *agent_find_radio_policy(struct controller *c, uint8_t *bssid);
 struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 		uint8_t *radio);
 struct netif_iface *cntlr_radio_add_interface(struct controller *c,
@@ -402,6 +404,7 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
 struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid);
 struct netif_iface *cntlr_get_fbss_by_mac(struct controller *c, struct node *n,
 		uint8_t *mac);
+uint8_t cntlr_resync_config(struct controller *c);
 void free_bcn_metrics(struct controller *c, struct sta *s);
 void free_usta_metrics(struct controller *c, struct sta *s);
 #endif /* CNTLR_H */

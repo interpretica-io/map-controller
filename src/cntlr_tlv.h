@@ -24,7 +24,7 @@ struct tlv_vendor_bbss {
 
 uint8_t *extract_tlv_by_type(struct cmdu_buff *cmdu, uint8_t tlv_type);
 int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
-		struct agent_policy *a);
+		struct node_policy *a);
 int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
 		uint8_t band);
 int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
@@ -39,16 +39,16 @@ int cntlr_gen_supp_service(struct controller *c, struct cmdu_buff *cmdu,
 int cntlr_gen_map_profile(struct controller *c, struct cmdu_buff *frm,
 		uint8_t profile);
 int cntlr_gen_steering_policy(struct controller *c,
-		struct agent_policy *a, struct cmdu_buff *frm,
+		struct node_policy *a, struct cmdu_buff *frm,
 		int num_radio, uint8_t *radiolist);
 int cntlr_gen_metric_report_policy(struct controller *c,
-		struct agent_policy *a, struct cmdu_buff *frm,
+		struct node_policy *a, struct cmdu_buff *frm,
 		int num_radio, uint8_t *radiolist);
 int cntlr_gen_ch_scan_rep_policy(struct controller *c,
-		struct agent_policy *a, struct cmdu_buff *frm);
+		struct node_policy *a, struct cmdu_buff *frm);
 int cntlr_gen_unsuccess_assoc_policy(struct controller *c,
-		struct agent_policy *a, struct cmdu_buff *frm);
-int cntlr_gen_backhaul_bss_config(struct controller *c, struct agent_policy *a,
+		struct node_policy *a, struct cmdu_buff *frm);
+int cntlr_gen_backhaul_bss_config(struct controller *c, struct node_policy *a,
 		struct cmdu_buff *frm, const uint8_t *bssid);
 int cntlr_gen_al_mac(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *hwaddr);

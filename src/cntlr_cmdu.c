@@ -292,7 +292,7 @@ out:
 }
 
 struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
-		uint8_t *agent_id, struct agent_policy *found,
+		uint8_t *agent_id, struct node_policy *found,
 		int num_radio, uint8_t *radiolist,
 		int num_bss, uint8_t *bsslist)
 {
@@ -327,7 +327,7 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 		goto out;
 
 	/* Traffic Seperation Policy TLV */
-	ret = cntlr_gen_traffic_sep_policy(c, frm, found->band);
+	ret = cntlr_gen_traffic_sep_policy(c, frm, BAND_5);
 	if (ret)
 		goto out;
 
@@ -351,7 +351,6 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 			goto out;
 	}
 // #endif
-
 	cmdu_put_eom(frm);
 
 	return frm;
@@ -540,7 +539,7 @@ out:
 }
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
-		struct agent_policy *a, struct cmdu_buff *rx_cmdu,
+		struct node_policy *np, struct cmdu_buff *rx_cmdu,
 		uint8_t *radio_id, struct tlv *wsc,
 		uint16_t mid)
 {
@@ -551,6 +550,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	uint8_t e_band = 0;
 	uint16_t attrlen = 0;
 	int ret;
+	char macstr[18] = {0}, alidstr[18] = {0}, band[2] = {0};
 
 	resp = cmdu_alloc_frame(6400);
 	if (!resp) {
@@ -570,7 +570,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		goto out;
 	}
 
-	ret = cntlr_gen_8021q_settings(c, resp, a);
+	ret = cntlr_gen_8021q_settings(c, resp, np);
 	if (ret)
 		goto out;
 
@@ -591,6 +591,15 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		if (ret)
 			continue;
 	}
+
+	hwaddr_ntoa(radio_id, macstr);
+	hwaddr_ntoa(rx_cmdu->origin, alidstr);
+	if (e_band == BAND_2)
+		strcpy(band, "2");
+	if (e_band == BAND_5)
+		strcpy(band, "5");
+
+	cntlr_config_add_agent_radio(&c->cfg, alidstr, macstr, band);
 
 	memcpy(resp->origin, rx_cmdu->origin, 6);
 	cmdu_put_eom(resp);

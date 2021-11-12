@@ -102,7 +102,7 @@ uint8_t *extract_tlv_by_type(struct cmdu_buff *cmdu, uint8_t tlv_type)
 }
 
 int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
-		struct agent_policy *a)
+		struct node_policy *np)
 {
 	struct tlv *t;
 	struct tlv_default_8021q_settings *data;
@@ -116,8 +116,8 @@ int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
 	t->len = sizeof(*data);
 
 	data = (struct tlv_default_8021q_settings *) t->data;
-	BUF_PUT_BE16(data->pvid, c->cfg.pvid);
-	data->pcp = (c->cfg.pcp_default << 5) & PCP_MASK;
+	BUF_PUT_BE16(data->pvid, np->pvid);
+	data->pcp = (np->pcp << 5) & PCP_MASK;
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
@@ -345,7 +345,7 @@ int cntlr_gen_map_profile(struct controller *c, struct cmdu_buff *frm,
 }
 
 int cntlr_gen_ch_scan_rep_policy( struct controller *c,
-		struct agent_policy *a, struct cmdu_buff *frm)
+		struct node_policy *a, struct cmdu_buff *frm)
 {
 	int ret;
 	struct tlv *t;
@@ -398,7 +398,7 @@ int cntlr_gen_al_mac(struct controller *c, struct cmdu_buff *frm,
 }
 
 int cntlr_gen_unsuccess_assoc_policy(struct controller *c,
-		struct agent_policy *a, struct cmdu_buff *frm)
+		struct node_policy *a, struct cmdu_buff *frm)
 {
 	int ret;
 	struct tlv *t;
@@ -452,7 +452,7 @@ int cntlr_gen_supported_freq_band(struct controller *c, struct cmdu_buff *frm,
 }
 
 int cntlr_gen_backhaul_bss_config(struct controller *c,
-		struct agent_policy *a, struct cmdu_buff *frm,
+		struct node_policy *a, struct cmdu_buff *frm,
 		const uint8_t *bssid)
 {
 	int ret;
@@ -468,12 +468,15 @@ int cntlr_gen_backhaul_bss_config(struct controller *c,
 	data = (struct tlv_bbss_config *) t->data;
 
 	memcpy(data->bssid, bssid, 6);
-	if (a->disallow_bsta_p1)
-		data->config |= BBSS_CONFIG_P1_BSTA_DISALLOWED;
 
+#if 0
+	if (a->disallow_bsta_p1)
+#endif
+	data->config |= BBSS_CONFIG_P1_BSTA_DISALLOWED;
+#if 0
 	if (a->disallow_bsta_p2)
 		data->config |= BBSS_CONFIG_P2_BSTA_DISALLOWED;
-
+#endif
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
 		dbg("%s: error: cmdu_put_tlv()\n", __func__);
@@ -483,7 +486,7 @@ int cntlr_gen_backhaul_bss_config(struct controller *c,
 	return 0;
 }
 
-int cntlr_gen_steering_policy(struct controller *c, struct agent_policy *a,
+int cntlr_gen_steering_policy(struct controller *c, struct node_policy *a,
 		struct cmdu_buff *frm, int num_radio, uint8_t *radiolist)
 {
 	int ret, i;
@@ -522,11 +525,17 @@ int cntlr_gen_steering_policy(struct controller *c, struct agent_policy *a,
 
 	t->data[offset++] = num_radio;
 	for (i = 0; i < num_radio; i++) {
+		struct radio_policy *rp;
+
+		rp = agent_find_radio_policy(c, &radiolist[i*6]);
+		if (!rp)
+			continue;
+
 		memcpy(t->data + offset, &radiolist[i*6], 6);
 		offset += 6;
-		t->data[offset++] = a->policy;
-		t->data[offset++] = a->util_threshold;
-		t->data[offset++] = a->rcpi_threshold;
+		t->data[offset++] = rp->policy;
+		t->data[offset++] = rp->util_threshold;
+		t->data[offset++] = rp->rcpi_threshold;
 	}
 
 	/* update the tlv len */
@@ -541,7 +550,7 @@ int cntlr_gen_steering_policy(struct controller *c, struct agent_policy *a,
 	return 0;
 }
 
-int cntlr_gen_metric_report_policy(struct controller *c, struct agent_policy *a,
+int cntlr_gen_metric_report_policy(struct controller *c, struct node_policy *a,
 		struct cmdu_buff *frm, int num_radio, uint8_t *radiolist)
 {
 	int ret, i;
@@ -559,16 +568,22 @@ int cntlr_gen_metric_report_policy(struct controller *c, struct agent_policy *a,
 	t->data[offset++] = num_radio;
 
 	for (i = 0; i < num_radio; i++) {
+		struct radio_policy *rp;
+
+		rp = agent_find_radio_policy(c, &radiolist[i*6]);
+		if (!rp)
+			continue;
+
 		memcpy(t->data + offset, &radiolist[i*6], 6);
 		offset += 6;
-		t->data[offset++] = a->report_rcpi_threshold;
-		t->data[offset++] = a->rcpi_hysteresis_margin;
-		t->data[offset++] = a->report_util_threshold;
+		t->data[offset++] = rp->report_rcpi_threshold;
+		t->data[offset++] = rp->report_rcpi_hysteresis_margin;
+		t->data[offset++] = rp->report_util_threshold;
 
-		if (a->include_sta_stats)
+		if (rp->include_sta_stats)
 			include_flag |= INCLUDE_STA_STATS;
 
-		if (a->include_sta_metric)
+		if (rp->include_sta_metric)
 			include_flag |= INCLUDE_STA_LINK_METRICS;
 
 		t->data[offset++] = include_flag;

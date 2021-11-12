@@ -91,32 +91,52 @@ enum agent_steer_policy {
 	AGENT_STEER_RCPI_ALLOW,              /* agent may steer based on rcpi */
 };
 
-struct agent_policy {
-	enum wifi_freqband band;              /* frequency band */
-	enum agent_steer_policy policy;       /* 0, 1, 2 - see MultiAP specs */
-	uint8_t util_threshold;               /* utilization as in BSS load IE */
-	uint8_t rcpi_threshold;               /* 0 - 220 */
+enum backhaul_type {
+	BK_TYPE_NONE
+};
+
+struct node_policy {
+	uint8_t agent_id[6];
+	uint8_t bk_ul_mac[6];
+	uint8_t bk_dl_mac[6];
+	enum backhaul_type type;
+	uint8_t pvid;
+	uint8_t pcp;
 	bool report_scan;                     /* report independent scans */
 	bool report_sta_assocfails;           /* report STA assoc fails */
 	uint32_t report_sta_assocfails_rate;  /* reporting rate for STA assoc fails (attempts per minute) */
 	uint8_t report_metric_periodic;       /* 0 = disable, else 1 - 255 in secs */
-	uint8_t report_rcpi_threshold;        /* 0, or 1 - 220 */
-	uint8_t report_util_threshold;        /* 0, or channel utilization value */
-	uint8_t rcpi_hysteresis_margin;       /* 0, or > 0 - hysteresis margin */
-	bool include_sta_stats;               /* sta stats in AP metric response */
-	bool include_sta_metric;              /* sta metric in AP metric response */
-	bool disallow_bsta_p1;                /* disallow profile1 bSTA link */
-	bool disallow_bsta_p2;                /* disallow profile2 bSTA link */
+	bool steer_disallow;
+	bool coordinated_cac;
+	bool traffic_separation;
+
 	int num_steer_stas;
 	int num_btmsteer_stas;
-	bool is_policy_diff;
+	bool sta_steer;
 
-	struct list_head list;                /* link to next policy */
+	bool is_policy_diff;                  /* whether section changed when reloaded */
 
+	struct list_head list;                /* attached to nodelist */
 	/* custom policies follow */
+	struct list_head radiolist;           /* list of configured radio sections */
 	struct list_head steer_exlist;	      /* exclude stas from steering */
 	struct list_head btmsteer_exlist;     /* exclude stas from BTM steering */
-	struct list_head agentlist;           /* agents to which the policy applies, none means wildcard */
+};
+
+struct radio_policy {
+	uint8_t macaddr[6];
+	uint8_t agent_id[6];
+	enum wifi_freqband band;              /* frequency band */
+	enum agent_steer_policy policy;       /* 0, 1, 2 - see MultiAP specs */
+	uint8_t util_threshold;               /* utilization as in BSS load IE */
+	uint8_t rcpi_threshold;               /* 0 - 220 */
+	uint8_t report_rcpi_threshold;        /* 0, or 1 - 220 */
+	uint8_t report_util_threshold;        /* 0, or channel utilization value */
+	uint8_t report_rcpi_hysteresis_margin;/* 0, or > 0 - hysteresis margin */
+	bool include_sta_stats;               /* sta stats in AP metric response */
+	bool include_sta_metric;              /* sta metric in AP metric response */
+
+	struct list_head list;                /* link to next policy */
 };
 
 struct controller_config {
@@ -132,12 +152,10 @@ struct controller_config {
 	int num_bss;
 	int num_vlans;
 	int num_apolicy;
-	uint16_t pvid;
-	uint8_t pcp_default;
-	struct agent_policy *apolicy;     /* global agent policy */
+	struct list_head nodelist;
 	struct list_head aplist;
 	struct list_head vlanlist;
-	struct list_head policylist;      /* custom list of agent_policy */
+	struct list_head radiolist;
 };
 
 struct controller;
@@ -145,6 +163,8 @@ struct controller;
 int set_value_by_string(const char *package, const char *section,
 		const char *key, const char *value, enum uci_option_type type);
 int cntlr_config_add_agent(struct controller_config *c, char *al_mac);
+int cntlr_config_add_agent_radio(struct controller_config *c, char *al_mac,
+		char *radio_mac, char *band);
 bool uci_set_option(char *package_name, char *section_type,
 		char *search_key, char *search_val,
 		char *option, char *value);

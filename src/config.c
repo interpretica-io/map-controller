@@ -35,6 +35,9 @@
 #include "cntlr.h"
 #include "config.h"
 
+#define CONFIG_DEFAULT_RCPI_TH_5G 86
+#define CONFIG_DEFAULT_RCPI_TH_2G 70
+
 #define list_copy(a, b, type)                                           \
 	({                                                              \
 		typeof(type *) ____ptr, ____tmp;                        \
@@ -61,17 +64,27 @@
 		z;                                                           \
 	})
 
-#define list_policy_memcmp(a, b, type, offset)                               \
+
+
+#define list_policy_memcmp(c, d, t, o)                                       \
 	({                                                                   \
 		int z = 0;                                                   \
-		typeof(type *) ____ptr, ____p;                               \
-		____p = list_first_entry(a, type, list);                     \
-		list_for_each_entry(____ptr, b, list) {                      \
-			if (memcmp(____p, ____ptr, sizeof(type) - offset)) { \
+		typeof(t *) ____d, ____c;                                    \
+		____c = list_first_entry(c, t, list);                        \
+		list_for_each_entry(____d, d, list) {                        \
+			if (memcmp(____c, ____d, sizeof(t) - o)) {           \
 				z = 1;                                       \
-				____ptr->is_policy_diff = 1;                 \
+				____d->is_policy_diff = 1;                   \
+			} else {                                             \
+				if (list_memcmp(&____d->radiolist,           \
+				    &____c->radiolist, struct radio_policy,  \
+				    (sizeof(struct radio_policy) -           \
+				    offsetof(struct radio_policy, list)))) { \
+					z = 1;                               \
+					____d->is_policy_diff = 1;           \
+				}                                            \
 			}                                                    \
-			____p = list_entry(____p->list.next, type, list);    \
+			____c = list_entry(____c->list.next, t, list);       \
 		}                                                            \
 		z;                                                           \
 	})
@@ -83,19 +96,12 @@
 			pos = list_entry(pos->field.next, __typeof__(*pos), field),			\
 			pos1 = list_entry(pos1->field1.next, __typeof__(*pos1), field1))
 
-static int clean_agentlist(struct agent_policy *p)
+static int clean_agentlist(struct node_policy *p)
 {
-	struct agent *a, *tmp;
-
-	list_for_each_entry_safe(a, tmp, &p->agentlist, list) {
-		list_del(&a->list);
-		free(a);
-	}
-
 	return 0;
 }
 
-static int clean_steer_btm_excl(struct agent_policy *p)
+static int clean_steer_btm_excl(struct node_policy *p)
 {
 	struct stax *n, *tmp;
 
@@ -107,7 +113,7 @@ static int clean_steer_btm_excl(struct agent_policy *p)
 	return 0;
 }
 
-static int clean_steer_excl(struct agent_policy *p)
+static int clean_steer_excl(struct node_policy *p)
 {
 	struct stax *n, *tmp;
 
@@ -121,9 +127,9 @@ static int clean_steer_excl(struct agent_policy *p)
 
 int clean_agent_policies(struct controller_config *cfg)
 {
-	struct agent_policy *p, *tmp;
+	struct node_policy *p, *tmp;
 
-	list_for_each_entry_safe(p, tmp, &cfg->policylist, list) {
+	list_for_each_entry_safe(p, tmp, &cfg->nodelist, list) {
 		clean_steer_btm_excl(p);
 		clean_steer_excl(p);
 		clean_agentlist(p);
@@ -247,28 +253,6 @@ int set_value_by_string(const char *package, const char *section,
 	return rv;
 }
 
-
-struct uci_section *config_get_agent_section(struct uci_context *ctx,
-		struct uci_package *pkg, const char *type, const char *al_mac)
-{
-	struct uci_element *e;
-	struct uci_section *section;
-
-	uci_foreach_element(&pkg->sections, e) {
-		const char *agent_id;
-
-		section = uci_to_section(e);
-		if (strcmp(section->type, type))
-			continue;
-
-		agent_id = uci_lookup_option_string(ctx, section, "agent_id");
-		if (agent_id && !strcmp(agent_id, al_mac))
-			return section;
-	}
-
-	return NULL;
-}
-
 bool uci_set_option(char *package_name, char *section_type,
 		char *search_key, char *search_val,
 		char *option, char *value)
@@ -321,6 +305,29 @@ bool uci_set_option(char *package_name, char *section_type,
 	return false;
 }
 
+struct uci_section *config_get_section(struct uci_context *ctx,
+		struct uci_package *pkg, const char *type, const char *key,
+		const char *value)
+{
+	struct uci_element *e;
+	struct uci_section *section;
+
+	/* get the wet iface section */
+	uci_foreach_element(&pkg->sections, e) {
+		const char *c_value;
+
+		section = uci_to_section(e);
+		if (strcmp(section->type, type))
+			continue;
+
+		c_value = uci_lookup_option_string(ctx, section, key);
+		if (c_value && !strcmp(c_value, value))
+			return section;
+	}
+
+	return NULL;
+}
+
 int cntlr_config_add_agent(struct controller_config *c, char *al_mac)
 {
 	struct uci_context *ctx = NULL;
@@ -332,11 +339,11 @@ int cntlr_config_add_agent(struct controller_config *c, char *al_mac)
 	if (!pkg)
 		return ret;
 
-	section = config_get_agent_section(ctx, pkg, "agent-policy", al_mac);
+	section = config_get_section(ctx, pkg, "node", "agent_id", al_mac);
 	if (section)
 		goto out_pkg;
 
-	ret = uci_add_section(ctx, pkg, "agent-policy", &section);
+	ret = uci_add_section(ctx, pkg, "node", &section);
 	if (ret)
 		goto out_pkg;
 
@@ -353,6 +360,66 @@ out_pkg:
 	uci_free_context(ctx);
 	return ret;
 }
+
+int cntlr_config_add_agent_radio(struct controller_config *c, char *al_mac,
+		char *radio_mac, char *band)
+{
+	struct uci_context *ctx = NULL;
+	struct uci_package *pkg;
+	struct uci_section *section;
+	int ret = -1;
+
+	pkg = uci_load_pkg(&ctx, "mapcontroller");
+	if (!pkg)
+		return ret;
+
+	section = config_get_section(ctx, pkg, "radio", "macaddr", radio_mac);
+	if (!section) {
+		ret = uci_add_section(ctx, pkg, "radio", &section);
+		if (ret)
+			goto out_pkg;
+	}
+
+	ret = uci_save(ctx, pkg);
+	if (ret)
+		goto out_pkg;
+
+	ret = set_value(ctx, pkg, section, "agent_id", al_mac, UCI_TYPE_STRING);
+	ret = set_value(ctx, pkg, section, "macaddr", radio_mac, UCI_TYPE_STRING);
+	ret = set_value(ctx, pkg, section, "band", band, UCI_TYPE_STRING);
+
+	uci_commit(ctx, &pkg, false);
+
+out_pkg:
+	uci_unload(ctx, pkg);
+	uci_free_context(ctx);
+	return ret;
+}
+
+
+
+#if 0
+void cntlr_dump_node_policy(struct node_policy *np)
+{
+	dbg("Dump node policy for agent "MACFMT"\n", MAC2STR(np->agent_id));
+	dbg("agent_id "MACFMT"\n", MAC2STR(np->agent_id));
+	dbg("bk_ul_mac "MACFMT"\n", MAC2STR(np->bk_ul_mac));
+	dbg("bk_dl_mac "MACFMT"\n", MAC2STR(np->bk_dl_mac));
+	dbg("type %d\n", np->type);
+	dbg("pvid %u\n", np->pvid);
+	dbg("pcp %u\n", np->pcp);
+	dbg("report_scan %d\n", np->report_scan);
+	dbg("report_sta_assocfails %d\n", np->report_sta_assocfails);
+	dbg("report_sta_assocfails_rate %d\n", np->report_sta_assocfails_rate);
+	dbg("report_metric_periodic %u\n", np->report_metric_periodic);
+	dbg("steer_disallow %d\n", np->steer_disallow);
+	dbg("coordinated_cac %d\n", np->coordinated_cac);
+	dbg("traffic_separation %d\n", np->traffic_separation);
+	dbg("sta_steer %d\n", np->sta_steer);
+	dbg("num_steer_stas %d\n", np->num_steer_stas);
+	dbg("num_btmsteer_stas %d\n", np->num_btmsteer_stas);
+}
+
 
 void cntlr_config_dump(struct controller_config *c)
 {
@@ -407,11 +474,14 @@ void cntlr_config_dump(struct controller_config *c)
 
 	dbg("---------------------------\n");
 }
+#endif
 
 int cntlr_config_defaults(struct controller *cntlr, struct controller_config *c)
 {
 	memset(c, 0, sizeof(*c));
-	INIT_LIST_HEAD(&c->policylist);
+	//INIT_LIST_HEAD(&c->policylist);
+	INIT_LIST_HEAD(&c->radiolist);
+	INIT_LIST_HEAD(&c->nodelist);
 	INIT_LIST_HEAD(&c->vlanlist);
 	INIT_LIST_HEAD(&c->aplist);
 	return 0;
@@ -429,8 +499,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_ENABLE_BSTA_STEER,
 		CNTLR_USE_BCN_METRICS,
 		CNTLR_USE_USTA_METRICS,
-		CNTLR_PVID,
-		CNTLR_PCP_DEFAULT,
 		NUM_CNTLR_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
@@ -442,8 +510,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
 		{ .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
 		{ .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
-		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
-		{ .name = "primary_pcp", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
@@ -499,12 +565,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 
 		c->use_usta_metrics = atoi(val) == 1 ? true : false;
 	}
-
-	if (tb[CNTLR_PVID])
-		c->pvid = atoi(tb[CNTLR_PVID]->v.string);
-
-	if (tb[CNTLR_PCP_DEFAULT])
-		c->pcp_default = atoi(tb[CNTLR_PCP_DEFAULT]->v.string);
 
 	return 0;
 }
@@ -657,6 +717,19 @@ static struct netif_vlan *cntlr_config_get_vlan_by_name(struct controller_config
 	return NULL;
 }
 
+struct node_policy *cntlr_config_get_node_by_mac(struct controller_config *cfg,
+							uint8_t *macaddr)
+{
+	struct node_policy *node;
+
+	list_for_each_entry(node, &cfg->nodelist, list) {
+		if (!memcmp(node->agent_id, macaddr, 6))
+			return node;
+	}
+
+	return NULL;
+}
+
 static int cntlr_config_get_network(struct controller_config *c,
 						struct uci_section *s)
 {
@@ -699,188 +772,237 @@ static int cntlr_config_get_network(struct controller_config *c,
 	return 0;
 }
 
-static int cntlr_config_get_agent_policy(struct controller_config *c,
+static int cntlr_config_get_agent_node(struct controller_config *c,
 						struct uci_section *s)
 {
 	enum {
-		POL_AGENT_ID,
-		POL_BAND,
-		POL_STEER_EXCLUDE,
-		POL_STEER_EXCLUDE_BTM,
-		POL_STEER,
-		POL_UTIL_TH,
-		POL_RCPI_TH,
-		POL_RPT_SCAN,
-		POL_RPT_ASSOC_FAILS,
-		POL_RPT_ASSOC_FAILS_RATE,
-		POL_RPT_METRIC_PERIODIC,
-		POL_RPT_RCPI_TH,
-		POL_RPT_UTIL_TH,
-		POL_RPT_HYS_MARGIN,
-		POL_INC_STA_STATS,
-		POL_INC_STA_METRIC,
-		POL_DISALLOW_BSTA_P1,
-		POL_DISALLOW_BSTA_P2,
+		NODE_AGENT_ID,
+		NODE_BK_UL_MAC,
+		NODE_BK_DL_MAC,
+		NODE_BK_TYPE,
+		NODE_PVID,
+		NODE_PCP,
+		NODE_RPT_ASSOC_FAILS,
+		NODE_RPT_ASSOC_FAILS_RATE,
+		NODE_RPT_METRIC_PERIODIC,
+		NODE_RPT_SCAN,
+		NODE_STEER_EXCLUDE,
+		NODE_STEER_EXCLUDE_BTM,
+		NODE_STEER_DISALLOW,
+		NODE_C_CAC,
+		NODE_TRAFFIC_SEPARATION,
+		NODE_STA_STEER,
 		NUM_POLICIES,
 	};
 	const struct uci_parse_option opts[] = {
-		{ .name = "agent_id", .type = UCI_TYPE_LIST },
-		{ .name = "band", .type = UCI_TYPE_STRING },
-		{ .name = "steer_exclude", .type = UCI_TYPE_LIST },
-		{ .name = "steer_exclude_btm", .type = UCI_TYPE_LIST },
-		{ .name = "steer_policy", .type = UCI_TYPE_STRING },
-		{ .name = "util_threshold", .type = UCI_TYPE_STRING },
-		{ .name = "rcpi_threshold", .type = UCI_TYPE_STRING },
-		{ .name = "report_scan", .type = UCI_TYPE_STRING },
+		{ .name = "agent_id", .type = UCI_TYPE_STRING },
+		{ .name = "backhaul_ul_macaddr", .type = UCI_TYPE_STRING },
+		{ .name = "backhaul_dl_macaddr", .type = UCI_TYPE_STRING },
+		{ .name = "backhaul_type", .type = UCI_TYPE_STRING },
+		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
+		{ .name = "primary_pcp", .type = UCI_TYPE_STRING },
 		{ .name = "report_sta_assocfails", .type = UCI_TYPE_STRING },
 		{ .name = "report_sta_assocfails_rate", .type = UCI_TYPE_STRING },
 		{ .name = "report_metric_periodic", .type = UCI_TYPE_STRING },
-		{ .name = "report_rcpi_threshold", .type = UCI_TYPE_STRING },
-		{ .name = "report_util_threshold", .type = UCI_TYPE_STRING },
-		{ .name = "rcpi_hysteresis_margin", .type = UCI_TYPE_STRING },
-		{ .name = "include_sta_stats", .type = UCI_TYPE_STRING },
-		{ .name = "include_sta_metric", .type = UCI_TYPE_STRING },
-		{ .name = "disallow_bsta_p1", .type = UCI_TYPE_STRING },
-		{ .name = "disallow_bsta_p2", .type = UCI_TYPE_STRING },
+		{ .name = "report_scan", .type = UCI_TYPE_STRING },
+		{ .name = "steer_exclude", .type = UCI_TYPE_STRING },
+		{ .name = "steer_exclude_btm", .type = UCI_TYPE_STRING },
+		{ .name = "steer_disallow", .type = UCI_TYPE_STRING },
+		{ .name = "coordinated_cac", .type = UCI_TYPE_STRING },
+		{ .name = "traffic_separation", .type = UCI_TYPE_STRING },
+		{ .name = "sta_steer", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_POLICIES];
-	struct agent_policy *a;
+	struct node_policy *a;
 	struct uci_element *x;
 
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
 
-	if (tb[POL_AGENT_ID]) {
+	if (tb[NODE_AGENT_ID]) {
 		a = calloc(1, sizeof(*a));
 		if (!a)
 			return -1;
 
-		list_add(&a->list, &c->policylist);
-		c->num_apolicy++;
+		list_add(&a->list, &c->nodelist);
 
-		INIT_LIST_HEAD(&a->agentlist);
-		uci_foreach_element(&tb[POL_AGENT_ID]->v.list, x) {
-			struct agent *ax;
+		INIT_LIST_HEAD(&a->radiolist);
+		hwaddr_aton(tb[NODE_AGENT_ID]->v.string, a->agent_id);
+		INIT_LIST_HEAD(&a->steer_exlist);
+		INIT_LIST_HEAD(&a->btmsteer_exlist);
 
-			ax = calloc(1, sizeof(struct agent));
-			if (!ax)
-				continue;
+		a->pvid = 1;
+	} else
+		return -1;
 
-			hwaddr_aton(x->name, ax->agent_id);
+	if (tb[NODE_BK_UL_MAC])
+		hwaddr_aton(tb[NODE_BK_UL_MAC]->v.string, a->bk_ul_mac);
 
-			list_add(&ax->list, &a->agentlist);
-		}
-	} else {
-		struct agent *ax;
-		uint8_t mac[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+	if (tb[NODE_BK_DL_MAC])
+		hwaddr_aton(tb[NODE_BK_DL_MAC]->v.string, a->bk_dl_mac);
 
-		/* add as default? add ff:ff:ff:ff:ff:ff? */
-		a = c->apolicy;
-		INIT_LIST_HEAD(&a->agentlist);
+	if (tb[NODE_BK_TYPE]) {
+		char *type = tb[NODE_BK_TYPE]->v.string;
 
-		ax = calloc(1, sizeof(struct agent));
-		if (!ax)
-			return -1;
-
-		memcpy(ax->agent_id, mac, 6);
-
-		list_add(&ax->list, &a->agentlist);
-		list_add(&a->list, &c->policylist);
+		if (strcmp(type, "none"))
+			a->type = BK_TYPE_NONE;
+		else
+			a->type = BK_TYPE_NONE;
 	}
 
+	if (tb[NODE_PVID])
+		a->pvid = atoi(tb[NODE_PVID]->v.string);
 
-	INIT_LIST_HEAD(&a->steer_exlist);
-	INIT_LIST_HEAD(&a->btmsteer_exlist);
+	if (tb[NODE_PCP])
+		a->pcp = atoi(tb[NODE_PCP]->v.string);
 
-	if (tb[POL_BAND]) {
-		if (atoi(tb[POL_BAND]->v.string) == 5)
-			a->band = BAND_5;
-		else if (atoi(tb[POL_BAND]->v.string) == 2)
-			a->band = BAND_2;
-		else
-			a->band = BAND_UNKNOWN;
-	} else
-		a->band = BAND_UNKNOWN;
 
-	if (tb[POL_STEER_EXCLUDE]) {
-		uci_foreach_element(&tb[POL_STEER_EXCLUDE]->v.list, x) {
+	if (tb[NODE_RPT_ASSOC_FAILS]) {
+		a->report_sta_assocfails =
+			atoi(tb[NODE_RPT_ASSOC_FAILS]->v.string) == 1 ?
+					true : false;
+	}
+
+	if (tb[NODE_RPT_ASSOC_FAILS_RATE]) {
+		a->report_sta_assocfails_rate =
+				atoi(tb[NODE_RPT_ASSOC_FAILS_RATE]->v.string);
+	}
+
+	if (tb[NODE_STEER_EXCLUDE]) {
+		uci_foreach_element(&tb[NODE_STEER_EXCLUDE]->v.list, x) {
 			stax_add_entry(&a->steer_exlist, x->name);
 			a->num_steer_stas++;
 		}
 	}
 
-	if (tb[POL_STEER_EXCLUDE_BTM]) {
-		uci_foreach_element(&tb[POL_STEER_EXCLUDE_BTM]->v.list, x) {
+	if (tb[NODE_STEER_EXCLUDE_BTM]) {
+		uci_foreach_element(&tb[NODE_STEER_EXCLUDE_BTM]->v.list, x) {
 			stax_add_entry(&a->btmsteer_exlist, x->name);
 			a->num_btmsteer_stas++;
 		}
 	}
 
-	if (tb[POL_STEER])
-		a->policy = atoi(tb[POL_STEER]->v.string);
-
-	if (tb[POL_UTIL_TH])
-		a->util_threshold = atoi(tb[POL_UTIL_TH]->v.string);
-
-	if (tb[POL_RCPI_TH])
-		a->rcpi_threshold = atoi(tb[POL_RCPI_TH]->v.string);
-
-	if (tb[POL_RPT_SCAN]) {
+	if (tb[NODE_RPT_SCAN]) {
 		a->report_scan =
-			atoi(tb[POL_RPT_SCAN]->v.string) == 1 ? true : false;
+			atoi(tb[NODE_RPT_SCAN]->v.string) == 1 ? true : false;
 	}
 
-	if (tb[POL_RPT_ASSOC_FAILS]) {
-		a->report_sta_assocfails =
-			atoi(tb[POL_RPT_ASSOC_FAILS]->v.string) == 1 ?
-					true : false;
+	if (tb[NODE_RPT_METRIC_PERIODIC])
+		a->report_metric_periodic = atoi(tb[NODE_RPT_METRIC_PERIODIC]->v.string);
+
+	if (tb[NODE_STEER_DISALLOW])
+		a->steer_disallow = atoi(tb[NODE_STEER_DISALLOW]->v.string) == 1 ? true : false;
+
+	if (tb[NODE_C_CAC])
+		a->coordinated_cac = atoi(tb[NODE_C_CAC]->v.string) == 1 ? true : false;
+
+	if (tb[NODE_TRAFFIC_SEPARATION])
+		a->traffic_separation = atoi(tb[NODE_TRAFFIC_SEPARATION]->v.string) == 1 ? true : false;
+
+	if (tb[NODE_STA_STEER])
+		a->sta_steer = atoi(tb[NODE_STA_STEER]->v.string) == 1 ? true : false;
+
+	return 0;
+}
+
+static int cntlr_config_get_agent_radio(struct controller_config *c,
+						struct uci_section *s)
+{
+	enum {
+		RADIO_AGENT,
+		RADIO_MAC,
+		RADIO_BAND,
+		RADIO_STEER_POLICY,
+		RADIO_UTIL_TH,
+		RADIO_RCPI_TH,
+		RADIO_RCPI_HYSTERESIS_TH,
+		RADIO_RPT_RCPI_TH,
+		RADIO_RPT_UTIL_TH,
+		RADIO_RPT_HYS_MARGIN,
+		RADIO_INC_STA_STATS,
+		RADIO_INC_STA_METRIC,
+		NUM_POLICIES,
+	};
+	const struct uci_parse_option opts[] = {
+		{ .name = "agent_id", .type = UCI_TYPE_STRING },
+		{ .name = "macaddr", .type = UCI_TYPE_STRING },
+		{ .name = "band", .type = UCI_TYPE_STRING },
+		{ .name = "steer_policy", .type = UCI_TYPE_STRING },
+		{ .name = "util_threshold", .type = UCI_TYPE_STRING },
+		{ .name = "rcpi_threshold", .type = UCI_TYPE_STRING },
+		{ .name = "rcpi_hysteresis_threshold", .type = UCI_TYPE_STRING },
+		{ .name = "report_rcpi_threshold", .type = UCI_TYPE_STRING },
+		{ .name = "report_util_threshold", .type = UCI_TYPE_STRING },
+		{ .name = "report_rcpi_hysteresis_margin", .type = UCI_TYPE_STRING },
+		{ .name = "include_sta_stats", .type = UCI_TYPE_STRING },
+		{ .name = "include_sta_metric", .type = UCI_TYPE_STRING },
+	};
+	struct uci_option *tb[NUM_POLICIES];
+	struct radio_policy *a;
+	struct uci_element *x;
+
+	uci_parse_section(s, opts, NUM_POLICIES, tb);
+
+	if (tb[RADIO_AGENT] && tb[RADIO_MAC] && tb[RADIO_BAND]) {
+		a = calloc(1, sizeof(*a));
+		if (!a)
+			return -1;
+
+		hwaddr_aton(tb[RADIO_AGENT]->v.string, a->agent_id);
+		hwaddr_aton(tb[RADIO_MAC]->v.string, a->macaddr);
+		if (atoi(tb[RADIO_BAND]->v.string) == 5) {
+			a->band = BAND_5;
+			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_5G;
+		} else if (atoi(tb[RADIO_BAND]->v.string) == 2) {
+			a->band = BAND_2;
+			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_2G;
+		} else
+			a->band = BAND_UNKNOWN;
+
+		a->report_rcpi_threshold = a->rcpi_threshold + 10;
+		a->include_sta_stats = true;
+		a->include_sta_metric = true;
+		list_add(&a->list, &c->radiolist);
+	} else {
+		warn("|%s:%d| invalid radio config! Must hold agent_id, macaddr and band", __func__, __LINE__);
+		return -1;
 	}
 
-	if (tb[POL_RPT_ASSOC_FAILS_RATE]) {
-		a->report_sta_assocfails_rate =
-				atoi(tb[POL_RPT_ASSOC_FAILS_RATE]->v.string);
-	}
+	if (tb[RADIO_STEER_POLICY])
+		a->policy = atoi(tb[RADIO_STEER_POLICY]->v.string);
 
-	if (tb[POL_RPT_METRIC_PERIODIC]) {
-		a->report_metric_periodic =
-				atoi(tb[POL_RPT_METRIC_PERIODIC]->v.string);
-	}
+	if (tb[RADIO_UTIL_TH])
+		a->util_threshold = atoi(tb[RADIO_UTIL_TH]->v.string);
 
-	if (tb[POL_RPT_RCPI_TH]) {
+	if (tb[RADIO_RCPI_TH])
+		a->rcpi_threshold = atoi(tb[RADIO_RCPI_TH]->v.string);
+
+	if (tb[RADIO_RCPI_HYSTERESIS_TH])
+		a->rcpi_threshold = atoi(tb[RADIO_RCPI_HYSTERESIS_TH]->v.string);
+
+	if (tb[RADIO_RPT_RCPI_TH]) {
 		a->report_rcpi_threshold =
-				atoi(tb[POL_RPT_RCPI_TH]->v.string);
+				atoi(tb[RADIO_RPT_RCPI_TH]->v.string);
 	}
 
-	if (tb[POL_RPT_UTIL_TH]) {
+	if (tb[RADIO_RPT_UTIL_TH]) {
 		a->report_util_threshold =
-				atoi(tb[POL_RPT_UTIL_TH]->v.string);
+				atoi(tb[RADIO_RPT_UTIL_TH]->v.string);
 	}
 
-	if (tb[POL_RPT_HYS_MARGIN]) {
-		a->rcpi_hysteresis_margin =
-				atoi(tb[POL_RPT_HYS_MARGIN]->v.string);
+	if (tb[RADIO_RPT_HYS_MARGIN]) {
+		a->report_rcpi_hysteresis_margin =
+				atoi(tb[RADIO_RPT_HYS_MARGIN]->v.string);
 	}
 
-	if (tb[POL_INC_STA_STATS]) {
+	if (tb[RADIO_INC_STA_STATS]) {
 		a->include_sta_stats =
-			atoi(tb[POL_INC_STA_STATS]->v.string) == 1 ?
+			atoi(tb[RADIO_INC_STA_STATS]->v.string) == 1 ?
 					true : false;
 	}
 
-	if (tb[POL_INC_STA_METRIC]) {
+	if (tb[RADIO_INC_STA_METRIC]) {
 		a->include_sta_metric =
-			atoi(tb[POL_INC_STA_METRIC]->v.string) == 1 ?
-					true : false;
-	}
-
-	if (tb[POL_DISALLOW_BSTA_P1]) {
-		a->disallow_bsta_p1 =
-			atoi(tb[POL_DISALLOW_BSTA_P1]->v.string) == 1 ?
-					true : false;
-	}
-
-	if (tb[POL_DISALLOW_BSTA_P2]) {
-		a->disallow_bsta_p2 =
-			atoi(tb[POL_DISALLOW_BSTA_P2]->v.string) == 1 ?
+			atoi(tb[RADIO_INC_STA_METRIC]->v.string) == 1 ?
 					true : false;
 	}
 
@@ -903,11 +1025,30 @@ static void config_map_creds_to_network(struct controller_config *cfg,
 	}
 }
 
+static void config_map_radios_to_node(struct controller_config *cfg)
+{
+	struct radio_policy *r, *tmp;
+
+	list_for_each_entry_safe(r, tmp, &cfg->radiolist, list) {
+		struct node_policy *n;
+
+		n = cntlr_config_get_node_by_mac(cfg, r->agent_id);
+		if (!n) {
+			list_del(&r->list);
+			free(r);
+			continue;
+		}
+
+		list_del(&r->list);
+		list_add(&r->list, &n->radiolist);
+	}
+}
+
 uint8_t cntlr_policy_exlist_diff(struct list_head *prev_policylist,
 		struct list_head *curr_policylist)
 {
 	uint8_t diff = 0;
-	struct agent_policy *prev, *curr;
+	struct node_policy *prev, *curr;
 
 	list_for_multiple_entry(prev, curr, prev_policylist, curr_policylist, list, list) {
 		if ((prev->num_steer_stas != curr->num_steer_stas) ||
@@ -942,7 +1083,8 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 		diff |= CONFIG_DIFF_CREDENTIALS;
 	} else if (list_memcmp(&prev->aplist, &cfg->aplist,
 				struct iface_credential,
-				(sizeof(struct list_head) + sizeof(struct netif_vlan *))
+				(sizeof(struct iface_credential) -
+				offsetof(struct iface_credential, br))
 			)) {
 		trace("|%s:%d| bss credentials have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_CREDENTIALS;
@@ -954,7 +1096,8 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 		diff |= CONFIG_DIFF_VLAN;
 	} else if (list_memcmp(&prev->vlanlist, &cfg->vlanlist,
 				struct netif_vlan,
-				(sizeof(struct list_head))
+				(sizeof(struct netif_vlan) -
+				offsetof(struct netif_vlan, list))
 			)) {
 		trace("|%s:%d| vlan credentials have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_VLAN;
@@ -965,17 +1108,17 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 		dbg("|%s:%d| number of agent policy differed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_AGENT_POLICY_CNT;
 	}
-	if (list_policy_memcmp(&prev->policylist, &cfg->policylist,
-				struct agent_policy,
-				(sizeof(struct list_head) +
-				sizeof(struct list_head) +
-				sizeof(struct list_head) +
-				sizeof(struct list_head) + sizeof(bool)))) {
+
+	if (list_policy_memcmp(&prev->nodelist, &cfg->nodelist,
+				struct node_policy,
+				(sizeof(struct node_policy) -
+				offsetof(struct node_policy, is_policy_diff))
+			)) {
 		trace("|%s:%d| agent_policy section have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_AGENT_POLICY;
 	} else {
 		/* exclude stalist diff */
-		diff |= cntlr_policy_exlist_diff(&prev->policylist, &cfg->policylist);
+		diff |= cntlr_policy_exlist_diff(&prev->nodelist, &cfg->nodelist);
 	}
 
 	return diff;
@@ -986,7 +1129,7 @@ void config_copy_cntlr_config(struct controller_config *curr,
 {
 	INIT_LIST_HEAD(&old->aplist);
 	INIT_LIST_HEAD(&old->vlanlist);
-	INIT_LIST_HEAD(&old->policylist);
+	INIT_LIST_HEAD(&old->nodelist);
 
 	old->num_bss = curr->num_bss;
 	old->num_vlans = curr->num_vlans;
@@ -994,7 +1137,7 @@ void config_copy_cntlr_config(struct controller_config *curr,
 
 	list_copy(&curr->aplist, &old->aplist, struct iface_credential);
 	list_copy(&curr->vlanlist, &old->vlanlist, struct netif_vlan);
-	list_copy(&curr->policylist, &old->policylist, struct agent_policy);
+	list_copy(&curr->nodelist, &old->nodelist, struct node_policy);
 }
 
 uint8_t cntlr_config_reload(struct controller_config *cfg)
@@ -1017,21 +1160,18 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 	config_copy_cntlr_config(cfg, &old);
 
 	/* reset counters */
-	cfg->num_bss = cfg->num_vlans = 0;
-	cfg->num_apolicy = 1;
-	cfg->apolicy = calloc(1, sizeof(struct agent_policy));
-	if (!cfg->apolicy)
-		return -1;
+	cfg->num_bss = cfg->num_vlans = cfg->num_apolicy = 0;
 
 	uci_foreach_element(&pkg->sections, e) {
 		struct uci_section *s = uci_to_section(e);
-
 		if (!strcmp(s->type, "controller")) {
 			cntlr_config_get_base(cfg, s);
 		} else if (!strcmp(s->type, "ap")) {
 			cntlr_config_get_credentials(cfg, s);
-		} else if (!strcmp(s->type, "policy")) {
-			cntlr_config_get_agent_policy(cfg, s);
+		} else if (!strcmp(s->type, "node")) {
+			cntlr_config_get_agent_node(cfg, s);
+		} else if (!strcmp(s->type, "radio")) {
+			cntlr_config_get_agent_radio(cfg, s);
 		} else if (!strcmp(s->type, "interface")) {
 			cntlr_config_get_network(cfg, s);
 		}
@@ -1039,6 +1179,8 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 
 	/* link credentials to their respective vlan sections */
 	config_map_creds_to_network(cfg, &cfg->aplist);
+
+	config_map_radios_to_node(cfg);
 
 	/* get bitmap of what sections changed */
 	diff = cntlr_config_diff(cfg, &old);
