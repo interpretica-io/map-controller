@@ -81,9 +81,48 @@ struct una_sta_metrics {
 	struct list_head list;
 };
 
-/*
-{"sta_macaddr":"ec:6c:9a:52:ac:bb","num_element":1,"element":0,"op_class":115,"channel":36,"rcpi":162,"rsni":90,"bssid":"0a:10:00:00:00:03"}
-*/
+enum steer_trigger {
+	TRIGGER_UNKNOWN,
+	TRIGGER_UTIL,
+	TRIGGER_LINK_QUALITY,
+	TRIGGER_BK_UTIL
+};
+
+enum steer_method {
+	METHOD_ASSOC_CTL,
+	METHOD_BTM_REQ,
+	METHOD_ASYNC_BTM
+};
+
+struct steer_attempt {
+	struct timespec time;
+	uint8_t src_bssid[6];
+	uint8_t dst_bssid[6];
+	enum steer_trigger trigger;
+	enum steer_method method;
+	uint32_t duration; /* seconds */
+};
+
+#define STEER_STATS_NO_DATA 0xffffffffffffffff
+struct steer_stats {
+	/* The maximum value that can be represented as an unsignedLong
+	 * (i.e. 0xffffffffffffffff) indicates that no data is available
+	 * for this parameter.
+	 */
+	uint64_t no_candidate_cnt;
+	uint64_t blacklist_attempt_cnt;
+	uint64_t blacklist_success_cnt;
+	uint64_t blacklist_failure_cnt;
+	uint64_t btm_attempt_cnt;
+	uint64_t btm_success_cnt;
+	uint64_t btm_failure_cnt;
+	uint64_t btm_query_resp_cnt;
+	/* Reperesents time this Associated Device was last attempted
+	 * to be steered. Calculate delta from now (secs) for reporting
+	 */
+	struct timespec last_steer_time;
+};
+
 struct sta {
 	uint8_t macaddr[6];
 	uint8_t bssid[6];
@@ -106,6 +145,13 @@ struct sta {
 	enum device_type type;
 	struct node *agent; /* the agent representing an IEEE1905 device, only applicable for backhaul stations */
 	struct uloop_timeout bcn_metrics_timer;
+
+	int failed_steer_attempts;
+
+	uint8_t num_steer_attempts;
+	struct steer_attempt attempts[32];
+
+	struct steer_stats stats;
 
 	struct list_head list;
 };

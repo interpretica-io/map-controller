@@ -129,7 +129,6 @@ struct controller_config {
 	bool enable_bsta_steer;
 	bool use_bcn_metrics;
 	bool use_usta_metrics;
-	int rcpi_threshold;
 	int num_bss;
 	int num_vlans;
 	int num_apolicy;

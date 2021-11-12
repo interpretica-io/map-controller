@@ -350,6 +350,38 @@ static int forall_node_update_neighbors(struct controller *c)
 }
 #endif
 
+void cntlr_add_sta_steer_attempt(struct controller *c, struct sta *s,
+		uint8_t *src_bssid, uint8_t *dst_bssid,
+		enum steer_method method, enum steer_trigger trigger)
+{
+	struct steer_attempt *a;
+
+	if (s->num_steer_attempts >= 10) {
+		int i;
+
+		for (i = 0; i < (s->num_steer_attempts - 1); i++) {
+			memcpy(&s->attempts[i], &s->attempts[(i+1)],
+					sizeof(struct steer_attempt));
+		}
+	}
+
+	a = &s->attempts[s->num_steer_attempts];
+
+	/* Update SteeringHistory */
+	timestamp_update(&a->time);
+	memcpy(a->src_bssid, src_bssid, 6);
+	memcpy(a->dst_bssid, dst_bssid, 6);
+	a->trigger = trigger;
+	a->method = method;
+
+	/* Update SteeringSummaryStats */
+	/*TODO: split counter for opportunity & mandate */
+	s->stats.btm_attempt_cnt++;
+	/* Record tsp for most recent steer attempt */
+	timestamp_update(&s->stats.last_steer_time);
+}
+
+#define STEER_ATTEMPT_MIN_INTV 30000 /* ms */
 static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 {
 	trace("%s:--->\n", __func__);
@@ -374,6 +406,8 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 		bss = cntlr_iterate_fbss(c, b->bssid);
 		if (!bss)
 			/* Skip - bss not in the mesh */
+			dbg("|%s:%d| bssid "MACFMT" is not in the mesh\n",
+					__func__, __LINE__, MAC2STR(b->bssid));
 			continue;
 
 		if (!best) {
@@ -398,9 +432,8 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 		return;
 	}
 
-	if (!hwaddr_is_zero(best->bssid) && memcmp(best->bssid, s->bssid, 6)) {
+	if (!hwaddr_is_zero(best->bssid)) {
 		struct cmdu_buff *cmdu;
-		uint8_t stas[1][6];
 
 		if (!c->cfg.enable_sta_steer) {
 			trace("|%s:%d| better bssid found, but will not steer "MACFMT",\
@@ -409,16 +442,29 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 			return;
 		}
 
+		/* Do not steer too often */
+		if (!timestamp_expired(&s->stats.last_steer_time, STEER_ATTEMPT_MIN_INTV)) {
+			dbg("|%s:%d| previous steer request less than 30s ago\n", __func__, __LINE__);
+			return;
+		}
+
+		if (!memcmp(best->bssid, s->bssid, 6)) {
+			/* No better bssid found - update stats */
+			s->stats.no_candidate_cnt++;
+			return;
+		}
+
 		dbg("|%s:%d| new bssid, wow! try to steer "MACFMT " " MACFMT " " MACFMT "\n", __func__,
 				__LINE__, MAC2STR(s->macaddr), MAC2STR(best->bssid), MAC2STR(s->bssid));
 
-		memcpy(stas[0], s->macaddr, 6);
 		cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
 						s->bssid, 0,
 						1, (uint8_t (*)[6])s->macaddr,
 						1, (uint8_t (*)[6])best->bssid,
-						1);
+						1); /* mandate */
 		if (cmdu) {
+			cntlr_add_sta_steer_attempt(c, s, s->bssid, best->bssid,
+					METHOD_BTM_REQ, TRIGGER_LINK_QUALITY);
 			send_cmdu(c, cmdu);
 			cmdu_free(cmdu);
 		}
@@ -426,6 +472,21 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 	dbg("%s exiting\n", __func__);
 }
 
+static void cntlr_init_steer_stats(struct sta *s)
+{
+	memset(&s->stats, 0, sizeof(struct steer_stats));
+
+	/* TODO: implement stats marked as NO_DATA */
+	s->stats.blacklist_attempt_cnt = STEER_STATS_NO_DATA;
+	s->stats.blacklist_success_cnt = STEER_STATS_NO_DATA;
+	s->stats.blacklist_failure_cnt = STEER_STATS_NO_DATA;
+	//s->stats.no_candidate_cnt = 0;
+	//s->stats.btm_attempt_cnt = 0;
+	//s->stats.btm_success_cnt = 0;
+	//s->stats.btm_failure_cnt = 0;
+	//s->stats.btm_query_resp_cnt = 0;
+	//s->stats.last_steer_time = 0;
+}
 
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 {
@@ -444,6 +505,8 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 	memcpy(s->macaddr, macaddr, 6);
 	list_add(&s->list, &c->stalist);
 	s->bcn_metrics_timer.cb = cntlr_bcn_metrics_parse;
+	cntlr_init_steer_stats(s);
+
 	return s;
 }
 
@@ -495,7 +558,7 @@ static void forall_node_get_usta_metrics(struct controller *c)
 }
 #endif
 
-static void forall_node_get_bcn_metrics(struct controller *c)
+static void forall_node_get_sta_metrics(struct controller *c)
 {
 	struct sta *s;
 
@@ -1095,6 +1158,10 @@ static int cntlr_handle_radar_alert(struct controller *c, struct watchnode *wn)
 	return 0;
 }
 
+static void forall_node_exclude_steering(struct controller *c)
+{
+}
+
 static void forall_node_trigger_scan(struct controller *c)
 {
 }
@@ -1518,7 +1585,7 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cstruct
 	int size = 0;
 
 	if (cstruct == NULL || c == NULL)
-		return;
+		return -1;
 
 	/* Reset number of links */
 	c->num_tx_links = 0;
@@ -1713,7 +1780,7 @@ static void cntlr_periodic_run(struct uloop_timeout *t)
 
 	//forall_node_get_fhinfo(c);   /* replaced from per-node refresh bss */
 
-	forall_node_get_bcn_metrics(c);
+	forall_node_get_sta_metrics(c);
 
 	/* TODO: */
 	//forall_node_get_usta_metrics(c);

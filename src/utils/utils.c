@@ -161,6 +161,23 @@ int hwaddr_from_ip(char *ifname, char *ipstr, unsigned char *hw)
 	return 0;
 }
 
+/* Time difference in seconds */
+uint32_t timestamp_elapsed_sec(struct timespec *ts)
+{
+	struct timespec now;
+	uint32_t elapsed;
+
+	if (ts->tv_sec == 0)
+		return -1;
+
+	if (clock_gettime(CLOCK_REALTIME, &now) < 0)
+		now.tv_sec = 0;
+
+	elapsed = now.tv_sec - ts->tv_sec;
+
+	return (elapsed > 0) ? elapsed : 0;
+}
+
 /* check if timestamp expired */
 int timestamp_expired(struct timespec *a, unsigned int tmo_ms)
 {

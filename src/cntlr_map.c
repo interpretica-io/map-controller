@@ -236,6 +236,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 					bsta->active = true;
 					s->type = IEEE1905;
 					s->agent = bsta->agent;
+					//s->failed_steer_attempts = 0;
+					//timestamp_reset(s->stats.last_steer_time);
 				}
 			}
 		}
@@ -1098,7 +1100,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 {
 	struct cmdu_buff *bcn_cmdu;
 	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
-	uint8_t *opclasses, num_reports;
+	uint8_t num_reports;
 	struct sta_channel_report *reports = NULL;
 	int i, ret = 0;
 
@@ -1106,23 +1108,8 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 
 	if (s->fh->band == BAND_5) {
 		num_reports = 4;
-		opclasses = calloc(1, num_reports);
-		if (!opclasses)
-			return -ENOMEM;
-
-		// 115, 118, 121, 124
-		opclasses[0] = 115;
-		opclasses[1] = 118;
-		opclasses[2] = 121;
-		opclasses[3] = 124;
 	} else if (s->fh->band == BAND_2) {
 		num_reports = 1;
-		opclasses = calloc(1, num_reports);
-		if (!opclasses)
-			return -ENOMEM;
-
-		// 81
-		opclasses[0] = 81;
 	} else {
 		return -1;
 	}
@@ -1133,14 +1120,38 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 		goto out;
 	}
 
-	for (i = 0; i < num_reports; i++) {
-		reports[i].opclass = opclasses[i];
-		reports[i].num_channel = 0;
+	/* TODO: do not hardcode;
+	 * get opclass/channel pars from nodes:
+	 * 'ubus call wifi.radio.wl0.x status | grep -A1 -e opclass -e channel'
+	 */
+	if (s->fh->band == BAND_5) {
+		// 115, 118, 121, 124
+		reports[0].opclass = 115;
+		reports[0].num_channel = 1;
+		reports[0].channel[0] = 36;
+		reports[1].opclass = 118;
+		reports[1].num_channel = 1;
+		reports[1].channel[0] = 20;
+		reports[2].opclass = 121;
+		reports[2].num_channel = 1;
+		reports[2].channel[0] = 100;
+		reports[3].opclass = 124;
+		reports[3].num_channel = 1;
+		reports[3].channel[0] = 149;
+
+	} else if (s->fh->band == BAND_2) {
+		// 81
+		reports[0].opclass = 81;
+		reports[0].num_channel = 3;
+		reports[0].channel[0] = 1;
+		reports[0].channel[1] = 6;
+		reports[0].channel[2] = 11;
 	}
 
 	bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
 			s->fh->agent->alid,
-			s->macaddr, 0, 255,
+			s->macaddr, 0,
+			255, /* channel 255: use channel reports */
 			wildcard, 0, s->fh->ssid,
 			num_reports, reports, 0, NULL);
 
@@ -1150,7 +1161,6 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	}
 
 out:
-	free(opclasses);
 	if (reports)
 		free(reports);
 
@@ -1203,12 +1213,12 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			offset += sizeof(*b);
 		}
 
-		if (s->type == IEEE1905 && s->ul_rcpi < c->cfg.rcpi_threshold) {
+		if (s->type == IEEE1905 && s->ul_rcpi < c->cfg.apolicy->rcpi_threshold) {
 
 			if (!c->cfg.enable_bsta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any \
 				       metrics as 'enable_bsta_steer' is not set!\n",
-				       __func__, __LINE__, c->cfg.rcpi_threshold);
+				       __func__, __LINE__, c->cfg.apolicy->rcpi_threshold);
 				return 0;
 			}
 
@@ -1221,12 +1231,12 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				/* TODO: set timeout here (?) */
 			}
 
-		} else if (s->type == NON_IEEE1905 && s->ul_rcpi < c->cfg.rcpi_threshold) {
+		} else if (s->type == NON_IEEE1905 && s->ul_rcpi < c->cfg.apolicy->rcpi_threshold) {
 
 			if (!c->cfg.enable_sta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any \
 				      metrics as 'enable_sta_steer' is not set!\n",
-				      __func__, __LINE__, c->cfg.rcpi_threshold);
+				      __func__, __LINE__, c->cfg.apolicy->rcpi_threshold);
 				return 0;
 			}
 
@@ -1556,14 +1566,84 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	return ret;
 }
 
+static struct steer_attempt *sta_lookup_steer_attempt(struct sta *s,
+		uint8_t *src, uint8_t *dst)
+{
+	int size = sizeof(s->attempts) / sizeof(s->attempts[0]);
+	int i;
+
+	for (i = 0; i < size; i++) {
+		if (!memcmp(s->attempts[i].src_bssid, src, 6) &&
+				!memcmp(s->attempts[i].dst_bssid, dst, 6)) {
+			return &s->attempts[i];
+		}
+	}
+	return NULL;
+}
+
 int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 {
+	struct controller *c = (struct controller *) cntlr;
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = MAP_TLV_STEERING_BTM_REPORT, .present = TLV_PRESENT_ONE },
+	};
+	struct tlv_steer_btm_report *resp;
+	struct tlv *tv[1][16] = {0};
+	struct sta *s;
+	struct steer_attempt *attempt;
+	int ret = 0;
+
 	trace("%s: --->\n", __func__);
-	return 0;
+
+	if (!cntlr || !cmdu)
+		return -1;
+
+	/* If a Multi-AP Controller receives a Client Steering BTM Report message,
+	 * then it shall respond within one second with a 1905 Ack message.
+	 */
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
+
+	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 1);
+
+	if (ret || !tv[0][0])
+		return -1;
+
+	resp = (struct tlv_steer_btm_report *) tv[0][0]->data;
+
+	s = cntlr_find_sta(c, resp->sta_macaddr);
+	if (!s) {
+		dbg("|%s:%d| steer btm report: sta "MACFMT" not found!\n",
+		    __func__, __LINE__, MAC2STR(resp->sta_macaddr));
+		return -1;
+	}
+
+	attempt = sta_lookup_steer_attempt(s, resp->bssid, resp->target_bssid);
+	if (attempt) {
+		if (!resp->status) {
+			/* 'A failed steering attempt will leave this parameter 0' */
+			attempt->duration = 0;
+			s->failed_steer_attempts++;
+			/* Update Steering Summary Stats */
+			s->stats.btm_failure_cnt++;
+		} else {
+			attempt->duration = timestamp_elapsed_sec(&attempt->time);
+			/* TODO: do we reset it here or keep it for logging? */
+			s->failed_steer_attempts = 0;
+			/* Update Steering Summary Stats */
+			s->stats.btm_success_cnt++;
+		}
+		/* Number of asynchronous BTM Queries for which a BTM
+		 * Request was issued to this Associated Device.
+		 */
+		s->stats.btm_query_resp_cnt++;
+	}
+
+	return ret;
 }
 
 int handle_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu)
 {
+	/* TODO: implement CMDU_STEERING_COMPLETED */
 	trace("%s: --->\n", __func__);
 	return 0;
 }
@@ -1623,6 +1703,7 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
 {
+	/* TODO: implement */
 	trace("%s: --->\n", __func__);
 	return 0;
 }

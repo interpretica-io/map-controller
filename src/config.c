@@ -429,7 +429,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_ENABLE_BSTA_STEER,
 		CNTLR_USE_BCN_METRICS,
 		CNTLR_USE_USTA_METRICS,
-		CNTLR_RCPI_STEER_THRESHOLD,
 		CNTLR_PVID,
 		CNTLR_PCP_DEFAULT,
 		NUM_CNTLR_ATTRS
@@ -443,7 +442,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
 		{ .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
 		{ .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
-		{ .name = "rcpi_threshold", .type = UCI_TYPE_STRING },
 		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
 		{ .name = "primary_pcp", .type = UCI_TYPE_STRING },
 	};
@@ -501,13 +499,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 
 		c->use_usta_metrics = atoi(val) == 1 ? true : false;
 	}
-
-	if (tb[CNTLR_RCPI_STEER_THRESHOLD]) {
-		const char *val = tb[CNTLR_RCPI_STEER_THRESHOLD]->v.string;
-
-		c->rcpi_threshold = atoi(val);
-	} else
-		c->rcpi_threshold = 120;
 
 	if (tb[CNTLR_PVID])
 		c->pvid = atoi(tb[CNTLR_PVID]->v.string);
