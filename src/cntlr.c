@@ -991,6 +991,7 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 	n->metrics = calloc(12, sizeof(*n->metrics)); /* TODO: dummy value to 1 */
 	if (!n->metrics) {
 		trace("|%s:%d| Alloc error\n");
+		free(n);
 		return NULL;
 	}
 
@@ -1631,6 +1632,7 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cstruct
 		}
 		num++;
 	}
+
 	return 0;
 }
 

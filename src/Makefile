@@ -52,7 +52,7 @@ check: FORCE
 		--suppress=unreadVariable \
 		--suppress=funcArgNamesDifferent \
 		--suppress=unusedFunction \
-		-I. -Iutils -Icore -Iipc -Iinclude \
+		-I. -Iutils \
 		. 2> cppcheck.out
 
 test: CFLAGS += -fPIC
