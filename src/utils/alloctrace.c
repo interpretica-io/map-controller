@@ -27,9 +27,8 @@ static void fprintf_timestamp_prefix(FILE *f)
 {
 	time_t now = time(NULL);
 	struct tm *tm_now = localtime(&now);
-	const char *tm_fmt = "[%d-%02d-%02d %02d:%02d:%02d] ";
 
-	fprintf(f, tm_fmt,
+	fprintf(f, "[%d-%02d-%02d %02d:%02d:%02d] ",
 		tm_now->tm_year + 1900,
 		tm_now->tm_mon + 1,
 		tm_now->tm_mday,
@@ -43,7 +42,7 @@ void init_alloctrace(const char *prog)
 	char f[128] = {0};
 
 	if (trace_alloc) {
-		sprintf(f, "/tmp/%s_mtrace.log", prog);
+		snprintf(f, 127, "/tmp/%s_mtrace.log", prog);
 		tracefile = fopen(f, "w+");
 		if (tracefile)
 			fprintf(stderr, "Successfully opened '%s'\n", f);

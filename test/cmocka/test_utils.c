@@ -16,13 +16,15 @@ int compare_files(char *file1, char *file2)
 		return -1;
 
 	fp2 = fopen(file2, "r");
-	if (!fp2)
+	if (!fp2) {
+		fclose(fp1);
 		return -1;
+	}
 
 	ch1 = getc(fp1);
 	ch2 = getc(fp2);
 
-	while (ch1 != EOF && ch2 != EOF) {
+	while (!feof(fp1) && !feof(fp2)) {
 		pos++;
 
 		if (ch1 == '\n' && ch2 == '\n') {
@@ -37,7 +39,7 @@ int compare_files(char *file1, char *file2)
 		ch2 = getc(fp2);
 	}
 
-	fclose(file1);
-	fclose(file2);
+	fclose(fp1);
+	fclose(fp2);
 	return 0;
 }

@@ -50,11 +50,6 @@
 
 extern bool waitext;
 
-static int update_fronthaul_bsslist(struct node *n, struct netif_iface *fh);
-static void node_getbssinfo(void *cntlr, void *resp, int len, void *cookie);
-static int enumerate_topology_indirect(struct controller *c);
-static void mapclient_subscribe_for_cmdus(struct controller *c);
-
 void stop_cntlr(struct controller *c)
 {
 
@@ -276,6 +271,7 @@ struct node *find_node_by_iface(struct controller *c, uint8_t *bssid)
 	return NULL;
 }
 
+#if 0
 /* find node by ip address */
 static struct node *find_node_by_ip(struct controller *c, const char *ip)
 {
@@ -294,6 +290,7 @@ static struct node *find_node_by_ip(struct controller *c, const char *ip)
 
 	return NULL;
 }
+#endif
 
 struct node_policy *agent_find_policy(struct controller *c, uint8_t *agent)
 {
@@ -417,11 +414,12 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 				MAC2STR(b->bssid));
 
 		bss = cntlr_iterate_fbss(c, b->bssid);
-		if (!bss)
+		if (!bss) {
 			/* Skip - bss not in the mesh */
 			dbg("|%s:%d| bssid "MACFMT" is not in the mesh\n",
 					__func__, __LINE__, MAC2STR(b->bssid));
 			continue;
+		}
 
 		if (!best) {
 			best = b;
@@ -523,12 +521,12 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 	return s;
 }
 
+#if 0
 static void forall_but_node_restrict_sta(struct controller *c, struct node *ex,
 							uint8_t *sta)
 {
 }
 
-#if 0
 static int cntlr_monitor_sta(struct controller *c, uint8_t *sta,
 						struct node *sta_node)
 {
@@ -587,6 +585,7 @@ static void forall_node_get_sta_metrics(struct controller *c)
 	}
 }
 
+#if 0
 static void forall_node_get_fhinfo(struct controller *c)
 {
 	//struct node *n;
@@ -664,7 +663,6 @@ static void cntlr_handle_assoclist_resp(void *cntlr,
 					int len,
 					void *cookie)
 {
-#if 0
 	struct controller *c = (struct controller *)cntlr;
 	struct netif_fhbss *p, *fh = (struct netif_fhbss *)cookie;
 	unsigned char rbytes[sizeof(struct cmd_get_assoclist)] = {0};
@@ -708,15 +706,15 @@ static void cntlr_handle_assoclist_resp(void *cntlr,
 			cntlr_monitor_sta(c, macaddr, n);
 		}
 	}
-#endif
 }
+#endif
 
+#if 0
 /* XXX: now doing for only the first fh-iface of a node */
 static void forall_node_get_assoclist(struct controller *c)
 {
 	struct node *n;
 
-#if 0
 	list_for_each_entry(n, &c->nodelist, list) {
 		struct netif_fhbss *p;
 		struct cmd_get_assoclist req;
@@ -738,8 +736,8 @@ static void forall_node_get_assoclist(struct controller *c)
 		if (ret)
 			cntlr_dbg("Failed to get assoclist (ret = %d)\n", ret);
 	}
-#endif
 }
+#endif
 
 int invoke_disconnect_sta(struct node *n, struct netif_iface *p,
 		unsigned char *hwaddr)
@@ -1108,8 +1106,6 @@ struct netif_link *alloc_link_init(struct controller *c,
 		uint8_t *upstream, uint8_t *downstream)
 {
 	struct netif_link *l;
-	struct netif_iface *dif;
-	struct netif_iface *uif;
 
 	l = find_link_by_mac(c, upstream, downstream);
 	if (l)
@@ -1121,34 +1117,26 @@ struct netif_link *alloc_link_init(struct controller *c,
 
 	l->metrics = calloc(1, sizeof(struct link_metrics));
 	if (!l->metrics)
-		goto error;
+		goto out;
 
 	l->upstream = find_interface_by_mac_nor(c, upstream);
 	if (!l->upstream)
-		goto error;
+		goto out_metrics;
 
 	l->downstream = find_interface_by_mac_nor(c, downstream);
 	if (!l->downstream)
-		goto error;
+		goto out_metrics;
 
-	trace("Adding link | " MACFMT " <---> " MACFMT " |\n", MAC2STR(l->upstream->bssid), MAC2STR(l->downstream->bssid));
+	trace("Adding link | " MACFMT " <---> " MACFMT " |\n",
+	      MAC2STR(l->upstream->bssid), MAC2STR(l->downstream->bssid));
 	list_add(&l->list, &c->linklist);
 
 	return l;
 
-error:
-	if(l != NULL) {
-		free(l);
-		if (l->metrics != NULL) {
-			free(l->metrics);
-			if(l->upstream != NULL) {
-				free(l->upstream);
-				if(l->downstream != NULL)
-					free(l->downstream);
-			}
-		}
-	}
-
+out_metrics:
+	free(l->metrics);
+out:
+	free(l);
 	return NULL;
 }
 
@@ -1167,6 +1155,7 @@ static void cntlr_radar_exit(struct uloop_timeout *t)
 	 */
 }
 
+#if 0
 static int cntlr_handle_radar_alert(struct controller *c, struct watchnode *wn)
 {
 	return 0;
@@ -1192,6 +1181,7 @@ static void perform_tasks_topology_change(struct controller *c)
 	forall_node_trigger_scan(c);
 	forall_node_get_fhinfo(c);
 }
+#endif
 
 
 static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
@@ -1228,8 +1218,14 @@ static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 		return;
 
 	if (tb[0]) {
-		type = (uint16_t)blobmsg_get_u16(tb[0]);
-		if (type < 0 || !is_cmdu_for_us(c, type))
+		int t;
+
+		t = blobmsg_get_u16(tb[0]);
+		if (t < 0)
+			return;
+
+		type = (uint16_t)t;
+		if (!is_cmdu_for_us(c, type))
 			return;
 	}
 
@@ -1276,12 +1272,14 @@ static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 		free(tlv);
 }
 
+#if 0
 static int cntlr_register_events(struct controller *c)
 {
 	cntlr_dbg("Setting up bus event handlers...\n");
 
 	return 0;
 }
+#endif
 
 static int ubus_call_object(struct controller *c, uint32_t obj,
 		const char *method,
@@ -1304,6 +1302,7 @@ static int ubus_call_object(struct controller *c, uint32_t obj,
 	return 0;
 }
 
+#if 0
 static uint32_t ubus_get_object(struct ubus_context *ctx, const char *name)
 {
 	uint32_t id;
@@ -1318,7 +1317,6 @@ static uint32_t ubus_get_object(struct ubus_context *ctx, const char *name)
 	return id;
 }
 
-#if 0
 /* This function will also be called from topology change event */
 static int get_topology(struct controller *c)
 {
@@ -1489,16 +1487,17 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 				int num_bk = 1;
 				uint8_t bk_id[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 				struct radio_policy *rp;
-				uint8_t radio_id[RADIO_MAX][6] = {0};
+				uint8_t radio_id[RADIO_MAX * 6] = {0};
 				int num_radio = 0;
 
 				if ((diff & CONFIG_DIFF_AGENT_POLICY) && !n->np->is_policy_diff)
 					continue;
 
 				list_for_each_entry(rp, &n->np->radiolist, list) {
-					memcpy(&radio_id[num_radio++],
+					memcpy(&radio_id[num_radio * 6],
 					       rp->macaddr,
 					       6);
+					num_radio++;
 				}
 
 				cmdu = cntlr_gen_policy_config_req(c, n->alid,
@@ -1511,11 +1510,8 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 			}
 
 			/* reset is_policy_diff to false; */
-			list_for_each_entry(p, &c->cfg.nodelist, list) {
-				struct radio_policy *rp;
-
+			list_for_each_entry(p, &c->cfg.nodelist, list)
 				p->is_policy_diff = false;
-			}
 		}
 	}
 
@@ -1525,7 +1521,6 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 int update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetric *txl, int len)
 {
 	int i = 0;
-	int ret = 0;
 	int size = 0;
 	struct tx_link_info *txlinfo;
 	struct netif_link *txlink;
@@ -1534,7 +1529,7 @@ int update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetric *tx
 	/* For each tx link in the mesg */
 	size = len - (sizeof(struct tlv_tx_linkmetric));
 	size = size / (sizeof(struct tx_link_info));
-	for (int i = 0; i < size; i++) {
+	for (i = 0; i < size; i++) {
 		txlinfo = (struct tx_link_info *)&txl->link[i];
 		/* Find or alloc the backhaul link to the controller */
 		txlink = alloc_link_init(c, txlinfo->local_macaddr, txlinfo->neighbor_macaddr);
@@ -1561,7 +1556,6 @@ int update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetric *tx
 int update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetric *rxl, int len)
 {
 	int i = 0;
-	int ret = 0;
 	int size = 0;
 	struct rx_link_info *rxlinfo;
 	struct netif_link *rxlink;
@@ -1570,7 +1564,7 @@ int update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetric *rx
 	/* For each rx link in the mesg */
 	size = len - (sizeof(struct tlv_rx_linkmetric));
 	size = size / (sizeof(struct rx_link_info));
-	for (int i = 0; i < size; i++) {
+	for (i = 0; i < size; i++) {
 		rxlinfo = (struct rx_link_info *)&rxl->link[i];
 		/* Find or alloc the backhaul link to the controller */
 		rxlink = alloc_link_init(c, rxlinfo->local_macaddr, rxlinfo->neighbor_macaddr);
@@ -1601,8 +1595,6 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cstruct
 	struct tlv *tv[2][16];
 	int num = 0;
 	int ret;
-	struct node *n;
-	int size = 0;
 
 	if (cstruct == NULL || c == NULL)
 		return -1;
@@ -1625,7 +1617,7 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cstruct
 			return -1;
 		}
 		/* Storing tx 1905 Link Metric data */
-		ret = update_txlink_metric_data(c, tv[0][num]->data, BUF_GET_BE16(tv[0][num]->len));
+		ret = update_txlink_metric_data(c, txl, BUF_GET_BE16(tv[0][num]->len));
 		if (ret) {
 			trace("|update_txlink_metric_data| Link not found!\n");
 			return -1;
@@ -1644,7 +1636,7 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cstruct
 			return -1;
 		}
 		/* Storing rx 1905 Link Metric data */
-		ret = update_rxlink_metric_data(c, tv[0][num]->data, BUF_GET_BE16(tv[0][num]->len));
+		ret = update_rxlink_metric_data(c, rxl, BUF_GET_BE16(tv[0][num]->len));
 		if (ret) {
 			trace("|update_txlink_metric_data| Link not found!\n");
 			return -1;
@@ -1658,8 +1650,7 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cstruct
 static void send_buildcmdu_cb(struct ubus_request *req,
 		int type, struct blob_attr *msg)
 {
-	char *str;
-	char tlv_str[500];
+	char tlv_str[500] = {0};
 	int len, b_len;
 	uint16_t msg_type;
 	uint8_t *tlv = NULL;
@@ -1680,10 +1671,6 @@ static void send_buildcmdu_cb(struct ubus_request *req,
 	c  = (struct controller *)req->priv;
 	msg_type = (uint16_t)blobmsg_get_u32(tb[0]);
 	strncpy(tlv_str, blobmsg_data(tb[1]), sizeof(tlv_str) - 1);
-
-	if (tlv_str == NULL)
-		return;
-
 	len = strlen(tlv_str);
 	b_len = (len/2);
 	tlv = (uint8_t *) malloc((b_len) * sizeof(uint8_t));
@@ -1694,12 +1681,14 @@ static void send_buildcmdu_cb(struct ubus_request *req,
 	strtob(tlv_str, b_len, tlv);
 
 	cmdu = cmdu_alloc_custom(msg_type, &mid, NULL, c->almac, tlv, b_len);
+	if (!cmdu)
+		goto out;
+
 	handle_link_metrics_response(c, cmdu);
 
-	if (tlv != NULL)
-		free(tlv);
-	if (cmdu != NULL)
-		cmdu_free(cmdu);
+	cmdu_free(cmdu);
+out:
+	free(tlv);
 	return;
 }
 
@@ -1961,8 +1950,6 @@ static void controller_subscribe_for_cmdus(struct controller *c)
 	trace("<----------------------------------- %s\n", __func__);
 
 	for (;;) {
-		int ret;
-
 		ret = ubus_lookup_id(c->ubus_ctx, map_plugin, &map_id);
 		if (!ret)
 			break;
@@ -2110,8 +2097,6 @@ int start_controller(void)
 		struct node_policy *np;
 
 		list_for_each_entry(np, &c->cfg.nodelist, list) {
-			struct radio_policy *rp;
-
 			np->is_policy_diff = false;
 			alloc_node_init(c, np->agent_id);
 		}
@@ -2122,21 +2107,6 @@ int start_controller(void)
 		goto out_exit;
 
 	//cntlr_register_events(c);
-
-//	struct node_policy *np;
-//
-//	list_for_each_entry(np, &c->cfg.nodelist, list) {
-//		struct agent *ax;
-//
-//		list_for_each_entry(ax, &np->agentlist, list) {
-//			uint8_t mac[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-//			/* skip default rule */
-//			if (!memcmp(mac, ax->agent_id, 6))
-//				continue;
-//
-//			alloc_node_init(c, ax->agent_id);
-//		}
-//	}
 
 	c->state = CNTLR_INIT;
 	c->discovery_timer.cb = cntlr_discovery;

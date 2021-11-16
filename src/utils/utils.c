@@ -147,7 +147,7 @@ int hwaddr_from_ip(char *ifname, char *ipstr, unsigned char *hw)
 
 	inet_aton(ipstr, &ip);
 	memset(&r, 0, sizeof(struct arpreq));
-	sprintf(r.arp_dev, "%s", ifname);
+	snprintf(r.arp_dev, 16, "%s", ifname);
 	sin = (struct sockaddr_in *)&r.arp_pa;
 	sin->sin_family = AF_INET;
 	memcpy(&sin->sin_addr, &ip, sizeof(struct in_addr));

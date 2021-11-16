@@ -202,7 +202,7 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	cred.band = band;
 	memcpy(cred.ssid, (char *)iface_cred->ssid, strlen((char *)iface_cred->ssid));
 	cred.ssidlen = strlen((char *)iface_cred->ssid);
-	cred.auth_type = wifi_sec_to_auth_types(iface_cred->sec);      // FIXME
+	cred.auth_type = wifi_sec_to_auth_types(iface_cred->sec);
 	cred.enc_type = WPS_ENCR_AES; /* TODO: ? */
 	memcpy(cred.key, (char *)iface_cred->key, strlen((char *)iface_cred->key));
 	cred.keylen = strlen((char *)iface_cred->key);
@@ -916,7 +916,7 @@ int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
 int cntlr_gen_1905_link_metric_tlv(struct controller *c,
 		struct cmdu_buff *frm)
 {
-	int i, ret;
+	int ret;
 	struct tlv *t;
 	struct tlv_linkmetric_query *data;
 
@@ -1070,7 +1070,7 @@ int cntlr_gen_rx_link_metric_tlv(struct controller *c,
 	struct tlv *t;
 	struct tlv_rx_linkmetric *data;
 	struct rx_link_info *info;
-	struct link_metrics *metric_info;
+	//struct link_metrics *metric_info;
 	struct node *n;
 
 	t = cmdu_reserve_tlv(frm, 512);
@@ -1106,10 +1106,7 @@ int cntlr_gen_rx_link_metric_tlv(struct controller *c,
 int cntlr_gen_comb_infra_metrics(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *bssid)
 {
-	int i, ret;
-	struct node *p;
-	struct netif_radio *radio;
-	struct netif_iface *bss;
+	int ret;
 	struct netif_link *l;
 
 	/* Add one AP Metrics TLV */

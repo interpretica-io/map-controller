@@ -52,6 +52,8 @@ check: FORCE
 		--suppress=unreadVariable \
 		--suppress=funcArgNamesDifferent \
 		--suppress=unusedFunction \
+		--suppress=wrongPrintfScanfArgNum \
+		--suppress=redundantAssignment \
 		-I. -Iutils \
 		. 2> cppcheck.out
 

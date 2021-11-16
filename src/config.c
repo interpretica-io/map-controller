@@ -476,14 +476,14 @@ void cntlr_config_dump(struct controller_config *c)
 }
 #endif
 
-int cntlr_config_defaults(struct controller *cntlr, struct controller_config *c)
+int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cfg)
 {
-	memset(c, 0, sizeof(*c));
-	//INIT_LIST_HEAD(&c->policylist);
-	INIT_LIST_HEAD(&c->radiolist);
-	INIT_LIST_HEAD(&c->nodelist);
-	INIT_LIST_HEAD(&c->vlanlist);
-	INIT_LIST_HEAD(&c->aplist);
+	memset(cfg, 0, sizeof(*cfg));
+	//INIT_LIST_HEAD(&cfg->policylist);
+	INIT_LIST_HEAD(&cfg->radiolist);
+	INIT_LIST_HEAD(&cfg->nodelist);
+	INIT_LIST_HEAD(&cfg->vlanlist);
+	INIT_LIST_HEAD(&cfg->aplist);
 	return 0;
 }
 
@@ -938,7 +938,6 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 	};
 	struct uci_option *tb[NUM_POLICIES];
 	struct radio_policy *a;
-	struct uci_element *x;
 
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
 

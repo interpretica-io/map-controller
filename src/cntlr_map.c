@@ -452,7 +452,6 @@ error:
 struct node *cntlr_add_agent(struct controller *c, uint8_t *hwaddr)
 {
 	struct node *n;
-	struct node_policy *np;
 	char mac_str[18] = {0};
 
 	if (!hwaddr_ntoa(hwaddr, mac_str))
@@ -931,15 +930,13 @@ int handle_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
-	trace("Storing AP metrics of |" MACFMT "|\n", MAC2STR(cmdu->origin));
 	int idx, index;
-	int loop = 0;
 	struct controller *c = (struct controller *) cntlr;
-	struct node *n;
-	struct netif_radio *r;
+	//struct node *n;
+	//struct netif_radio *r;
 	struct netif_iface *ifc;
 	struct bss_metrics *a;
-	struct link_metrics *link;
+	//struct link_metrics *link;
 	struct tlv *tv[6][16] = { 0 };
 	struct tlv_policy metric_policy[] = {
 		[0] = { .type = MAP_TLV_AP_METRICS, .present = TLV_PRESENT_MORE },
@@ -955,6 +952,8 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		trace("error: NO CMDU\n");
 		return -1;
 	}
+
+	trace("Storing AP metrics of |" MACFMT "|\n", MAC2STR(cmdu->origin));
 
 	/* Parsing AP Metrics TLV */
 	cmdu_parse_tlvs(cmdu, tv, metric_policy, 6);
@@ -1106,7 +1105,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 	uint8_t num_reports;
 	struct sta_channel_report *reports = NULL;
-	int i, ret = 0;
+	int ret = 0;
 
 	dbg("%s %d band = %d\n", __func__, __LINE__, s->fh->band);
 
@@ -1719,9 +1718,8 @@ int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
 
 int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 {
-	trace("%s: --->\n", __func__);
-	trace("parsing channel scan report of |" MACFMT "|\n", MAC2STR(cmdu->origin));
-	int i, num = 256;
+	dbg("%s: --->\n", __func__);
+	int i, j, num = 256;
 	int offset = 0;
 	uint8_t time_len;
 	uint16_t num_neightbor;
@@ -1736,13 +1734,15 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 			.present = TLV_PRESENT_ONE
 		}
 	};
-
 	struct tlv_policy d_policy_scan[] = {
 		[0] = {
 			.type = MAP_TLV_CHANNEL_SCAN_RES,
 			.present = TLV_PRESENT_MORE
 		}
 	};
+	char timestamp[32] = {0};
+	struct tlv_timestamp *p;
+
 
 	cmdu_parse_tlvs(cmdu, tv_tsp, d_policy_tsp, 1);
 	cmdu_parse_tlv_single(cmdu, tv_scan, d_policy_scan, &num);
@@ -1761,66 +1761,74 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 		return -1;
 	}
 
-	trace("\nTLV type: MAP_TLV_TIMESTAMP\n");
+	dbg("\nTLV type: MAP_TLV_TIMESTAMP\n");
 	tv_data = (uint8_t *)tv_tsp[0][0]->data;
-	struct tlv_timestamp *p = (struct tlv_timestamp *)tv_data;
+	p = (struct tlv_timestamp *)tv_data;
 
-	char timestamp[32] = {0};
-	trace("\tlen: %d\n", p->len);
+	dbg("\tlen: %d\n", p->len);
 	strncpy(timestamp, (char *)p->timestamp, p->len);
-	trace("\ttimestamp: %s\n", timestamp);
-	trace("\n");
+	dbg("\ttimestamp: %s\n", timestamp);
+	dbg("\n");
 
 	for (i = 0; i < num; i++) {
 		if (tv_scan[i]->type != MAP_TLV_CHANNEL_SCAN_RES) {
 			dbg("Wrong received TLV type!\n");
 			return -1;
 		}
-		trace("\nTLV type: MAP_TLV_CHANNEL_SCAN_RES\n");
+
+		dbg("\nTLV type: MAP_TLV_CHANNEL_SCAN_RES\n");
 		tv_data = (uint8_t *)tv_scan[i]->data;
 		struct tlv_channel_scan_result *p1 = (struct tlv_channel_scan_result *)tv_data;
 
-		trace("\tradio: " MACFMT "\n", MAC2STR(p1->radio));
-		trace("\topclass: %d\n", p1->opclass);
-		trace("\tchannel: %d\n", p1->channel);
-		trace("\tstatus: 0x%02x\n", p1->status);
+		dbg("\tradio: " MACFMT "\n", MAC2STR(p1->radio));
+		dbg("\topclass: %d\n", p1->opclass);
+		dbg("\tchannel: %d\n", p1->channel);
+		dbg("\tstatus: 0x%02x\n", p1->status);
 
 		offset = sizeof(*p1);
 		if (p1->status == 0x00) {
 			time_len = tv_data[offset++];
-			trace("\tlen: %d\n", time_len - 1);
-			trace("\ttimestamp: ");
-			for (int i = 0; i < time_len; i++)
-				trace("%c", tv_data[offset++]);
-			trace("\n");
-			// offset += time_len;
 
-			trace("\tutilization: %d\n", tv_data[offset++]);
-			trace("\tnoise: %d\n", tv_data[offset++]);
+			dbg("\tlen: %d\n", time_len - 1);
+			dbg("\ttimestamp: ");
+			for (int i = 0; i < time_len; i++) {
+				dbg("%c", tv_data[offset]);
+				offset++;
+			}
+			dbg("\n");
+
+			dbg("\tutilization: %d\n", tv_data[offset]);
+			offset++;
+			dbg("\tnoise: %d\n", tv_data[offset]);
+			offset++;
 			num_neightbor = BUF_GET_BE16(tv_data[offset]);
-			trace("\tnum_neighbor: %d\n", num_neightbor);
+			dbg("\tnum_neighbor: %d\n", num_neightbor);
 			offset += 2;
-			for (int j = 0; j < num_neightbor; j++) {
-				trace("\n\t\tbssid: " MACFMT "\n", MAC2STR(&tv_data[offset]));
+			for (j = 0; j < num_neightbor; j++) {
+				dbg("\n\t\tbssid: " MACFMT "\n", MAC2STR(&tv_data[offset]));
 				offset += 6;
 				ssid_len = tv_data[offset++];
-				trace("\t\tlen: %d\n", ssid_len);
+				dbg("\t\tlen: %d\n", ssid_len);
 				char ssidstr[33] = {0};
 				strncpy(ssidstr, (char *)&tv_data[offset], ssid_len);
-				trace("\t\tssid: %s\n", ssidstr);
+				dbg("\t\tssid: %s\n", ssidstr);
 				offset += ssid_len;
-				trace("\t\trcpi: %d\n", (int)tv_data[offset++]);
+				dbg("\t\trcpi: %d\n", (int)tv_data[offset]);
+				offset++;
 				bw_len = tv_data[offset++];
-				trace("\t\tlen: %d\n", bw_len);
-				trace("\t\tbwstr: %d\n", atoi((char *)&tv_data[offset]));
+				dbg("\t\tlen: %d\n", bw_len);
+				dbg("\t\tbwstr: %d\n", atoi((char *)&tv_data[offset]));
 				offset += bw_len;
-				trace("\t\tinfo: %d\n", tv_data[offset++]);
-				trace("\t\tch_util: %d\n", tv_data[offset++]);
-				trace("\t\tsta_count: %d\n", tv_data[offset++]);
+				dbg("\t\tinfo: %d\n", tv_data[offset]);
+				offset++;
+				dbg("\t\tch_util: %d\n", tv_data[offset]);
+				offset++;
+				dbg("\t\tsta_count: %d\n", tv_data[offset]);
+				offset++;
 				offset++; /* sta_count is 2 byte*/
 			}
 		}
-		trace("\n");
+		dbg("\n");
 	}
 
 	return 0;
@@ -1861,14 +1869,15 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	if (!n)
 		return -1;
 
+	if (!tv[0][num]) {
+		dbg("No TLV_BACKHAUL_STA_RADIO_CAPABILITY received!\n");
+		return -1;
+	}
+
 	while (tv[0][num]) {
 		struct netif_radio *r;
 		struct tlv_bsta_radio_cap *p;
 
-		if (!tv[0][num]) {
-			dbg("No TLV_BACKHAUL_STA_RADIO_CAPABILITY received!\n");
-			return -1;
-		}
 		if (tv[0][num]->type != MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY) {
 			dbg("Wrong received TLV type!\n");
 			return -1;

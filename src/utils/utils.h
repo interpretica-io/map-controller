@@ -80,22 +80,6 @@ const char *json_get_string(struct json_object *object, const char *key);
 
 /* list utility functions and macros */
 
-#define dbg_list_print(label, h, type, l, member)		\
-do {								\
-	type *e;						\
-	char _bl[256] = {0};					\
-								\
-	sprintf(_bl + strlen(_bl), "%s = [", label);		\
-	list_for_each_entry(e, h, l) {				\
-		snprintf(_bl + strlen(_bl), 20,			\
-			" " MACFMT " ", MAC2STR(e->member));	\
-	}							\
-	sprintf(_bl + strlen(_bl), "%s\n", "]");		\
-	fprintf(stderr, "%s", _bl);				\
-} while (0)
-
-
-
 #define list_flush(head, type, member)					\
 do {									\
 	type *__p, *__tmp;						\

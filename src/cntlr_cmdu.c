@@ -228,7 +228,7 @@ struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
 struct cmdu_buff *cntlr_gen_1905_link_metric_query(struct controller *c,
 		uint8_t *origin)
 {
-	int i, ret;
+	int ret;
 	uint16_t mid = 0;
 	struct cmdu_buff *req;
 

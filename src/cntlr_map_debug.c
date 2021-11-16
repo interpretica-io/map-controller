@@ -17,14 +17,16 @@
 #endif
 #include <easy/easy.h>
 
-#include "utils.h"
-#include "debug.h"
 
 #include <timer_impl.h>
 #include <cmdu.h>
 #include <1905_tlvs.h>
 #include <map2.h>
 #include <map_module.h>
+
+
+#include "utils.h"
+#include "debug.h"
 
 #include "cntlr_map_debug.h"
 
@@ -78,6 +80,7 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	if (tv[1][0]) {
 		struct tlv_ap_oper_bss *tlv = (struct tlv_ap_oper_bss *)tv[1][0]->data;
+		uint8_t *pos = tv[1][0]->data;
 		int i, offset = 0;
 
 		offset += 1;
@@ -86,13 +89,14 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 		trace("\tradios_nr: %d\n", tlv->num_radio);
 		for (i = 0; i < tlv->num_radio; i++) {
+			uint8_t *radio_macaddr = &pos[offset];
 			uint8_t num_bss = 0;
 			int j;
 
-			trace("\t\tradio_id: " MACFMT "\n", MAC2STR(&tlv[offset]));
+			trace("\t\tradio_id: " MACFMT "\n", MAC2STR(radio_macaddr));
 			offset += 6;
 
-			memcpy(&num_bss, &tlv[offset], 1);
+			memcpy(&num_bss, &pos[offset], 1);
 			offset += 1;
 
 			trace("\t\tbss_nr: %d\n",
@@ -101,17 +105,17 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 				uint8_t ssidlen = 0;
 
 				trace("\t\t\tbssid: " MACFMT "\n",
-					MAC2STR(&tlv[offset]));
+					MAC2STR(&pos[offset]));
 				offset += 6;
 
-				memcpy(&ssidlen, &tlv[offset], 1);
+				memcpy(&ssidlen, &pos[offset], 1);
 				trace("\t\t\tssid_len: %d\n",
 					ssidlen);
 				offset += 1;
 
 				trace("\t\t\tssid: %.*s\n",
 					ssidlen,
-					&tlv[offset]);
+					&pos[offset]);
 				offset += 32;
 			}
 		}
@@ -119,6 +123,7 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	if (tv[2][0]) {
 		struct tlv_assoc_client *tlv = (struct tlv_assoc_client *)tv[2][0]->data;
+		uint8_t *pos = tv[2][0]->data;
 		int i, offset = 0;
 
 		offset += 1;
@@ -132,10 +137,10 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 			int j;
 
 			trace("\t\tbssid: " MACFMT "\n",
-				MAC2STR(&tlv[offset]));
+				MAC2STR(&pos[offset]));
 			offset += 6;
 
-			num_client = BUF_GET_BE16(tlv[offset]);
+			num_client = BUF_GET_BE16(pos[offset]);
 			offset += 2;
 
 			trace("\t\tassoc_clients_nr: %u\n", num_client);
@@ -143,10 +148,10 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 				uint16_t conntime = 0;
 
 				trace("\t\t\tclient_addr: " MACFMT "\n",
-					MAC2STR(&tlv[offset]));
+					MAC2STR(&pos[offset]));
 				offset += 6;
 
-				conntime = BUF_GET_BE16(tlv[offset]);
+				conntime = BUF_GET_BE16(pos[offset]);
 				offset += 2;
 				trace("\t\t\tuptime: 0x%04x\n", conntime);
 			}
@@ -329,18 +334,15 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	index = 0;
 	/* Parse AP HE Capabilities TLV */
 	while (tv[4][index] && (index < 16)) {
-		int offset = 0;
-		int i;
 		uint8_t *tv_data = (uint8_t *)tv[4][index++]->data;
 		struct tlv_ap_he_cap *p =
 			(struct tlv_ap_he_cap *)tv_data;
 
-		offset += 6;
 		trace("\nTLV type: MAP_TLV_AP_HE_CAPABILITIES,\n");
 		trace("\tradio:" MACFMT "\n", MAC2STR(p->radio));
 
 		struct ap_he_cap_mcs *hemcs =
-				(struct ap_he_cap_mcs *)&tv_data[offset];
+				(struct ap_he_cap_mcs *)&tv_data[6];
 		trace("\tlen: %d\n", hemcs->len);
 		for (i = 0; i < hemcs->len; i++)
 			trace("\tmcs: %d\n", hemcs->mcs[i]);
@@ -359,7 +361,7 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	}
 	/* Parse CAC Capabilities TLV */
 	if (tv[6][0]) {
-		int h, i, j, k;
+		int h, k;
 		uint8_t *tv_data = (uint8_t *)tv[6][0]->data;
 		struct tlv_cac_cap *p =
 			(struct tlv_cac_cap *)tv_data;
@@ -1327,11 +1329,12 @@ int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 
 	cmdu_parse_tlvs(cmdu, tv, d_policy, 1);
 
+	if (!tv[0][num]) {
+		dbg("No TLV_BACKHAUL_STA_RADIO_CAPABILITY received!\n");
+		return -1;
+	}
+
 	while (tv[0][num]) {
-		if (!tv[0][num]) {
-			dbg("No TLV_BACKHAUL_STA_RADIO_CAPABILITY received!\n");
-			return -1;
-		}
 		if (tv[0][num]->type != MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY) {
 			dbg("Wrong received TLV type!\n");
 			return -1;

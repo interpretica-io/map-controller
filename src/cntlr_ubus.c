@@ -95,6 +95,7 @@ static const struct blobmsg_policy channel_select_policy_params[__CHANNEL_SEL_PO
 	[CHANNEL_SEL_POLICY_TRANSMIT_POWER] = { .name = "transmit_power", .type = BLOBMSG_TYPE_INT32 }
 };
 
+#if 0
 enum {
 	CFG_POLICY_AGENT,
 	CFG_POLICY_RADIO,
@@ -107,6 +108,7 @@ static const struct blobmsg_policy config_policy_params[__CFG_POLICY_MAX] = {
 	[CFG_POLICY_RADIO] = { .name = "radio", .type = BLOBMSG_TYPE_STRING },
 	[CFG_POLICY_BSSID] = { .name = "bssid", .type = BLOBMSG_TYPE_STRING },
 };
+#endif
 
 enum {
 	RECFG_POLICY_AGENT,
@@ -351,6 +353,7 @@ static const struct blobmsg_policy steer_summary_params[__STEER_SUMMARY_MAX] = {
 	[STEER_SUMMARY_STA] = { .name = "sta", .type = BLOBMSG_TYPE_STRING},
 };
 
+#if 0
 enum {
 	LINK_POLICY_TYPE,
 	LINK_POLICY_DATA,
@@ -361,6 +364,7 @@ static const struct blobmsg_policy link_metric_policy_params[__LINK_POLICY_MAX] 
 	[LINK_POLICY_TYPE] = { .name = "type", .type = BLOBMSG_TYPE_INT32 },
 	[LINK_POLICY_DATA] = { .name = "data", .type = BLOBMSG_TYPE_STRING },
 };
+#endif
 
 enum {
 	COMB_POLICY_AGENT,
@@ -422,12 +426,12 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 
 			tttt = blobmsg_open_array(&bb, "interfaces");
 			list_for_each_entry(fh, &p->iflist, list) {
-				char bssidstr[18] = {0};
 				char type[32] = {0};
 
 				if (!fh->active)
 					continue;
 
+				memset(bssidstr, 0, sizeof(bssidstr));
 				hwaddr_ntoa(fh->bssid, bssidstr);
 				ttttt = blobmsg_open_table(&bb, "");
 				blobmsg_add_string(&bb, "bssid", bssidstr);
@@ -461,7 +465,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 
 	a = blobmsg_open_array(&bb, "stations");
 	list_for_each_entry(s, &c->stalist, list) {
-		struct bcn_metrics *b;
+		struct bcn_metrics *bcn;
 		void *ttt, *tttt;
 		char stastr[18] = {0};
 		char bssstr[18] = {0};
@@ -483,16 +487,16 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 		//blobmsg_add_u16(&bb, "num_bcn_metrics", s->num_bcn_metrics);
 
 		tttt = blobmsg_open_array(&bb, "bcn_metrics");
-		list_for_each_entry(b, &s->bcnlist, list) {
+		list_for_each_entry(bcn, &s->bcnlist, list) {
 			void *ttttt;
 
 			ttttt = blobmsg_open_table(&bb, "");
 
-			blobmsg_add_u16(&bb, "channel", b->channel);
-			blobmsg_add_u16(&bb, "opclass", b->opclass);
-			blobmsg_add_u16(&bb, "rcpi", b->rcpi);
-			blobmsg_add_u16(&bb, "rsni", b->rsni);
-			hwaddr_ntoa(b->bssid, bssstr);
+			blobmsg_add_u16(&bb, "channel", bcn->channel);
+			blobmsg_add_u16(&bb, "opclass", bcn->opclass);
+			blobmsg_add_u16(&bb, "rcpi", bcn->rcpi);
+			blobmsg_add_u16(&bb, "rsni", bcn->rsni);
+			hwaddr_ntoa(bcn->bssid, bssstr);
 			blobmsg_add_string(&bb, "bssid", bssstr);
 			blobmsg_close_table(&bb, ttttt);
 		}
@@ -690,24 +694,25 @@ static int cntlr_steer_summary(struct ubus_context *ctx, struct ubus_object *obj
 		uint64_t sum_btm_success_cnt = 0;
 		uint64_t sum_btm_failure_cnt = 0;
 		uint64_t sum_btm_query_resp_cnt = 0;
+		struct sta *t;
 
-		list_for_each_entry(s, &c->stalist, list) {
+		list_for_each_entry(t, &c->stalist, list) {
 			cntlr_update_steer_summary(&sum_no_candidate_cnt,
-					s->stats.no_candidate_cnt);
+					t->stats.no_candidate_cnt);
 			cntlr_update_steer_summary(&sum_blacklist_attempt_cnt,
-					s->stats.blacklist_attempt_cnt);
+					t->stats.blacklist_attempt_cnt);
 			cntlr_update_steer_summary(&sum_blacklist_success_cnt,
-					s->stats.blacklist_success_cnt);
+					t->stats.blacklist_success_cnt);
 			cntlr_update_steer_summary(&sum_blacklist_failure_cnt,
-					s->stats.blacklist_failure_cnt);
+					t->stats.blacklist_failure_cnt);
 			cntlr_update_steer_summary(&sum_btm_attempt_cnt,
-					s->stats.btm_attempt_cnt);
+					t->stats.btm_attempt_cnt);
 			cntlr_update_steer_summary(&sum_btm_success_cnt,
-					s->stats.btm_success_cnt);
+					t->stats.btm_success_cnt);
 			cntlr_update_steer_summary(&sum_btm_failure_cnt,
-					s->stats.btm_failure_cnt);
+					t->stats.btm_failure_cnt);
 			cntlr_update_steer_summary(&sum_btm_query_resp_cnt,
-					s->stats.btm_query_resp_cnt);
+					t->stats.btm_query_resp_cnt);
 		}
 
 		blobmsg_add_u64(&bb, "fail_no_candidate",
@@ -1132,7 +1137,7 @@ static int client_assoc_cntlr(struct ubus_context *ctx, struct ubus_object *obj,
 
 	if ((bssid_present != 1) || (sta_present != 1) ||
 			(assoc_timeout_present != 1) ||
-			(assoc_cntl_mode < 0)) {
+			(assoc_cntl_mode != 0 && assoc_cntl_mode != 1)) {
 		trace("required fields are incorrect/missing.!!\n");
 		goto error;
 	}
@@ -1319,12 +1324,14 @@ static int cntlr_sta_caps(struct ubus_context *ctx, struct ubus_object *obj,
 	return UBUS_STATUS_OK;
 }
 
+#if 0
 static int cntlr_teardown_ap(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
 	return 0;
 }
+#endif
 
 static int cntlr_reconfig_ap(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
@@ -1333,7 +1340,7 @@ static int cntlr_reconfig_ap(struct ubus_context *ctx, struct ubus_object *obj,
 	struct controller *c = container_of(obj, struct controller, obj);
 	struct blob_attr *tb[__RECFG_POLICY_MAX];
 	char agent[18] = {0};
-	uint8_t hwaddr[6] = {0}, alhwaddr[6] = {0};
+	uint8_t hwaddr[6] = {0};
 	struct cmdu_buff *cmdu;
 	//int i, tlv_index = 0;
 
@@ -1791,7 +1798,7 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 	uint8_t num_radios; /* number of radios */
 	uint8_t num_ch_arrays;
 	struct cmdu_buff *cmdu_data;
-	int rem, rem1, i, j;
+	int rem, rem1, i, j, k;
 	struct blob_attr *attr, *cur;
 
 	blobmsg_parse(scan_policy_params, __SCAN_POLICY_MAX, tb,
@@ -1852,34 +1859,40 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 		strncpy(radio_str[i], blobmsg_data(attr), 17);
 		i++;
 	}
-	i = 0;
+
+	k = 0;
 	/* Array of channels (attr - current array) */
 	blobmsg_for_each_attr(attr, tb[SCAN_POLICY_CHANNEL], rem) {
 		if (blobmsg_type(attr) != BLOBMSG_TYPE_ARRAY) {
 			dbg("|%s:%d| Channels have to be grouped into arrays.\n", __func__, __LINE__);
 			continue;
 		}
-		num_ch_to_scan[i] = blobmsg_check_array(attr, BLOBMSG_TYPE_INT32);
-		channel[i] = calloc(num_ch_to_scan[i], sizeof(uint8_t));
-		if (!channel[i]) {
+		num_ch_to_scan[k] = blobmsg_check_array(attr, BLOBMSG_TYPE_INT32);
+		channel[k] = calloc(num_ch_to_scan[k], sizeof(uint8_t));
+		if (!channel[k]) {
 			dbg("Out of memory!\n");
 			return -1;
 		}
-		trace("|%s:%d| Radio: %s | Scan request for channels:", __func__, __LINE__, radio_str[i]);
+		trace("|%s:%d| Radio: %s | Scan request for channels:", __func__, __LINE__, radio_str[k]);
 		/* Channels (cur - current channel) */
 		blobmsg_for_each_attr(cur, attr, rem1) {
-			channel[i][j] = (uint8_t)blobmsg_get_u32(cur);
-			if (channel[i][j] <= 0) {
+			int ch = 0;
+
+			ch = blobmsg_get_u32(cur);
+			if (ch <= 0) {
 				trace("Send the valid channel data\n");
 				return -1;
 			}
-			trace(" %d", channel[i][j]);
+
+			channel[k][j] = (uint8_t)ch;
+			trace(" %d", channel[k][j]);
 			j++;
 		}
 		if (j == 0) /* all_ch_scan */
 			trace(" all");
 		trace("\n");
-		i++; j = 0;
+		k++;
+		j = 0;
 	}
 	cmdu_data = cntlr_gen_channel_scan_request(c, agent, num_radios, num_ch_to_scan, channel, radio_str);
 	send_cmdu(c, cmdu_data);
@@ -2317,7 +2330,7 @@ static int cntlr_topology_query(struct ubus_context *ctx, struct ubus_object *ob
 		strncpy(agent, blobmsg_data(tb[TOPOLOGY_QUERY_AGENT]),
 			sizeof(agent) - 1);
 	} else {
-		strcpy(agent, MULTICAST_ADDR_STR);
+		strncpy(agent, MULTICAST_ADDR_STR, 18);
 	}
 	if (!hwaddr_aton(agent, agent_mac))
 		return UBUS_STATUS_UNKNOWN_ERROR;
@@ -2414,7 +2427,7 @@ static int cntlr_cac_req(struct ubus_context *ctx, struct ubus_object *obj,
 			continue;
 		}
 
-		if ((cac_action < 0) || (cac_action > 1)) {
+		if ((cac_action != 0) && (cac_action != 1)) {
 			dbg("unsupported cac action: %d\n", cac_action);
 			dbg("supported cac action: '0' or '1'\n");
 			continue;
