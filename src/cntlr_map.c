@@ -1791,7 +1791,7 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 
 			dbg("\tlen: %d\n", time_len - 1);
 			dbg("\ttimestamp: ");
-			for (int i = 0; i < time_len; i++) {
+			for (j = 0; j < time_len; j++) {
 				dbg("%c", tv_data[offset]);
 				offset++;
 			}
