@@ -81,8 +81,8 @@ struct iface_credential {
 	enum aptype mode;
 	uint8_t disallow_bsta;
 	bool enabled;
-	struct netif_vlan *br;
 	struct list_head list;
+	struct netif_vlan *br;
 };
 
 enum agent_steer_policy {

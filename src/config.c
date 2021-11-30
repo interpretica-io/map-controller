@@ -1091,7 +1091,7 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 	} else if (list_memcmp(&prev->aplist, &cfg->aplist,
 				struct iface_credential,
 				(sizeof(struct iface_credential) -
-				offsetof(struct iface_credential, br))
+				offsetof(struct iface_credential, list))
 			)) {
 		trace("|%s:%d| bss credentials have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_CREDENTIALS;
