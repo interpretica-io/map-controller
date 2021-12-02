@@ -1644,25 +1644,31 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 	}
 
 	attempt = sta_lookup_steer_attempt(s, resp->bssid, resp->target_bssid);
-	if (attempt) {
-		if (!resp->status) {
+	if (!attempt)
+		dbg("|%s:%d| could not find an attempt matching this btm report\n",
+		    __func__, __LINE__);
+
+	if (resp->status) {
+		s->failed_steer_attempts++;
+		/* Update Steering Summary Stats */
+		s->stats.btm_failure_cnt++;
+
+		if (attempt)
 			/* 'A failed steering attempt will leave this parameter 0' */
 			attempt->duration = 0;
-			s->failed_steer_attempts++;
-			/* Update Steering Summary Stats */
-			s->stats.btm_failure_cnt++;
-		} else {
+	} else {
+		s->failed_steer_attempts = 0;
+		/* Update Steering Summary Stats */
+		s->stats.btm_success_cnt++;
+
+		if (attempt)
 			attempt->duration = timestamp_elapsed_sec(&attempt->time);
-			/* TODO: do we reset it here or keep it for logging? */
-			s->failed_steer_attempts = 0;
-			/* Update Steering Summary Stats */
-			s->stats.btm_success_cnt++;
-		}
-		/* Number of asynchronous BTM Queries for which a BTM
-		 * Request was issued to this Associated Device.
-		 */
-		s->stats.btm_query_resp_cnt++;
 	}
+
+	/* Number of asynchronous BTM Queries for which a BTM
+	 * Request was issued to this Associated Device.
+	 */
+	s->stats.btm_query_resp_cnt++;
 
 	return ret;
 }
