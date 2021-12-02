@@ -407,7 +407,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 		b = blobmsg_open_array(&bb, "radios");
 		list_for_each_entry(p, &n->radiolist, list) {
 			char bssidstr[18] = {0};
-			int j;
+			int j, k;
 			void *cc, *ttt, *tttt, *ttttt;
 			struct netif_iface *fh;
 
@@ -420,6 +420,22 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 				ttt = blobmsg_open_table(&bb, "");
 				blobmsg_add_u16(&bb, "opclass", p->opclass[j]);
 				blobmsg_add_u16(&bb, "channel", p->channel[j]);
+				blobmsg_close_table(&bb, ttt);
+			}
+			blobmsg_close_array(&bb, cc);
+
+			blobmsg_add_u32(&bb, "opclass_pref_num", p->opclass_entry_num);
+			cc = blobmsg_open_array(&bb, "opclass_pref");
+			for (j = 0; j < p->opclass_entry_num; j++) {
+				ttt = blobmsg_open_table(&bb, "");
+				blobmsg_add_u32(&bb, "opclass", p->opclass_entry[j].opclass);
+				for (k = 0; k < p->opclass_entry[j].channels_num; k++) {
+					ttttt = blobmsg_open_table(&bb, "");
+					blobmsg_add_u32(&bb, "chan", p->opclass_entry[j].channels[k].channel);
+					blobmsg_add_u32(&bb, "pref", (p->opclass_entry[j].channels[k].preference & CHANNEL_PREF_MASK) >> 4);
+					blobmsg_add_u32(&bb, "reas", p->opclass_entry[j].channels[k].preference & CHANNEL_PREF_REASON);
+					blobmsg_close_table(&bb, ttttt);
+				}
 				blobmsg_close_table(&bb, ttt);
 			}
 			blobmsg_close_array(&bb, cc);

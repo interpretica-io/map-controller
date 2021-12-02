@@ -861,7 +861,66 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 
 int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 {
+	int idx, offset = 0;
+	int i, j;
+	struct tlv_policy pref_policy[] = {
+		[0] = { .type = MAP_TLV_CHANNEL_PREFERENCE, .present = TLV_PRESENT_MORE },
+		[1] = { .type = MAP_TLV_RADIO_OPERATION_RESTRICTION, .present = TLV_PRESENT_MORE },
+		[2] = { .type = MAP_TLV_CAC_COMPLETION_REPORT, .present = TLV_PRESENT_MORE },
+		[3] = { .type = MAP_TLV_CAC_STATUS_REPORT, .present = TLV_PRESENT_ONE },
+	};
+	struct tlv *tv[ARRAY_SIZE(pref_policy)][16] = { 0 };
+	struct netif_radio *radio;
+	struct node *node;
+
 	trace("%s: --->\n", __func__);
+	node = find_node_by_mac(cntlr, cmdu->origin);
+	if (!node)
+		return -1;
+
+	cmdu_parse_tlvs(cmdu, tv, pref_policy, 4);
+
+	idx = 0;
+	while (tv[0][idx]) {
+		struct tlv *t = (struct tlv *)tv[0][idx++];
+		uint8_t mac[6] = { 0 };
+		int num_opclass;
+
+		offset = 0;
+		memcpy(mac, &t->data[offset], 6);
+		offset += 6;
+		num_opclass = t->data[offset++];
+
+		radio = find_radio_by_node(cntlr, node, mac);
+		if (!radio)
+			continue;
+
+		/* TODO skip this if unsolicited report received */
+		cntlr_radio_opclass_reset(radio);
+
+		for (i = 0; i < num_opclass; i++) {
+			uint8_t opclass;
+			uint8_t num_channel;
+			uint8_t preference;
+			uint8_t channel;
+
+			opclass = t->data[offset++];
+			num_channel = t->data[offset++];
+			preference = t->data[offset + num_channel];
+
+			for (j = 0; j < num_channel; j++) {
+				channel = t->data[offset++];
+				if (cntlr_radio_opclass_add(radio, opclass, channel, preference))
+					warn("opclass_add %u %u %u failed\n", opclass, channel, preference);
+			}
+
+			/* last preference - simple move offset */
+			offset++;
+
+		}
+		cntlr_radio_opclass_dump(radio);
+	}
+
 	return 0;
 }
 
