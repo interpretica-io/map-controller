@@ -145,6 +145,7 @@ struct sta {
 	enum device_type type;
 	struct node *agent; /* the agent representing an IEEE1905 device, only applicable for backhaul stations */
 	struct uloop_timeout bcn_metrics_timer;
+	struct timespec last_bcn_metrics_query;
 
 	int failed_steer_attempts;
 
@@ -386,6 +387,7 @@ struct netif_link *alloc_link_init(struct controller *c,
 		uint8_t *upstream, uint8_t *downstream);
 struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 		uint8_t *radio);
+struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid);
 struct node *find_node_by_mac(struct controller *c, uint8_t *mac);
 struct node *find_node_by_iface(struct controller *c, uint8_t *bssid);
 struct netif_iface *find_interface_by_mac(struct controller *c,

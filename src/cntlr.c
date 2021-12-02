@@ -151,13 +151,32 @@ struct netif_iface *find_interface_by_ssid(struct controller *c,
 
 /* find radio by node */
 struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
-		uint8_t *radio)
+		uint8_t *radio_mac)
 {
 	struct netif_radio *p;
 
 	list_for_each_entry(p, &n->radiolist, list) {
-		if (!memcmp(p->macaddr, radio, 6))
+		if (!memcmp(p->macaddr, radio_mac, 6))
 			return p;
+	}
+
+	return NULL;
+}
+
+/* finds radio struct from interface macaddr */
+struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid)
+{
+	struct node *n;
+	struct netif_radio *r;
+	struct netif_iface *p;
+
+	list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(r, &n->radiolist, list) {
+			list_for_each_entry(p, &r->iflist, list) {
+				if (!memcmp(p->bssid, bssid, 6))
+					return r;
+			}
+		}
 	}
 
 	return NULL;
@@ -304,15 +323,14 @@ struct node_policy *agent_find_policy(struct controller *c, uint8_t *agent)
 	return NULL;
 }
 
-struct radio_policy *agent_find_radio_policy(struct controller *c, uint8_t *bssid)
+struct radio_policy *agent_find_radio_policy(struct controller *c, uint8_t *radio_mac)
 {
 	struct node_policy *a;
-
 	list_for_each_entry(a, &c->cfg.nodelist, list) {
 		struct radio_policy *r;
 
 		list_for_each_entry(r, &a->radiolist, list) {
-			if (!memcmp(bssid, r->macaddr, 6))
+			if (!memcmp(radio_mac, r->macaddr, 6))
 				return r;
 		}
 	}
@@ -429,7 +447,7 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 		dbg("|%s:%d| best rcpi %u this rcpi %u\n", __func__, __LINE__,
 				best->rcpi, b->rcpi);
 
-		if ((best->rcpi - b->rcpi) > 10) {
+		if ((b->rcpi - best->rcpi) > 10) {
 			dbg("|%s:%d| new best bcn "MACFMT" with rcpi %d\n",
 					__func__, __LINE__,
 					MAC2STR(b->bssid),
@@ -462,11 +480,15 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 		if (!memcmp(best->bssid, s->bssid, 6)) {
 			/* No better bssid found - update stats */
 			s->stats.no_candidate_cnt++;
+			dbg("|%s:%d| same bssid - do not steer!\n",
+			     __func__, __LINE__);
 			return;
 		}
 
-		dbg("|%s:%d| new bssid, wow! try to steer "MACFMT " " MACFMT " " MACFMT "\n", __func__,
-				__LINE__, MAC2STR(s->macaddr), MAC2STR(best->bssid), MAC2STR(s->bssid));
+		dbg("|%s:%d| new bssid, wow! try to steer sta " \
+		     MACFMT " from " MACFMT " to " MACFMT "\n",
+		     __func__, __LINE__,
+		     MAC2STR(s->macaddr), MAC2STR(s->bssid), MAC2STR(best->bssid));
 
 		cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
 						s->bssid, 0,

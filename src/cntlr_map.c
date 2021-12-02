@@ -1123,18 +1123,24 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 		goto out;
 	}
 
-	/* TODO: do not hardcode;
+	/* FIXME: do not hardcode
 	 * get opclass/channel pars from nodes:
 	 * 'ubus call wifi.radio.wl0.x status | grep -A1 -e opclass -e channel'
 	 */
 	if (s->fh->band == BAND_5) {
 		// 115, 118, 121, 124
 		reports[0].opclass = 115;
-		reports[0].num_channel = 1;
+		reports[0].num_channel = 2;
 		reports[0].channel[0] = 36;
+		reports[0].channel[1] = 44;
+		//reports[0].channel[2] = 40;
+		//reports[0].channel[3] = 48;
 		reports[1].opclass = 118;
-		reports[1].num_channel = 1;
-		reports[1].channel[0] = 20;
+		reports[1].num_channel = 2;
+		reports[1].channel[0] = 52;
+		reports[1].channel[1] = 60;
+		//reports[1].channel[2] = 56;
+		//reports[1].channel[3] = 64;
 		reports[2].opclass = 121;
 		reports[2].num_channel = 1;
 		reports[2].channel[0] = 100;
@@ -1197,6 +1203,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		uint8_t *tv_data = (uint8_t *)tv[0][0]->data;
 		struct tlv_assoc_sta_link_metrics *p =
 			(struct tlv_assoc_sta_link_metrics *)tv_data;
+		struct netif_radio *r;
 		struct radio_policy *rp;
 
 		s = cntlr_find_sta(c, p->macaddr);
@@ -1217,7 +1224,11 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			offset += sizeof(*b);
 		}
 
-		rp = agent_find_radio_policy(c, s->bssid);
+		r = find_radio_by_bssid(c, s->bssid);
+		if (!r)
+			return -1;
+
+		rp = agent_find_radio_policy(c, r->macaddr);
 		if (!rp)
 			return -1;
 
@@ -1250,12 +1261,19 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 
 			/* Get bcn metrics */
 			if (c->cfg.use_bcn_metrics) {
-				dbg("|%s:%d| request bcn metrics from sta\n",
-				    __func__, __LINE__);
-
-				free_bcn_metrics(c, s);
-				if (cntlr_request_bcn_metrics_sta(c, s) == 0)
-					uloop_timeout_set(&s->bcn_metrics_timer, 2 * 1000);
+				if (timestamp_expired(&s->last_bcn_metrics_query, 10 * 1000)) {
+					dbg("|%s:%d| requesting bcn metrics from sta\n",
+					    __func__, __LINE__);
+					free_bcn_metrics(c, s);
+					if (cntlr_request_bcn_metrics_sta(c, s) == 0) {
+						timestamp_update(&s->last_bcn_metrics_query);
+						/* FIXME: decrease once only current chans're queried */
+						uloop_timeout_set(&s->bcn_metrics_timer, 5 * 1000);
+					}
+				} else {
+					dbg("|%s:%d| skip requesting bcn metrics - up to date\n",
+					    __func__, __LINE__);
+				}
 			}
 
 			/* Get usta metrics for each agent in mesh */
