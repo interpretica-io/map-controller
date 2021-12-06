@@ -406,7 +406,7 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
 struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid);
 struct netif_iface *cntlr_get_fbss_by_mac(struct controller *c, struct node *n,
 		uint8_t *mac);
-uint8_t cntlr_resync_config(struct controller *c);
+bool cntlr_resync_config(struct controller *c, bool reload);
 void free_bcn_metrics(struct controller *c, struct sta *s);
 void free_usta_metrics(struct controller *c, struct sta *s);
 #endif /* CNTLR_H */

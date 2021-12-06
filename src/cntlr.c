@@ -1429,12 +1429,86 @@ static void cntlr_query_nodes(struct uloop_timeout *t)
 	uloop_timeout_set(&c->query_nodes, 60 * 1000);
 }
 
-uint8_t cntlr_resync_config(struct controller *c)
+#define RADIO_MAX 8
+bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
+{
+	bool reloaded = false;
+
+	if (diff & CONFIG_DIFF_CREDENTIALS || diff & CONFIG_DIFF_VLAN) {
+		struct cmdu_buff *cmdu;
+		uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
+
+		trace("Config changed, triggering renew!\n");
+		cmdu = cntlr_gen_ap_autoconfig_renew(c, origin);
+		if (cmdu) {
+			send_cmdu(c, cmdu);
+			cmdu_free(cmdu);
+			reloaded = true;
+		}
+	} else if (diff & (CONFIG_DIFF_AGENT_POLICY | CONFIG_DIFF_AGENT_POLICY_CNT)) {
+		struct node_policy *p;
+		struct node *n;
+
+
+		/* TODO/CLEANUP:
+		 * as of now, no information is being stored about
+		 * the specific agent's radios & BSS,
+		 * Also few information i.e. exclude stalist,
+		 * rcpi/util threshold is sent along with
+		 * 17.2.11 & 17.2.12 tlv.
+		 * So for now, dummy radio id & bss id is being used for this
+		 * purpose.
+		 * ((later on radio id & bss id info for specific agent
+		 * will be stored using in Topology Response CMDU.))
+		 */
+
+		trace("agent policy config changed\n");
+
+		/* send the policy config cmdu to the marked agent */
+		list_for_each_entry(n, &c->nodelist, list) {
+			struct cmdu_buff *cmdu;
+			int num_bk = 1;
+			uint8_t bk_id[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+			struct radio_policy *rp;
+			uint8_t radio_id[RADIO_MAX * 6] = {0};
+			int num_radio = 0;
+
+			if ((diff & CONFIG_DIFF_AGENT_POLICY) && !n->np->is_policy_diff)
+				continue;
+
+			list_for_each_entry(rp, &n->np->radiolist, list) {
+				memcpy(&radio_id[num_radio * 6],
+					rp->macaddr,
+					6);
+				num_radio++;
+			}
+
+			cmdu = cntlr_gen_policy_config_req(c, n->alid,
+					n->np, num_radio, radio_id, num_bk,
+					bk_id);
+			if (cmdu) {
+				send_cmdu(c, cmdu);
+				cmdu_free(cmdu);
+				reloaded = true;
+			}
+		}
+
+		/* reset is_policy_diff to false; */
+		list_for_each_entry(p, &c->cfg.nodelist, list)
+			p->is_policy_diff = false;
+	}
+
+	return reloaded;
+}
+
+bool cntlr_resync_config(struct controller *c, bool reload)
 {
 	uint8_t diff;
 	struct node_policy *np;
 
 	diff = cntlr_config_reload(&c->cfg);
+	if (reload)
+		cntlr_check_config_diff(c, diff);
 
 	list_for_each_entry(np, &c->cfg.nodelist, list) {
 		struct node *n;
@@ -1444,10 +1518,9 @@ uint8_t cntlr_resync_config(struct controller *c)
 			n->np = np;
 	}
 
-	return diff;
+	return !!diff;
 }
 
-#define RADIO_MAX 8
 static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 {
 	struct controller *c = container_of(t, struct controller, signal_handler);
@@ -1468,73 +1541,10 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 	}
 
 	if (sigismember(&waiting_mask, SIGHUP)) {
-		uint8_t diff;
-
 		dbg("|%s:%d| Received SIGHUP, reload config\n", __func__, __LINE__);
-
 		signal(SIGHUP, SIG_IGN);
 
-		diff = cntlr_resync_config(c);
-		if (diff & CONFIG_DIFF_CREDENTIALS || diff & CONFIG_DIFF_VLAN) {
-			struct cmdu_buff *cmdu;
-			uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
-
-			trace("Config changed, triggering renew!\n");
-			cmdu = cntlr_gen_ap_autoconfig_renew(c, origin);
-			if (cmdu) {
-				send_cmdu(c, cmdu);
-				cmdu_free(cmdu);
-			}
-		} else if (diff & (CONFIG_DIFF_AGENT_POLICY | CONFIG_DIFF_AGENT_POLICY_CNT)) {
-			struct node_policy *p;
-			struct node *n;
-
-
-			/* TODO/CLEANUP:
-			 * as of now, no information is being stored about
-			 * the specific agent's radios & BSS,
-			 * Also few information i.e. exclude stalist,
-			 * rcpi/util threshold is sent along with
-			 * 17.2.11 & 17.2.12 tlv.
-			 * So for now, dummy radio id & bss id is being used for this purpose.
-			 * ((later on radio id & bss id info for specific agent
-			 * will be stored using in Topology Response CMDU.))
-			 */
-
-			trace("agent policy config changed\n");
-
-			/* send the policy config cmdu to the marked agent */
-			list_for_each_entry(n, &c->nodelist, list) {
-				struct cmdu_buff *cmdu;
-				int num_bk = 1;
-				uint8_t bk_id[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-				struct radio_policy *rp;
-				uint8_t radio_id[RADIO_MAX * 6] = {0};
-				int num_radio = 0;
-
-				if ((diff & CONFIG_DIFF_AGENT_POLICY) && !n->np->is_policy_diff)
-					continue;
-
-				list_for_each_entry(rp, &n->np->radiolist, list) {
-					memcpy(&radio_id[num_radio * 6],
-					       rp->macaddr,
-					       6);
-					num_radio++;
-				}
-
-				cmdu = cntlr_gen_policy_config_req(c, n->alid,
-						n->np, num_radio, radio_id, num_bk,
-						bk_id);
-				if (cmdu) {
-					send_cmdu(c, cmdu);
-					cmdu_free(cmdu);
-				}
-			}
-
-			/* reset is_policy_diff to false; */
-			list_for_each_entry(p, &c->cfg.nodelist, list)
-				p->is_policy_diff = false;
-		}
+		cntlr_resync_config(c, true);
 	}
 
 	uloop_timeout_set(&c->signal_handler, 1 * 1000);
@@ -2123,7 +2133,7 @@ int start_controller(void)
 			alloc_node_init(c, np->agent_id);
 		}
 	}
-	cntlr_resync_config(c);
+	cntlr_resync_config(c, false);
 
 	if (!c->cfg.enabled)
 		goto out_exit;

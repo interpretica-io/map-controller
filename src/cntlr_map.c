@@ -465,7 +465,7 @@ struct node *cntlr_add_agent(struct controller *c, uint8_t *hwaddr)
 
 	cntlr_config_add_agent(&c->cfg, mac_str);
 
-	cntlr_resync_config(c);
+	cntlr_resync_config(c, true);
 	return n;
 }
 
