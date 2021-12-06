@@ -1059,6 +1059,38 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	return r;
 }
 
+static int get_op_class_bw(int op_class)
+{
+	switch (op_class) {
+	case 115:
+	case 118:
+	case 121:
+	case 125:
+	case 81:
+	case 82:
+	case 124:
+		return 20;
+	case 116:
+	case 119:
+	case 122:
+	case 117:
+	case 120:
+	case 123:
+	case 83:
+	case 84:
+	case 126:
+	case 127:
+		return 40;
+	case 128:
+	case 130:
+		return 80;
+	case 129:
+		return 160;
+	default:
+		return 20;
+	}
+}
+
 static struct opclass_entry *cntlr_radio_opclass_find_entry(struct netif_radio *r, uint8_t opclass)
 {
 	struct opclass_entry *entry;
@@ -1129,6 +1161,7 @@ int cntlr_radio_opclass_add(struct netif_radio *radio, uint8_t opclass,
 		return -1;
 
 	entry->opclass = opclass;
+	entry->bw = get_op_class_bw(opclass);
 	return cntlr_radio_opclass_add_channel(entry, channel, preference);
 }
 

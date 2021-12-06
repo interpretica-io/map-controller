@@ -243,6 +243,7 @@ struct netif_link {
 
 struct opclass_entry {
 	uint8_t opclass;
+	int bw;
 
 	int channels_num;
 	struct {

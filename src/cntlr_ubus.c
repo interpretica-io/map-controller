@@ -429,6 +429,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			for (j = 0; j < p->opclass_entry_num; j++) {
 				ttt = blobmsg_open_table(&bb, "");
 				blobmsg_add_u32(&bb, "opclass", p->opclass_entry[j].opclass);
+				blobmsg_add_u32(&bb, "bw", p->opclass_entry[j].bw);
 				for (k = 0; k < p->opclass_entry[j].channels_num; k++) {
 					ttttt = blobmsg_open_table(&bb, "");
 					blobmsg_add_u32(&bb, "chan", p->opclass_entry[j].channels[k].channel);
