@@ -244,6 +244,7 @@ struct netif_link {
 struct opclass_entry {
 	uint8_t opclass;
 	int bw;
+	int txpower;
 
 	int channels_num;
 	struct {
@@ -252,19 +253,20 @@ struct opclass_entry {
 	} channels[64];
 };
 
+struct opclass {
+	struct opclass_entry opclass_entry[64];
+	int opclass_entry_num;
+};
+
 /* TODO - fill this structure */
 struct netif_radio {
 	char name[16];
 	uint8_t macaddr[6];
 	enum wifi_freqband band;
 	bool isup;
-	uint8_t num_opclass;
-	uint8_t opclass[8];
-	uint8_t channel[8];
-	uint8_t tx_power;
 
-	struct opclass_entry opclass_entry[64];
-	int opclass_entry_num;
+	struct opclass cur_opclass;
+	struct opclass opclass;
 
 	struct node *agent;
 	struct list_head iflist; /** list of netif_fhbss */
@@ -429,5 +431,10 @@ int cntlr_radio_opclass_add(struct netif_radio *radio, uint8_t opclass,
 			    uint8_t channel, uint8_t preference);
 void cntlr_radio_opclass_reset(struct netif_radio *radio);
 void cntlr_radio_opclass_dump(struct netif_radio *radio);
+
+int cntlr_radio_cur_opclass_add(struct netif_radio *radio, uint8_t opclass,
+				uint8_t channel, uint8_t txpower);
+void cntlr_radio_cur_opclass_reset(struct netif_radio *radio);
+void cntlr_radio_cur_opclass_dump(struct netif_radio *radio);
 
 #endif /* CNTLR_H */

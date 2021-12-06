@@ -1091,14 +1091,14 @@ static int get_op_class_bw(int op_class)
 	}
 }
 
-static struct opclass_entry *cntlr_radio_opclass_find_entry(struct netif_radio *r, uint8_t opclass)
+static struct opclass_entry *cntlr_radio_opclass_find_entry(struct opclass *opclass, uint8_t id)
 {
 	struct opclass_entry *entry;
 	int i;
 
-	for (i = 0; i < r->opclass_entry_num; i++) {
-		entry = &r->opclass_entry[i];
-		if (entry->opclass != opclass)
+	for (i = 0; i < opclass->opclass_entry_num; i++) {
+		entry = &opclass->opclass_entry[i];
+		if (entry->opclass != id)
 			continue;
 
 		return entry;
@@ -1107,15 +1107,15 @@ static struct opclass_entry *cntlr_radio_opclass_find_entry(struct netif_radio *
 	return NULL;
 }
 
-static struct opclass_entry *cntlr_radio_opclass_new_entry(struct netif_radio *radio)
+static struct opclass_entry *cntlr_radio_opclass_new_entry(struct opclass *opclass)
 {
 	struct opclass_entry *entry;
 
-	if (radio->opclass_entry_num >= ARRAY_SIZE(radio->opclass_entry))
+	if (opclass->opclass_entry_num >= ARRAY_SIZE(opclass->opclass_entry))
 		return NULL;
 
-	entry = &radio->opclass_entry[radio->opclass_entry_num];
-	radio->opclass_entry_num++;
+	entry = &opclass->opclass_entry[opclass->opclass_entry_num];
+	opclass->opclass_entry_num++;
 
 	return entry;
 }
@@ -1143,10 +1143,34 @@ static int cntlr_radio_opclass_add_channel(struct opclass_entry *entry, uint8_t 
 	return 0;
 }
 
+static void _cntlr_radio_opclass_reset(struct opclass *opclass)
+{
+	opclass->opclass_entry_num = 0;
+	memset(opclass->opclass_entry, 0, sizeof(opclass->opclass_entry));
+}
+
+static void _cntlr_radio_opclass_dump(struct opclass *opclass)
+{
+	struct opclass_entry *entry;
+	int i, j;
+
+	dbg(">>> opclass num: %d\n", opclass->opclass_entry_num);
+	for (i = 0; i < opclass->opclass_entry_num; i++) {
+		entry = &opclass->opclass_entry[i];
+		dbg("opclass: %u\n", entry->opclass);
+		for (j = 0; j < entry->channels_num; j++) {
+			dbg("\tchan %u pref %u reason %u\n",
+			    entry->channels[j].channel,
+			    (entry->channels[j].preference & CHANNEL_PREF_MASK) >> 4,
+			    entry->channels[j].preference & CHANNEL_PREF_REASON);
+		}
+	}
+	dbg("<<<\n");
+}
+
 void cntlr_radio_opclass_reset(struct netif_radio *radio)
 {
-	radio->opclass_entry_num = 0;
-	memset(radio->opclass_entry, 0, sizeof(radio->opclass_entry));
+	_cntlr_radio_opclass_reset(&radio->opclass);
 }
 
 int cntlr_radio_opclass_add(struct netif_radio *radio, uint8_t opclass,
@@ -1154,9 +1178,9 @@ int cntlr_radio_opclass_add(struct netif_radio *radio, uint8_t opclass,
 {
 	struct opclass_entry *entry;
 
-	entry = cntlr_radio_opclass_find_entry(radio, opclass);
+	entry = cntlr_radio_opclass_find_entry(&radio->opclass, opclass);
 	if (!entry)
-		entry = cntlr_radio_opclass_new_entry(radio);
+		entry = cntlr_radio_opclass_new_entry(&radio->opclass);
 	if (!entry)
 		return -1;
 
@@ -1167,21 +1191,34 @@ int cntlr_radio_opclass_add(struct netif_radio *radio, uint8_t opclass,
 
 void cntlr_radio_opclass_dump(struct netif_radio *radio)
 {
-	struct opclass_entry *entry;
-	int i, j;
+	_cntlr_radio_opclass_dump(&radio->opclass);
+}
 
-	dbg(">>> opclass num: %d\n", radio->opclass_entry_num);
-	for (i = 0; i < radio->opclass_entry_num; i++) {
-		entry = &radio->opclass_entry[i];
-		dbg("opclass: %u\n", entry->opclass);
-		for (j = 0; j < entry->channels_num; j++) {
-			dbg("\tchan %u pref %u reason %u\n",
-			    entry->channels[j].channel,
-			    (entry->channels[j].preference & CHANNEL_PREF_MASK) >> 4,
-			    entry->channels[j].preference & CHANNEL_PREF_REASON);
-		}
-	}
-	dbg("<<<\n");
+void cntlr_radio_cur_opclass_reset(struct netif_radio *radio)
+{
+	_cntlr_radio_opclass_reset(&radio->cur_opclass);
+}
+
+int cntlr_radio_cur_opclass_add(struct netif_radio *radio, uint8_t opclass,
+				uint8_t channel, uint8_t txpower)
+{
+	struct opclass_entry *entry;
+
+	entry = cntlr_radio_opclass_find_entry(&radio->cur_opclass, opclass);
+	if (!entry)
+		entry = cntlr_radio_opclass_new_entry(&radio->cur_opclass);
+	if (!entry)
+		return -1;
+
+	entry->opclass = opclass;
+	entry->bw = get_op_class_bw(opclass);
+	entry->txpower = txpower;
+	return cntlr_radio_opclass_add_channel(entry, channel, 15 << 4);
+}
+
+void cntlr_radio_cur_opclass_dump(struct netif_radio *radio)
+{
+	_cntlr_radio_opclass_dump(&radio->cur_opclass);
 }
 
 struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr)

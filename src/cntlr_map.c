@@ -765,8 +765,8 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	trace("%s: --->\n", __func__);
 	trace("parsing AP capabilities of |" MACFMT "|\n", MAC2STR(cmdu->origin));
 	struct node *n;
-	int i;
 	int index = 0;
+	int i = 0;
 	int offset = 0;
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[9][16];
@@ -839,6 +839,10 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 
 		offset = sizeof(*p);
 
+		(void) offset;
+		(void) i;
+#if 0
+		/* TODO change this - this decribe exclooded channels */
 		r->num_opclass = p->num_opclass;
 		for (i = 0; i < p->num_opclass; i++) {
 			struct ap_radio_basic_cap_opclass *op =
@@ -852,6 +856,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 			r->band = BAND_5;
 		else if (r->num_opclass && r->opclass[0] == 81)
 			r->band = BAND_2;
+#endif
 
 		dbg("%s %d radio "MACFMT" is on band %d\n", __func__, __LINE__, MAC2STR(r->macaddr), r->band);
 	}
@@ -954,6 +959,10 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 		uint8_t mac[6] = {0};
 		uint8_t *p = (uint8_t *)tv[0][idx++]->data;
 		struct netif_radio *r;
+		uint8_t channel;
+		uint8_t opclass;
+		uint8_t txpower;
+		int num_opclass;
 
 		memcpy(mac, &p[offset], 6);
 		offset += 6;
@@ -965,14 +974,18 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 				continue;
 		}
 
-		r->num_opclass = p[offset++];
-		for (i = 0; i < r->num_opclass; i++) {
-			r->channel[i] = p[offset++];
-			r->opclass[i] = p[offset++];
-			dbg("%s %d %u %u\n", __func__, __LINE__, r->channel[i],
-					r->opclass[i]);
+		/* Reset current settings */
+		cntlr_radio_cur_opclass_reset(r);
+
+		num_opclass = p[offset++];
+		txpower = p[offset + 2 * num_opclass];
+		for (i = 0; i < num_opclass; i++) {
+			opclass = p[offset++];
+			channel = p[offset++];
+			if (WARN_ON(cntlr_radio_cur_opclass_add(r, opclass, channel, txpower)))
+				continue;
 		}
-		r->tx_power = p[offset++];
+		offset++;
 	}
 
 	return 0;
@@ -1119,13 +1132,13 @@ static int cntlr_request_usta_metrics(struct controller *c,
 		if (!r || !fh)
 			return -1;
 
-		for (j = 0; j < r->num_opclass; j++) {
+		for (j = 0; j < r->cur_opclass.opclass_entry_num; j++) {
 			metrics[0].channel = fh->channel;
 			metrics[0].num_sta = 1;
 			memcpy(metrics[0].sta[0].macaddr, s->macaddr, 6);
 
 			usta_cmdu = cntlr_gen_unassoc_sta_metric_query(c,
-					n->alid, r->opclass[j], 1, metrics);
+					n->alid, r->cur_opclass.opclass_entry[j].opclass, 1, metrics);
 
 			if (usta_cmdu) {
 				send_cmdu(c, usta_cmdu);

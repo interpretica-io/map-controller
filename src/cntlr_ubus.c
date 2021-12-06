@@ -366,6 +366,32 @@ static const struct blobmsg_policy link_metric_policy_params[__LINK_POLICY_MAX] 
 };
 #endif
 
+static void cntlr_status_add_opclass(struct blob_buf *bb, struct opclass *opclass, const char *name)
+{
+	void *a, *t, *tt;
+	int j, k;
+
+	a = blobmsg_open_array(bb, name);
+	for (j = 0; j < opclass->opclass_entry_num; j++) {
+		t = blobmsg_open_table(bb, "");
+		blobmsg_add_u32(bb, "opclass", opclass->opclass_entry[j].opclass);
+		blobmsg_add_u32(bb, "bw", opclass->opclass_entry[j].bw);
+		if (strstr(name, "cur"))
+			blobmsg_add_u32(bb, "txpower", opclass->opclass_entry[j].txpower);
+		for (k = 0; k < opclass->opclass_entry[j].channels_num; k++) {
+			tt = blobmsg_open_table(bb, "");
+			blobmsg_add_u32(bb, "chan", opclass->opclass_entry[j].channels[k].channel);
+			if (!strstr(name, "cur")) {
+				blobmsg_add_u32(bb, "pref", (opclass->opclass_entry[j].channels[k].preference & CHANNEL_PREF_MASK) >> 4);
+				blobmsg_add_u32(bb, "reas", opclass->opclass_entry[j].channels[k].preference & CHANNEL_PREF_REASON);
+			}
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_table(bb, t);
+	}
+	blobmsg_close_array(bb, a);
+}
+
 enum {
 	COMB_POLICY_AGENT,
 	COMB_POLICY_BSSID,
@@ -407,39 +433,16 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 		b = blobmsg_open_array(&bb, "radios");
 		list_for_each_entry(p, &n->radiolist, list) {
 			char bssidstr[18] = {0};
-			int j, k;
-			void *cc, *ttt, *tttt, *ttttt;
+			void *tttt, *ttttt;
 			struct netif_iface *fh;
 
 			hwaddr_ntoa(p->macaddr, bssidstr);
 			tt = blobmsg_open_table(&bb, "");
 			blobmsg_add_string(&bb, "bssid", bssidstr);
-			blobmsg_add_u16(&bb, "num_opclass", p->num_opclass);
-			cc = blobmsg_open_array(&bb, "opclasses");
-			for (j = 0; j < p->num_opclass; j++) {
-				ttt = blobmsg_open_table(&bb, "");
-				blobmsg_add_u16(&bb, "opclass", p->opclass[j]);
-				blobmsg_add_u16(&bb, "channel", p->channel[j]);
-				blobmsg_close_table(&bb, ttt);
-			}
-			blobmsg_close_array(&bb, cc);
 
-			blobmsg_add_u32(&bb, "opclass_pref_num", p->opclass_entry_num);
-			cc = blobmsg_open_array(&bb, "opclass_pref");
-			for (j = 0; j < p->opclass_entry_num; j++) {
-				ttt = blobmsg_open_table(&bb, "");
-				blobmsg_add_u32(&bb, "opclass", p->opclass_entry[j].opclass);
-				blobmsg_add_u32(&bb, "bw", p->opclass_entry[j].bw);
-				for (k = 0; k < p->opclass_entry[j].channels_num; k++) {
-					ttttt = blobmsg_open_table(&bb, "");
-					blobmsg_add_u32(&bb, "chan", p->opclass_entry[j].channels[k].channel);
-					blobmsg_add_u32(&bb, "pref", (p->opclass_entry[j].channels[k].preference & CHANNEL_PREF_MASK) >> 4);
-					blobmsg_add_u32(&bb, "reas", p->opclass_entry[j].channels[k].preference & CHANNEL_PREF_REASON);
-					blobmsg_close_table(&bb, ttttt);
-				}
-				blobmsg_close_table(&bb, ttt);
-			}
-			blobmsg_close_array(&bb, cc);
+			/* Show current/prefered opclasses */
+			cntlr_status_add_opclass(&bb, &p->cur_opclass, "cur_opclass");
+			cntlr_status_add_opclass(&bb, &p->opclass, "opclass");
 
 			tttt = blobmsg_open_array(&bb, "interfaces");
 			list_for_each_entry(fh, &p->iflist, list) {
