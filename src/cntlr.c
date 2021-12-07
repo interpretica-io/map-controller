@@ -1116,6 +1116,7 @@ static struct opclass_entry *cntlr_radio_opclass_new_entry(struct opclass *opcla
 
 	entry = &opclass->opclass_entry[opclass->opclass_entry_num];
 	opclass->opclass_entry_num++;
+	opclass->opclass_entry_time = time(NULL);
 
 	return entry;
 }

@@ -368,8 +368,13 @@ static const struct blobmsg_policy link_metric_policy_params[__LINK_POLICY_MAX] 
 
 static void cntlr_status_add_opclass(struct blob_buf *bb, struct opclass *opclass, const char *name, int bw_higher)
 {
+	char age[64];
 	void *a, *t, *tt;
 	int j, k;
+
+	/* Add age */
+	snprintf(age, sizeof(age), "%s_age", name);
+	blobmsg_add_u32(bb, age, (uint32_t) (time(NULL) - opclass->opclass_entry_time));
 
 	a = blobmsg_open_array(bb, name);
 	for (j = 0; j < opclass->opclass_entry_num; j++) {

@@ -256,6 +256,7 @@ struct opclass_entry {
 struct opclass {
 	struct opclass_entry opclass_entry[64];
 	int opclass_entry_num;
+	time_t opclass_entry_time;
 };
 
 /* TODO - fill this structure */
