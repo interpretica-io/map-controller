@@ -366,13 +366,15 @@ static const struct blobmsg_policy link_metric_policy_params[__LINK_POLICY_MAX] 
 };
 #endif
 
-static void cntlr_status_add_opclass(struct blob_buf *bb, struct opclass *opclass, const char *name)
+static void cntlr_status_add_opclass(struct blob_buf *bb, struct opclass *opclass, const char *name, int bw_higher)
 {
 	void *a, *t, *tt;
 	int j, k;
 
 	a = blobmsg_open_array(bb, name);
 	for (j = 0; j < opclass->opclass_entry_num; j++) {
+		if (opclass->opclass_entry[j].bw < bw_higher)
+			continue;
 		t = blobmsg_open_table(bb, "");
 		blobmsg_add_u32(bb, "opclass", opclass->opclass_entry[j].opclass);
 		blobmsg_add_u32(bb, "bw", opclass->opclass_entry[j].bw);
@@ -412,6 +414,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 	struct blob_buf bb;
 	struct node *n;
 	struct sta *s;
+	int limit_bw = 20;
 	void *a, *b;
 
 	memset(&bb, 0, sizeof(bb));
@@ -441,8 +444,13 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			blobmsg_add_string(&bb, "bssid", bssidstr);
 
 			/* Show current/prefered opclasses */
-			cntlr_status_add_opclass(&bb, &p->cur_opclass, "cur_opclass");
-			cntlr_status_add_opclass(&bb, &p->opclass, "opclass");
+			cntlr_status_add_opclass(&bb, &p->cur_opclass, "cur_opclass", 20);
+
+			/* Limit opclass output if possible */
+			if (p->cur_opclass.opclass_entry_num)
+				limit_bw = p->cur_opclass.opclass_entry[0].bw;
+
+			cntlr_status_add_opclass(&bb, &p->opclass, "opclass", limit_bw);
 
 			tttt = blobmsg_open_array(&bb, "interfaces");
 			list_for_each_entry(fh, &p->iflist, list) {
