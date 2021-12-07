@@ -986,6 +986,9 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 				continue;
 		}
 		offset++;
+
+		/* Upate band based on current opclass */
+		cntlr_radio_update_band(r);
 	}
 
 	return 0;

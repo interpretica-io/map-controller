@@ -1091,6 +1091,36 @@ static int get_op_class_bw(int op_class)
 	}
 }
 
+static enum wifi_freqband get_op_class_band(int opclass)
+{
+	switch (opclass) {
+	case 81:
+	case 82:
+	case 83:
+	case 84:
+		return BAND_2;
+	case 115:
+	case 116:
+	case 117:
+	case 118:
+	case 119:
+	case 120:
+	case 121:
+	case 122:
+	case 123:
+	case 124:
+	case 125:
+	case 126:
+	case 127:
+	case 128:
+	case 129:
+	case 130:
+		return BAND_5;
+	default:
+		return BAND_UNKNOWN;
+	}
+}
+
 static struct opclass_entry *cntlr_radio_opclass_find_entry(struct opclass *opclass, uint8_t id)
 {
 	struct opclass_entry *entry;
@@ -1220,6 +1250,27 @@ int cntlr_radio_cur_opclass_add(struct netif_radio *radio, uint8_t opclass,
 void cntlr_radio_cur_opclass_dump(struct netif_radio *radio)
 {
 	_cntlr_radio_opclass_dump(&radio->cur_opclass);
+}
+
+static enum wifi_freqband cntlr_radio_opclass_get_band(struct opclass *opclass)
+{
+	enum wifi_freqband band;
+	enum wifi_freqband ret = 0;
+	int i;
+
+	for (i = 0; i < opclass->opclass_entry_num; i++) {
+		band = get_op_class_band(opclass->opclass_entry[i].opclass);
+		if (band == BAND_UNKNOWN)
+			continue;
+		ret |= band;
+	}
+
+	return ret;
+}
+
+void cntlr_radio_update_band(struct netif_radio *radio)
+{
+	radio->band = cntlr_radio_opclass_get_band(&radio->cur_opclass);
 }
 
 struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr)

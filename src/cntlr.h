@@ -437,5 +437,6 @@ int cntlr_radio_cur_opclass_add(struct netif_radio *radio, uint8_t opclass,
 				uint8_t channel, uint8_t txpower);
 void cntlr_radio_cur_opclass_reset(struct netif_radio *radio);
 void cntlr_radio_cur_opclass_dump(struct netif_radio *radio);
+void cntlr_radio_update_band(struct netif_radio *radio);
 
 #endif /* CNTLR_H */
