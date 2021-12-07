@@ -1507,8 +1507,6 @@ bool cntlr_resync_config(struct controller *c, bool reload)
 	struct node_policy *np;
 
 	diff = cntlr_config_reload(&c->cfg);
-	if (reload)
-		cntlr_check_config_diff(c, diff);
 
 	list_for_each_entry(np, &c->cfg.nodelist, list) {
 		struct node *n;
@@ -1517,6 +1515,9 @@ bool cntlr_resync_config(struct controller *c, bool reload)
 		if (n)
 			n->np = np;
 	}
+
+	if (reload)
+		cntlr_check_config_diff(c, diff);
 
 	return !!diff;
 }
