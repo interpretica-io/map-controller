@@ -815,12 +815,23 @@ static int cntlr_channel_pref(struct ubus_context *ctx, struct ubus_object *obj,
 	char agent[18] = {0};
 	uint8_t agent_mac[6] = {0};
 	struct cmdu_buff *cmdu;
+	struct node *n;
 
 	blobmsg_parse(channel_pref_policy_params, __CHANNEL_PREF_POLICY_MAX, tb,
 		blob_data(msg), blob_len(msg));
 
-	if (!tb[CHANNEL_PREF_POLICY_AGENT])
-		goto error;
+	/* If no agent param, send to all nodes */
+	if (!tb[CHANNEL_PREF_POLICY_AGENT]) {
+		list_for_each_entry(n, &c->nodelist, list) {
+			cmdu = cntlr_gen_channel_preference_query(c, n->alid);
+			if (!cmdu)
+				continue;
+			send_cmdu(c, cmdu);
+			cmdu_free(cmdu);
+		}
+
+		return UBUS_STATUS_OK;
+	}
 
 	strncpy(agent, blobmsg_data(tb[CHANNEL_PREF_POLICY_AGENT]),
 			sizeof(agent) - 1);
