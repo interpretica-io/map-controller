@@ -47,6 +47,8 @@
 #include "cntlr_cmdu.h"
 #include "cntlr_tlv.h"
 
+#define TIMESTAMP_MAX_LEN 256
+
 typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_buff *cmdu);
 
 struct map_cmdu_calltable_t {
@@ -1846,7 +1848,7 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 			.present = TLV_PRESENT_MORE
 		}
 	};
-	char timestamp[32] = {0};
+	char timestamp[TIMESTAMP_MAX_LEN] = {0};
 	struct tlv_timestamp *p;
 
 
@@ -1872,7 +1874,14 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 	p = (struct tlv_timestamp *)tv_data;
 
 	dbg("\tlen: %d\n", p->len);
+
+	/*Max size is 256 as per the Multi-ap r2 spec*/
+	if (p->len > TIMESTAMP_MAX_LEN)
+		return -1;
+
 	strncpy(timestamp, (char *)p->timestamp, p->len);
+	timestamp[p->len] = '\0';
+
 	dbg("\ttimestamp: %s\n", timestamp);
 	dbg("\n");
 
