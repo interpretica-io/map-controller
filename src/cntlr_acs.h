@@ -1,0 +1,24 @@
+/*
+ * cntlr_acs.c - Auto Channel Selection header
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ */
+#ifndef CNTLR_ACS_
+#define CNTLR_ACS_
+
+struct acs_params {
+	int opclass;
+	int bw;
+
+	bool skip_dfs;
+	bool skip_dfs_not_available;
+
+	int best_channel;
+	int best_opclass;
+	int best_bw;
+};
+
+int cntlr_acs_radio_channel_recalc(struct netif_radio *radio, struct acs_params *params);
+void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs);
+#endif

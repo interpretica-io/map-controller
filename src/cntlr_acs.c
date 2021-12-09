@@ -1,0 +1,181 @@
+/*
+ * cntlr_acs.c - Auto Channel Selection
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ */
+#include <stdio.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/uloop.h>
+#include <libubox/ustream.h>
+#include <libubox/utils.h>
+#include <libubus.h>
+#include <uci.h>
+
+#include <easy/easy.h>
+#include <timer_impl.h>
+#include <cmdu.h>
+#include <1905_tlvs.h>
+#include <map2.h>
+#include <map_module.h>
+
+#include "utils.h"
+#include "debug.h"
+#include "config.h"
+#include "cntlr.h"
+#include "allsta.h"
+#include "cntlr_map.h"
+#include "cntlr_ubus.h"
+#include "cntlr_tlv.h"
+
+#include "cntlr_tlv.h"
+#include "cntlr_cmdu.h"
+#include "cntlr_acs.h"
+
+int cntlr_acs_radio_channel_recalc(struct netif_radio *radio, struct acs_params *params)
+{
+	struct opclass_entry *entry;
+	struct opclass *opclass;
+	int chan, pref, reas;
+	int pref_best = 0;
+	int i, j;
+
+	opclass = &radio->opclass;
+
+	dbg("acs radio channel recalc " MACFMT " opclass %d bw %d skip_dfs %d\n", MAC2STR(radio->macaddr),
+	    params->opclass, params->bw, params->skip_dfs);
+
+	for (i = 0; i < opclass->opclass_entry_num; i++) {
+		entry = &opclass->opclass_entry[i];
+
+		/* First check if opclass set */
+		if (params->opclass && params->opclass != entry->opclass)
+			continue;
+
+		/* Next check if bandwidth set */
+		if (params->bw && params->bw != entry->bw)
+			continue;
+
+		for (j = 0; j < entry->channels_num; j++) {
+			chan = entry->channels[j].channel;
+			pref = (entry->channels[j].preference & CHANNEL_PREF_MASK) >> 4;
+			reas = entry->channels[j].preference & CHANNEL_PREF_REASON;
+
+			trace("\tacs check/cmp chan %d pref %d reas %d\n", chan, pref, reas);
+
+			/* Always skip disabled channels */
+			if (reas == CHANNEL_PREF_REASON_DFS_NOP)
+				continue;
+			if (reas == CHANNEL_PREF_REASON_REG_DISALLOWED)
+				continue;
+
+			/* Skip DFS channels if requested */
+			if (params->skip_dfs) {
+				if (reas == CHANNEL_PREF_REASON_DFS_AVAILABLE ||
+				    reas == CHANNEL_PREF_REASON_DFS_USABLE)
+					continue;
+			}
+
+			/* Skip non available DFS channels if requested */
+			if (params->skip_dfs_not_available && reas != CHANNEL_PREF_REASON_DFS_AVAILABLE)
+				continue;
+
+			/* Finally we are here, choose best value */
+			if (pref > pref_best) {
+				pref_best = pref;
+
+				params->best_channel = chan;
+				params->best_opclass = entry->opclass;
+				params->best_bw = entry->bw;
+			}
+		}
+	}
+
+	dbg("acs radio " MACFMT " best chan %d/%d opclass %d\n", MAC2STR(radio->macaddr),
+	    params->best_channel, params->best_bw, params->best_opclass);
+
+	if (!pref_best)
+		return -1;
+
+	return 0;
+}
+
+static bool cntlr_acs_radio_is_bsta_connected(struct netif_radio *radio)
+{
+	struct netif_iface *iface;
+
+	list_for_each_entry(iface, &radio->iflist, list) {
+		/* Check if sta iface connected */
+		if (iface->type != NETIF_BSTA)
+			continue;
+		if (hwaddr_is_zero(iface->upstream_bssid))
+			continue;
+
+		return true;
+	}
+
+	return false;
+}
+
+static int cntlr_get_current_acs_params(struct netif_radio *radio, struct acs_params *params)
+{
+	memset(params, 0, sizeof(*params));
+
+	if (!radio->cur_opclass.opclass_entry_num)
+		return -1;
+
+	params->opclass = radio->cur_opclass.opclass_entry[0].opclass;
+	params->bw = radio->cur_opclass.opclass_entry[0].bw;
+
+	params->best_channel = radio->cur_opclass.opclass_entry[0].channels[0].channel;
+	params->best_bw = params->bw;
+	params->best_opclass = params->opclass;
+
+	return 0;
+}
+
+void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs)
+{
+	struct acs_params cur_acs_params = {};
+	struct acs_params acs_params = {};
+	struct netif_radio *radio;
+	int ret;
+
+	acs_params.skip_dfs = skip_dfs;
+
+	dbg("acs node channel recalc " MACFMT " skip_dfs %d\n",
+	    MAC2STR(node->alid), acs_params.skip_dfs);
+
+	list_for_each_entry(radio, &node->radiolist, list) {
+		WARN_ON(cntlr_get_current_acs_params(radio, &cur_acs_params));
+
+		/* Use current opclass - TODO: if no opclass check 80/40/20 */
+		acs_params.opclass = cur_acs_params.opclass;
+
+		ret = cntlr_acs_radio_channel_recalc(radio, &acs_params);
+		if (WARN_ON(ret))
+			continue;
+
+		dbg("acs node " MACFMT " radio " MACFMT " new %d/%d opclass %d vs old %d/%d opclass %d\n",
+		    MAC2STR(node->alid), MAC2STR(radio->macaddr), acs_params.best_channel,
+		    acs_params.best_bw, acs_params.best_opclass, cur_acs_params.best_channel,
+		    cur_acs_params.bw, cur_acs_params.opclass);
+
+		if (cntlr_acs_radio_is_bsta_connected(radio))
+			continue;
+
+		warn("acs switch to best channel %d/%d\n", acs_params.best_channel, acs_params.best_bw);
+		ret = cntrl_send_channel_selection(node->cntlr, node->alid,
+						   radio->macaddr,
+						   acs_params.best_channel,
+						   acs_params.best_opclass,
+						   15);
+
+		if (ret)
+			warn("acs switch failed\n");
+	}
+}

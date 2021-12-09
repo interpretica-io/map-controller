@@ -13,6 +13,7 @@ OBJS = \
 	cntlr_map.o \
 	cntlr_tlv.o \
 	cntlr_cmdu.o \
+	cntlr_acs.o \
 	cntlr_map_debug.o \
 	config.o \
 	main.o

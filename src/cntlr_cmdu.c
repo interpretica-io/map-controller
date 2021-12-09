@@ -720,6 +720,32 @@ int cntrl_send_channel_preference_query(struct controller *c, uint8_t *agent)
 	return 0;
 }
 
+int cntrl_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
+				 uint8_t channel, uint8_t opclass, uint8_t pref)
+{
+	uint16_t mid = 0;
+	struct cmdu_buff *cmdu;
+	uint8_t chanlist[1] = {};
+
+	chanlist[0] = channel;
+
+	cmdu = cmdu_alloc_simple(CMDU_CHANNEL_SELECTION_REQ, &mid);
+	if (!cmdu)
+		return -1;
+
+	memcpy(cmdu->origin, agent, 6);
+	if (cntlr_gen_channel_pref(c, cmdu, radio, opclass, ARRAY_SIZE(chanlist), chanlist, pref)) {
+		cmdu_free(cmdu);
+		return -1;
+	}
+
+	cmdu_put_eom(cmdu);
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return 0;
+}
+
 struct cmdu_buff* cntlr_gen_cac_req(struct controller *c, uint8_t *agent,
 		int num_data, void *data)
 {

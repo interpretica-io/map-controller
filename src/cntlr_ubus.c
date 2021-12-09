@@ -38,6 +38,8 @@
 #include "cntlr_tlv.h"
 #include "cntlr_cmdu.h"
 
+#include "cntlr_acs.h"
+
 #define MULTICAST_ADDR_STR "01:80:c2:00:00:13"
 
 enum {
@@ -74,6 +76,17 @@ enum {
 
 static const struct blobmsg_policy channel_pref_policy_params[__CHANNEL_PREF_POLICY_MAX] = {
 	[CHANNEL_PREF_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING }
+};
+
+enum {
+	CHANNEL_RECALC_POLICY_AGENT,
+	CHANNEL_RECALC_POLICY_SKIP_DFS,
+	__CHANNEL_RECALC_POLICY_MAX,
+};
+
+static const struct blobmsg_policy channel_recalc_policy_params[__CHANNEL_RECALC_POLICY_MAX] = {
+	[CHANNEL_RECALC_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[CHANNEL_RECALC_POLICY_SKIP_DFS] = { .name = "skip_dfs", .type = BLOBMSG_TYPE_BOOL },
 };
 
 enum {
@@ -851,6 +864,38 @@ static int cntlr_channel_pref(struct ubus_context *ctx, struct ubus_object *obj,
 	return 0;
 error:
 	return UBUS_STATUS_UNKNOWN_ERROR;
+}
+
+
+static int cntlr_channel_recalc(struct ubus_context *ctx, struct ubus_object *obj,
+				struct ubus_request_data *req, const char *method,
+				struct blob_attr *msg)
+{
+	struct blob_attr *tb[__CHANNEL_RECALC_POLICY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+	char alidstr[18] = {};
+	char *agent = NULL;
+	bool skip_dfs = 0;
+	struct node *n;
+
+	blobmsg_parse(channel_recalc_policy_params, __CHANNEL_RECALC_POLICY_MAX, tb,
+		blob_data(msg), blob_len(msg));
+
+	if (tb[CHANNEL_RECALC_POLICY_AGENT])
+		agent = blobmsg_data(tb[CHANNEL_RECALC_POLICY_AGENT]);
+
+	if (tb[CHANNEL_RECALC_POLICY_SKIP_DFS])
+		skip_dfs = blobmsg_data(tb[CHANNEL_RECALC_POLICY_SKIP_DFS]);
+
+	list_for_each_entry(n, &c->nodelist, list) {
+		hwaddr_ntoa(n->alid, alidstr);
+		if (agent && strcmp(agent, alidstr))
+			continue;
+
+		cntlr_acs_node_channel_recalc(n, skip_dfs);
+	}
+
+	return UBUS_STATUS_OK;
 }
 
 static int cntlr_channel_select(struct ubus_context *ctx, struct ubus_object *obj,
@@ -2712,6 +2757,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 				sta_caps_policy_params),
 		UBUS_METHOD("channel_pref", cntlr_channel_pref,
 				channel_pref_policy_params),
+		UBUS_METHOD("channel_recalc", cntlr_channel_recalc,
+				channel_recalc_policy_params),
 		UBUS_METHOD("bk_steer", cntlr_bk_steer, bk_steer_policy_params),
 		UBUS_METHOD("agent_policy", cntlr_ap_policy_config,
 				ap_policy_config_params),

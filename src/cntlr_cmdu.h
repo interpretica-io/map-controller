@@ -73,4 +73,6 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c,
 		uint8_t *origin, uint8_t *bssid_mac);
 int cntrl_send_channel_preference_query(struct controller *c, uint8_t *agent);
+int cntrl_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
+				 uint8_t channel, uint8_t opclass, uint8_t pref);
 #endif
