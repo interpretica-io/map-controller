@@ -243,6 +243,12 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 		}
 	}
 
+	/* Check opclass preferency age */
+	if (cntlr_node_opclass_expired(n)) {
+		trace("node " MACFMT " opclass expired\n", MAC2STR(n->alid));
+		cntrl_send_channel_preference_query(c, n->alid);
+	}
+
 	return 0;
 }
 

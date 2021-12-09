@@ -72,4 +72,5 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 		uint8_t target_bssid[][6], uint32_t request_mode);
 struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c,
 		uint8_t *origin, uint8_t *bssid_mac);
+int cntrl_send_channel_preference_query(struct controller *c, uint8_t *agent);
 #endif

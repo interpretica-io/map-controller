@@ -1252,6 +1252,32 @@ void cntlr_radio_cur_opclass_dump(struct netif_radio *radio)
 	_cntlr_radio_opclass_dump(&radio->cur_opclass);
 }
 
+static bool cntlr_radio_opclass_expired(struct netif_radio *radio)
+{
+	time_t age;
+
+	if (!radio->opclass.opclass_entry_num)
+		return true;
+
+	age = time(NULL) - radio->opclass.opclass_entry_time;
+	if (((unsigned int) age) > 120)
+		return true;
+
+	return false;
+}
+
+bool cntlr_node_opclass_expired(struct node *node)
+{
+	struct netif_radio *radio;
+	bool expired = false;
+
+	list_for_each_entry(radio, &node->radiolist, list) {
+		expired |= cntlr_radio_opclass_expired(radio);
+	}
+
+	return expired;
+}
+
 static enum wifi_freqband cntlr_radio_opclass_get_band(struct opclass *opclass)
 {
 	enum wifi_freqband band;

@@ -707,6 +707,19 @@ struct cmdu_buff *cntlr_gen_channel_preference_query(
 	return req;
 }
 
+int cntrl_send_channel_preference_query(struct controller *c, uint8_t *agent)
+{
+	struct cmdu_buff *cmdu;
+
+	cmdu = cntlr_gen_channel_preference_query(c, agent);
+	if (!cmdu)
+		return -1;
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return 0;
+}
+
 struct cmdu_buff* cntlr_gen_cac_req(struct controller *c, uint8_t *agent,
 		int num_data, void *data)
 {
