@@ -600,6 +600,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		strcpy(band, "5");
 
 	cntlr_config_add_agent_radio(&c->cfg, alidstr, macstr, band);
+	cntlr_resync_config(c, true);
 
 	memcpy(resp->origin, rx_cmdu->origin, 6);
 	cmdu_put_eom(resp);
