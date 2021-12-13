@@ -1047,8 +1047,12 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	while (tv[0][idx]) {
 		p = (struct tlv_ap_metrics *) tv[0][idx++]->data;
 		if (!p)
-			return -1;
+			continue;
+
 		ifc = cntlr_iterate_fbss(c, p->bssid);
+		if (!ifc)
+			continue;
+
 		a = ifc->metrics;
 		index = 0;
 		memcpy(a->bssid, p->bssid, 6);
