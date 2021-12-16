@@ -382,7 +382,7 @@ static const struct blobmsg_policy link_metric_policy_params[__LINK_POLICY_MAX] 
 static void cntlr_status_add_opclass(struct blob_buf *bb, struct opclass *opclass, const char *name, int bw_higher)
 {
 	char age[64];
-	void *a, *t, *tt;
+	void *a, *aa, *t, *tt;
 	int j, k;
 
 	/* Add age */
@@ -398,6 +398,7 @@ static void cntlr_status_add_opclass(struct blob_buf *bb, struct opclass *opclas
 		blobmsg_add_u32(bb, "bw", opclass->opclass_entry[j].bw);
 		if (strstr(name, "cur"))
 			blobmsg_add_u32(bb, "txpower", opclass->opclass_entry[j].txpower);
+		aa = blobmsg_open_array(bb, "chans");
 		for (k = 0; k < opclass->opclass_entry[j].channels_num; k++) {
 			tt = blobmsg_open_table(bb, "");
 			blobmsg_add_u32(bb, "chan", opclass->opclass_entry[j].channels[k].channel);
@@ -407,6 +408,7 @@ static void cntlr_status_add_opclass(struct blob_buf *bb, struct opclass *opclas
 			}
 			blobmsg_close_table(bb, tt);
 		}
+		blobmsg_close_array(bb, aa);
 		blobmsg_close_table(bb, t);
 	}
 	blobmsg_close_array(bb, a);
