@@ -541,7 +541,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 		blobmsg_add_u32(&bb, "time_delta", s->time_delta);
 		blobmsg_add_u32(&bb, "ul_thput", s->ul_thput);
 		blobmsg_add_u32(&bb, "dl_thput", s->dl_thput);
-		blobmsg_add_u32(&bb, "rcpi", s->ul_rcpi);
+		blobmsg_add_u32(&bb, "ul_rcpi", s->ul_rcpi);
 		//blobmsg_add_u32(&bb, "last_steer_time", s->stats.last_steer_time);
 		blobmsg_add_u32(&bb, "failed_steer_attempts", s->failed_steer_attempts);
 		//blobmsg_add_u16(&bb, "num_bcn_metrics", s->num_bcn_metrics);
@@ -634,6 +634,7 @@ static int cntlr_steer_history(struct ubus_context *ctx, struct ubus_object *obj
 		struct tm *info;
 		char macstr[18] = {0};
 		char str_tm[32] = {0};
+		int size;
 		int i;
 
 		if (!hwaddr_is_zero(macaddr) && memcmp(s->macaddr, macaddr, 6))
@@ -643,7 +644,9 @@ static int cntlr_steer_history(struct ubus_context *ctx, struct ubus_object *obj
 		hwaddr_ntoa(s->macaddr, macstr);
 
 		ttt = blobmsg_open_array(&bb, macstr);
-		for (i = 0; i < s->num_steer_attempts; i++) {
+		size = s->num_steer_attempts < MAX_LOG_STEER_ATTEMPTS ?
+				s->num_steer_attempts : MAX_LOG_STEER_ATTEMPTS;
+		for (i = 0; i < size; i++) {
 			struct steer_attempt *attempt = &s->attempts[i];
 
 			tttt = blobmsg_open_table(&bb, "");
@@ -1038,6 +1041,49 @@ fail_cmdu:
 	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
+static void cntlr_register_steer_attempt(struct controller *c,
+		uint8_t *bssid, uint32_t sta_nr, uint8_t sta_id[][6],
+		uint32_t bssid_nr, uint8_t target_bbsid[][6])
+{
+	int i;
+
+	/* Number of STAs and BSSIDs are equal, map STA to BSSID */
+	if (sta_nr == bssid_nr) {
+		for (i = 0; i < sta_nr; i++) {
+			cntlr_add_sta_steer_attempt(c, sta_id[i],
+					bssid, target_bbsid[i],
+					METHOD_BTM_REQ, TRIGGER_UNKNOWN);
+		}
+	/* Multiple STAs and single BSSID - one attempt per STA */
+	} else if (sta_nr > 0 && bssid_nr == 1) {
+		for (i = 0; i < sta_nr; i++) {
+			cntlr_add_sta_steer_attempt(c, sta_id[i],
+					bssid, target_bbsid[0],
+					METHOD_BTM_REQ, TRIGGER_UNKNOWN);
+		}
+	}
+	/* No STA provided, request applies to ALL associated STAs */
+	else if (sta_nr == 0 && bssid_nr == 1) {
+		struct sta *s;
+
+		list_for_each_entry(s, &c->stalist, list) {
+			if (!memcmp(s->bssid, bssid, 6)) {
+				cntlr_add_sta_steer_attempt(c, s->macaddr,
+						bssid, target_bbsid[0],
+						METHOD_BTM_REQ, TRIGGER_UNKNOWN);
+			}
+		}
+	}
+	/* No BSSID specified for the STAs - automatic best */
+	else if (sta_nr > 0 && bssid_nr == 0) {
+		for (i = 0; i < sta_nr; i++) {
+			cntlr_add_sta_steer_attempt(c, sta_id[i],
+					bssid, NULL,
+					METHOD_BTM_REQ, TRIGGER_UNKNOWN);
+		}
+	}
+}
+
 static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *obj,
 		struct ubus_request_data *req, const char *method,
 		struct blob_attr *msg)
@@ -1173,6 +1219,10 @@ static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *o
 	UNUSED(bssid_multi_nr);
 	UNUSED(sta_multi_nr);
 #endif
+
+	/* Register steer attempt */
+	cntlr_register_steer_attempt(c, bss_id, sta_nr, sta_id,
+			bssid_nr, target_bbsid);
 
 	cmdu_put_eom(cmdu);
 	send_cmdu(c, cmdu);

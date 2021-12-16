@@ -109,6 +109,8 @@ struct steer_attempt {
 	enum steer_trigger trigger;
 	enum steer_method method;
 	uint32_t duration; /* seconds */
+	bool auto_bssid;
+	bool answered;
 };
 
 #define STEER_STATS_NO_DATA 0xffffffffffffffff
@@ -158,7 +160,8 @@ struct sta {
 	int failed_steer_attempts;
 
 	uint8_t num_steer_attempts;
-	struct steer_attempt attempts[32];
+#define MAX_LOG_STEER_ATTEMPTS 10
+	struct steer_attempt attempts[MAX_LOG_STEER_ATTEMPTS];
 
 	struct steer_stats stats;
 
@@ -427,6 +430,9 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr);
 struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac);
+void cntlr_add_sta_steer_attempt(struct controller *c, uint8_t *sta_mac,
+		uint8_t *src_bssid, uint8_t *dst_bssid,
+		enum steer_method method, enum steer_trigger trigger);
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr);
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
 struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid);

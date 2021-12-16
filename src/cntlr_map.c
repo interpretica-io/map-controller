@@ -1683,15 +1683,50 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 static struct steer_attempt *sta_lookup_steer_attempt(struct sta *s,
 		uint8_t *src, uint8_t *dst)
 {
-	int size = sizeof(s->attempts) / sizeof(s->attempts[0]);
 	int i;
+	int size = (s->num_steer_attempts < MAX_LOG_STEER_ATTEMPTS) ?
+				s->num_steer_attempts : MAX_LOG_STEER_ATTEMPTS;
 
-	for (i = 0; i < size; i++) {
-		if (!memcmp(s->attempts[i].src_bssid, src, 6) &&
-				!memcmp(s->attempts[i].dst_bssid, dst, 6)) {
-			return &s->attempts[i];
+	trace("%s: --->\n", __func__);
+
+	/* Target BSSID is empty (error): use most recent unanswered attempt */
+	if (!dst) {
+		for (i = size - 1; i >= 0 ; i--) {
+			if (!s->attempts[i].answered &&
+					!memcmp(s->attempts[i].src_bssid, src, 6)) {
+				dbg("|%s:%d| empty dst bssid - updated first unused attempt!\n",
+				    __func__, __LINE__);
+				return &s->attempts[i];
+			}
 		}
+		return NULL;
 	}
+
+	dbg("|%s:%d| src="MACFMT", dst="MACFMT"\n",
+	    __func__, __LINE__, MAC2STR(src), MAC2STR(dst));
+
+	/* Target BSSID non-empty - lookup attempt based on that */
+	for (i = 0; i < size; i++) {
+		if (!s->attempts[i].answered &&
+				!memcmp(s->attempts[i].src_bssid, src, 6) &&
+				!memcmp(s->attempts[i].dst_bssid, dst, 6))
+			return &s->attempts[i];
+	}
+
+	dbg("|%s:%d| dst "MACFMT" not found on attempt list!\n",
+		__func__, __LINE__, MAC2STR(dst));
+
+	/* Target BSSID not found. Check for auto bssid attempt & ignore dst. */
+	for (i = 0; i < size; i++) {
+		if (!s->attempts[i].answered &&
+				!memcmp(s->attempts[i].src_bssid, src, 6) &&
+				s->attempts[i].auto_bssid)
+			return &s->attempts[i];
+	}
+
+	dbg("|%s:%d| auto bssid not found on attempt list!\n",
+		__func__, __LINE__);
+
 	return NULL;
 }
 
@@ -1731,10 +1766,14 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 		return -1;
 	}
 
-	attempt = sta_lookup_steer_attempt(s, resp->bssid, resp->target_bssid);
+	attempt = sta_lookup_steer_attempt(s, resp->bssid,
+				resp->status ? NULL : resp->target_bssid);
+
 	if (!attempt)
 		dbg("|%s:%d| could not find an attempt matching this btm report\n",
 		    __func__, __LINE__);
+	else
+		attempt->answered = true;
 
 	if (resp->status) {
 		s->failed_steer_attempts++;

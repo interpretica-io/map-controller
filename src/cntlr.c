@@ -378,35 +378,54 @@ static int forall_node_update_neighbors(struct controller *c)
 }
 #endif
 
-void cntlr_add_sta_steer_attempt(struct controller *c, struct sta *s,
+void cntlr_add_sta_steer_attempt(struct controller *c, uint8_t *sta_mac,
 		uint8_t *src_bssid, uint8_t *dst_bssid,
 		enum steer_method method, enum steer_trigger trigger)
 {
-	struct steer_attempt *a;
+	trace("%s:--->\n", __func__);
 
-	if (s->num_steer_attempts >= 10) {
+	struct steer_attempt *a;
+	struct sta *s = cntlr_find_sta(c, sta_mac);
+
+	if (!s) {
+		dbg("|%s:%d| Unrecognized STA "MACFMT", skip!\n",
+		    __func__, __LINE__, MAC2STR(sta_mac));
+		return;
+	}
+
+	if (s->num_steer_attempts >= MAX_LOG_STEER_ATTEMPTS) {
 		int i;
 
-		for (i = 0; i < (s->num_steer_attempts - 1); i++) {
+		for (i = 0; i < MAX_LOG_STEER_ATTEMPTS - 1; i++) {
 			memcpy(&s->attempts[i], &s->attempts[(i+1)],
 					sizeof(struct steer_attempt));
 		}
+		a = &s->attempts[MAX_LOG_STEER_ATTEMPTS - 1];
+	} else {
+		a = &s->attempts[s->num_steer_attempts];
 	}
-
-	a = &s->attempts[s->num_steer_attempts];
 
 	/* Update SteeringHistory */
 	timestamp_update(&a->time);
-	memcpy(a->src_bssid, src_bssid, 6);
-	memcpy(a->dst_bssid, dst_bssid, 6);
+
+	if (src_bssid)
+		memcpy(a->src_bssid, src_bssid, 6);
+
+	if (dst_bssid)
+		memcpy(a->dst_bssid, dst_bssid, 6);
+
 	a->trigger = trigger;
 	a->method = method;
+	a->duration = 0;
+	a->answered = false;
+	a->auto_bssid = dst_bssid ? false : true;
 
 	/* Update SteeringSummaryStats */
 	/*TODO: split counter for opportunity & mandate */
 	s->stats.btm_attempt_cnt++;
 	/* Record tsp for most recent steer attempt */
 	timestamp_update(&s->stats.last_steer_time);
+	s->num_steer_attempts += 1;
 }
 
 #define STEER_ATTEMPT_MIN_INTV 30000 /* ms */
@@ -496,7 +515,7 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 						1, (uint8_t (*)[6])best->bssid,
 						1); /* mandate */
 		if (cmdu) {
-			cntlr_add_sta_steer_attempt(c, s, s->bssid, best->bssid,
+			cntlr_add_sta_steer_attempt(c, s->macaddr, s->bssid, best->bssid,
 					METHOD_BTM_REQ, TRIGGER_LINK_QUALITY);
 			send_cmdu(c, cmdu);
 			cmdu_free(cmdu);
