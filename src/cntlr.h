@@ -34,6 +34,14 @@ enum device_type {
 	IEEE1905
 };
 
+struct cac_data {
+	uint8_t radio[6];
+	uint8_t opclass;
+	uint8_t channel;
+	uint8_t cac_method;
+	uint8_t cac_action;
+};
+
 struct bcn_metrics {
 	uint8_t opclass;
 	uint8_t channel;

@@ -1433,22 +1433,14 @@ int cntlr_gen_txpower_limit(struct controller *c, struct cmdu_buff *frm,
 }
 
 int cntlr_gen_cac_tlv(struct controller *c, struct cmdu_buff *frm,
-		uint8_t tlv_type, int num_data, void *data)
+		      uint8_t tlv_type, int num_data, struct cac_data *cac_data)
 {
 	int i, ret, offset = 0;
 	struct tlv *t;
-	struct _cac_data {
-		uint8_t radio[6];
-		uint8_t opclass;
-		uint8_t channel;
-		uint8_t cac_method;
-		uint8_t cac_action;
-	} *cac_data = NULL;
 
-	if (!data)
+	if (!cac_data)
 		return -1;
 
-	cac_data = (struct _cac_data *)data;
 	t = cmdu_reserve_tlv(frm, 512);
 	if (!t)
 		return -1;

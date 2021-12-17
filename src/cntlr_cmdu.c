@@ -748,7 +748,7 @@ int cntrl_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *
 }
 
 struct cmdu_buff* cntlr_gen_cac_req(struct controller *c, uint8_t *agent,
-		int num_data, void *data)
+		int num_data, struct cac_data *data)
 {
 	uint16_t mid = 0;
 	int ret;
@@ -774,7 +774,7 @@ struct cmdu_buff* cntlr_gen_cac_req(struct controller *c, uint8_t *agent,
 }
 
 struct cmdu_buff* cntlr_gen_cac_term(struct controller *c, uint8_t *agent,
-		int num_data, void *data)
+		int num_data, struct cac_data *data)
 {
 	uint16_t mid = 0;
 	int ret;
@@ -798,6 +798,36 @@ struct cmdu_buff* cntlr_gen_cac_term(struct controller *c, uint8_t *agent,
 
 	return req;
 
+}
+
+int cntlr_send_cac_req(struct controller *c, uint8_t *agent,
+		       int num_data, struct cac_data *data)
+{
+	struct cmdu_buff *cmdu;
+
+	cmdu = cntlr_gen_cac_req(c, agent, num_data, data);
+	if (!cmdu)
+		return -1;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return 0;
+}
+
+int cntlr_send_cac_term(struct controller *c, uint8_t *agent,
+		        int num_data, struct cac_data *data)
+{
+	struct cmdu_buff *cmdu;
+
+	cmdu = cntlr_gen_cac_term(c, agent, num_data, data);
+	if (!cmdu)
+		return -1;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return 0;
 }
 
 struct cmdu_buff *cntlr_gen_higher_layer_data(struct controller *c, uint8_t *addr,

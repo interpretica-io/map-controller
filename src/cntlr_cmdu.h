@@ -59,9 +59,9 @@ struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
 struct cmdu_buff *cntlr_gen_channel_preference_query(struct controller *c,
 		uint8_t *agent);
 struct cmdu_buff* cntlr_gen_cac_req(struct controller *c, uint8_t *agent,
-		int num_data, void *data);
+		int num_data, struct cac_data *data);
 struct cmdu_buff* cntlr_gen_cac_term(struct controller *c, uint8_t *agent,
-		int num_data, void *data);
+		int num_data, struct cac_data *data);
 struct cmdu_buff *cntlr_gen_bk_caps_query(struct controller *c,
 		uint8_t *origin);
 struct cmdu_buff *cntlr_gen_higher_layer_data(struct controller *c,
@@ -75,4 +75,8 @@ struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c,
 int cntrl_send_channel_preference_query(struct controller *c, uint8_t *agent);
 int cntrl_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
 				 uint8_t channel, uint8_t opclass, uint8_t pref);
+int cntlr_send_cac_req(struct controller *c, uint8_t *agent,
+		       int num_data, struct cac_data *data);
+int cntlr_send_cac_term(struct controller *c, uint8_t *agent,
+		        int num_data, struct cac_data *data);
 #endif

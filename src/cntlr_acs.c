@@ -179,3 +179,82 @@ void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs)
 			warn("acs switch failed\n");
 	}
 }
+
+static bool cntlr_dfs_get_usable(struct opclass_entry *entry, struct cac_data *cac_data)
+{
+	uint8_t reas;
+	int i;
+
+	for (i = 0; i < entry->channels_num; i++) {
+		reas = entry->channels[i].preference & CHANNEL_PREF_REASON;
+
+		/* Usable - we can run CAC */
+		if (reas == CHANNEL_PREF_REASON_DFS_USABLE) {
+			cac_data->channel = entry->channels[i].channel;
+			cac_data->opclass = entry->opclass;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+static bool cntlr_dfs_get_cac_data(struct netif_radio *radio, struct cac_data *cac_data)
+{
+	struct opclass_entry *entry;
+	struct opclass *cur_opclass;
+	struct opclass *opclass;
+	int i;
+
+	/* TODO check dfs_region early - skip non EU */
+
+	opclass = &radio->opclass;
+	cur_opclass = &radio->cur_opclass;
+
+	for (i = 0; i < opclass->opclass_entry_num; i++) {
+		entry = &opclass->opclass_entry[i];
+
+		if (entry->opclass != cur_opclass->opclass_entry[0].opclass)
+			continue;
+
+		if (!cntlr_dfs_get_usable(entry, cac_data))
+			continue;
+
+		/* TODO check chan/bw - not only control channel */
+		if (cac_data->channel == cur_opclass->opclass_entry[0].channels[0].channel)
+			continue;
+
+		/* TODO define this in ieee1905 */
+		cac_data->cac_method = 2;
+		memcpy(cac_data->radio, radio->macaddr, sizeof(cac_data->radio));
+
+		return true;
+	}
+
+	return false;
+}
+
+void cntlr_dfs_radio_cleanup(struct node *node, struct netif_radio *radio)
+{
+	struct cac_data cac_data = {};
+
+	dbg("dfs radio preCAC cleanup " MACFMT "\n", MAC2STR(radio->macaddr));
+	if (!cntlr_dfs_get_cac_data(radio, &cac_data)) {
+		dbg("dfs radio preCAC cleanup no channels left\n");
+		return;
+	}
+
+	dbg("dfs radio preCAC run chan %d opclass %d\n", cac_data.channel, cac_data.opclass);
+	WARN_ON(cntlr_send_cac_req(node->cntlr, node->alid, 1, &cac_data));
+}
+
+void cntlr_dfs_node_cleanup(struct node *node)
+{
+	struct netif_radio *radio;
+
+	dbg("dfs node preCAC cleanup " MACFMT "\n", MAC2STR(node->alid));
+
+	list_for_each_entry(radio, &node->radiolist, list) {
+		cntlr_dfs_radio_cleanup(node, radio);
+	}
+}

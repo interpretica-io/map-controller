@@ -90,6 +90,15 @@ static const struct blobmsg_policy channel_recalc_policy_params[__CHANNEL_RECALC
 };
 
 enum {
+	CHANNEL_CLEANUP_POLICY_AGENT,
+	__CHANNEL_CLEANUP_POLICY_MAX,
+};
+
+static const struct blobmsg_policy channel_cleanup_policy_params[__CHANNEL_CLEANUP_POLICY_MAX] = {
+	[CHANNEL_CLEANUP_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING }
+};
+
+enum {
 	CHANNEL_SEL_POLICY_AGENT,
 	CHANNEL_SEL_POLICY_RADIO_ID,
 	CHANNEL_SEL_POLICY_CLASS_ID,
@@ -895,6 +904,34 @@ static int cntlr_channel_recalc(struct ubus_context *ctx, struct ubus_object *ob
 			continue;
 
 		cntlr_acs_node_channel_recalc(n, skip_dfs);
+	}
+
+	return UBUS_STATUS_OK;
+}
+
+static int cntlr_channel_cleanup(struct ubus_context *ctx, struct ubus_object *obj,
+				 struct ubus_request_data *req, const char *method,
+				 struct blob_attr *msg)
+{
+	struct blob_attr *tb[__CHANNEL_CLEANUP_POLICY_MAX];
+	struct controller *c = container_of(obj, struct controller, obj);
+	char alidstr[18] = {};
+	char *agent = NULL;
+	struct node *node;
+
+	blobmsg_parse(channel_recalc_policy_params, __CHANNEL_CLEANUP_POLICY_MAX, tb,
+		blob_data(msg), blob_len(msg));
+
+	if (tb[CHANNEL_CLEANUP_POLICY_AGENT])
+		agent = blobmsg_data(tb[CHANNEL_CLEANUP_POLICY_AGENT]);
+
+	list_for_each_entry(node, &c->nodelist, list) {
+		hwaddr_ntoa(node->alid, alidstr);
+		if (agent && strcmp(agent, alidstr))
+			continue;
+
+		/* Action here */
+		cntlr_dfs_node_cleanup(node);
 	}
 
 	return UBUS_STATUS_OK;
@@ -2439,14 +2476,6 @@ static int cntlr_topology_query(struct ubus_context *ctx, struct ubus_object *ob
 	return UBUS_STATUS_OK;
 }
 
-/* structure for cac request & termination */
-struct _cac_data {
-	uint8_t radio[6];
-	uint8_t opclass;
-	uint8_t channel;
-	uint8_t cac_method;
-	uint8_t cac_action;
-};
 /* i.e.
  * ubus call map.controller cac_req '{"agent":"96:d2:de:a8:a3:54","radiolist":
  * [{"radio":"11:22:11:22:11:22","opclass":2,"channel":11,"cac_method":0,"cac_action":0},
@@ -2468,7 +2497,7 @@ static int cntlr_cac_req(struct ubus_context *ctx, struct ubus_object *obj,
 	void *tmp = NULL;
 	struct cmdu_buff *cmdu;
 	struct blob_attr *cur;
-	struct _cac_data *cac_data = NULL;
+	struct cac_data *cac_data = NULL;
 	struct blob_attr *tb[__CAC_TERM_MAX];
 	struct controller *c = container_of(obj, struct controller, obj);
 
@@ -2533,7 +2562,7 @@ static int cntlr_cac_req(struct ubus_context *ctx, struct ubus_object *obj,
 			break;
 		}
 
-		cac_data = (struct _cac_data *)tmp;
+		cac_data = tmp;
 		idx = num_data;
 		memcpy(cac_data[idx].radio, radio_id, 6);
 		cac_data[idx].opclass = (uint8_t)blobmsg_get_u32(tbb[1]);
@@ -2559,7 +2588,7 @@ static int cntlr_cac_req(struct ubus_context *ctx, struct ubus_object *obj,
 	}
 #endif
 
-	cmdu = cntlr_gen_cac_req(c, agent, num_data, (void *)cac_data);
+	cmdu = cntlr_gen_cac_req(c, agent, num_data, cac_data);
 	if (!cmdu) {
 		free(cac_data);
 
@@ -2590,7 +2619,7 @@ static int cntlr_cac_term(struct ubus_context *ctx, struct ubus_object *obj,
 	void *tmp = NULL;
 	struct cmdu_buff *cmdu;
 	struct blob_attr *cur;
-	struct _cac_data *term_data = NULL;
+	struct cac_data *term_data = NULL;
 	struct blob_attr *tb[__CAC_TERM_MAX];
 	struct controller *c = container_of(obj, struct controller, obj);
 
@@ -2637,7 +2666,7 @@ static int cntlr_cac_term(struct ubus_context *ctx, struct ubus_object *obj,
 			break;
 		}
 
-		term_data = (struct _cac_data *)tmp;
+		term_data = tmp;
 		idx = num_data;
 		memcpy(term_data[idx].radio, radio_id, 6);
 		term_data[idx].opclass = (uint8_t)blobmsg_get_u32(tbb[1]);
@@ -2667,7 +2696,7 @@ static int cntlr_cac_term(struct ubus_context *ctx, struct ubus_object *obj,
 	}
 #endif
 
-	cmdu = cntlr_gen_cac_term(c, agent, num_data, (void *)term_data);
+	cmdu = cntlr_gen_cac_term(c, agent, num_data, term_data);
 	if (!cmdu) {
 		free(term_data);
 
@@ -2761,6 +2790,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 				channel_pref_policy_params),
 		UBUS_METHOD("channel_recalc", cntlr_channel_recalc,
 				channel_recalc_policy_params),
+		UBUS_METHOD("channel_cleanup", cntlr_channel_cleanup,
+				channel_cleanup_policy_params),
 		UBUS_METHOD("bk_steer", cntlr_bk_steer, bk_steer_policy_params),
 		UBUS_METHOD("agent_policy", cntlr_ap_policy_config,
 				ap_policy_config_params),
