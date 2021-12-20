@@ -17,6 +17,7 @@ struct acs_params {
 	int best_channel;
 	int best_opclass;
 	int best_bw;
+	int best_pref;
 };
 
 int cntlr_acs_radio_channel_recalc(struct netif_radio *radio, struct acs_params *params);
