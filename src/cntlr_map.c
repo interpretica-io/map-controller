@@ -1197,66 +1197,50 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 {
 	struct cmdu_buff *bcn_cmdu;
 	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
-	uint8_t num_reports;
+	uint8_t num_report;
 	struct sta_channel_report *reports = NULL;
-	int ret = 0;
+	struct netif_radio *nr;
+	struct opclass *cur_opclass;
+	int i, ret = 0;
 
-	dbg("%s %d band = %d\n", __func__, __LINE__, s->fh->band);
+	trace("%s: --->\n", __func__);
 
-	if (s->fh->band == BAND_5) {
-		num_reports = 4;
-	} else if (s->fh->band == BAND_2) {
-		num_reports = 1;
-	} else {
+	nr = find_radio_by_bssid(c, s->bssid);
+	if (!nr)
 		return -1;
-	}
 
-	reports = calloc(num_reports, sizeof(struct sta_channel_report));
+	cur_opclass = &nr->cur_opclass;
+	num_report = cur_opclass->opclass_entry_num;
+
+	reports = calloc(num_report, sizeof(struct sta_channel_report));
 	if (!reports) {
 		ret = -ENOMEM;
 		goto out;
 	}
 
-	/* FIXME: do not hardcode
-	 * get opclass/channel pars from nodes:
-	 * 'ubus call wifi.radio.wl0.x status | grep -A1 -e opclass -e channel'
-	 */
-	if (s->fh->band == BAND_5) {
-		// 115, 118, 121, 124
-		reports[0].opclass = 115;
-		reports[0].num_channel = 2;
-		reports[0].channel[0] = 36;
-		reports[0].channel[1] = 44;
-		//reports[0].channel[2] = 40;
-		//reports[0].channel[3] = 48;
-		reports[1].opclass = 118;
-		reports[1].num_channel = 2;
-		reports[1].channel[0] = 52;
-		reports[1].channel[1] = 60;
-		//reports[1].channel[2] = 56;
-		//reports[1].channel[3] = 64;
-		reports[2].opclass = 121;
-		reports[2].num_channel = 1;
-		reports[2].channel[0] = 100;
-		reports[3].opclass = 124;
-		reports[3].num_channel = 1;
-		reports[3].channel[0] = 149;
+	for (i = 0; i < num_report; i++) {
+		struct opclass_entry *entry = &cur_opclass->opclass_entry[i];
+		int j;
 
-	} else if (s->fh->band == BAND_2) {
-		// 81
-		reports[0].opclass = 81;
-		reports[0].num_channel = 3;
-		reports[0].channel[0] = 1;
-		reports[0].channel[1] = 6;
-		reports[0].channel[2] = 11;
+		reports[i].opclass = entry->opclass;
+		reports[i].num_channel = entry->channels_num;
+		for (j = 0; j < reports[i].num_channel; j++) {
+			reports[i].channel[j] = entry->channels[j].channel;
+		}
 	}
+
+	dbg("|%s:%d| alid " MACFMT " s->macaddr " MACFMT " num_report = %d\n",
+	    __func__, __LINE__,
+	    MAC2STR(s->fh->agent->alid),
+	    MAC2STR(s->macaddr),
+	    num_report);
 
 	bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
 			s->fh->agent->alid,
 			s->macaddr, 0,
 			255, /* channel 255: use channel reports */
 			wildcard, 0, s->fh->ssid,
-			num_reports, reports, 0, NULL);
+			num_report, reports, 0, NULL);
 
 	if (bcn_cmdu) {
 		send_cmdu(c, bcn_cmdu);
