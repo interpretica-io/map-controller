@@ -33,6 +33,7 @@
 #include <timer_impl.h>
 #include <cmdu.h>
 #include <i1905_wsc.h>
+#include <cntlrsync.h>
 #include <1905_tlvs.h>
 #include <map2.h>
 #include <map_module.h>
