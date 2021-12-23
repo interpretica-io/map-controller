@@ -32,6 +32,7 @@
 
 #include <timer_impl.h>
 #include <cmdu.h>
+#include <i1905_wsc.h>
 #include <1905_tlvs.h>
 #include <map2.h>
 #include <map_module.h>
@@ -377,7 +378,7 @@ int send_cmdu_ubus(struct controller *a, struct cmdu_buff *cmdu)
 
 	blobmsg_add_u32(&b, "mid", (uint32_t)cmdu_get_mid(cmdu));
 
-	trace("|%s:%d|cmdu:%u|dst:%s|mid:%u|fid:%u\n", __func__, __LINE__,
+	trace("|%s:%d| cmdu:0x%04x| dst:%s| mid:%u| fid:%u\n", __func__, __LINE__,
 			cmdu_get_type(cmdu), dst_addr, cmdu_get_mid(cmdu),
 			cmdu_get_fid(cmdu));
 
@@ -1838,6 +1839,8 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 	uint8_t *data;
 	int data_len;
 	int ret;
+	uint8_t origin[6] = {0};
+	struct node *n = NULL;
 
 	trace("%s: --->\n", __func__);
 
@@ -1853,10 +1856,71 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 	dbg("%s TLV received proto %u data_len %u!!\n", __func__, proto, data_len);
 
+	if (!hwaddr_is_zero(rx_cmdu->origin)) {
+		memcpy(origin, rx_cmdu->origin, 6);
+
+		n = find_node_by_mac(c, origin);
+		if (!n)
+			return -1;
+	}
+
+	dbg("Received HLD from " MACFMT "\n", MAC2STR(origin));
+
 	ret = cntlr_hld_event(c, proto, data, data_len);
 	if (ret == 0)
 		cntlr_send_1905_acknowledge(c, rx_cmdu, NULL, 0);
 
+	if (proto == 0xac) {
+		struct sync_config cfg = {0};
+		uint16_t sync_config_respsize = 0;
+		uint8_t *sync_config_resp = NULL;
+		struct cmdu_buff *cmdu;
+
+		dbg("******** Handle dyn-cntlr-sync-config-request ******\n");
+		/* if (n->sync_config_req)
+			free(n->sync_config_req);
+
+		n->sync_config_reqsize = 0;
+		n->sync_config_req = calloc(data_len, sizeof(uint8_t));
+		if (n->sync_config_req) {
+			memcpy(n->sync_config_req, data, data_len);
+			n->sync_config_reqsize = data_len;
+			fprintf(stderr, "%s: -- %d --\n", __func__, __LINE__);
+		}
+		*/
+		ret = readfrom_configfile("/etc/config/mapcontroller", &cfg.data, &cfg.len);
+		if (ret) {
+			err("error reading controller config file\n");
+			return -1;
+		}
+
+		ret = build_sync_config_response(data, data_len,
+						 &cfg,
+						 &sync_config_resp,
+						 &sync_config_respsize);
+
+		dbg("dyn-cntlr-sync-config response size = %zu\n", sync_config_respsize);
+
+		/* ret = build_sync_config_response(c->sync_config_req,
+						 c->sync_config_reqsize,
+						 &cfg,
+						 &sync_config_resp,
+						 &sync_config_respsize); */
+		if (ret) {
+			dbg("Error building sync-config-response\n");
+			return ret;
+		}
+
+		cmdu = cntlr_gen_higher_layer_data(c, origin, proto,
+						   sync_config_resp,
+						   sync_config_respsize);
+		if (!cmdu)
+			goto out;
+
+		send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
+	}
+out:
 	return ret;
 }
 
