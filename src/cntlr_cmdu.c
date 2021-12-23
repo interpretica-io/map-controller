@@ -831,16 +831,18 @@ int cntlr_send_cac_term(struct controller *c, uint8_t *agent,
 }
 
 struct cmdu_buff *cntlr_gen_higher_layer_data(struct controller *c, uint8_t *addr,
-		uint8_t proto, uint8_t *data, int len)
+					      uint8_t proto, uint8_t *data,
+					      int len)
 {
 	struct cmdu_buff *frm;
 	uint16_t mid = 0;
 	int ret;
 
-	frm = cmdu_alloc_simple(CMDU_HIGHER_LAYER_DATA, &mid);
+	frm = cmdu_alloc_frame(len + 128);
 	if (!frm)
 		return NULL;
 
+	cmdu_set_type(frm, CMDU_HIGHER_LAYER_DATA);
 	memcpy(frm->origin, addr, 6);
 
 	ret = cntlr_gen_tlv_higher_layer_data(c, frm, proto, data, len);
