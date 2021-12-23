@@ -1487,7 +1487,8 @@ int cntlr_gen_tlv_higher_layer_data(struct controller *c, struct cmdu_buff *frm,
 	t->type = MAP_TLV_HIGHER_LAYER_DATA;
 	t->len = len + 1;
 	t->data[0] = proto;
-	memcpy(t->data + 1, data, len);
+	if (data)
+		memcpy(t->data + 1, data, len);
 
 	if (cmdu_put_tlv(frm, t))
 		return -1;
