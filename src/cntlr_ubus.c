@@ -8,6 +8,12 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
@@ -22,6 +28,7 @@
 #include <easy/easy.h>
 #include <timer_impl.h>
 #include <cmdu.h>
+#include <i1905_wsc.h>
 #include <1905_tlvs.h>
 #include <map2.h>
 #include <map_module.h>
@@ -1641,6 +1648,60 @@ error:
 	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
+enum {
+	DYN_CNTLR_SYNC_FOR_AGENT,
+	_DYN_CNTLR_SYNC_CONFIG_MAX,
+};
+
+static const struct blobmsg_policy cntlr_sync_config_policy[_DYN_CNTLR_SYNC_CONFIG_MAX] = {
+	[DYN_CNTLR_SYNC_FOR_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+};
+
+static int dyn_cntlr_sync_config(struct ubus_context *ctx, struct ubus_object *obj,
+				 struct ubus_request_data *req, const char *method,
+				 struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_attr *tb[_DYN_CNTLR_SYNC_CONFIG_MAX];
+	struct cmdu_buff *cmdu;
+	uint8_t proto = 0xab;
+	struct node *n;
+	char agent[18] = {0};
+	uint8_t agent_mac[6] = {0};
+
+	int len;
+
+
+	blobmsg_parse(cntlr_sync_config_policy, _DYN_CNTLR_SYNC_CONFIG_MAX, tb,
+		      blob_data(msg), blob_len(msg));
+
+	if (tb[DYN_CNTLR_SYNC_FOR_AGENT]) {
+		strncpy(agent, blobmsg_data(tb[DYN_CNTLR_SYNC_FOR_AGENT]), sizeof(agent) - 1);
+		if (!hwaddr_aton(agent, agent_mac))
+			return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (!hwaddr_is_zero(agent_mac)) {
+		cmdu = cntlr_gen_higher_layer_data(c, agent_mac, proto, NULL, 0);
+		if (!cmdu)
+			return UBUS_STATUS_UNKNOWN_ERROR;
+
+		send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
+	} else {
+		list_for_each_entry(n, &c->nodelist, list) {
+			cmdu = cntlr_gen_higher_layer_data(c, n->alid, proto, NULL, 0);
+			if (!cmdu)
+				return UBUS_STATUS_UNKNOWN_ERROR;
+
+			send_cmdu(c, cmdu);
+			cmdu_free(cmdu);
+		}
+	}
+
+	return UBUS_STATUS_OK;
+}
+
 
 #if 0
 static int cntlr_config_ap(struct ubus_context *ctx, struct ubus_object *obj,
@@ -2874,6 +2935,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 				higher_layer_data_params),
 		UBUS_METHOD("send_combined_metrics", cntlr_comb_metrics,
 				send_combined_metrics_params),
+
+		UBUS_METHOD("sync", dyn_cntlr_sync_config, cntlr_sync_config_policy),
 		/*
 		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,
 				config_policy_params),
