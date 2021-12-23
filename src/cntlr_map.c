@@ -1198,10 +1198,13 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	struct cmdu_buff *bcn_cmdu;
 	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 	uint8_t num_report;
+	uint8_t opclass = 0;
+	uint8_t channel = 255; /* channel 255: use channel reports */
 	struct sta_channel_report *reports = NULL;
 	struct netif_radio *nr;
 	struct opclass *cur_opclass;
-	int i, ret = 0;
+	struct opclass_entry *entry;
+	int i, j, ret = 0;
 
 	trace("%s: --->\n", __func__);
 
@@ -1211,21 +1214,30 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 
 	cur_opclass = &nr->cur_opclass;
 	num_report = cur_opclass->opclass_entry_num;
+	entry = &cur_opclass->opclass_entry[0];
 
-	reports = calloc(num_report, sizeof(struct sta_channel_report));
-	if (!reports) {
-		ret = -ENOMEM;
-		goto out;
+	if (num_report == 1 && entry->channels_num == 1) {
+		/* special case: no need to use chan report */
+		opclass = entry->opclass;
+		channel = entry->channels[0].channel;
+		num_report = 0;
 	}
 
-	for (i = 0; i < num_report; i++) {
-		struct opclass_entry *entry = &cur_opclass->opclass_entry[i];
-		int j;
+	if (!opclass && channel == 255) {
+		reports = calloc(num_report, sizeof(struct sta_channel_report));
+		if (!reports) {
+			ret = -ENOMEM;
+			goto out;
+		}
 
-		reports[i].opclass = entry->opclass;
-		reports[i].num_channel = entry->channels_num;
-		for (j = 0; j < reports[i].num_channel; j++) {
-			reports[i].channel[j] = entry->channels[j].channel;
+		for (i = 0; i < num_report; i++) {
+			entry = &cur_opclass->opclass_entry[i];
+
+			reports[i].opclass = entry->opclass;
+			reports[i].num_channel = entry->channels_num;
+			for (j = 0; j < reports[i].num_channel; j++) {
+				reports[i].channel[j] = entry->channels[j].channel;
+			}
 		}
 	}
 
@@ -1236,9 +1248,8 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	    num_report);
 
 	bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
-			s->fh->agent->alid,
-			s->macaddr, 0,
-			255, /* channel 255: use channel reports */
+			s->fh->agent->alid, s->macaddr,
+			opclass, channel,
 			wildcard, 0, s->fh->ssid,
 			num_report, reports, 0, NULL);
 
@@ -1313,9 +1324,9 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		if (s->type == IEEE1905 && s->ul_rcpi < rp->rcpi_threshold) {
 
 			if (!c->cfg.enable_bsta_steer) {
-				dbg("|%s:%d| rcpi below %d, but will not query for any \
-				       metrics as 'enable_bsta_steer' is not set!\n",
-				       __func__, __LINE__, rp->rcpi_threshold);
+				dbg("|%s:%d| rcpi below %d, but will not query for any " \
+				    "metrics as 'enable_bsta_steer' is not set!\n",
+				    __func__, __LINE__, rp->rcpi_threshold);
 				return 0;
 			}
 
@@ -1331,9 +1342,9 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		} else if (s->type == NON_IEEE1905 && s->ul_rcpi < rp->rcpi_threshold) {
 
 			if (!c->cfg.enable_sta_steer) {
-				dbg("|%s:%d| rcpi below %d, but will not query for any \
-				      metrics as 'enable_sta_steer' is not set!\n",
-				      __func__, __LINE__, rp->rcpi_threshold);
+				dbg("|%s:%d| rcpi below %d, but will not query for any " \
+				    "metrics as 'enable_sta_steer' is not set!\n",
+				    __func__, __LINE__, rp->rcpi_threshold);
 				return 0;
 			}
 
