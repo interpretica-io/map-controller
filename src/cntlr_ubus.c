@@ -1681,25 +1681,7 @@ static int dyn_cntlr_sync_config(struct ubus_context *ctx, struct ubus_object *o
 			return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
-	if (!hwaddr_is_zero(agent_mac)) {
-		cmdu = cntlr_gen_higher_layer_data(c, agent_mac, proto, NULL, 0);
-		if (!cmdu)
-			return UBUS_STATUS_UNKNOWN_ERROR;
-
-		send_cmdu(c, cmdu);
-		cmdu_free(cmdu);
-	} else {
-		list_for_each_entry(n, &c->nodelist, list) {
-			cmdu = cntlr_gen_higher_layer_data(c, n->alid, proto, NULL, 0);
-			if (!cmdu)
-				return UBUS_STATUS_UNKNOWN_ERROR;
-
-			send_cmdu(c, cmdu);
-			cmdu_free(cmdu);
-		}
-	}
-
-	return UBUS_STATUS_OK;
+	return cntlr_sync_dyn_controller_config(c, agent_mac);
 }
 
 

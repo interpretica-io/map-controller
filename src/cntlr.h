@@ -454,4 +454,6 @@ void cntlr_radio_cur_opclass_dump(struct netif_radio *radio);
 void cntlr_radio_update_band(struct netif_radio *radio);
 bool cntlr_node_opclass_expired(struct node *node);
 
+int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent);
+
 #endif /* CNTLR_H */

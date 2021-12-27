@@ -1760,6 +1760,36 @@ bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 	return reloaded;
 }
 
+int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent)
+{
+	struct node *n;
+	uint8_t proto = 0xab;
+	struct cmdu_buff *cmdu;
+
+	if (agent && !hwaddr_is_zero(agent)) {
+		cmdu = cntlr_gen_higher_layer_data(c, agent, proto, NULL, 0);
+		if (!cmdu)
+			return -1;
+
+		send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
+	} else {
+		list_for_each_entry(n, &c->nodelist, list) {
+			if (hwaddr_equal(c->almac, n->alid))
+				continue; /* skip locally running agent */
+
+			cmdu = cntlr_gen_higher_layer_data(c, n->alid, proto, NULL, 0);
+			if (!cmdu)
+				return -1;
+
+			send_cmdu(c, cmdu);
+			cmdu_free(cmdu);
+		}
+	}
+
+	return 0;
+}
+
 bool cntlr_resync_config(struct controller *c, bool reload)
 {
 	uint8_t diff;
@@ -1777,6 +1807,10 @@ bool cntlr_resync_config(struct controller *c, bool reload)
 
 	if (reload)
 		cntlr_check_config_diff(c, diff);
+
+	/* in dyn-controller mode, sync controller's config in network */
+	if (diff)
+		cntlr_sync_dyn_controller_config(c, NULL);
 
 	return !!diff;
 }
