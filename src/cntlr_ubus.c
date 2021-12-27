@@ -1663,13 +1663,8 @@ static int dyn_cntlr_sync_config(struct ubus_context *ctx, struct ubus_object *o
 {
 	struct controller *c = container_of(obj, struct controller, obj);
 	struct blob_attr *tb[_DYN_CNTLR_SYNC_CONFIG_MAX];
-	struct cmdu_buff *cmdu;
-	uint8_t proto = 0xab;
-	struct node *n;
 	char agent[18] = {0};
 	uint8_t agent_mac[6] = {0};
-
-	int len;
 
 
 	blobmsg_parse(cntlr_sync_config_policy, _DYN_CNTLR_SYNC_CONFIG_MAX, tb,

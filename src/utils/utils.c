@@ -518,7 +518,7 @@ int readfrom_configfile(const char *filename, uint8_t **out, size_t *olen)
 			continue;
 
 		pos += res;
-		rem -= rem;
+		rem -= res;
 	}
 
 	close(fp);
@@ -546,7 +546,7 @@ int writeto_configfile(const char *filename, void *in, size_t len)
 			continue;
 
 		len -= rem;
-		in += rem;
+		in = (uint8_t *)in + rem;
 	}
 
 	close(fp);
