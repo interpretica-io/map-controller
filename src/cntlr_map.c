@@ -429,7 +429,7 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 	int ret;
 	void *cookie = NULL;
 	const int resend_num = a->cfg.resend_num;
-	uint16_t msgid;
+	uint16_t msgid, old_mid;
 
 	if (hwaddr_is_ucast(cmdu->origin)) {
 		resp_type = cntlr_cmdu_expect_response(a, cmdu_get_type(cmdu));
@@ -439,17 +439,27 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 
 	ret = send_cmdu_ubus(a, cmdu);
 	if (ret < 0)
+		err("fail to send cmdu %04x over ubus\n", cmdu_get_type(cmdu));
 		goto error;
 
 	msgid = ret;
+
+	old_mid = cmdu_get_mid(cmdu);
+	if (old_mid == 0)
+		cmdu_set_mid(cmdu, msgid);
+	else if (old_mid != msgid)
+		warn("msgid differs %d %d for cmdu %04x\n", old_mid, msgid,
+		     cmdu_get_type(cmdu));
 
 	if (cookie) {
 		ret = cmdu_ackq_enqueue(&a->cmdu_ack_q, resp_type,
 					cmdu_get_mid(cmdu), cmdu->origin,
 					CMDU_DEFAULT_TIMEOUT, resend_num,
 					cookie);
-		if (ret < 0)
+		if (ret < 0) {
+			err("cmdu_ackq enqueue failed\n");
 			goto error;
+		}
 	}
 
 	return msgid;
