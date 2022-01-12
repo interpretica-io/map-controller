@@ -348,6 +348,11 @@ enum cntlr_state {
 	CNTLR_START /* normal */
 };
 
+struct steering {
+	int channels_num;
+	uint8_t channels[64];
+};
+
 struct controller {
 	enum cntlr_state state;
 	unsigned char almac[6];
@@ -372,6 +377,7 @@ struct controller {
 	struct hlist_head *as_table; /** active sta hash table */
 	struct controller_config cfg;
 	struct cmdu_ackq cmdu_ack_q;
+	struct steering steer_params;
 
 	/* Autoconfig */
 	uint16_t mid_5g;
