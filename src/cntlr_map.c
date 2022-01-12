@@ -1203,7 +1203,7 @@ static void cntlr_request_bcn_metrics_bsta(struct controller *c, struct sta *s)
 	}
 }
 
-static uint8_t cntlr_get_chbw_opclass(struct netif_radio *nr, uint8_t channel, int bw)
+static uint8_t cntlr_get_opclass_ht20(struct netif_radio *nr, uint8_t channel)
 {
     int i, j;
 	struct opclass_entry *entry;
@@ -1211,7 +1211,7 @@ static uint8_t cntlr_get_chbw_opclass(struct netif_radio *nr, uint8_t channel, i
 	for (i = 0; i < nr->opclass.opclass_entry_num; i++) {
 		entry = &nr->opclass.opclass_entry[i];
 
-		if (entry->bw != bw)
+		if (entry->bw != 20)
 			continue;
 
 		for (j = 0; j < entry->channels_num; j++) {
@@ -1255,7 +1255,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 
 		/* FIXME: issue with querying BW > 40 opclasses on Intel adapters */
 		if (entry->bw == 160 || entry->bw == 80) {
-			uint8_t new_opclass = cntlr_get_chbw_opclass(nr, channel, 20);
+			uint8_t new_opclass = cntlr_get_opclass_ht20(nr, channel);
 			if (new_opclass) {
 				dbg("|%s:%d| using opclass %d instead of %d\n",
 				    __func__, __LINE__, opclass, new_opclass);
