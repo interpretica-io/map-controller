@@ -1227,13 +1227,14 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 {
 	struct cmdu_buff *bcn_cmdu;
 	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
-	uint8_t num_report;
-	uint8_t opclass = 0;
-	uint8_t channel = 255; /* channel 255: use channel reports */
+	uint8_t opclass, channel;
 	struct sta_channel_report *reports = NULL;
 	struct netif_radio *nr;
-	struct opclass *cur_opclass;
-	struct opclass_entry *entry;
+	struct steering *sp;
+	uint8_t num_report = 0;
+	uint8_t opclass_bw20[16];
+	uint8_t opc;
+	bool found;
 	int i, j, ret = 0;
 
 	trace("%s: --->\n", __func__);
@@ -1242,29 +1243,34 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	if (!nr)
 		return -1;
 
-	cur_opclass = &nr->cur_opclass;
-	num_report = cur_opclass->opclass_entry_num;
-	entry = &cur_opclass->opclass_entry[0];
-
-	dbg("|%s:%d| num_report = %d\n", __func__, __LINE__, num_report);
-	if (num_report == 1 && entry && entry->channels_num == 1) {
-		/* special case: no need to use chan report */
-		opclass = entry->opclass;
-		channel = entry->channels[0].channel;
-		num_report = 0;
-
-		/* FIXME: issue with querying BW > 40 opclasses on Intel adapters */
-		if (entry->bw == 160 || entry->bw == 80) {
-			uint8_t new_opclass = cntlr_get_opclass_ht20(nr, channel);
-			if (new_opclass) {
-				dbg("|%s:%d| using opclass %d instead of %d\n",
-				    __func__, __LINE__, opclass, new_opclass);
-				opclass = new_opclass;
+	sp = &c->steer_params;
+	for (i = 0; i < sp->channels_num; i++) {
+		opc = cntlr_get_opclass_ht20(nr, sp->channels[i]);
+		if (!opc)
+			continue;
+		found = false;
+		for (j = 0; j < num_report; j++) {
+			if (opclass_bw20[j] == opc) {
+				found = true;
+				break;
 			}
 		}
+		if (!found)
+			opclass_bw20[num_report++] = opc;
 	}
 
-	if (!opclass && channel == 255) {
+	dbg("|%s:%d| num_report = %d\n", __func__, __LINE__, num_report);
+	if (!num_report)
+		return -1;
+
+	if (num_report == 1) {
+		/* won't use channel report */
+		opclass = opclass_bw20[0]; /* /20 */
+		channel = 0; /* auto */
+		num_report = 0;
+	} else if (num_report > 1) {
+		opclass = 0;
+		channel = 255; /* use channel report */
 		reports = calloc(num_report, sizeof(struct sta_channel_report));
 		if (!reports) {
 			ret = -ENOMEM;
@@ -1272,13 +1278,9 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 		}
 
 		for (i = 0; i < num_report; i++) {
-			entry = &cur_opclass->opclass_entry[i];
-
-			reports[i].opclass = entry->opclass;
-			reports[i].num_channel = entry->channels_num;
-			for (j = 0; j < reports[i].num_channel; j++) {
-				reports[i].channel[j] = entry->channels[j].channel;
-			}
+			reports[i].opclass = opclass_bw20[i];
+			reports[i].num_channel = 1;
+			reports[i].channel[0] = 0;
 		}
 	}
 
