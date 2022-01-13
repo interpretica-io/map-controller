@@ -1227,7 +1227,8 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 {
 	struct cmdu_buff *bcn_cmdu;
 	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
-	uint8_t opclass, channel;
+	uint8_t opclass = 0;
+	uint8_t channel = 0;
 	struct sta_channel_report *reports = NULL;
 	struct netif_radio *nr;
 	struct steering *sp;
@@ -1260,7 +1261,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	}
 
 	dbg("|%s:%d| num_report = %d\n", __func__, __LINE__, num_report);
-	if (!num_report)
+	if (num_report < 1)
 		return -1;
 
 	if (num_report == 1) {
