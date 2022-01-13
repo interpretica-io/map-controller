@@ -246,7 +246,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 			uint16_t num_client = 0;
 			int j;
 
-			memcpy(bssid, &tv[8][0]->data[offset], 6);
+			memcpy(bssid, &tv_data[offset], 6);
 
 			offset += 6; /* radio id */
 			num_client = BUF_GET_BE16(tv_data[offset]);
@@ -263,16 +263,17 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 				struct sta *s;
 				struct netif_iface *bsta;
 
-				memcpy(macaddr, &tv[8][0]->data[offset], 6);
+				memcpy(macaddr, &tv_data[offset], 6);
+				offset += 6; /* macaddr */
 
 				s = cntlr_add_sta(c, macaddr);
-				if (!s)
+				if (!s) {
+					offset += 2;	/* conntime */
 					continue;
+				}
 
 				memcpy(s->bssid, bssid, 6);
 				s->fh = fh;
-
-				offset += 6; /* macaddr */
 
 				s->conntime = BUF_GET_BE16(tv_data[offset]);
 				offset += 2; /* conntime */
