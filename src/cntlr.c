@@ -2281,10 +2281,10 @@ static void controller_subscribe_for_cmdus(struct controller *c)
 	uint32_t map_id;
 	struct blob_buf bb = {};
 	struct map_module m = {
-		.id = getpid(),
 		.process_cmdu_funcname = "mapclient_process_cmdu",
 	};
 
+	m.id = rand();
 	map_prepare_cmdu_mask(m.cmdu_mask,
 			CMDU_TYPE_TOPOLOGY_DISCOVERY,
 			CMDU_TYPE_TOPOLOGY_NOTIFICATION,
