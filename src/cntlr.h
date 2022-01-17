@@ -359,8 +359,7 @@ struct controller {
 	void *comm;
 	struct ubus_object obj;
 	struct ubus_context *ubus_ctx;
-	/* struct ubus_event_handler ubus_ev; */  /** for local events */
-	struct ubus_event_handler ieee1905_evh;
+	struct ubus_event_handler evh;
 	struct uloop_timeout heartbeat;
 	int num_nodes;
 	int num_tx_links;
