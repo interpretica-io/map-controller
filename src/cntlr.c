@@ -540,49 +540,6 @@ static void cntlr_init_steer_stats(struct sta *s)
 	//s->stats.last_steer_time = 0;
 }
 
-static void _cntlr_update_steer_params(struct controller *c, struct opclass *op)
-{
-	int i, j, k;
-	bool found;
-	struct opclass_entry *oe;
-	struct steering *sp;
-
-	for (i = 0; i < op->opclass_entry_num; i++) {
-		oe = &op->opclass_entry[i];
-		for (j = 0; j < oe->channels_num; j++) {
-			sp = &c->steer_params;
-			found = false;
-			for (k = 0; k < sp->channels_num; k++) {
-				if(sp->channels[k] == oe->channels[j].channel) {
-					found = true;
-					break;
-				}
-			}
-
-			if (!found) {
-				sp->channels[sp->channels_num] = oe->channels[j].channel;
-				sp->channels_num++;
-			}
-		}
-	}
-}
-
-static void cntlr_update_steer_params(struct controller *c, struct sta *s)
-{
-    struct netif_iface *p;  /* fh anf bk iface */
-    struct netif_radio *r;
-    struct node *n;
-
-    list_for_each_entry(n, &c->nodelist, list) {
-        list_for_each_entry(r, &n->radiolist, list) {
-            list_for_each_entry(p, &r->iflist, list) {
-				if (!memcmp(p->ssid, s->fh->ssid, 33))
-					_cntlr_update_steer_params(c, &r->cur_opclass);
-            }
-        }
-    }
-}
-
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 {
 	struct sta *s;
@@ -601,7 +558,6 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 	list_add(&s->list, &c->stalist);
 	s->bcn_metrics_timer.cb = cntlr_bcn_metrics_parse;
 	cntlr_init_steer_stats(s);
-	cntlr_update_steer_params(c, s);
 
 	return s;
 }

@@ -64,6 +64,50 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
+static void _cntlr_update_steer_params(struct controller *c, struct opclass *op)
+{
+	int i, j, k;
+	bool found;
+	struct opclass_entry *oe;
+	struct steering *sp;
+
+	for (i = 0; i < op->opclass_entry_num; i++) {
+		oe = &op->opclass_entry[i];
+		for (j = 0; j < oe->channels_num; j++) {
+			sp = &c->steer_params;
+			found = false;
+			for (k = 0; k < sp->channels_num; k++) {
+				if(sp->channels[k] == oe->channels[j].channel) {
+					found = true;
+					break;
+				}
+			}
+
+			if (!found) {
+				sp->channels[sp->channels_num] = oe->channels[j].channel;
+				sp->channels_num++;
+			}
+		}
+	}
+}
+
+static void cntlr_update_steer_params(struct controller *c, struct sta *s)
+{
+    struct netif_iface *p;  /* fh anf bk iface */
+    struct netif_radio *r;
+    struct node *n;
+
+    list_for_each_entry(n, &c->nodelist, list) {
+        list_for_each_entry(r, &n->radiolist, list) {
+            list_for_each_entry(p, &r->iflist, list) {
+				if (p->ssid && s->fh && s->fh->ssid
+				    && !memcmp(p->ssid, s->fh->ssid, 33))
+					_cntlr_update_steer_params(c, &r->cur_opclass);
+            }
+        }
+    }
+}
+
 int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	struct controller *c = (struct controller *) cntlr;
@@ -243,6 +287,9 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 					//s->failed_steer_attempts = 0;
 					//timestamp_reset(s->stats.last_steer_time);
 				}
+
+				/* Get STA data for steering and beacon requests */
+				cntlr_update_steer_params(c, s);
 			}
 		}
 	}
