@@ -2123,7 +2123,7 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 				ssid_len = tv_data[offset++];
 				dbg("\t\tlen: %d\n", ssid_len);
 				char ssidstr[33] = {0};
-				strncpy(ssidstr, (char *)&tv_data[offset], ssid_len);
+				snprintf(ssidstr, sizeof(ssidstr), "%s", (char *)&tv_data[offset]);
 				dbg("\t\tssid: %s\n", ssidstr);
 				offset += ssid_len;
 				dbg("\t\trcpi: %d\n", (int)tv_data[offset]);
