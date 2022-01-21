@@ -1316,6 +1316,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 		opclass = opclass_bw20[0]; /* /20 */
 		channel = 0; /* auto */
 		num_report = 0;
+		ret = 1;
 	} else if (num_report > 1) {
 		opclass = 0;
 		channel = 255; /* use channel report */
@@ -1330,6 +1331,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 			reports[i].num_channel = 1;
 			reports[i].channel[0] = 0;
 		}
+		ret = num_report;
 	}
 
 	dbg("|%s:%d| alid " MACFMT " s->macaddr " MACFMT " num_report = %d\n",
@@ -1353,6 +1355,7 @@ out:
 	if (reports)
 		free(reports);
 
+	/* returns expected number of requests in agents */
 	return ret;
 }
 
@@ -1441,14 +1444,17 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 
 			/* Get bcn metrics */
 			if (c->cfg.use_bcn_metrics) {
-				if (timestamp_expired(&s->last_bcn_metrics_query, 10 * 1000)) {
+				int num_req = 0;
+
+				/* FIXME: consider dynamic timer value */
+				if (timestamp_expired(&s->last_bcn_metrics_query, 20 * 1000)) {
 					dbg("|%s:%d| requesting bcn metrics from sta\n",
 					    __func__, __LINE__);
 					free_bcn_metrics(c, s);
-					if (cntlr_request_bcn_metrics_sta(c, s) == 0) {
+					num_req = cntlr_request_bcn_metrics_sta(c, s);
+					if (num_req > 0) {
 						timestamp_update(&s->last_bcn_metrics_query);
-						/* FIXME: decrease once only current chans're queried */
-						uloop_timeout_set(&s->bcn_metrics_timer, 5 * 1000);
+						uloop_timeout_set(&s->bcn_metrics_timer, num_req * 3 * 1000);
 					}
 				} else {
 					dbg("|%s:%d| skip requesting bcn metrics - up to date\n",
