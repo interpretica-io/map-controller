@@ -1280,10 +1280,12 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	struct netif_radio *nr;
 	struct steering *sp;
 	uint8_t num_report = 0;
-	uint8_t opclass_bw20[16];
+	struct {
+		uint8_t	opclass;
+		uint8_t	channel;
+	} op_ch[16];
 	uint8_t opc;
-	bool found;
-	int i, j, ret = 0;
+	int i;
 
 	trace("%s: --->\n", __func__);
 
@@ -1292,46 +1294,43 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 		return -1;
 
 	sp = &c->steer_params;
-	for (i = 0; i < sp->channels_num; i++) {
-		opc = cntlr_get_opclass_ht20(nr, sp->channels[i]);
-		if (!opc)
-			continue;
-		found = false;
-		for (j = 0; j < num_report; j++) {
-			if (opclass_bw20[j] == opc) {
-				found = true;
-				break;
-			}
-		}
-		if (!found)
-			opclass_bw20[num_report++] = opc;
-	}
 
-	dbg("|%s:%d| num_report = %d\n", __func__, __LINE__, num_report);
-	if (num_report < 1)
+	dbg("|%s:%d| channels_num = %d\n", __func__, __LINE__, sp->channels_num);
+
+	if (sp->channels_num < 1 || sp->channels_num > 16)
 		return -1;
 
-	if (num_report == 1) {
+	if (sp->channels_num == 1) {
 		/* won't use channel report */
-		opclass = opclass_bw20[0]; /* /20 */
-		channel = 0; /* auto */
+		opclass = cntlr_get_opclass_ht20(nr, sp->channels[0]); /* /20 */
+		if (!opclass)
+			return -1;
+		channel = sp->channels[0];
 		num_report = 0;
-		ret = 1;
-	} else if (num_report > 1) {
+	} else {
 		opclass = 0;
 		channel = 255; /* use channel report */
-		reports = calloc(num_report, sizeof(struct sta_channel_report));
-		if (!reports) {
-			ret = -ENOMEM;
-			goto out;
+		for (i = 0; i < sp->channels_num; i++) {
+			opc = cntlr_get_opclass_ht20(nr, sp->channels[i]);
+			if (!opc)
+				continue;
+			op_ch[num_report].opclass = opc;
+			op_ch[num_report].channel = sp->channels[i];
+			num_report++;
 		}
 
+		if (!num_report)
+			return -1;
+
+		reports = calloc(num_report, sizeof(struct sta_channel_report));
+		if (!reports)
+			return -ENOMEM;
+
 		for (i = 0; i < num_report; i++) {
-			reports[i].opclass = opclass_bw20[i];
+			reports[i].opclass = op_ch[i].opclass;
 			reports[i].num_channel = 1;
-			reports[i].channel[0] = 0;
+			reports[i].channel[0] = op_ch[i].channel;
 		}
-		ret = num_report;
 	}
 
 	dbg("|%s:%d| alid " MACFMT " s->macaddr " MACFMT " num_report = %d\n",
@@ -1351,12 +1350,11 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 		cmdu_free(bcn_cmdu);
 	}
 
-out:
 	if (reports)
 		free(reports);
 
 	/* returns expected number of requests in agents */
-	return ret;
+	return (num_report ? num_report : 1);
 }
 
 int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
