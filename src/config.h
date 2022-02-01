@@ -110,8 +110,8 @@ struct node_policy {
 	bool coordinated_cac;
 	bool traffic_separation;
 
-	int num_steer_stas;
-	int num_btmsteer_stas;
+	int num_steer_stas;                   /* num of stas excluded from steering */
+	int num_btmsteer_stas;                /* num of stas excluded from BTM steering */
 	bool sta_steer;
 
 	bool is_policy_diff;                  /* whether section changed when reloaded */
