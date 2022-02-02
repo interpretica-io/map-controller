@@ -965,7 +965,6 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 		RADIO_STEER_POLICY,
 		RADIO_UTIL_TH,
 		RADIO_RCPI_TH,
-		RADIO_RCPI_HYSTERESIS_TH,
 		RADIO_RPT_RCPI_TH,
 		RADIO_RPT_UTIL_TH,
 		RADIO_RPT_HYS_MARGIN,
@@ -980,7 +979,6 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 		{ .name = "steer_policy", .type = UCI_TYPE_STRING },
 		{ .name = "util_threshold", .type = UCI_TYPE_STRING },
 		{ .name = "rcpi_threshold", .type = UCI_TYPE_STRING },
-		{ .name = "rcpi_hysteresis_threshold", .type = UCI_TYPE_STRING },
 		{ .name = "report_rcpi_threshold", .type = UCI_TYPE_STRING },
 		{ .name = "report_util_threshold", .type = UCI_TYPE_STRING },
 		{ .name = "report_rcpi_hysteresis_margin", .type = UCI_TYPE_STRING },
@@ -1025,9 +1023,6 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 
 	if (tb[RADIO_RCPI_TH])
 		a->rcpi_threshold = atoi(tb[RADIO_RCPI_TH]->v.string);
-
-	if (tb[RADIO_RCPI_HYSTERESIS_TH])
-		a->rcpi_threshold = atoi(tb[RADIO_RCPI_HYSTERESIS_TH]->v.string);
 
 	if (tb[RADIO_RPT_RCPI_TH]) {
 		a->report_rcpi_threshold =
