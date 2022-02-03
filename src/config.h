@@ -61,14 +61,6 @@ struct agent {
 	struct list_head list;
 };
 
-
-struct netif_vlan {
-	char network[16];
-	char proto[8];
-	struct ip_address ipaddr;
-	struct list_head list;
-};
-
 struct iface_credential {
 	enum wifi_freqband band;
 	enum wifi_security_type sec;
@@ -76,13 +68,11 @@ struct iface_credential {
 	uint8_t bssid[6];
 	uint8_t ssid[33];
 	uint16_t vlanid;
-	char network[16];
 	uint8_t multi_ap;
 	enum aptype mode;
 	uint8_t disallow_bsta;
 	bool enabled;
 	struct list_head list;
-	struct netif_vlan *br;
 };
 
 enum agent_steer_policy {
@@ -150,11 +140,9 @@ struct controller_config {
 	bool use_bcn_metrics;
 	bool use_usta_metrics;
 	int num_bss;
-	int num_vlans;
 	int num_apolicy;
 	struct list_head nodelist;
 	struct list_head aplist;
-	struct list_head vlanlist;
 	struct list_head radiolist;
 };
 

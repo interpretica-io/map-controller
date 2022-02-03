@@ -140,35 +140,11 @@ int clean_agent_policies(struct controller_config *cfg)
 	return 0;
 }
 
-int clean_bridgelist(struct controller_config *cfg)
-{
-	struct netif_vlan *p, *tmp;
-
-	list_for_each_entry_safe(p, tmp, &cfg->vlanlist, list) {
-		list_del(&p->list);
-		free(p);
-	}
-
-	return 0;
-}
-
 int clean_credslist(struct list_head *credslist)
 {
 	struct iface_credential *p, *tmp;
 
 	list_for_each_entry_safe(p, tmp, credslist, list) {
-		list_del(&p->list);
-		free(p);
-	}
-
-	return 0;
-}
-
-int clean_vlanlist(struct list_head *vlanlist)
-{
-	struct netif_vlan *p, *tmp;
-
-	list_for_each_entry_safe(p, tmp, vlanlist, list) {
 		list_del(&p->list);
 		free(p);
 	}
@@ -530,10 +506,8 @@ void cntlr_config_dump(struct controller_config *c)
 int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cfg)
 {
 	memset(cfg, 0, sizeof(*cfg));
-	//INIT_LIST_HEAD(&cfg->policylist);
 	INIT_LIST_HEAD(&cfg->radiolist);
 	INIT_LIST_HEAD(&cfg->nodelist);
-	INIT_LIST_HEAD(&cfg->vlanlist);
 	INIT_LIST_HEAD(&cfg->aplist);
 	return 0;
 }
@@ -629,7 +603,6 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		CRED_SEC,
 		CRED_KEY,
 		CRED_VLAN,
-		CRED_NETWORK,
 		CRED_TYPE,
 		CRED_D_BSTA,
 		CRED_ENABLED,
@@ -641,7 +614,6 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		[CRED_SEC] = { .name = "encryption", .type = UCI_TYPE_STRING },
 		[CRED_KEY] = { .name = "key", .type = UCI_TYPE_STRING },
 		[CRED_VLAN] = { .name = "vid", .type = UCI_TYPE_STRING },
-		[CRED_NETWORK] = { .name = "network", .type = UCI_TYPE_STRING },
 		[CRED_TYPE] = { .name = "type", .type = UCI_TYPE_STRING },
 		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_LIST },
 		[CRED_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING }
@@ -713,12 +685,6 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_VLAN])
 		cred->vlanid = (uint16_t) atoi(tb[CRED_VLAN]->v.string);
 
-	if (tb[CRED_NETWORK])
-		strncpy((char *)cred->network, tb[CRED_NETWORK]->v.string,
-				sizeof(cred->network));
-	else
-		strncpy((char *) cred->network, "lan", sizeof(cred->network));
-
 	if (tb[CRED_TYPE]) {
 		const char *type = tb[CRED_TYPE]->v.string;
 
@@ -755,19 +721,6 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	return 0;
 }
 
-static struct netif_vlan *cntlr_config_get_vlan_by_name(struct controller_config *cfg,
-							const char *name)
-{
-	struct netif_vlan *vlan;
-
-	list_for_each_entry(vlan, &cfg->vlanlist, list) {
-		if (!strncmp(vlan->network, name, sizeof(vlan->network)))
-			return vlan;
-	}
-
-	return NULL;
-}
-
 struct node_policy *cntlr_config_get_node_by_mac(struct controller_config *cfg,
 							uint8_t *macaddr)
 {
@@ -779,48 +732,6 @@ struct node_policy *cntlr_config_get_node_by_mac(struct controller_config *cfg,
 	}
 
 	return NULL;
-}
-
-static int cntlr_config_get_network(struct controller_config *c,
-						struct uci_section *s)
-{
-	enum {
-		VLAN_PROTO,
-		VLAN_IP_ADDR,
-		NUM_OPTS,
-	};
-	const struct uci_parse_option opts[] = {
-		[VLAN_PROTO] = { .name = "proto", .type = UCI_TYPE_STRING },
-		[VLAN_IP_ADDR] = { .name = "ipaddr", .type = UCI_TYPE_STRING },
-	};
-	struct uci_option *tb[NUM_OPTS];
-	struct netif_vlan *vlan;
-	const char *name = "lan";
-
-	uci_parse_section(s, opts, NUM_OPTS, tb);
-
-	name = s->e.name;
-
-	vlan = cntlr_config_get_vlan_by_name(c, name);
-	if (!vlan) {
-		vlan = calloc(1, sizeof(*vlan));
-		if (!vlan)
-			return -1;
-
-		strncpy(vlan->network, name, sizeof(vlan->network) - 1);
-		c->num_vlans++;
-		list_add(&vlan->list, &c->vlanlist);
-	}
-
-	if (tb[VLAN_PROTO])
-		strncpy((char *) vlan->proto, tb[VLAN_PROTO]->v.string,
-				sizeof(vlan->proto) - 1);
-
-	if (tb[VLAN_IP_ADDR])
-		inet_pton(AF_INET, tb[VLAN_IP_ADDR]->v.string,
-				&(vlan->ipaddr.addr.ip4.s_addr));
-
-	return 0;
 }
 
 static int cntlr_config_get_agent_node(struct controller_config *c,
@@ -1054,22 +965,6 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 	return 0;
 }
 
-static void config_map_creds_to_network(struct controller_config *cfg,
-		struct list_head *credslist)
-{
-	struct iface_credential *cred;
-
-	list_for_each_entry(cred, credslist, list) {
-		struct netif_vlan *vlan;
-
-		vlan = cntlr_config_get_vlan_by_name(cfg, cred->network);
-		if (!vlan)
-			continue;
-
-		cred->br = vlan;
-	}
-}
-
 static void config_map_radios_to_node(struct controller_config *cfg)
 {
 	struct radio_policy *r, *tmp;
@@ -1135,19 +1030,6 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 		diff |= CONFIG_DIFF_CREDENTIALS;
 	}
 
-	/* vlan diff */
-	if (prev->num_vlans != cfg->num_vlans) {
-		dbg("|%s:%d| number of vlan credentials differed\n", __func__, __LINE__);
-		diff |= CONFIG_DIFF_VLAN;
-	} else if (list_memcmp(&prev->vlanlist, &cfg->vlanlist,
-				struct netif_vlan,
-				(sizeof(struct netif_vlan) -
-				offsetof(struct netif_vlan, list))
-			)) {
-		trace("|%s:%d| vlan credentials have changed\n", __func__, __LINE__);
-		diff |= CONFIG_DIFF_VLAN;
-	}
-
 	/* agent policy diff */
 	if (prev->num_apolicy != cfg->num_apolicy) {
 		dbg("|%s:%d| number of agent policy differed\n", __func__, __LINE__);
@@ -1173,15 +1055,12 @@ void config_copy_cntlr_config(struct controller_config *curr,
 		struct controller_config *old)
 {
 	INIT_LIST_HEAD(&old->aplist);
-	INIT_LIST_HEAD(&old->vlanlist);
 	INIT_LIST_HEAD(&old->nodelist);
 
 	old->num_bss = curr->num_bss;
-	old->num_vlans = curr->num_vlans;
 	old->num_apolicy = curr->num_apolicy;
 
 	list_copy(&curr->aplist, &old->aplist, struct iface_credential);
-	list_copy(&curr->vlanlist, &old->vlanlist, struct netif_vlan);
 	list_copy(&curr->nodelist, &old->nodelist, struct node_policy);
 }
 
@@ -1205,7 +1084,7 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 	config_copy_cntlr_config(cfg, &old);
 
 	/* reset counters */
-	cfg->num_bss = cfg->num_vlans = cfg->num_apolicy = 0;
+	cfg->num_bss = cfg->num_apolicy = 0;
 
 	uci_foreach_element(&pkg->sections, e) {
 		struct uci_section *s = uci_to_section(e);
@@ -1217,13 +1096,9 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 			cntlr_config_get_agent_node(cfg, s);
 		} else if (!strcmp(s->type, "radio")) {
 			cntlr_config_get_agent_radio(cfg, s);
-		} else if (!strcmp(s->type, "interface")) {
-			cntlr_config_get_network(cfg, s);
 		}
 	}
 
-	/* link credentials to their respective vlan sections */
-	config_map_creds_to_network(cfg, &cfg->aplist);
 
 	config_map_radios_to_node(cfg);
 
@@ -1232,7 +1107,6 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 
 	/* clean old lists */
 	clean_credslist(&old.aplist);
-	clean_vlanlist(&old.vlanlist);
 	clean_agent_policies(&old);
 	uci_free_context(ctx);
 	return diff;
@@ -1240,9 +1114,7 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 
 int cntlr_config_clean(struct controller_config *cfg)
 {
-	clean_bridgelist(cfg);
 	clean_agent_policies(cfg);
 	clean_credslist(&cfg->aplist);
-	clean_vlanlist(&cfg->vlanlist);
 	return 0;
 }
