@@ -111,20 +111,9 @@ static void cntlr_update_steer_params(struct controller *c, struct sta *s)
 
 int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 {
+	trace("%s: --->\n", __func__);
+
 	struct controller *c = (struct controller *) cntlr;
-	struct tlv_policy a_policy[] = {
-                [0] = { .type = TLV_TYPE_DEVICE_INFORMATION_TYPE, .present = TLV_PRESENT_ONE },
-                [1] = { .type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES, .present = TLV_PRESENT_MORE },
-                [2] = { .type = TLV_TYPE_NON_1905_NEIGHBOR_DEVICE_LIST, .present = TLV_PRESENT_MORE },
-                [3] = { .type = TLV_TYPE_NEIGHBOR_DEVICE_LIST, .present = TLV_PRESENT_MORE },
-                [4] = { .type = TLV_TYPE_POWER_OFF_INTERFACE, .present = TLV_PRESENT_MORE},
-                [5] = { .type = TLV_TYPE_L2_NEIGHBOR_DEVICE, .present = TLV_PRESENT_MORE },
-		[6] = { .type = MAP_TLV_SUPPORTED_SERVICE, .present = TLV_PRESENT_ONE },
-		[7] = { .type = MAP_TLV_AP_OPERATIONAL_BSS, .present = TLV_PRESENT_ONE },
-		[8] = { .type = MAP_TLV_ASSOCIATED_CLIENTS, .present = TLV_PRESENT_ONE },
-		[9] = { .type = MAP_TLV_MULTIAP_PROFILE, .present = TLV_PRESENT_ONE },
-		[10] = { .type = TLV_TYPE_VENDOR_SPECIFIC, .present = TLV_PRESENT_MORE }
-	};
 	struct tlv *tv[11][16] = {0};
 	struct node *n;
 	int num = 0;
@@ -133,16 +122,21 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 	if (!n)
 		return -1;
 
-	cmdu_parse_tlvs(cmdu, tv, a_policy, 11);
-
-	trace("%s: --->\n", __func__);
-	trace("parsing topology response |" MACFMT "|CMDU: topology response\n",
-			MAC2STR(cmdu->origin));
+	if (!validate_topology_response(cmdu, tv)) {
+		dbg("cmdu validation: [TOPOLOGY_RESPONSE] failed\n");
+		return -1;
+	}
 
 	if (tv[7][0]) {
-		struct tlv_ap_oper_bss *tlv = (struct tlv_ap_oper_bss *)tv[7][0]->data;
-		uint8_t *tv_data = (uint8_t *)tlv;
+		struct tlv_ap_oper_bss *tlv;
+		uint8_t *tv_data;
 		int i, offset = 0;
+
+		tlv = (struct tlv_ap_oper_bss *)tv[7][0]->data;
+		if (!tlv)
+			return -1;
+
+		tv_data = (uint8_t *)tlv;
 
 		offset += 1; /* num_radio */
 
@@ -154,7 +148,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 			r = cntlr_node_add_radio(c, n, &tv_data[offset]);
 			if (!r)
-				continue;
+				return -1; /* FIXME: continue + proper offset shift */
 
 			offset += 6; /* macaddr */
 
@@ -167,21 +161,28 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 			}
 
 			memcpy(&num_bss, &tv_data[offset], 1);
+
 			offset += 1; /* num_bss */
 
 			for (j = 0; j < num_bss; j++) {
-				uint8_t ssidlen = 0;
+				uint8_t ssidlen = 0, len;
 				struct netif_iface *fh;
 
 				fh = cntlr_radio_add_interface(c, r, &tv_data[offset]);
 				if (!fh)
-					continue;
+					return -1; /* FIXME: continue + proper offset shift */
 
 				offset += 6; /* macaddr */
+
 				memcpy(&ssidlen, &tv_data[offset], 1);
+
 				offset += 1; /* ssidlen */
+
 				memset(fh->ssid, 0, sizeof(fh->ssid));
-				memcpy(fh->ssid, &tv_data[offset], ssidlen);
+				len = (ssidlen > sizeof(fh->ssid) - 1
+						? sizeof(fh->ssid) - 1 : ssidlen);
+				memcpy(fh->ssid, &tv_data[offset], len);
+
 				offset += ssidlen; /* ssid */
 			}
 		}
@@ -189,10 +190,14 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	/* vendor tlv containing backhaul interfaces only */
 	while (tv[10][num]) {
-		struct tlv_vendor_bbss *tlv =
-				(struct tlv_vendor_bbss *)tv[10][num]->data;
+		struct tlv_vendor_bbss *tlv;
 		int i, offset = 0;
 
+		tlv = (struct tlv_vendor_bbss *)tv[10][num]->data;
+		if (!tlv)
+			return -1;
+
+		/* oui (3 bytes) */
 		/* TODO: move to IOPSYS OUI */
 		if (tlv->oui[0] != 0x00 || tlv->oui[1] != 0x22 ||
 				tlv->oui[2] != 0x08) {
@@ -201,6 +206,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 		}
 
 		offset += 3; /* oui */
+
 		offset += 1; /* num_radios */
 
 		for (i = 0; i < tlv->num_radios; i++) {
@@ -211,11 +217,12 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 			r = cntlr_node_add_radio(c, n,
 					(uint8_t *)&tv[10][num]->data[offset]);
 			if (!r)
-				continue;
+				return -1; /* FIXME: continue + proper offset shift */
 
 			offset += 6; /* macaddr */
 
 			memcpy(&num_bss, &tv[10][num]->data[offset], 1);
+
 			offset += 1; /* num_bss */
 
 			for (j = 0; j < num_bss; j++) {
@@ -224,10 +231,11 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 				fh = cntlr_radio_add_interface(c, r,
 						(uint8_t *)&tv[10][num]->data[offset]);
 				if (!fh)
-					continue;
+					return -1; /* FIXME: continue + proper offset shift */
+
+				fh->type = NETIF_BKBSS;
 
 				offset += 6; /* macaddr */
-				fh->type = NETIF_BKBSS;
 			}
 		}
 
@@ -235,9 +243,15 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 	}
 
 	if (tv[8][0]) {
-		struct tlv_assoc_client *tlv = (struct tlv_assoc_client *)tv[8][0]->data;
-		uint8_t *tv_data = (uint8_t *)tlv;
+		struct tlv_assoc_client *tlv;
+		uint8_t *tv_data;
 		int i, offset = 0;
+
+		tlv = (struct tlv_assoc_client *)tv[8][0]->data;
+		if (!tlv)
+			return -1;
+
+		tv_data = (uint8_t *)tlv;
 
 		offset += 1; /* num_bss */
 
@@ -249,35 +263,42 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 			memcpy(bssid, &tv_data[offset], 6);
 
-			offset += 6; /* radio id */
+			offset += 6; /* radio_id */
+
 			num_client = BUF_GET_BE16(tv_data[offset]);
 
 			offset += 2; /* num_client */
+
 			fh = cntlr_iterate_fbss(c, bssid);
 			if (!fh) {
-				offset += (num_client * 8); /* num_client * (macaddr + conntime) */
+				/* num_client * (macaddr + conntime) */
+				offset += (num_client * 8);
+
 				continue;
 			}
 
 			for (j = 0; j < num_client; j++) {
 				uint8_t macaddr[6] = {0};
+				uint16_t conntime;
 				struct sta *s;
 				struct netif_iface *bsta;
 
 				memcpy(macaddr, &tv_data[offset], 6);
+
 				offset += 6; /* macaddr */
 
+				conntime = BUF_GET_BE16(tv_data[offset]);
+
+				offset += 2; /* conntime */
+
 				s = cntlr_add_sta(c, macaddr);
-				if (!s) {
-					offset += 2;	/* conntime */
+				if (!s)
 					continue;
-				}
 
 				memcpy(s->bssid, bssid, 6);
 				s->fh = fh;
+				s->conntime = conntime;
 
-				s->conntime = BUF_GET_BE16(tv_data[offset]);
-				offset += 2; /* conntime */
 				bsta = cntlr_iterate_fbss(c, macaddr);
 				if (bsta) {
 					/* The client is an agent and the iface is a bSTA */
