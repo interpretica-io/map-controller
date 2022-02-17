@@ -15,6 +15,7 @@ OBJS = \
 	cntlr_cmdu.o \
 	cntlr_acs.o \
 	cntlr_map_debug.o \
+	cmdu_validate.o \
 	config.o \
 	main.o
 
