@@ -2,9 +2,24 @@
 #include <map2.h>
 #include <1905_tlvs.h>
 #include <cmdu.h>
-#include "cmdu_validate.h"
-#include "debug.h"
 
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/uloop.h>
+#include <libubox/ustream.h>
+#include <libubox/utils.h>
+
+#include <libubus.h>
+#include <uci.h>
+#include <easy/easy.h>
+
+#include "utils.h"
+#include "debug.h"
+#include "config.h"
+#include "cntlr.h"
+#include "cntlr_cmdu.h"
+#include "cntlr_tlv.h"
+#include "cmdu_validate.h"
 
 bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][16],
 		struct tlv *tv_scan[], int *num)
@@ -139,18 +154,6 @@ bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][1
 
 	return true;
 }
-
-struct tlv_vendor_bbss {
-	uint8_t oui[3];
-	uint8_t num_radios;
-	struct radio {
-		uint8_t radio_id[6];
-		uint8_t num_bbss;
-		struct backhaul_bss {
-			uint8_t bssid[6];
-		} bbss[];
-	} radios[];
-} __attribute__((packed));
 
 bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 {
