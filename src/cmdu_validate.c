@@ -158,17 +158,45 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 
 	int ret = 0;
 	struct tlv_policy a_policy[] = {
-                [0] = { .type = TLV_TYPE_DEVICE_INFORMATION_TYPE, .present = TLV_PRESENT_ONE },
-                [1] = { .type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES, .present = TLV_PRESENT_MORE },
-                [2] = { .type = TLV_TYPE_NON_1905_NEIGHBOR_DEVICE_LIST, .present = TLV_PRESENT_MORE },
-                [3] = { .type = TLV_TYPE_NEIGHBOR_DEVICE_LIST, .present = TLV_PRESENT_MORE },
-                [4] = { .type = TLV_TYPE_POWER_OFF_INTERFACE, .present = TLV_PRESENT_MORE},
-                [5] = { .type = TLV_TYPE_L2_NEIGHBOR_DEVICE, .present = TLV_PRESENT_MORE },
-		[6] = { .type = MAP_TLV_SUPPORTED_SERVICE, .present = TLV_PRESENT_ONE },
-		[7] = { .type = MAP_TLV_AP_OPERATIONAL_BSS, .present = TLV_PRESENT_ONE },
-		[8] = { .type = MAP_TLV_ASSOCIATED_CLIENTS, .present = TLV_PRESENT_ONE },
-		[9] = { .type = MAP_TLV_MULTIAP_PROFILE, .present = TLV_PRESENT_ONE },
-		[10] = { .type = TLV_TYPE_VENDOR_SPECIFIC, .present = TLV_PRESENT_MORE }
+		[0] = { .type = TLV_TYPE_DEVICE_INFORMATION_TYPE,
+				.present = TLV_PRESENT_ONE,
+		},
+		[1] = { .type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES,
+				.present = TLV_PRESENT_MORE,
+		},
+		[2] = { .type = TLV_TYPE_NON_1905_NEIGHBOR_DEVICE_LIST,
+				.present = TLV_PRESENT_MORE,
+		},
+		[3] = { .type = TLV_TYPE_NEIGHBOR_DEVICE_LIST,
+				.present = TLV_PRESENT_MORE,
+		},
+		[4] = { .type = TLV_TYPE_POWER_OFF_INTERFACE,
+				.present = TLV_PRESENT_MORE,
+		},
+		[5] = { .type = TLV_TYPE_L2_NEIGHBOR_DEVICE,
+				.present = TLV_PRESENT_MORE,
+		},
+		[6] = { .type = MAP_TLV_SUPPORTED_SERVICE,
+				.present = TLV_PRESENT_ONE,
+				.minlen = 1, /* num_services(==0) */
+		},
+		[7] = { .type = MAP_TLV_AP_OPERATIONAL_BSS,
+				.present = TLV_PRESENT_ONE,
+				.minlen = 1, /* tlv_ap_oper_bss:num_radio */
+		},
+		[8] = { .type = MAP_TLV_ASSOCIATED_CLIENTS,
+				.present = TLV_PRESENT_ONE,
+				.minlen = 1, /* tlv_assoc_client:num_bss */
+		},
+		[9] = { .type = MAP_TLV_MULTIAP_PROFILE,
+				.present = TLV_PRESENT_ONE,
+				.minlen = 1, /* tlv_map_profile:profile */
+				.maxlen = 1,
+		},
+		[10] = { .type = TLV_TYPE_VENDOR_SPECIFIC,
+				 .present = TLV_PRESENT_MORE,
+				 .minlen = 2, /* tlv_vendor_bbss:oui+num_radios */
+		}
 	};
 	int num = 0;
 
@@ -179,6 +207,34 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 	if (ret) {
 		dbg("%s: parse_tlv failed\n", __func__);
 		return false;
+	}
+
+	/* MAP_TLV_SUPPORTED_SERVICE */
+	if (tv[6][0]) {
+		uint8_t *tv_data;
+		uint16_t tlv_len = 0;
+		uint8_t num_services;
+		int offset = 0;
+
+		tlv_len = tlv_length(tv[6][0]);
+		if (!tlv_len)
+			return false;
+
+		tv_data = (uint8_t *) tv[6][0]->data;
+		if (!tv_data)
+			return false;
+
+		/* num_services (1 byte) */
+		if (offset + 1 > tlv_len)
+			return false;
+
+		offset += 1;
+
+		num_services = tv_data[0];
+
+		/* services (num_services bytes) */
+		if (offset + num_services > tlv_len)
+			return false;
 	}
 
 	/* MAP_TLV_AP_OPERATIONAL_BSS */
@@ -294,6 +350,23 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 
 			offset += (num_client * 8);
 		}
+	}
+
+	/* MAP_TLV_MULTIAP_PROFILE */
+	if (tv[9][0]) {
+		uint16_t tlv_len = 0;
+		struct tlv_map_profile *tlv;
+
+		tlv_len = tlv_length(tv[9][0]);
+		if (!tlv_len)
+			return false;
+
+		tlv = (struct tlv_map_profile *)tv[9][0]->data;
+		if (!tlv)
+			return false;
+
+		if (tlv_len < sizeof(struct tlv_map_profile))
+			return false;
 	}
 
 	/* TLV_TYPE_VENDOR_SPECIFIC */

@@ -29,6 +29,7 @@
 #include "debug.h"
 
 #include "cntlr_map_debug.h"
+#include "cmdu_validate.h"
 
 int debug_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
 {
@@ -47,24 +48,19 @@ int debug_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
 
 int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 {
-	/* TODO: TODO: debug base TLVs */
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = MAP_TLV_SUPPORTED_SERVICE, .present = TLV_PRESENT_ONE },
-		[1] = { .type = MAP_TLV_AP_OPERATIONAL_BSS, .present = TLV_PRESENT_ONE },
-		[2] = { .type = MAP_TLV_ASSOCIATED_CLIENTS, .present = TLV_PRESENT_ONE },
-		[3] = { .type = MAP_TLV_MULTIAP_PROFILE, .present = TLV_PRESENT_ONE }
-	};
-	struct tlv *tv[4][16] = {0};
-
-	cmdu_parse_tlvs(cmdu, tv, a_policy, 4);
-
 	trace("%s: --->\n", __func__);
-	trace("parsing topology response |" MACFMT "|CMDU: topology response\n",
-			MAC2STR(cmdu->origin));
 
-	if (tv[0][0]) {
+	/* TODO: TODO: debug base TLVs */
+	struct tlv *tv[11][16] = {0};
+
+	if (!validate_topology_response(cmdu, tv)) {
+		dbg("cmdu validation: [TOPOLOGY_RESPONSE] failed\n");
+		return -1;
+	}
+
+	if (tv[6][0]) {
 		int i;
-		uint8_t *tlv = (uint8_t *) tv[0][0]->data;
+		uint8_t *tlv = (uint8_t *) tv[6][0]->data;
 
 		trace("TLV: supported service\n");
 
@@ -77,10 +73,9 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 		}
 	}
 
-
-	if (tv[1][0]) {
-		struct tlv_ap_oper_bss *tlv = (struct tlv_ap_oper_bss *)tv[1][0]->data;
-		uint8_t *pos = tv[1][0]->data;
+	if (tv[7][0]) {
+		struct tlv_ap_oper_bss *tlv = (struct tlv_ap_oper_bss *)tv[7][0]->data;
+		uint8_t *pos = tv[7][0]->data;
 		int i, offset = 0;
 
 		offset += 1;
@@ -121,9 +116,9 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 		}
 	}
 
-	if (tv[2][0]) {
-		struct tlv_assoc_client *tlv = (struct tlv_assoc_client *)tv[2][0]->data;
-		uint8_t *pos = tv[2][0]->data;
+	if (tv[8][0]) {
+		struct tlv_assoc_client *tlv = (struct tlv_assoc_client *)tv[8][0]->data;
+		uint8_t *pos = tv[8][0]->data;
 		int i, offset = 0;
 
 		offset += 1;
@@ -158,8 +153,8 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 		}
 	}
 
-	if (tv[3][0]) {
-		struct tlv_map_profile *tlv = (struct tlv_map_profile *)tv[3][0]->data;
+	if (tv[9][0]) {
+		struct tlv_map_profile *tlv = (struct tlv_map_profile *)tv[9][0]->data;
 
 		trace("TLV: map profile\n");
 		trace("\tprofile: %d\n", tlv->profile);
