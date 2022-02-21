@@ -60,6 +60,6 @@ void log_cmdu(int level, void *var);
 #endif /* DEBUG_COLOR */
 
 
-void dump(unsigned char *buf, int len, char *label);
+void dump(const uint8_t *buf, int len, char *label);
 
 #endif /* DEBUG_H */

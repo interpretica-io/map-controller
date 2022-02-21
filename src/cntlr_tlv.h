@@ -62,7 +62,7 @@ int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *macaddr, uint8_t *target_bssid, uint8_t op_class,
 		uint8_t channel);
 int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
-		uint8_t num_radios, uint8_t *num_ch_to_scan, uint8_t **channel,
+		uint8_t num_radios, const uint8_t *num_ch_to_scan, uint8_t **channel,
 		char (*radio)[18]);
 int cntlr_gen_steer_request(struct controller *c,
 		struct cmdu_buff *frm, uint8_t tlv_type,
@@ -78,7 +78,7 @@ int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
 		uint8_t opclass, uint8_t channel,
 		uint8_t *bssid, uint8_t reporting_detail, char *ssid,
 		uint8_t num_report, struct sta_channel_report *report,
-		uint8_t num_element, uint8_t *element);
+		uint8_t num_element, const uint8_t *element);
 int cntlr_gen_1905_link_metric_tlv(struct controller *c,
 		struct cmdu_buff *frm);
 int cntlr_gen_ap_metric_query(struct controller *c,
@@ -106,7 +106,7 @@ int agent_gen_tlv_error_code(struct controller *c,
 		struct cmdu_buff *cmdu, uint8_t *macaddr, uint8_t reason_code);
 int cntlr_gen_channel_pref(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *radio_id, uint8_t class_id, uint8_t channel_nr,
-		uint8_t *chanlist, uint8_t pref);
+		const uint8_t *chanlist, uint8_t pref);
 int cntlr_gen_txpower_limit(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *radio_id, uint8_t txpower_limit);
 int cntlr_gen_cac_tlv(struct controller *c, struct cmdu_buff *frm,

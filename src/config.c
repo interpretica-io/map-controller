@@ -103,7 +103,7 @@ static int clean_agentlist(struct node_policy *p)
 
 static int clean_steer_btm_excl(struct node_policy *p)
 {
-	struct stax *n, *tmp;
+	struct stax *n = NULL, *tmp;
 
 	list_for_each_entry_safe(n, tmp, &p->btmsteer_exlist, list) {
 		list_del(&n->list);
@@ -115,7 +115,7 @@ static int clean_steer_btm_excl(struct node_policy *p)
 
 static int clean_steer_excl(struct node_policy *p)
 {
-	struct stax *n, *tmp;
+	struct stax *n = NULL, *tmp;
 
 	list_for_each_entry_safe(n, tmp, &p->steer_exlist, list) {
 		list_del(&n->list);
@@ -127,7 +127,7 @@ static int clean_steer_excl(struct node_policy *p)
 
 int clean_agent_policies(struct controller_config *cfg)
 {
-	struct node_policy *p, *tmp;
+	struct node_policy *p = NULL, *tmp;
 
 	list_for_each_entry_safe(p, tmp, &cfg->nodelist, list) {
 		clean_steer_btm_excl(p);
@@ -142,7 +142,7 @@ int clean_agent_policies(struct controller_config *cfg)
 
 int clean_credslist(struct list_head *credslist)
 {
-	struct iface_credential *p, *tmp;
+	struct iface_credential *p = NULL, *tmp;
 
 	list_for_each_entry_safe(p, tmp, credslist, list) {
 		list_del(&p->list);
@@ -709,8 +709,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_D_BSTA]) {
 		struct uci_element *x;
 
-		uci_foreach_element(&tb[CRED_D_BSTA]->v.list, x)
+		uci_foreach_element(&tb[CRED_D_BSTA]->v.list, x) {
 			cred->disallow_bsta |= atoi(x->name);
+		}
 	}
 
 	if (tb[CRED_ENABLED])
@@ -724,7 +725,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 struct node_policy *cntlr_config_get_node_by_mac(struct controller_config *cfg,
 							uint8_t *macaddr)
 {
-	struct node_policy *node;
+	struct node_policy *node = NULL;
 
 	list_for_each_entry(node, &cfg->nodelist, list) {
 		if (!memcmp(node->agent_id, macaddr, 6))
@@ -967,7 +968,7 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 
 static void config_map_radios_to_node(struct controller_config *cfg)
 {
-	struct radio_policy *r, *tmp;
+	struct radio_policy *r = NULL, *tmp;
 
 	list_for_each_entry_safe(r, tmp, &cfg->radiolist, list) {
 		struct node_policy *n;

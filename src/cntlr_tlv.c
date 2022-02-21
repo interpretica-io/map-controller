@@ -131,10 +131,10 @@ int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
 int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
 		uint8_t band)
 {
-	struct tlv *t;
+	struct tlv *t = NULL;
 	struct tlv_traffic_sep_policy *data;
 	int ret, i = 0;
-	struct iface_credential *cred;
+	struct iface_credential *cred = NULL;
 	uint8_t *ptr;
 
 	t = cmdu_reserve_tlv(frm, 512);
@@ -802,7 +802,7 @@ int cntlr_gen_tlv_beacon_metrics_query(struct controller *c,
 		uint8_t opclass, uint8_t channel,
 		uint8_t *bssid, uint8_t reporting_detail, char *ssid,
 		uint8_t num_report, struct sta_channel_report *report,
-		uint8_t num_element, uint8_t *element)
+		uint8_t num_element, const uint8_t *element)
 {
 	struct tlv *t;
 	struct tlv_beacon_metrics_query *data;
@@ -1103,8 +1103,8 @@ int cntlr_gen_rx_link_metric_tlv(struct controller *c,
 int cntlr_gen_comb_infra_metrics(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *bssid)
 {
-	int ret;
-	struct netif_link *l;
+	int ret = 0;
+	struct netif_link *l = NULL;
 
 	/* Add one AP Metrics TLV */
 	ret = cntlr_gen_ap_metrics_tlv(c, frm, bssid);
@@ -1306,7 +1306,7 @@ int cntlr_gen_tlv_error_code(struct controller *c,
 }
 
 int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
-		uint8_t num_radios, uint8_t *num_ch_to_scan, uint8_t **channel, char (*radio)[18])
+		uint8_t num_radios, const uint8_t *num_ch_to_scan, uint8_t **channel, char (*radio)[18])
 {
 	struct tlv *t;
 	struct tlv_channel_scan_request *data;
@@ -1363,7 +1363,7 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 
 int cntlr_gen_channel_pref(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *radio_id, uint8_t class_id, uint8_t channel_nr,
-		uint8_t *chanlist, uint8_t pref)
+		const uint8_t *chanlist, uint8_t pref)
 {
 	int ret, offset = 0;
 	int i, j, num_opclass = 1;

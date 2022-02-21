@@ -20,7 +20,7 @@ struct active_sta {
 
 void as_init_table(struct hlist_head **as_table);
 struct active_sta *as_lookup_first_idx(struct hlist_head *h,
-		unsigned char *hwaddr);
+		const uint8_t *hwaddr);
 int as_clean_entry(struct hlist_head *h, unsigned char *hwaddr,
 		unsigned char *bssid);
 struct active_sta *as_lookup(struct hlist_head *h, unsigned char *hwaddr);

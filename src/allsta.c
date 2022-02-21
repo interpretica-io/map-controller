@@ -50,10 +50,10 @@ int as_clean_entry(struct hlist_head *as_table, unsigned char *hwaddr,
 }
 
 struct active_sta *as_lookup_first_idx(struct hlist_head *as_table,
-						unsigned char *hwaddr)
+						const uint8_t *hwaddr)
 {
 	int hidx = as_hash(hwaddr);
-	struct active_sta *as;
+	struct active_sta *as = NULL;
 
 	hlist_for_each_entry(as, &as_table[hidx], hlist) {
 		return as;
@@ -65,7 +65,7 @@ struct active_sta *as_lookup_first_idx(struct hlist_head *as_table,
 struct active_sta *as_lookup(struct hlist_head *as_table, unsigned char *hwaddr)
 {
 	int hidx = as_hash(hwaddr);
-	struct active_sta *as;
+	struct active_sta *as = NULL;
 
 	if (hwaddr_is_zero(hwaddr))
 		return NULL;

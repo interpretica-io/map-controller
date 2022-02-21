@@ -94,9 +94,9 @@ static void _cntlr_update_steer_params(struct controller *c, struct opclass *op)
 
 static void cntlr_update_steer_params(struct controller *c, struct sta *s)
 {
-    struct netif_iface *p;  /* fh anf bk iface */
-    struct netif_radio *r;
-    struct node *n;
+    struct netif_iface *p = NULL;  /* fh anf bk iface */
+    struct netif_radio *r = NULL;
+    struct node *n = NULL;
 
     list_for_each_entry(n, &c->nodelist, list) {
         list_for_each_entry(r, &n->radiolist, list) {
@@ -142,8 +142,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 		for (i = 0; i < tlv->num_radio; i++) {
 			uint8_t num_bss = 0;
-			struct netif_radio *r;
-			struct netif_iface *p;
+			struct netif_radio *r = NULL;
+			struct netif_iface *p = NULL;
 			int j;
 
 			r = cntlr_node_add_radio(c, n, &tv_data[offset]);
@@ -1485,7 +1485,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 
 			/* Get usta metrics for each agent in mesh */
 			if (c->cfg.use_usta_metrics) {
-				struct node *no;
+				struct node *no = NULL;
 
 				dbg("|%s:%d| request usta metrics from sta\n",
 				      __func__, __LINE__);
@@ -1521,7 +1521,7 @@ int cntlr_send_1905_acknowledge(void *cntlr,
 struct una_sta_metrics *cntlr_find_usta_metric(struct controller *c,
 		struct sta *s, uint8_t *mac)
 {
-	struct una_sta_metrics *u;
+	struct una_sta_metrics *u = NULL;
 
 	list_for_each_entry(u, &s->unassoclist, list) {
 		dbg("%s %d mac "MACFMT" alid " MACFMT"\n", __func__, __LINE__,
@@ -1538,7 +1538,7 @@ struct una_sta_metrics *cntlr_find_usta_metric(struct controller *c,
 /* use unassociated STA measurements to steer */
 void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 {
-	struct una_sta_metrics *best = NULL, *u;
+	struct una_sta_metrics *best = NULL, *u = NULL;
 	struct node *n = s->fh->agent;
 	struct netif_iface *best_fh;
 
@@ -1694,7 +1694,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 struct bcn_metrics *cntlr_find_sta_bcn_metric(struct controller *c,
 		struct sta *s, uint8_t *mac)
 {
-	struct bcn_metrics *b;
+	struct bcn_metrics *b = NULL;
 
 	dbg("%s %d\n", __func__, __LINE__);
 
@@ -2057,11 +2057,11 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 	uint8_t time_len;
 	uint16_t num_neightbor;
 	uint8_t bw_len;
-	uint8_t *tv_data;
+	uint8_t *tv_data = NULL;
 	struct tlv *tv_tsp[1][16];
 	struct tlv *tv_scan[256];
 	char timestamp[TIMESTAMP_MAX_LEN] = {0};
-	struct tlv_timestamp *p;
+	struct tlv_timestamp *p = NULL;
 
 
 	if (!validate_channel_scan_report(cmdu, tv_tsp, tv_scan, &num)) {
@@ -2076,7 +2076,7 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 	dbg("\tlen: %d\n", p->len);
 
 	/*Max size is 256 as per the Multi-ap r2 spec*/
-	if (p->len > TIMESTAMP_MAX_LEN)
+	if (p->len > (TIMESTAMP_MAX_LEN - 1))
 		return -1;
 
 	strncpy(timestamp, (char *)p->timestamp, p->len);

@@ -462,7 +462,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 	list_for_each_entry(n, &c->nodelist, list) {
 		void *t, *tt;
 		char hwaddrstr[18] = {0};
-		struct netif_radio *p;
+		struct netif_radio *p = NULL;
 
 		hwaddr_ntoa(n->alid, hwaddrstr);
 		t = blobmsg_open_table(&bb, "");
@@ -474,7 +474,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			char macaddrstr[18] = {0};
 			char bssidstr[18] = {0};
 			void *tttt, *ttttt;
-			struct netif_iface *fh;
+			struct netif_iface *fh = NULL;
 
 			hwaddr_ntoa(p->macaddr, macaddrstr);
 			tt = blobmsg_open_table(&bb, "");
@@ -613,7 +613,7 @@ static int cntlr_steer_history(struct ubus_context *ctx, struct ubus_object *obj
 	struct controller *c = container_of(obj, struct controller, obj);
 	struct blob_attr *tb[__STEER_HISTORY_MAX];
 	struct blob_buf bb = {0};
-	struct sta *s;
+	struct sta *s = NULL;
 	void *a;
 	uint8_t macaddr[6] = {0};
 	char sta[18] = {0};
@@ -764,7 +764,7 @@ static int cntlr_steer_summary(struct ubus_context *ctx, struct ubus_object *obj
 		uint64_t sum_btm_success_cnt = 0;
 		uint64_t sum_btm_failure_cnt = 0;
 		uint64_t sum_btm_query_resp_cnt = 0;
-		struct sta *t;
+		struct sta *t = NULL;
 
 		list_for_each_entry(t, &c->stalist, list) {
 			cntlr_update_steer_summary(&sum_no_candidate_cnt,
@@ -897,7 +897,7 @@ static int cntlr_channel_recalc(struct ubus_context *ctx, struct ubus_object *ob
 	char alidstr[18] = {};
 	char *agent = NULL;
 	bool skip_dfs = 0;
-	struct node *n;
+	struct node *n = NULL;
 
 	blobmsg_parse(channel_recalc_policy_params, __CHANNEL_RECALC_POLICY_MAX, tb,
 		blob_data(msg), blob_len(msg));
@@ -927,7 +927,7 @@ static int cntlr_channel_cleanup(struct ubus_context *ctx, struct ubus_object *o
 	struct controller *c = container_of(obj, struct controller, obj);
 	char alidstr[18] = {};
 	char *agent = NULL;
-	struct node *node;
+	struct node *node = NULL;
 
 	blobmsg_parse(channel_recalc_policy_params, __CHANNEL_CLEANUP_POLICY_MAX, tb,
 		blob_data(msg), blob_len(msg));
@@ -956,14 +956,14 @@ static int cntlr_channel_select(struct ubus_context *ctx, struct ubus_object *ob
 	char agent[18] = {0};
 	char radio_id[18] = {0};
 	uint8_t radio_mac[6] = {0};
-	uint8_t radio_present = 0;
-	uint8_t class_id = -1;
-	uint8_t channel_nr = 0, pref = -1, transmit_power = -1;
+	uint8_t channel_nr = 0;
+	uint8_t class_id = 0, pref = 0, transmit_power = 0;
 	uint8_t *chanlist = NULL;
 	struct blob_attr *cur;
 	int rem, ret, l = 0;
 	uint16_t mid = 0;
 	struct cmdu_buff *cmdu;
+	int pref_val = 0;
 
 	cmdu = cmdu_alloc_simple(CMDU_CHANNEL_SELECTION_REQ, &mid);
 	if (!cmdu) {
@@ -974,20 +974,21 @@ static int cntlr_channel_select(struct ubus_context *ctx, struct ubus_object *ob
 	blobmsg_parse(channel_select_policy_params, __CHANNEL_SEL_POLICY_MAX,
 			tb, blob_data(msg), blob_len(msg));
 
-	if (tb[CHANNEL_SEL_POLICY_AGENT]) {
-		strncpy(agent, blobmsg_data(tb[CHANNEL_SEL_POLICY_AGENT]),
-			sizeof(agent) - 1);
-		if (!hwaddr_aton(agent, cmdu->origin))
-			goto fail_cmdu;
+	if (!tb[CHANNEL_SEL_POLICY_AGENT]) {
+		fprintf(stderr, "%s: provide Agent " \
+				"address in format 11:22:33...\n", __func__);
+		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
+
+	strncpy(agent, blobmsg_data(tb[CHANNEL_SEL_POLICY_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, cmdu->origin))
+		goto fail_cmdu;
 
 	if (tb[CHANNEL_SEL_POLICY_RADIO_ID]) {
 		strncpy(radio_id, blobmsg_data(tb[CHANNEL_SEL_POLICY_RADIO_ID]),
 			sizeof(radio_id) - 1);
 		if (!hwaddr_aton(radio_id, radio_mac))
 			goto fail_cmdu;
-
-		radio_present = 1;
 	}
 
 	if (tb[CHANNEL_SEL_POLICY_CLASS_ID])
@@ -1008,22 +1009,37 @@ static int cntlr_channel_select(struct ubus_context *ctx, struct ubus_object *ob
 			chanlist[l++] = (uint8_t) blobmsg_get_u32(cur);
 	}
 
-	if (tb[CHANNEL_SEL_POLICY_PREF])
-		pref = (uint8_t) blobmsg_get_u32(tb[CHANNEL_SEL_POLICY_PREF]);
+	if (tb[CHANNEL_SEL_POLICY_PREF]) {
+		pref_val = blobmsg_get_u32(tb[CHANNEL_SEL_POLICY_PREF]);
+
+		if ((pref_val < 0) || (pref_val > 0x0f)) {
+			fprintf(stderr, "%s: provide preference value in " \
+					"[0-15] range\n", __func__);
+			return UBUS_STATUS_INVALID_ARGUMENT;
+		}
+
+		pref = (uint8_t) pref_val;
+	}
+
 
 	if (tb[CHANNEL_SEL_POLICY_TRANSMIT_POWER])
 		transmit_power =
 			(uint8_t) blobmsg_get_u32(tb[CHANNEL_SEL_POLICY_TRANSMIT_POWER]);
 
 
-	if (radio_present == 1 && class_id != -1 && pref != -1) {
+	if (tb[CHANNEL_SEL_POLICY_RADIO_ID] &&
+			tb[CHANNEL_SEL_POLICY_CLASS_ID] &&
+			tb[CHANNEL_SEL_POLICY_PREF]) {
+
 		ret = cntlr_gen_channel_pref(c, cmdu, radio_mac, class_id,
 				channel_nr, chanlist, pref);
 		if (ret)
 			goto fail_cmdu;
 	}
 
-	if (radio_present == 1 && transmit_power != -1) {
+	if (tb[CHANNEL_SEL_POLICY_RADIO_ID] &&
+			tb[CHANNEL_SEL_POLICY_TRANSMIT_POWER]) {
+
 		ret = cntlr_gen_txpower_limit(c, cmdu,
 				radio_mac, transmit_power);
 		if (ret)
@@ -1364,6 +1380,7 @@ static int cntlr_ap_metric_query(struct ubus_context *ctx,
 	uint8_t agent_mac[6] = {0};
 	uint8_t *bsslist = NULL;
 	uint8_t *radiolist = NULL;
+	uint8_t *new_data = NULL;
 	char agent[18] = {0};
 	struct cmdu_buff *cmdu;
 	struct blob_attr *attr = NULL;
@@ -1404,10 +1421,15 @@ static int cntlr_ap_metric_query(struct ubus_context *ctx,
 		}
 
 		num_bss++;
-		bsslist = (uint8_t *)realloc(bsslist,
+		new_data = (uint8_t *)realloc(bsslist,
 				6 * num_bss * sizeof(uint8_t));
-		if (!bsslist)
+		if (!new_data) {
+			if (bsslist)
+				free(bsslist);
+
 			return UBUS_STATUS_UNKNOWN_ERROR;
+		} else
+			bsslist = new_data;
 
 		index = (num_bss - 1) * 6;
 		memcpy(bsslist + index, bssid, 6);
@@ -1433,10 +1455,12 @@ static int cntlr_ap_metric_query(struct ubus_context *ctx,
 		}
 
 		num_radio++;
-		radiolist = (uint8_t *)realloc(radiolist,
+		new_data = (uint8_t *)realloc(radiolist,
 				6 * num_radio * sizeof(uint8_t));
-		if (!radiolist)
+		if (!new_data)
 			goto fail_parsing;
+		else
+			radiolist = new_data;
 
 		index = (num_radio - 1) * 6;
 		memcpy(radiolist + index, radioid, 6);
@@ -1904,6 +1928,7 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 	struct blob_attr *attr = NULL;
 	uint8_t *radiolist = NULL;
 	uint8_t *bsslist = NULL;
+	uint8_t *new_data = NULL;
 	int rem, num_radio = 0, num_bss = 0;
 	struct blob_attr *tb[__AP_POLICY_CONFIG_MAX];
 	struct controller *c = container_of(obj, struct controller, obj);
@@ -1946,9 +1971,14 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 		}
 
 		num_radio++;
-		radiolist = (uint8_t *)realloc(radiolist, 6 * num_radio * sizeof(uint8_t));
-		if (!radiolist)
+		new_data = (uint8_t *)realloc(radiolist, 6 * num_radio * sizeof(uint8_t));
+		if (!new_data) {
+			if (radiolist)
+				free(radiolist);
+
 			return UBUS_STATUS_UNKNOWN_ERROR;
+		} else
+			radiolist = new_data;
 
 		memcpy(&radiolist[(num_radio-1)*6], bssid, 6);
 	}
@@ -1972,9 +2002,11 @@ static int cntlr_ap_policy_config(struct ubus_context *ctx, struct ubus_object *
 		}
 
 		num_bss++;
-		bsslist = (uint8_t *)realloc(bsslist, 6 * num_bss * sizeof(uint8_t));
-		if (!bsslist)
+		new_data = (uint8_t *)realloc(bsslist, 6 * num_bss * sizeof(uint8_t));
+		if (!new_data)
 			goto fail_parsing;
+		else
+			bsslist = new_data;
 
 		memcpy(&bsslist[(num_bss-1)*6], bssid, 6);
 	}
@@ -2644,9 +2676,12 @@ static int cntlr_cac_req(struct ubus_context *ctx, struct ubus_object *obj,
 			continue;
 		}
 
-		tmp = realloc(tmp, (num_data + 1) * sizeof(*cac_data));
+		tmp = realloc((void *)cac_data, (num_data + 1) * sizeof(*cac_data));
 		if (!tmp) {
 			dbg("%s:%d -ENOMEM\n", __func__, __LINE__);
+			if (cac_data)
+				free(cac_data);
+
 			break;
 		}
 

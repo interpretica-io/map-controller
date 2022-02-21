@@ -156,7 +156,7 @@ int cntlr_acs_radio_channel_recalc(struct netif_radio *radio, struct acs_params 
 
 static bool cntlr_acs_radio_is_bsta_connected(struct netif_radio *radio)
 {
-	struct netif_iface *iface;
+	struct netif_iface *iface = NULL;
 
 	list_for_each_entry(iface, &radio->iflist, list) {
 		/* Check if sta iface connected */
@@ -192,7 +192,7 @@ void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs)
 {
 	struct acs_params cur_acs_params = {};
 	struct acs_params acs_params = {};
-	struct netif_radio *radio;
+	struct netif_radio *radio = NULL;
 	int ret;
 
 	acs_params.skip_dfs = skip_dfs;
@@ -252,7 +252,7 @@ static bool cntlr_dfs_get_usable(struct opclass_entry *entry, struct cac_data *c
 
 static bool cntrlr_radio_is_ap_iface(struct netif_radio *radio)
 {
-	struct netif_iface *iface;
+	struct netif_iface *iface = NULL;
 
 	list_for_each_entry(iface, &radio->iflist, list) {
 		/* Check if AP iface connected */
@@ -321,7 +321,7 @@ void cntlr_dfs_radio_cleanup(struct node *node, struct netif_radio *radio)
 
 void cntlr_dfs_node_cleanup(struct node *node)
 {
-	struct netif_radio *radio;
+	struct netif_radio *radio = NULL;
 
 	dbg("dfs node preCAC cleanup " MACFMT "\n", MAC2STR(node->alid));
 

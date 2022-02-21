@@ -105,6 +105,7 @@ void log_message(int level, const char *fmt, ...)
 
 	int len = 0;
 	char *fmtptr = NULL;
+	int max_loglevel = sizeof(syslog_level)/sizeof(syslog_level[0]) - 1;
 
 	va_start(args, fmt);
 	len = vsnprintf(fmtptr, 0, fmt, args);	/* Flawfinder: ignore */
@@ -119,8 +120,10 @@ void log_message(int level, const char *fmt, ...)
 	if (len < 0 || len > 1023)
 		goto out;
 
-	if (syslogging && level >= 0)
+	if (syslogging && level >= 0) {
+		level = (level > max_loglevel) ? max_loglevel : level;
 		vsyslog(syslog_level[level], fmtstr, args);
+	}
 
 	if (outfile)
 		vfprintf(outfile, fmtstr, args);	/* Flawfinder: ignore */
@@ -131,7 +134,7 @@ out:
 	va_end(args);
 }
 
-void dump(unsigned char *buf, int len, char *label)
+void dump(const uint8_t *buf, int len, char *label)
 {
 	int i;
 

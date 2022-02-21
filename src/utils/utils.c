@@ -25,7 +25,7 @@
 
 #include "debug.h"
 
-bool match_oui0(unsigned char *oui, unsigned char *hwaddr, int ouis)
+bool match_oui0(const uint8_t *oui, const uint8_t *hwaddr, int ouis)
 {
 	int i;
 
@@ -80,20 +80,6 @@ unsigned char *strtob(char *str, int len, unsigned char *bytes)
 	}
 
 	return bytes;
-}
-
-/* convert byte array to hex string */
-char *btostr(unsigned char *bytes, int len, char *str)
-{
-	size_t i;
-
-	if (!str)
-		return NULL;
-
-	for (i = 0; i < len; i++)
-		sprintf(str + strlen(str), "%02x", bytes[i] & 0xff);
-
-	return str;
 }
 
 /* Convert "00:11:22:33:44:55" --> \x001122334455 */
@@ -487,7 +473,8 @@ int json_get_bool(struct json_object *object, const char *key)
 int readfrom_configfile(const char *filename, uint8_t **out, size_t *olen)
 {
 	struct stat sb;
-	size_t rem, res;
+	size_t rem;
+	ssize_t res = 0;
 	uint8_t *pos;
 	int ret;
 	int fp;
@@ -527,7 +514,7 @@ int readfrom_configfile(const char *filename, uint8_t **out, size_t *olen)
 
 int writeto_configfile(const char *filename, void *in, size_t len)
 {
-	size_t rem = 0;
+	ssize_t rem = 0;
 	int fp;
 
 

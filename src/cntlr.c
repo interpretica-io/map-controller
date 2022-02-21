@@ -81,9 +81,9 @@ static void cntlr_terminate(struct controller *c)
 struct netif_iface *find_interface_by_mac_nor(struct controller *c,
 		uint8_t *hwaddr)
 {
-	struct netif_iface *p;	/* fh anf bk iface */
-	struct netif_radio *r;
-	struct node *n;
+	struct netif_iface *p = NULL;	/* fh anf bk iface */
+	struct netif_radio *r = NULL;
+	struct node *n = NULL;
 
 	list_for_each_entry(n, &c->nodelist, list) {
 		list_for_each_entry(r, &n->radiolist, list) {
@@ -101,7 +101,7 @@ struct netif_iface *find_interface_by_mac_nor(struct controller *c,
 struct netif_iface *find_interface_by_mac(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr)
 {
-	struct netif_iface *p;
+	struct netif_iface *p = NULL;
 
 	list_for_each_entry(p, &r->iflist, list) {
 		if (!memcmp(p->bssid, hwaddr, 6))
@@ -115,7 +115,7 @@ struct netif_iface *find_interface_by_mac(struct controller *c,
 struct netif_radio *find_radio_by_ssid(struct controller *c,
 		struct node *n, char *ssid)
 {
-	struct netif_radio *r;
+	struct netif_radio *r = NULL;
 
 	list_for_each_entry(r, &n->radiolist, list) {
 
@@ -134,11 +134,11 @@ struct netif_radio *find_radio_by_ssid(struct controller *c,
 struct netif_iface *find_interface_by_ssid(struct controller *c,
 		struct node *n, char *ssid)
 {
-	struct netif_radio *r;
+	struct netif_radio *r = NULL;
 
 	list_for_each_entry(r, &n->radiolist, list) {
 
-		struct netif_iface *p;
+		struct netif_iface *p = NULL;
 
 		list_for_each_entry(p, &r->iflist, list) {
 			if (!memcmp(p->ssid, ssid, 33))
@@ -153,7 +153,7 @@ struct netif_iface *find_interface_by_ssid(struct controller *c,
 struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 		uint8_t *radio_mac)
 {
-	struct netif_radio *p;
+	struct netif_radio *p = NULL;
 
 	list_for_each_entry(p, &n->radiolist, list) {
 		if (!memcmp(p->macaddr, radio_mac, 6))
@@ -166,9 +166,9 @@ struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 /* finds radio struct from interface macaddr */
 struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid)
 {
-	struct node *n;
-	struct netif_radio *r;
-	struct netif_iface *p;
+	struct node *n = NULL;
+	struct netif_radio *r = NULL;
+	struct netif_iface *p = NULL;
 
 	list_for_each_entry(n, &c->nodelist, list) {
 		list_for_each_entry(r, &n->radiolist, list) {
@@ -185,7 +185,7 @@ struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid)
 /* find link by macaddress */
 struct netif_link *find_link_by_mac(struct controller *c, uint8_t *upstream, uint8_t *downstream)
 {
-	struct netif_link *l;
+	struct netif_link *l = NULL;
 
 	list_for_each_entry(l, &c->linklist, list) {
 		if (!memcmp(l->upstream->bssid, upstream, 6) && !memcmp(l->downstream->bssid, downstream, 6))
@@ -198,7 +198,7 @@ struct netif_link *find_link_by_mac(struct controller *c, uint8_t *upstream, uin
 /* find node by macaddress */
 struct node *find_node_by_mac(struct controller *c, uint8_t *mac)
 {
-	struct node *p;
+	struct node *p = NULL;
 
 	list_for_each_entry(p, &c->nodelist, list) {
 		if (!memcmp(p->alid, mac, 6))
@@ -211,7 +211,7 @@ struct node *find_node_by_mac(struct controller *c, uint8_t *mac)
 /* find sta by macaddress */
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 {
-	struct sta *s;
+	struct sta *s = NULL;
 
 	list_for_each_entry(s, &c->stalist, list) {
 		if (!memcmp(s->macaddr, mac, 6))
@@ -223,7 +223,7 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 
 struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid)
 {
-	struct bcnreq *br;
+	struct bcnreq *br = NULL;
 
 	dbg("%s: --->\n", __func__);
 
@@ -253,9 +253,9 @@ struct netif_iface *cntlr_get_fbss_by_mac(struct controller *c, struct node *n,
 /* find fbss based on macaddr */
 struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac)
 {
-	struct node *n;
-	struct netif_radio *r;
-	struct netif_iface *p;
+	struct node *n = NULL;
+	struct netif_radio *r = NULL;
+	struct netif_iface *p = NULL;
 
 	list_for_each_entry(n, &c->nodelist, list) {
 		list_for_each_entry(r, &n->radiolist, list) {
@@ -272,7 +272,7 @@ struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac)
 /* find node based on bssid */
 struct node *find_node_by_iface(struct controller *c, uint8_t *bssid)
 {
-	struct node *n;
+	struct node *n = NULL;
 
 	list_for_each_entry(n, &c->nodelist, list) {
 		struct netif_radio *r;
@@ -313,7 +313,7 @@ static struct node *find_node_by_ip(struct controller *c, const char *ip)
 
 struct node_policy *agent_find_policy(struct controller *c, uint8_t *agent)
 {
-	struct node_policy *a;
+	struct node_policy *a = NULL;
 
 	list_for_each_entry(a, &c->cfg.nodelist, list) {
 		if (!memcmp(agent, a->agent_id, 6))
@@ -325,9 +325,10 @@ struct node_policy *agent_find_policy(struct controller *c, uint8_t *agent)
 
 struct radio_policy *agent_find_radio_policy(struct controller *c, uint8_t *radio_mac)
 {
-	struct node_policy *a;
+	struct node_policy *a = NULL;
+
 	list_for_each_entry(a, &c->cfg.nodelist, list) {
-		struct radio_policy *r;
+		struct radio_policy *r = NULL;
 
 		list_for_each_entry(r, &a->radiolist, list) {
 			if (!memcmp(radio_mac, r->macaddr, 6))
@@ -434,10 +435,10 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 	trace("%s:--->\n", __func__);
 
 	struct sta *s = container_of(t, struct sta, bcn_metrics_timer);
-	struct bcn_metrics *best = NULL, *b;
+	struct bcn_metrics *best = NULL, *b = NULL;
 	struct node *n = s->fh->agent;
 	struct controller *c = n->cntlr;
-	struct netif_iface *bss;
+	struct netif_iface *bss = NULL;
 
 	dbg("|%s:%d| for "MACFMT" attached to bssid " MACFMT "\n",
 	    __func__, __LINE__,
@@ -612,7 +613,7 @@ static void forall_node_get_usta_metrics(struct controller *c)
 
 static void forall_node_get_sta_metrics(struct controller *c)
 {
-	struct sta *s;
+	struct sta *s = NULL;
 
 	list_for_each_entry(s, &c->stalist, list) {
 		struct cmdu_buff *cmdu;
@@ -1287,7 +1288,7 @@ static bool cntlr_radio_opclass_expired(struct netif_radio *radio)
 
 bool cntlr_node_opclass_expired(struct node *node)
 {
-	struct netif_radio *radio;
+	struct netif_radio *radio = NULL;
 	bool expired = false;
 
 	list_for_each_entry(radio, &node->radiolist, list) {
@@ -1365,7 +1366,7 @@ struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr)
 
 void free_bcn_metrics(struct controller *c, struct sta *s)
 {
-	struct bcn_metrics *b, *tmp;
+	struct bcn_metrics *b = NULL, *tmp;
 
 	list_for_each_entry_safe(b, tmp, &s->bcnlist, list) {
 		list_del(&b->list);
@@ -1375,7 +1376,7 @@ void free_bcn_metrics(struct controller *c, struct sta *s)
 
 void free_usta_metrics(struct controller *c, struct sta *s)
 {
-	struct una_sta_metrics *u, *tmp;
+	struct una_sta_metrics *u = NULL, *tmp;
 
 	list_for_each_entry_safe(u, tmp, &s->unassoclist, list) {
 		list_del(&u->list);
@@ -1706,7 +1707,7 @@ bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 		}
 	} else if (diff & (CONFIG_DIFF_AGENT_POLICY | CONFIG_DIFF_AGENT_POLICY_CNT)) {
 		struct node_policy *p;
-		struct node *n;
+		struct node *n = NULL;
 
 
 		/* TODO/CLEANUP:
@@ -1728,7 +1729,7 @@ bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 			struct cmdu_buff *cmdu;
 			int num_bk = 1;
 			uint8_t bk_id[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-			struct radio_policy *rp;
+			struct radio_policy *rp = NULL;
 			uint8_t radio_id[RADIO_MAX * 6] = {0};
 			int num_radio = 0;
 
@@ -1753,8 +1754,9 @@ bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 		}
 
 		/* reset is_policy_diff to false; */
-		list_for_each_entry(p, &c->cfg.nodelist, list)
+		list_for_each_entry(p, &c->cfg.nodelist, list) {
 			p->is_policy_diff = false;
+		}
 	}
 
 	return reloaded;
@@ -1793,7 +1795,7 @@ int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent)
 bool cntlr_resync_config(struct controller *c, bool reload)
 {
 	uint8_t diff;
-	struct node_policy *np;
+	struct node_policy *np = NULL;
 
 	diff = cntlr_config_reload(&c->cfg);
 
