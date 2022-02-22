@@ -216,6 +216,13 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	/* teardown bit */
 	//cred.mapie |= 1 << 4;
 
+	strncpy(cred.manufacturer, iface_cred->manufacturer, 64);
+	strncpy(cred.model_name, iface_cred->model_name, 32);
+	strncpy(cred.device_name, iface_cred->device_name, 32);
+	memcpy(cred.model_number, iface_cred->model_number, 32);
+	memcpy(cred.serial_number, iface_cred->serial_number, 32);
+	memcpy(cred.device_type, iface_cred->device_type, 8);
+
 	wsc_build_vendor_extension(out, &olen, oui,
 		ATTR_ENABLED, 1, &(iface_cred->enabled),
 		-1);

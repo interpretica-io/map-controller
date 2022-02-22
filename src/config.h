@@ -73,6 +73,14 @@ struct iface_credential {
 	uint8_t disallow_bsta;
 	bool enabled;
 	struct list_head list;
+
+	/* wps attributes */
+	char manufacturer[65];
+	char model_name[33];
+	char device_name[33];
+	char model_number[33];
+	char serial_number[33];
+	uint8_t device_type[8];
 };
 
 enum agent_steer_policy {

@@ -28,6 +28,7 @@
 #include <uci.h>
 
 #include <easy/easy.h>
+#include <bufutil.h>
 
 #include "debug.h"
 #include "utils.h"
@@ -594,6 +595,96 @@ static int cntlr_config_get_base(struct controller_config *c,
 	return 0;
 }
 
+static int cntlr_config_get_wsc_attributes(struct controller_config *cfg,
+					   struct iface_credential *cred)
+{
+	struct uci_context *ctx;
+	struct uci_package *pkg;
+	struct uci_element *e;
+
+
+	ctx = uci_alloc_context();
+	if (!ctx)
+		return -1;
+
+	if (uci_load(ctx, "ieee1905", &pkg)) {
+		uci_free_context(ctx);
+		return -1;
+	}
+
+	uci_foreach_element(&pkg->sections, e) {
+		struct uci_section *s = uci_to_section(e);
+
+		if (!strcmp(s->type, "ap")) {
+			uint8_t default_dev_type[8] = { 0x00, 0x06, 0x00, 0x50, 0xf2, 0x04, 0x00, 0x01 }; /* default WPS oui */
+			const char *manufacturer, *model_name, *device_name;
+			const char *model_number, *serial_number, *device_type;
+			uint32_t freqband;
+			const char *band;
+
+			band = uci_lookup_option_string(ctx, s, "band");
+			if (!band || atoi(band) == 0)
+				continue;
+
+			if (atoi(band) == 5)
+				freqband = BAND_5;
+			else if (atoi(band) == 2)
+				freqband = BAND_2;
+			else if (atoi(band) == 6)
+				freqband = BAND_6;
+			else
+				continue;
+
+			if (cred->band != freqband)
+				continue;
+
+			manufacturer = uci_lookup_option_string(ctx, s, "manufacturer");
+			if (manufacturer)
+				strncpy(cred->manufacturer, manufacturer, 64);
+
+			model_name = uci_lookup_option_string(ctx, s, "model_name");
+			if (model_name)
+				strncpy(cred->model_name, model_name, 32);
+
+			device_name = uci_lookup_option_string(ctx, s, "device_name");
+			if (device_name)
+				strncpy(cred->device_name, device_name, 32);
+
+			model_number = uci_lookup_option_string(ctx, s, "model_number");
+			if (model_number)
+				strncpy(cred->model_number, model_number, 32);
+
+			serial_number = uci_lookup_option_string(ctx, s, "serial_number");
+			if (serial_number)
+				strncpy(cred->serial_number, serial_number, 32);
+
+			memcpy(cred->device_type, default_dev_type, 8);
+			device_type = uci_lookup_option_string(ctx, s, "device_type");
+			if (device_type) {
+				int ret;
+				uint8_t oui[4] = {0};
+				uint16_t category = 0, sub_category = 0;
+
+				ret = sscanf(device_type, "%02hu-%02hhx%02hhx%02hhx%02hhx-%02hu",
+					     &category,
+					     &oui[0], &oui[1], &oui[2], &oui[3],
+					     &sub_category);
+				if (ret == 6) {
+					buf_put_be16(&cred->device_type[0], category);
+					memcpy(&cred->device_type[2], oui, 4);
+					buf_put_be16(&cred->device_type[6], sub_category);
+				}
+			}
+
+			break;
+		}
+	}
+
+	uci_unload(ctx, pkg);
+	uci_free_context(ctx);
+	return 0;
+}
+
 static int cntlr_config_get_credentials(struct controller_config *c,
 						struct uci_section *s)
 {
@@ -716,6 +807,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 	if (tb[CRED_ENABLED])
 		cred->enabled = atoi(tb[CRED_ENABLED]->v.string);
+
+
+	cntlr_config_get_wsc_attributes(c, cred);
 
 	c->num_bss++;
 	list_add_tail(&cred->list, &c->aplist);
