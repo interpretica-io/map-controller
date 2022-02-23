@@ -791,14 +791,9 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 {
 	trace("%s: --->\n", __func__);
+
 	struct controller *c = (struct controller *) cntlr;
 	struct node *n;
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, .present = TLV_PRESENT_ONE },
-		[1] = { .type = MAP_TLV_PROFILE2_AP_CAPABILITY, .present = TLV_PRESENT_ONE },
-		[2] = { .type = MAP_TLV_AP_RADIO_ADV_CAPABILITY, .present = TLV_PRESENT_ONE },
-		[3] = { .type = TLV_TYPE_WSC, .present = TLV_PRESENT_ONE }
-	};
 	struct cmdu_buff *cmdu;
 	struct tlv *tv[4][16] = {0};
 	bool agent_found;
@@ -806,10 +801,10 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	uint8_t wildcard[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 	struct node_policy *np;
 
-	cmdu_parse_tlvs(rx_cmdu, tv, a_policy, 4);
-
-	if (!tv[0][0] || !tv[1][0] || !tv[2][0] || !tv[3][0])
+	if (!validate_ap_autoconfig_wsc(rx_cmdu, tv)) {
+		dbg("cmdu validation: [AP_AUTOCONFIG_WSC] failed\n");
 		return -1;
+	}
 
 	list_for_each_entry(n, &c->nodelist, list) {
 		if (!memcmp(rx_cmdu->origin, n->alid, 6)) {

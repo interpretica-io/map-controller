@@ -435,3 +435,170 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 	return true;
 }
 
+#define ATTR_MSG_TYPE   (0x1022)
+#define MSG_TYPE_M1	 (0x04)
+static int validate_wsc_m1(uint8_t *m1, uint16_t m1_size)
+{
+	uint8_t *data;
+	uint8_t *m1_end;
+	bool ret = false;
+
+	if (!m1 || !m1_size)
+		return -1;
+
+	data = m1;
+	m1_end = m1 + m1_size;
+
+	while (abs(data - m1) < m1_size - 4) {
+		uint16_t attr_type;
+		uint16_t attr_len;
+
+		attr_type = buf_get_be16(data);
+		data += 2;
+		attr_len = buf_get_be16(data);
+		data += 2;
+
+		if (data + attr_len > m1_end) {
+			dbg("%s: parse_wsc_m1 failed\n", __func__);
+			ret = false;
+			break;
+		}
+
+		if (attr_type == ATTR_MSG_TYPE) {
+			if (attr_len != 1) {
+				ret = false;
+				break;
+			}
+			if (*data == MSG_TYPE_M1)
+				ret = true;
+		}
+
+		data += attr_len;
+	}
+
+	/* true if msg type is M1 & data never goes OOB */
+	return ret;
+}
+
+bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16])
+{
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = MAP_TLV_AP_RADIO_BASIC_CAPABILITIES,
+				.present = TLV_PRESENT_ONE,
+				.minlen = 8, /* tlv_ap_radio_basic_cap */
+		},
+		[1] = { .type = MAP_TLV_PROFILE2_AP_CAPABILITY,
+				.present = TLV_PRESENT_ONE,
+				.minlen = 4, /* tlv_profile2_ap_cap */
+				.maxlen = 4
+		},
+		[2] = { .type = MAP_TLV_AP_RADIO_ADV_CAPABILITY,
+				.present = TLV_PRESENT_ONE,
+				.minlen = 7, /* tlv_ap_radio_adv_cap */
+				.maxlen = 7
+		},
+		[3] = { .type = TLV_TYPE_WSC,
+				.present = TLV_PRESENT_ONE
+		}
+	};
+	int ret = 0;
+
+	trace("%s |" MACFMT "|CMDU: ap autoconfig response\n",
+		  __func__, MAC2STR(cmdu->origin));
+
+	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 4);
+	if (ret) {
+		dbg("%s: parse_tlv failed\n", __func__);
+		return false;
+	}
+
+	if (!tv[0][0] || !tv[1][0] || !tv[2][0] || !tv[3][0]) {
+		dbg("%s: Missing one or more mandatory TLV!\n", __func__);
+		return false;
+	}
+
+	/* Parse AP Radio Basic Capabilities TLV */
+	if (tv[0][0]) {
+		uint16_t tlv_len = 0;
+		struct tlv_ap_radio_basic_cap *tlv;
+		uint8_t *tv_data;
+		int i, offset = 0;
+
+		tlv_len = tlv_length(tv[0][0]);
+		if (!tlv_len)
+			return false;
+
+		tlv = (struct tlv_ap_radio_basic_cap *) tv[0][0]->data;
+		if (!tlv)
+			return false;
+
+		tv_data = (uint8_t *)tlv;
+
+		/* radio (6 bytes), max_bssnum (1), num_opclass (1) */
+		if (offset + sizeof(*tlv) > tlv_len)
+			return false;
+
+		offset += sizeof(*tlv);
+
+		for (i = 0; i < tlv->num_opclass; i++) {
+			struct ap_radio_basic_cap_opclass *op =
+				(struct ap_radio_basic_cap_opclass *)&tv_data[offset];
+
+			/* classid (1), max_txpower(1), num_nonomp_channel (1) */
+			if (offset + sizeof(*op) > tlv_len)
+				return false;
+
+			offset += sizeof(*op);
+
+			/* nonop_channel (num_nonop_channel bytes) */
+			if (offset + op->num_nonop_channel > tlv_len)
+				return false;
+
+			offset += op->num_nonop_channel;
+		}
+	}
+
+	/* Parse Profile-2 AP Capability TLV */
+	if (tv[1][0]) {
+		struct tlv_profile2_ap_cap *tlv;
+		uint16_t tlv_len = tlv_length(tv[1][0]);
+
+		if (tlv_len != sizeof(struct tlv_profile2_ap_cap))
+			return false;
+
+		tlv = (struct tlv_profile2_ap_cap *)tv[1][0]->data;
+		if (!tlv)
+			return false;
+	}
+
+	/* Parse AP Radio Advanced Capabilities TLV */
+	if (tv[2][0]) {
+		struct tlv_ap_radio_adv_cap *tlv;
+		uint16_t tlv_len = tlv_length(tv[2][0]);
+
+		if (tlv_len != sizeof(struct tlv_ap_radio_adv_cap))
+			return false;
+
+		tlv = (struct tlv_ap_radio_adv_cap*)tv[2][0]->data;
+		if (!tlv)
+			return false;
+	}
+
+	/* Parse WSC TLV (containing M1) */
+	if (tv[3][0]) {
+		uint8_t *tv_data;
+		uint16_t tlv_len = tlv_length(tv[3][0]);
+
+		if (!tlv_len)
+			return false;
+
+		tv_data = (uint8_t *) tv[3][0]->data;
+		if (!tv_data)
+			return false;
+
+		if (!validate_wsc_m1(tv_data, tlv_len))
+			return false;
+	}
+
+	return true;
+}
