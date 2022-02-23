@@ -1672,6 +1672,7 @@ error:
 	return UBUS_STATUS_UNKNOWN_ERROR;
 }
 
+#ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 enum {
 	DYN_CNTLR_SYNC_FOR_AGENT,
 	_DYN_CNTLR_SYNC_CONFIG_MAX,
@@ -1702,6 +1703,7 @@ static int dyn_cntlr_sync_config(struct ubus_context *ctx, struct ubus_object *o
 
 	return cntlr_sync_dyn_controller_config(c, agent_mac);
 }
+#endif
 
 
 #if 0
@@ -2948,7 +2950,9 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		UBUS_METHOD("send_combined_metrics", cntlr_comb_metrics,
 				send_combined_metrics_params),
 
+#ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 		UBUS_METHOD("sync", dyn_cntlr_sync_config, cntlr_sync_config_policy),
+#endif
 		/*
 		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,
 				config_policy_params),

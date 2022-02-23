@@ -557,8 +557,10 @@ struct node *cntlr_add_agent(struct controller *c, uint8_t *hwaddr)
 
 	cntlr_resync_config(c, true);
 
+#ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 	if (!hwaddr_equal(c->almac, hwaddr))
 		cntlr_sync_dyn_controller_config(c, hwaddr);
+#endif
 
 	return n;
 }
@@ -1988,6 +1990,7 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 	if (ret == 0)
 		cntlr_send_1905_acknowledge(c, rx_cmdu, NULL, 0);
 
+#ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 	if (proto == 0xac) {
 		struct sync_config cfg = {0};
 		uint16_t sync_config_respsize = 0;
@@ -2038,6 +2041,8 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 		send_cmdu(c, cmdu);
 		cmdu_free(cmdu);
 	}
+#endif
+
 out:
 	return ret;
 }

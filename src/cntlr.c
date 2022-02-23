@@ -1762,6 +1762,7 @@ bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 	return reloaded;
 }
 
+#ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent)
 {
 	struct node *n;
@@ -1791,6 +1792,7 @@ int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent)
 
 	return 0;
 }
+#endif
 
 bool cntlr_resync_config(struct controller *c, bool reload)
 {
@@ -1810,9 +1812,11 @@ bool cntlr_resync_config(struct controller *c, bool reload)
 	if (reload)
 		cntlr_check_config_diff(c, diff);
 
+#ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 	/* in dyn-controller mode, sync controller's config in network */
 	if (diff)
 		cntlr_sync_dyn_controller_config(c, NULL);
+#endif
 
 	return !!diff;
 }
