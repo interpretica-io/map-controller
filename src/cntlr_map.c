@@ -704,18 +704,12 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 	trace("%s: --->\n", __func__);
 	struct controller *c = (struct controller *) cntlr;
 	bool has_cntlr = false;
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_SUPPORTED_ROLE, .present = TLV_PRESENT_ONE },
-		[1] = { .type = MAP_TLV_SUPPORTED_SERVICE, .present = TLV_PRESENT_ONE },
-		[2] = { .type = MAP_TLV_MULTIAP_PROFILE, .present = TLV_PRESENT_ONE },
-		[3] = { .type = TLV_TYPE_SUPPORTED_FREQ_BAND, .present = TLV_PRESENT_ONE }
-	};
 	struct tlv *tv[4][16] = {0};
 
-	cmdu_parse_tlvs(rx_cmdu, tv, a_policy, 4);
-
-	if (!tv[0][0] || !tv[1][0] || !tv[2][0] || !tv[3][0])
+	if (!validate_ap_autoconfig_response(rx_cmdu, tv)) {
+		dbg("cmdu validation: [AP_AUTOCONFIG_RESPONSE] failed\n");
 		return -1;
+	}
 
 	/* find if supported services containts controller */
 	if (tv[1][0]->data[0] > 0) {
