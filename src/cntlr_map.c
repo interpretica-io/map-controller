@@ -2041,9 +2041,9 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 		send_cmdu(c, cmdu);
 		cmdu_free(cmdu);
 	}
-#endif
 
 out:
+#endif
 	return ret;
 }
 
