@@ -21,6 +21,128 @@
 #include "cntlr_tlv.h"
 #include "cmdu_validate.h"
 
+static int check_serialized_tlv(struct tlv *t, uint16_t len)
+{
+	uint8_t *tv_data;
+	uint16_t tlv_len;
+
+	if (!t)
+		return -1;
+
+	tlv_len = tlv_length(t);
+
+	if (tlv_len != len)
+		return -1;
+
+	tv_data = (uint8_t *)t->data;
+	if (!tv_data)
+		return -1;
+
+	return 0;
+}
+
+static int check_profile2_ap_cap_tlv(struct tlv *t)
+{
+	/* 4 bytes */
+	return check_serialized_tlv(t,
+		sizeof(struct tlv_profile2_ap_cap));
+}
+
+/* Check AP Radio Advanced Capabilities TLV */
+static int check_ap_radio_adv_cap_tlv(struct tlv *t)
+{
+	/* radio (6) + cap (1 byte) */
+	return check_serialized_tlv(t,
+		sizeof(struct tlv_ap_radio_adv_cap));
+}
+
+/* Check 1905.1 AL MAC address type TLV */
+static int check_al_mac_addr_type_tlv(struct tlv *t)
+{
+	/* macaddr (6 bytes) */
+	return check_serialized_tlv(t, 6);
+}
+
+/* Check SearchedRole TLV */
+static int check_searched_role_tlv(struct tlv *t)
+{
+	/* role (1 byte) */
+	return check_serialized_tlv(t,
+				sizeof(struct tlv_searched_role));
+}
+
+/* Check AutoconfigFreqBand TLV */
+static int check_autoconfig_freq_band_tlv(struct tlv *t)
+{
+	/* band (1 byte) */
+	return check_serialized_tlv(t,
+				sizeof(struct tlv_autoconfig_band));
+}
+
+/* Check MultiAP Profile TLV */
+static int check_map_profile_tlv(struct tlv *t)
+{
+	/* profile (1 byte) */
+	return check_serialized_tlv(t,
+				sizeof(struct tlv_map_profile));
+}
+
+/* Check SupportedRole TLV */
+static int check_supported_role_tlv(struct tlv *t)
+{
+	/* role (1 byte) */
+	return check_serialized_tlv(t,
+				sizeof(struct tlv_supported_role));
+}
+
+/* Check SupportedFreqBand TLV */
+static int check_supported_band_tlv(struct tlv *t)
+{
+	/* band (1 byte) */
+	return check_serialized_tlv(t,
+				sizeof(struct tlv_supported_band));
+}
+
+static int check_service_tlv(struct tlv *t)
+{
+	int offset = 0;
+	uint8_t num_services;
+	uint8_t *tv_data;
+	uint16_t tlv_len;
+
+	if (!t)
+		return -1;
+
+	tlv_len = tlv_length(t);
+	/* at least 1 byte: num_services */
+	if (tlv_len < 1)
+		return -1;
+
+	tv_data = (uint8_t *)t->data;
+	if (!tv_data)
+		return -1;
+
+	num_services = tv_data[offset++];
+
+	/* services (num_services bytes) */
+	if (offset + num_services > tlv_len)
+		return -1;
+
+	return 0;
+}
+
+/* Check SupportedService TLV */
+static int check_supported_service_tlv(struct tlv *t)
+{
+	return check_service_tlv(t);
+}
+
+/* Check SearchedService TLV */
+static int check_searched_service_tlv(struct tlv *t)
+{
+	return check_service_tlv(t);
+}
+
 bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][16],
 		struct tlv *tv_scan[], int *num)
 {
@@ -212,33 +334,9 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 		return false;
 	}
 
-	/* MAP_TLV_SUPPORTED_SERVICE */
-	if (tv[6][0]) {
-		uint8_t *tv_data;
-		uint16_t tlv_len = 0;
-		uint8_t num_services;
-		int offset = 0;
-
-		tlv_len = tlv_length(tv[6][0]);
-		if (!tlv_len)
-			return false;
-
-		tv_data = (uint8_t *) tv[6][0]->data;
-		if (!tv_data)
-			return false;
-
-		/* num_services (1 byte) */
-		if (offset + 1 > tlv_len)
-			return false;
-
-		offset += 1;
-
-		num_services = tv_data[0];
-
-		/* services (num_services bytes) */
-		if (offset + num_services > tlv_len)
-			return false;
-	}
+	/* Parse SupportedService TLV */
+	if (check_supported_service_tlv(tv[6][0]))
+		return false;
 
 	/* MAP_TLV_AP_OPERATIONAL_BSS */
 	if (tv[7][0]) {
@@ -355,22 +453,9 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 		}
 	}
 
-	/* MAP_TLV_MULTIAP_PROFILE */
-	if (tv[9][0]) {
-		uint16_t tlv_len = 0;
-		struct tlv_map_profile *tlv;
-
-		tlv_len = tlv_length(tv[9][0]);
-		if (!tlv_len)
-			return false;
-
-		tlv = (struct tlv_map_profile *)tv[9][0]->data;
-		if (!tlv)
-			return false;
-
-		if (tlv_len < sizeof(struct tlv_map_profile))
-			return false;
-	}
+	/* Parse MultiAP Profile TLV */
+	if (check_map_profile_tlv(tv[9][0]))
+		return false;
 
 	/* TLV_TYPE_VENDOR_SPECIFIC */
 	while (tv[10][num]) {
@@ -480,6 +565,69 @@ static int validate_wsc_m1(uint8_t *m1, uint16_t m1_size)
 	return ret;
 }
 
+/* Check WSC TLV (containing M1) */
+static int check_wsc_tlv(struct tlv *t)
+{
+	uint8_t *tv_data;
+	uint16_t tlv_len;
+
+	if (!t)
+		return -1;
+
+	tlv_len = tlv_length(t);
+	if (!tlv_len)
+		return -1;
+
+	tv_data = (uint8_t *)t->data;
+	if (!tv_data)
+		return -1;
+
+	return validate_wsc_m1(tv_data, tlv_len);
+}
+
+/* Check AP Radio Basic Capabilities TLV */
+static int check_ap_radio_basic_cap_tlv(struct tlv *t)
+{
+	uint8_t *tv_data;
+	uint16_t tlv_len = 0;
+	struct tlv_ap_radio_basic_cap *tlv;
+	int i, offset = 0;
+
+	tlv_len = tlv_length(t);
+	if (!tlv_len)
+		return false;
+
+	tlv = (struct tlv_ap_radio_basic_cap *) t->data;
+	if (!tlv)
+		return false;
+
+	tv_data = (uint8_t *)tlv;
+
+	/* radio (6 bytes), max_bssnum (1), num_opclass (1) */
+	if (offset + sizeof(*tlv) > tlv_len)
+		return false;
+
+	offset += sizeof(*tlv);
+
+	for (i = 0; i < tlv->num_opclass; i++) {
+		struct ap_radio_basic_cap_opclass *op =
+			(struct ap_radio_basic_cap_opclass *)&tv_data[offset];
+
+		/* classid (1), max_txpower(1), num_nonomp_channel (1) */
+		if (offset + sizeof(*op) > tlv_len)
+			return false;
+
+		offset += sizeof(*op);
+
+		/* nonop_channel (num_nonop_channel bytes) */
+		if (offset + op->num_nonop_channel > tlv_len)
+			return false;
+
+		offset += op->num_nonop_channel;
+	}
+	return true;
+}
+
 bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 {
 	struct tlv_policy a_policy[] = {
@@ -518,87 +666,20 @@ bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 	}
 
 	/* Parse AP Radio Basic Capabilities TLV */
-	if (tv[0][0]) {
-		uint16_t tlv_len = 0;
-		struct tlv_ap_radio_basic_cap *tlv;
-		uint8_t *tv_data;
-		int i, offset = 0;
-
-		tlv_len = tlv_length(tv[0][0]);
-		if (!tlv_len)
-			return false;
-
-		tlv = (struct tlv_ap_radio_basic_cap *) tv[0][0]->data;
-		if (!tlv)
-			return false;
-
-		tv_data = (uint8_t *)tlv;
-
-		/* radio (6 bytes), max_bssnum (1), num_opclass (1) */
-		if (offset + sizeof(*tlv) > tlv_len)
-			return false;
-
-		offset += sizeof(*tlv);
-
-		for (i = 0; i < tlv->num_opclass; i++) {
-			struct ap_radio_basic_cap_opclass *op =
-				(struct ap_radio_basic_cap_opclass *)&tv_data[offset];
-
-			/* classid (1), max_txpower(1), num_nonomp_channel (1) */
-			if (offset + sizeof(*op) > tlv_len)
-				return false;
-
-			offset += sizeof(*op);
-
-			/* nonop_channel (num_nonop_channel bytes) */
-			if (offset + op->num_nonop_channel > tlv_len)
-				return false;
-
-			offset += op->num_nonop_channel;
-		}
-	}
+	if (check_ap_radio_basic_cap_tlv(tv[0][0]))
+		return false;
 
 	/* Parse Profile-2 AP Capability TLV */
-	if (tv[1][0]) {
-		struct tlv_profile2_ap_cap *tlv;
-		uint16_t tlv_len = tlv_length(tv[1][0]);
-
-		if (tlv_len != sizeof(struct tlv_profile2_ap_cap))
-			return false;
-
-		tlv = (struct tlv_profile2_ap_cap *)tv[1][0]->data;
-		if (!tlv)
-			return false;
-	}
+	if (check_profile2_ap_cap_tlv(tv[1][0]))
+		return false;
 
 	/* Parse AP Radio Advanced Capabilities TLV */
-	if (tv[2][0]) {
-		struct tlv_ap_radio_adv_cap *tlv;
-		uint16_t tlv_len = tlv_length(tv[2][0]);
-
-		if (tlv_len != sizeof(struct tlv_ap_radio_adv_cap))
-			return false;
-
-		tlv = (struct tlv_ap_radio_adv_cap*)tv[2][0]->data;
-		if (!tlv)
-			return false;
-	}
+	if (check_ap_radio_adv_cap_tlv(tv[2][0]))
+		return false;
 
 	/* Parse WSC TLV (containing M1) */
-	if (tv[3][0]) {
-		uint8_t *tv_data;
-		uint16_t tlv_len = tlv_length(tv[3][0]);
-
-		if (!tlv_len)
-			return false;
-
-		tv_data = (uint8_t *) tv[3][0]->data;
-		if (!tv_data)
-			return false;
-
-		if (!validate_wsc_m1(tv_data, tlv_len))
-			return false;
-	}
+	if (check_wsc_tlv(tv[3][0]))
+		return false;
 
 	return true;
 }
@@ -652,114 +733,28 @@ bool validate_ap_autoconfig_search(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 	}
 
 	/* Parse 1905.1 AL MAC address type TLV */
-	if (tv[0][0]) {
-		uint8_t *tv_data;
-		uint16_t tlv_len = tlv_length(tv[0][0]);
-
-		/* macaddr (6 bytes) */
-		if (tlv_len != 6)
-			return false;
-
-		tv_data = (uint8_t *) tv[0][0]->data;
-		if (!tv_data)
-			return false;
-	}
+	if (check_al_mac_addr_type_tlv(tv[0][0]))
+		return false;
 
 	/* Parse SearchedRole TLV */
-	if (tv[1][0]) {
-		struct tlv_searched_role *tlv;
-		uint16_t tlv_len = tlv_length(tv[1][0]);
-
-		/* role (1 byte) */
-		if (tlv_len != sizeof(struct tlv_searched_role))
-			return false;
-
-		tlv = (struct tlv_searched_role *)tv[1][0]->data;
-		if (!tlv)
-			return false;
-	}
+	if (check_searched_role_tlv(tv[1][0]))
+		return false;
 
 	/* Parse AutoconfigFreqBand TLV */
-	if (tv[2][0]) {
-		struct tlv_autoconfig_band *tlv;
-		uint16_t tlv_len = tlv_length(tv[2][0]);
-
-		/* band (1 byte) */
-		if (tlv_len != sizeof(struct tlv_autoconfig_band))
-			return false;
-
-		tlv = (struct tlv_autoconfig_band *)tv[2][0]->data;
-		if (!tlv)
-			return false;
-	}
+	if (check_autoconfig_freq_band_tlv(tv[2][0]))
+		return false;
 
 	/* Parse SupportedService TLV */
-	if (tv[3][0]) {
-		uint8_t *tv_data;
-		uint8_t num_services;
-		int offset = 0;
-		uint16_t tlv_len = tlv_length(tv[3][0]);
-
-		if (tlv_len < 1)
-			return false;
-
-		tv_data = (uint8_t *) tv[3][0]->data;
-		if (!tv_data)
-			return false;
-
-		/* num_services (1 byte) */
-		if (offset + 1 > tlv_len)
-			return false;
-
-		num_services = tv_data[offset];
-
-		offset += 1;
-
-		/* services (num_services bytes) */
-		if (offset + num_services > tlv_len)
-			return false;
-	}
+	if (check_supported_service_tlv(tv[3][0]))
+		return false;
 
 	/* Parse SearchedService TLV */
-	if (tv[4][0]) {
-		uint8_t *tv_data;
-		uint8_t num_services;
-		int offset = 0;
-		uint16_t tlv_len = tlv_length(tv[4][0]);
-
-		if (tlv_len < 1)
-			return false;
-
-		tv_data = (uint8_t *) tv[4][0]->data;
-		if (!tv_data)
-			return false;
-
-		/* num_services (1 byte) */
-		if (offset + 1 > tlv_len)
-			return false;
-
-		num_services = tv_data[offset];
-
-		offset += 1;
-
-		/* services (num_services bytes) */
-		if (offset + num_services > tlv_len)
-			return false;
-	}
+	if (check_searched_service_tlv(tv[4][0]))
+		return false;
 
 	/* Parse MultiAP Profile TLV */
-	if (tv[5][0]) {
-		struct tlv_map_profile *tlv;
-		uint16_t tlv_len = tlv_length(tv[5][0]);
-
-		/* profile (1 byte) */
-		if (tlv_len != sizeof(struct tlv_map_profile))
-			return false;
-
-		tlv = (struct tlv_map_profile *)tv[5][0]->data;
-		if (!tlv)
-			return false;
-	}
+	if (check_map_profile_tlv(tv[5][0]))
+		return false;
 
 	return true;
 }
@@ -804,73 +799,20 @@ bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][16
 	}
 
 	/* Parse SupportedRole TLV */
-	if (tv[0][0]) {
-		struct tlv_supported_role *tlv;
-		uint16_t tlv_len = tlv_length(tv[0][0]);
-
-		/* role (1 byte) */
-		if (tlv_len != sizeof(struct tlv_supported_role))
-			return false;
-
-		tlv = (struct tlv_supported_role *)tv[0][0]->data;
-		if (!tlv)
-			return false;
-	}
+	if (check_supported_role_tlv(tv[0][0]))
+		return false;
 
 	/* Parse SupportedService TLV */
-	if (tv[1][0]) {
-		uint8_t *tv_data;
-		uint8_t num_services;
-		int offset = 0;
-		uint16_t tlv_len = tlv_length(tv[1][0]);
-
-		if (tlv_len < 1)
-			return false;
-
-		tv_data = (uint8_t *) tv[1][0]->data;
-		if (!tv_data)
-			return false;
-
-		/* num_services (1 byte) */
-		if (offset + 1 > tlv_len)
-			return false;
-
-		num_services = tv_data[offset];
-
-		offset += 1;
-
-		/* services (num_services bytes) */
-		if (offset + num_services > tlv_len)
-			return false;
-	}
+	if (check_supported_service_tlv(tv[1][0]))
+		return false;
 
 	/* Parse MultiAP Profile TLV */
-	if (tv[2][0]) {
-		struct tlv_map_profile *tlv;
-		uint16_t tlv_len = tlv_length(tv[2][0]);
+	if (check_map_profile_tlv(tv[2][0]))
+		return false;
 
-		/* profile (1 byte) */
-		if (tlv_len != sizeof(struct tlv_map_profile))
-			return false;
-
-		tlv = (struct tlv_map_profile *)tv[2][0]->data;
-		if (!tlv)
-			return false;
-	}
-
-	/* Parse SupportedFreqBand TLV */
-	if (tv[3][0]) {
-		struct tlv_supported_band *tlv;
-		uint16_t tlv_len = tlv_length(tv[3][0]);
-
-		/* band (1 byte) */
-		if (tlv_len != sizeof(struct tlv_supported_band))
-			return false;
-
-		tlv = (struct tlv_supported_band *)tv[3][0]->data;
-		if (!tlv)
-			return false;
-	}
+    /* Parse SupportedFreqBand TLV */
+	if (check_supported_band_tlv(tv[3][0]))
+		return false;
 
 	return true;
 }
