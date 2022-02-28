@@ -2001,6 +2001,8 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 						 &sync_config_resp,
 						 &sync_config_respsize);
 
+		free(cfg.data);
+
 		dbg("dyn-cntlr-sync-config response size = %zu\n", sync_config_respsize);
 
 		/* ret = build_sync_config_response(c->sync_config_req,
@@ -2016,15 +2018,17 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 		cmdu = cntlr_gen_higher_layer_data(c, origin, proto,
 						   sync_config_resp,
 						   sync_config_respsize);
+
+		free(sync_config_resp);
+
 		if (!cmdu)
-			goto out;
+			return -1;
 
 		send_cmdu(c, cmdu);
 		cmdu_free(cmdu);
 	}
-
-out:
 #endif
+
 	return ret;
 }
 

@@ -964,6 +964,7 @@ static int cntlr_channel_select(struct ubus_context *ctx, struct ubus_object *ob
 	uint16_t mid = 0;
 	struct cmdu_buff *cmdu;
 	int pref_val = 0;
+	int err = UBUS_STATUS_UNKNOWN_ERROR;
 
 	cmdu = cmdu_alloc_simple(CMDU_CHANNEL_SELECTION_REQ, &mid);
 	if (!cmdu) {
@@ -977,7 +978,8 @@ static int cntlr_channel_select(struct ubus_context *ctx, struct ubus_object *ob
 	if (!tb[CHANNEL_SEL_POLICY_AGENT]) {
 		fprintf(stderr, "%s: provide Agent " \
 				"address in format 11:22:33...\n", __func__);
-		return UBUS_STATUS_INVALID_ARGUMENT;
+		err = UBUS_STATUS_INVALID_ARGUMENT;
+		goto fail_cmdu;
 	}
 
 	strncpy(agent, blobmsg_data(tb[CHANNEL_SEL_POLICY_AGENT]), sizeof(agent) - 1);
@@ -1015,7 +1017,8 @@ static int cntlr_channel_select(struct ubus_context *ctx, struct ubus_object *ob
 		if ((pref_val < 0) || (pref_val > 0x0f)) {
 			fprintf(stderr, "%s: provide preference value in " \
 					"[0-15] range\n", __func__);
-			return UBUS_STATUS_INVALID_ARGUMENT;
+			err = UBUS_STATUS_INVALID_ARGUMENT;
+			goto fail_cmdu;
 		}
 
 		pref = (uint8_t) pref_val;
@@ -1053,7 +1056,7 @@ static int cntlr_channel_select(struct ubus_context *ctx, struct ubus_object *ob
 	send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
-	return 0;
+	return UBUS_STATUS_OK;
 
 fail_cmdu:
 	if (chanlist)
@@ -1061,7 +1064,7 @@ fail_cmdu:
 
 	cmdu_free(cmdu);
 
-	return UBUS_STATUS_UNKNOWN_ERROR;
+	return err;
 }
 
 static void cntlr_register_steer_attempt(struct controller *c,
@@ -1662,6 +1665,8 @@ static int higher_layer_data(struct ubus_context *ctx, struct ubus_object *obj,
 	if (!cmdu)
 		goto error;
 
+	free(data);
+
 	send_cmdu(a, cmdu);
 	cmdu_free(cmdu);
 
@@ -2045,14 +2050,15 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 	struct blob_attr *tb[__SCAN_POLICY_MAX];
 	struct controller *c = container_of(obj, struct controller, obj);
 	char agent[18] = {0};
-	char (*radio_str)[18] = {0};
-	uint8_t **channel; /* array of channels per radio */
-	uint8_t *num_ch_to_scan; /* array of number of channels per radio */
+	char (*radio_str)[18] = NULL;
+	uint8_t **channel = NULL; /* array of channels per radio */
+	uint8_t *num_ch_to_scan = NULL; /* array of number of channels per radio */
 	uint8_t num_radios; /* number of radios */
 	uint8_t num_ch_arrays;
 	struct cmdu_buff *cmdu_data;
 	int rem, rem1, i, j, k;
 	struct blob_attr *attr, *cur;
+	int ret = UBUS_STATUS_OK;
 
 	blobmsg_parse(scan_policy_params, __SCAN_POLICY_MAX, tb,
 			blob_data(msg), blob_len(msg));
@@ -2082,23 +2088,25 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 	num_radios = blobmsg_check_array(tb[SCAN_POLICY_RADIO], BLOBMSG_TYPE_STRING);
 	if (num_radios != num_ch_arrays) {
 		dbg("Number of channel arrays has to be the same as number of radios\n");
-		return -1;
+		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 	/* Allocate the arrays for channel and radio */
 	num_ch_to_scan = calloc(num_radios, sizeof(uint8_t));
 	if (!num_ch_to_scan) {
 		dbg("Out of memory!\n");
-		return -1;
+		return UBUS_STATUS_UNKNOWN_ERROR;
 	}
 	channel = (uint8_t **)calloc(num_radios, sizeof(uint8_t *));
 	if (!channel) {
 		dbg("Out of memory for channels!\n");
-		return -1;
+		ret = UBUS_STATUS_UNKNOWN_ERROR;
+		goto out;
 	}
 	radio_str = calloc(num_radios, 18*sizeof(char));
 	if (!radio_str) {
 		dbg("Out of memory for radios!\n");
-		return -1;
+		ret = UBUS_STATUS_UNKNOWN_ERROR;
+		goto out;
 	}
 	i = 0;
 	rem = 0;
@@ -2124,7 +2132,8 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 		channel[k] = calloc(num_ch_to_scan[k], sizeof(uint8_t));
 		if (!channel[k]) {
 			dbg("Out of memory!\n");
-			return -1;
+			ret = UBUS_STATUS_UNKNOWN_ERROR;
+			goto out;
 		}
 		trace("|%s:%d| Radio: %s | Scan request for channels:", __func__, __LINE__, radio_str[k]);
 		/* Channels (cur - current channel) */
@@ -2134,7 +2143,8 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 			ch = blobmsg_get_u32(cur);
 			if (ch <= 0) {
 				trace("Send the valid channel data\n");
-				return -1;
+				ret = UBUS_STATUS_INVALID_ARGUMENT;
+				goto out;
 			}
 
 			channel[k][j] = (uint8_t)ch;
@@ -2147,10 +2157,32 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 		k++;
 		j = 0;
 	}
+
 	cmdu_data = cntlr_gen_channel_scan_request(c, agent, num_radios, num_ch_to_scan, channel, radio_str);
+	if (!cmdu_data) {
+		ret = UBUS_STATUS_UNKNOWN_ERROR;
+		goto out;
+	}
+
 	send_cmdu(c, cmdu_data);
 	cmdu_free(cmdu_data);
-	return 0;
+
+out:
+	if (radio_str)
+		free(radio_str);
+
+	if (channel) {
+		for (i = 0; i < num_radios; i++) {
+			if (channel[i])
+				free(channel[i]);
+		}
+		free(channel);
+	}
+
+	if (num_ch_to_scan)
+		free(num_ch_to_scan);
+
+	return ret;
 }
 
 static int cntlr_sta_metric_query(struct ubus_context *ctx,
@@ -2263,7 +2295,7 @@ static int cntlr_unassoc_sta_lm_query(struct ubus_context *ctx,
 		/* TODO: consider dynamic allocation for number of STAs on the list */
 		metrics = calloc(num_metrics, sizeof(struct unassoc_sta_metric));
 		if (!metrics) {
-			ret = -ENOMEM;
+			ret = UBUS_STATUS_UNKNOWN_ERROR;
 			goto out;
 		}
 
@@ -2333,8 +2365,10 @@ static int cntlr_unassoc_sta_lm_query(struct ubus_context *ctx,
 
 	cmdu = cntlr_gen_unassoc_sta_metric_query(c, agent_mac,
 				opclass, num_metrics, metrics);
-	if (!cmdu)
-		return UBUS_STATUS_UNKNOWN_ERROR;
+	if (!cmdu) {
+		ret = UBUS_STATUS_UNKNOWN_ERROR;
+		goto out;
+	}
 
 	send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
@@ -2437,7 +2471,7 @@ int cntlr_bcn_metrics_query(struct ubus_context *ctx, struct ubus_object *obj,
 
 		reports = calloc(num_report, sizeof(struct sta_channel_report));
 		if (!reports) {
-			ret = -ENOMEM;
+			ret = UBUS_STATUS_UNKNOWN_ERROR;
 			goto out;
 		}
 
@@ -2491,6 +2525,10 @@ int cntlr_bcn_metrics_query(struct ubus_context *ctx, struct ubus_object *obj,
 				BLOBMSG_TYPE_INT32);
 
 		element = calloc(num_element, sizeof(uint8_t));
+		if (!element) {
+			ret = UBUS_STATUS_UNKNOWN_ERROR;
+			goto out;
+		}
 
 		blobmsg_for_each_attr(attr_id,
 				tb[BCN_METRICS_ELEMENT_IDS], rem_id) {
