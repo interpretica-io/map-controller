@@ -526,7 +526,7 @@ static int validate_wsc_m1(uint8_t *m1, uint16_t m1_size)
 {
 	uint8_t *data;
 	uint8_t *m1_end;
-	bool ret = false;
+	int ret = -1;
 
 	if (!m1 || !m1_size)
 		return -1;
@@ -545,23 +545,23 @@ static int validate_wsc_m1(uint8_t *m1, uint16_t m1_size)
 
 		if (data + attr_len > m1_end) {
 			dbg("%s: parse_wsc_m1 failed\n", __func__);
-			ret = false;
+			ret = -1;
 			break;
 		}
 
 		if (attr_type == ATTR_MSG_TYPE) {
 			if (attr_len != 1) {
-				ret = false;
+				ret = -1;
 				break;
 			}
 			if (*data == MSG_TYPE_M1)
-				ret = true;
+				ret = 0;
 		}
 
 		data += attr_len;
 	}
 
-	/* true if msg type is M1 & data never goes OOB */
+	/* 0 if msg type is M1 & data never goes OOB */
 	return ret;
 }
 
