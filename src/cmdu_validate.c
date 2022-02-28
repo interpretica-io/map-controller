@@ -595,17 +595,17 @@ static int check_ap_radio_basic_cap_tlv(struct tlv *t)
 
 	tlv_len = tlv_length(t);
 	if (!tlv_len)
-		return false;
+		return -1;
 
 	tlv = (struct tlv_ap_radio_basic_cap *) t->data;
 	if (!tlv)
-		return false;
+		return -1;
 
 	tv_data = (uint8_t *)tlv;
 
 	/* radio (6 bytes), max_bssnum (1), num_opclass (1) */
 	if (offset + sizeof(*tlv) > tlv_len)
-		return false;
+		return -1;
 
 	offset += sizeof(*tlv);
 
@@ -615,17 +615,18 @@ static int check_ap_radio_basic_cap_tlv(struct tlv *t)
 
 		/* classid (1), max_txpower(1), num_nonomp_channel (1) */
 		if (offset + sizeof(*op) > tlv_len)
-			return false;
+			return -1;
 
 		offset += sizeof(*op);
 
 		/* nonop_channel (num_nonop_channel bytes) */
 		if (offset + op->num_nonop_channel > tlv_len)
-			return false;
+			return -1;
 
 		offset += op->num_nonop_channel;
 	}
-	return true;
+
+	return 0;
 }
 
 bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16])
