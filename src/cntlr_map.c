@@ -508,9 +508,10 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 	}
 
 	ret = send_cmdu_ubus(a, cmdu);
-	if (ret < 0)
+	if (ret < 0) {
 		err("fail to send cmdu %04x over ubus\n", cmdu_get_type(cmdu));
 		goto error;
+	}
 
 	msgid = ret;
 
