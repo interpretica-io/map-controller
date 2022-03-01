@@ -2063,7 +2063,8 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 	struct node *p;
 	struct netif_radio *radio;
 	struct netif_iface *bss;
-	uint8_t *bsslist = NULL, *radiolist = NULL;
+	uint8_t *bsslist = NULL, *new_bsslist = NULL;
+	uint8_t *radiolist = NULL, *new_radiolist = NULL;
 	int num_bss, num_radio;
 	int radio_index, bss_index;
 	uint8_t hwaddr[6];
@@ -2076,24 +2077,36 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		memcpy(hwaddr, p->alid, 6);
 		/* For each radio */
 		list_for_each_entry(radio, &p->radiolist, list) {
-			num_radio++;
 			/* Building a radiolist of all radios */
-			radiolist = (uint8_t *)realloc(radiolist, 6 * num_radio * sizeof(uint8_t));
-			if (!radiolist) {
+			new_radiolist = (uint8_t *)realloc(radiolist,
+							6 * (num_radio + 1) * sizeof(uint8_t));
+
+			if (!new_radiolist) {
 				trace("realloc of radiolist failed\n");
+				goto error;
 			}
+
+			radiolist = new_radiolist;
+			num_radio++;
 			radio_index = (num_radio - 1) * 6;
 			memcpy(radiolist + radio_index, radio->macaddr, 6);
+
 			/* For each bss in radio */
 			list_for_each_entry(bss, &radio->iflist, list) {
 				if (bss->type) /*if bss is bsta */
 					continue;
-				num_bss++;
+
 				/* Building a bsslist of all BSS */
-				bsslist = (uint8_t *)realloc(bsslist, 6 * num_bss * sizeof(uint8_t));
-				if (!bsslist) {
+				new_bsslist = (uint8_t *)realloc(bsslist,
+							6 * (num_bss + 1) * sizeof(uint8_t));
+
+				if (!new_bsslist) {
 					trace("realloc of bsslist failed\n");
+					goto error;
 				}
+
+				bsslist = new_bsslist;
+				num_bss++;
 				bss_index = (num_bss - 1) * 6;
 				memcpy(bsslist + bss_index, bss->bssid, 6);
 			}
@@ -2107,6 +2120,11 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		send_buildcmdu(c, CMDU_TYPE_LINK_METRIC_RESPONSE);
 		cmdu_free(cmdu);
 	}
+error:
+	if (radiolist)
+		free(radiolist);
+	if (bsslist)
+		free(bsslist);
 }
 
 static void cntlr_periodic_run(struct uloop_timeout *t)
