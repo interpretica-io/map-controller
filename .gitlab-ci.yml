@@ -4,40 +4,40 @@ include:
 
 stages:
     - static_code_analysis
-    - checkpatch
-    - functional_test
+#    - checkpatch
+#    - functional_test
 
 variables:
   DEBUG: 'TRUE'
   SOURCE_FOLDER: "."
   RUN_CPPCHECK: "cppcheck --enable=all --error-exitcode=1 --suppress=unusedFunction --suppress=unreadVariable --suppress=variableScope ."
 
-run_functional_test:
-    stage: functional_test
-    image: iopsys/code-analysis-dev
-    allow_failure: false
-    script:
-        - "./gitlab-ci/install-dependencies.sh"
-        - "./gitlab-ci/setup.sh"
-        - "./gitlab-ci/functional-test.sh"
+#run_functional_test:
+#    stage: functional_test
+#    image: iopsys/code-analysis-dev
+#    allow_failure: false
+#    script:
+#        - "./gitlab-ci/install-dependencies.sh"
+#        - "./gitlab-ci/setup.sh"
+#        - "./gitlab-ci/functional-test.sh"
+#
+#    artifacts:
+#        when: always
+#        paths:
+#            - functional-test-coverage.xml
+#            - timestamp.log
+#            - coverage.tar.gz
 
-    artifacts:
-        when: always
-        paths:
-            - functional-test-coverage.xml
-            - timestamp.log
-            - coverage.tar.gz
-
-run_checkpatch:
-    stage: checkpatch
-    image: iopsys/code-analysis-dev
-    allow_failure: false
-    script:
-        - "./gitlab-ci/coding-style.sh"
-
-    artifacts:
-        when: always
-        paths:
-            - functional-test-coverage.xml
-            - timestamp.log
-            - coverage.tar.gz
+#run_checkpatch:
+#    stage: checkpatch
+#    image: iopsys/code-analysis-dev
+#    allow_failure: false
+#    script:
+#        - "./gitlab-ci/coding-style.sh"
+#
+#    artifacts:
+#        when: always
+#        paths:
+#            - functional-test-coverage.xml
+#            - timestamp.log
+#            - coverage.tar.gz
