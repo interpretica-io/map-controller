@@ -173,8 +173,10 @@ struct uci_package *uci_load_pkg(struct uci_context **ctx, const char *config)
 		if (!*ctx)
 			return NULL;
 	}
+
 	if (uci_load(*ctx, config, &pkg) != UCI_OK) {
-		free(*ctx);
+		uci_free_context(*ctx);
+		*ctx = NULL;
 		return NULL;
 	}
 
