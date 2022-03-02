@@ -2721,8 +2721,7 @@ static int cntlr_cac_req(struct ubus_context *ctx, struct ubus_object *obj,
 			dbg("%s:%d -ENOMEM\n", __func__, __LINE__);
 			if (cac_data)
 				free(cac_data);
-
-			break;
+			return UBUS_STATUS_UNKNOWN_ERROR;
 		}
 
 		cac_data = tmp;
@@ -2826,7 +2825,9 @@ static int cntlr_cac_term(struct ubus_context *ctx, struct ubus_object *obj,
 		tmp = realloc(term_data, (num_data + 1) * sizeof(*term_data));
 		if (!tmp) {
 			dbg("%s:%d -ENOMEM\n", __func__, __LINE__);
-			break;
+			if (term_data)
+				free(term_data);
+			return UBUS_STATUS_UNKNOWN_ERROR;
 		}
 
 		term_data = tmp;
