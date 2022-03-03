@@ -384,6 +384,7 @@ struct cmdu_buff *cntlr_gen_sta_metric_query(struct controller *c,
 	return frm;
 
 out:
+	cmdu_free(frm);
 	return NULL;
 }
 
@@ -427,6 +428,7 @@ struct cmdu_buff *cntlr_gen_unassoc_sta_metric_query(struct controller *c,
 	return frm;
 
 out:
+	cmdu_free(frm);
 	return NULL;
 }
 
