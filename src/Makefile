@@ -1,6 +1,6 @@
 EXECS = mapcontroller
 CFLAGS+=-I. -Iutils -D_GNU_SOURCE
-CFLAGS+= -g -Wall
+CFLAGS+= -g -Wall -Werror
 
 OBJS = \
 	utils/debug.o \
