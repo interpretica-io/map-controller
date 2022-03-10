@@ -38,9 +38,9 @@
 #include <map2.h>
 #include <map_module.h>
 
-#include "utils.h"
-#include "debug.h"
-#include "liblist.h"
+#include "utils/utils.h"
+#include "utils/debug.h"
+#include "utils/liblist.h"
 #include "config.h"
 #include "cntlr.h"
 #include "cntlr_tlv.h"
@@ -837,7 +837,6 @@ struct cmdu_buff *cntlr_gen_higher_layer_data(struct controller *c, uint8_t *add
 					      int len)
 {
 	struct cmdu_buff *frm;
-	uint16_t mid = 0;
 	int ret;
 
 	frm = cmdu_alloc_frame(len + 128);

@@ -13,8 +13,8 @@
 #include <json-c/json.h>
 
 #include <easy/easy.h>
-#include "utils.h"
-#include "debug.h"
+#include "utils/utils.h"
+#include "utils/debug.h"
 #include "allsta.h"
 
 /* hash table of all active stas in the network */

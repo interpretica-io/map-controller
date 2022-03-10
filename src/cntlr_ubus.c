@@ -33,8 +33,8 @@
 #include <map2.h>
 #include <map_module.h>
 
-#include "utils.h"
-#include "debug.h"
+#include "utils/utils.h"
+#include "utils/debug.h"
 #include "config.h"
 #include "cntlr.h"
 #include "allsta.h"

@@ -29,6 +29,7 @@
 #include <uci.h>
 
 #include <easy/easy.h>
+#include <easy/utils.h>
 
 #include <timer_impl.h>
 #include <cmdu.h>
@@ -38,9 +39,9 @@
 #include <map2.h>
 #include <map_module.h>
 
-#include "utils.h"
-#include "debug.h"
-#include "liblist.h"
+#include "utils/utils.h"
+#include "utils/debug.h"
+#include "utils/liblist.h"
 #include "config.h"
 #include "cntlr.h"
 #include "cntlr_ubus.h"
@@ -670,6 +671,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 			} else {
 				char data[128] = {0};
 
+				/* cppcheck-suppress wrongPrintfScanfArgNum */
 				snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(rx_cmdu->origin));
 				cntlr_notify_event(c, "wifi.controller", data);
 			}
@@ -768,6 +770,7 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 	} else {
 		char data[128] = {0};
 
+		/* cppcheck-suppress wrongPrintfScanfArgNum */
 		snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(rx_cmdu->origin));
 		cntlr_notify_event(c, "wifi.controller", data);
 	}

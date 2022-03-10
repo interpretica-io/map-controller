@@ -36,8 +36,8 @@
 #include <map_module.h>
 #include <uci.h>
 
-#include "debug.h"
-#include "utils.h"
+#include "utils/debug.h"
+#include "utils/utils.h"
 #include "config.h"
 #include "cntlr.h"
 #include "allsta.h"

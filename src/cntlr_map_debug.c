@@ -25,8 +25,8 @@
 #include <map_module.h>
 
 
-#include "utils.h"
-#include "debug.h"
+#include "utils/utils.h"
+#include "utils/debug.h"
 
 #include "cntlr_map_debug.h"
 #include "cmdu_validate.h"

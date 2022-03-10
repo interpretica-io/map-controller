@@ -30,8 +30,8 @@
 #include <easy/easy.h>
 #include <bufutil.h>
 
-#include "debug.h"
-#include "utils.h"
+#include "utils/debug.h"
+#include "utils/utils.h"
 #include "config.h"
 #include "cntlr.h"
 #include "config.h"

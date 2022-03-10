@@ -13,8 +13,8 @@
 #include <uci.h>
 #include <easy/easy.h>
 
-#include "utils.h"
-#include "debug.h"
+#include "utils/utils.h"
+#include "utils/debug.h"
 #include "config.h"
 #include "cntlr.h"
 #include "cntlr_cmdu.h"

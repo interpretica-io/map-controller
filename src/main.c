@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <unistd.h>
 #include <sys/types.h>
 #include <fcntl.h>
@@ -18,8 +19,8 @@
 #define _GNU_SOURCE
 #endif
 
-#include "debug.h"
-#include "utils.h"
+#include "utils/debug.h"
+#include "utils/utils.h"
 
 extern int start_controller(void);
 extern int stop_controller(void);
