@@ -2265,12 +2265,13 @@ static int controller_subscribe_for_cmdus(struct controller *c)
 			    cntlr_map_sub_cb,
 			    cntlr_map_del_cb,
 			    &c->subscriber);
-	if (ret) {
+	if (!ret) {
+		c->subscribed = true;
+	} else {
 		trace("Failed to 'register' with %s (err = %s)\n",
 		      map_plugin, ubus_strerror(ret));
 	}
 
-	c->subscribed = true;
 	return ret;
 }
 
