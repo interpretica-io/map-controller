@@ -2181,91 +2181,40 @@ static void cntlr_discovery(struct uloop_timeout *t)
 	uloop_timeout_set(t, 180 * 1000);
 }
 
-
-static void mapclient_sub_remove_cb(struct ubus_context *ctx,
-				    struct ubus_subscriber *sub,
-				    uint32_t obj)
+int cntlr_map_sub_cb(void *bus, void *priv, void *data)
 {
-	struct controller *c = container_of(sub, struct controller, sub);
-
-	trace("Object 0x%x no longer present\n", obj);
-	c->subscribed = false;
-}
-
-static int mapclient_sub_cb(struct ubus_context *ctx, struct ubus_object *obj,
-			    struct ubus_request_data *req, const char *type,
-			    struct blob_attr *msg)
-{
-	struct ubus_subscriber *s = container_of(obj, struct ubus_subscriber, obj);
-	struct controller *c = container_of(s, struct controller, sub);
+	struct blob_attr *msg = (struct blob_attr *)data;
 	char *str;
 
+
 	str = blobmsg_format_json(msg, true);
-	trace("Received notification '%s': %s\n", type, str);
-
-	cntlr_ieee1905_cmdu_event_handler(c, msg);
-
+	trace("Received notification '%s'\n", str);
 	free(str);
+
+	cntlr_ieee1905_cmdu_event_handler(priv, msg);
+
 	return 0;
 }
 
-static int mapclient_subscribe(struct controller *a, uint32_t oid)
+int cntlr_map_del_cb(void *bus, void *priv, void *data)
 {
-	int ret;
+	struct controller *c = (struct controller *)priv;
+	uint32_t *obj = (uint32_t *)data;
 
-	/* register mapclient as a subscriber with ubus */
-	a->sub.cb = mapclient_sub_cb;
-	a->sub.remove_cb = mapclient_sub_remove_cb;
+	c->subscribed = false;
+	fprintf(stdout, "Object 0x%x no longer present\n", *obj);
 
-	ret = ubus_register_subscriber(a->ubus_ctx, &a->sub);
-	if (ret) {
-		trace("Failed to register sub: %s\n", ubus_strerror(ret));
-		return -1;
-	}
-
-
-	/* now subscribe to events from map plugin over passed oid */
-	ret = ubus_subscribe(a->ubus_ctx, &a->sub, oid);
-	if (ret) {
-		trace("Failed to subscribe: %s\n", ubus_strerror(ret));
-		return -1;
-	}
-
-	a->subscribed = true;
 	return 0;
 }
 
-static void register_cb(struct ubus_request *req, int type, struct blob_attr *msg)
+static int controller_subscribe_for_cmdus(struct controller *c)
 {
-	struct controller *priv = (struct controller *)req->priv;
-	const struct blobmsg_policy pol[1] = {
-		[0] = { .name = "oid", .type = BLOBMSG_TYPE_INT32 },
-	};
-	struct blob_attr *tb[1];
-
-
-	blobmsg_parse(pol, 1, tb, blob_data(msg), blob_len(msg));
-
-	if (tb[0]) {
-		uint32_t oid = blobmsg_get_u32(tb[0]);
-
-		trace("Response ID: %u\n", oid);
-		mapclient_subscribe(priv, oid);
-	}
-}
-
-static void controller_subscribe_for_cmdus(struct controller *c)
-{
-	char data[2 * sizeof(struct map_module) + 1] = {0};
-	int ret;
+	mapmodule_cmdu_mask_t cmdu_mask = {0};
 	uint32_t map_id;
-	struct blob_buf bb = {};
-	struct map_module m = {
-		.process_cmdu_funcname = "mapclient_process_cmdu",
-	};
+	int ret;
 
-	m.id = rand();
-	map_prepare_cmdu_mask(m.cmdu_mask,
+
+	map_prepare_cmdu_mask(cmdu_mask,
 			CMDU_TYPE_TOPOLOGY_DISCOVERY,
 			CMDU_TYPE_TOPOLOGY_NOTIFICATION,
 			CMDU_TYPE_TOPOLOGY_QUERY,
@@ -2295,10 +2244,9 @@ static void controller_subscribe_for_cmdus(struct controller *c)
 			CMDU_CLIENT_CAPABILITY_REPORT,
 			CMDU_HIGHER_LAYER_DATA,
 			-1);
-	memcpy(c->cmdu_mask, m.cmdu_mask, sizeof(c->cmdu_mask));
+	memcpy(c->cmdu_mask, cmdu_mask, sizeof(c->cmdu_mask));
 
 	trace("<----------------------------------- %s\n", __func__);
-
 	for (;;) {
 		ret = ubus_lookup_id(c->ubus_ctx, map_plugin, &map_id);
 		if (!ret)
@@ -2311,20 +2259,19 @@ static void controller_subscribe_for_cmdus(struct controller *c)
 	c->map_oid = map_id;
 
 	/* register as client to the map module */
-	blob_buf_init(&bb, 0);
-	blobmsg_add_string(&bb, "module", "mapcontroller");
-	btostr((unsigned char *)&m, sizeof(struct map_module), data);
-	blobmsg_add_string(&bb, "data", data);
-	ret = ubus_invoke(c->ubus_ctx, c->map_oid, "register", bb.head, register_cb,
-			  c, 1000);
+	ret = map_subscribe(c->ubus_ctx,
+			    &c->map_oid,
+			    "mapcontroller", &cmdu_mask, c,
+			    cntlr_map_sub_cb,
+			    cntlr_map_del_cb,
+			    &c->subscriber);
 	if (ret) {
 		trace("Failed to 'register' with %s (err = %s)\n",
-			map_plugin, ubus_strerror(ret));
+		      map_plugin, ubus_strerror(ret));
 	}
 
-	blob_buf_free(&bb);
-
-	return;
+	c->subscribed = true;
+	return ret;
 }
 
 static void ieee1905_info_cb(struct ubus_request *req, int type,

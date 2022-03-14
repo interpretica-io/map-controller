@@ -385,7 +385,7 @@ struct controller {
 	/* i1905.map registration */
 	uint32_t map_oid;
 	mapmodule_cmdu_mask_t cmdu_mask;
-	struct ubus_subscriber sub;
+	void *subscriber;
 	bool subscribed;
 };
 
