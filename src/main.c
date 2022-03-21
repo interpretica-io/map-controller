@@ -22,10 +22,9 @@
 #include "utils/debug.h"
 #include "utils/utils.h"
 
-extern int start_controller(void);
-extern int stop_controller(void);
+extern void run_controller(void);
 
-const char *PROG_NAME = "wificntlr";
+const char *PROG_NAME = "mapcontroller";
 int verbose = 2;
 bool syslogging;
 bool usefifo;
@@ -103,7 +102,7 @@ int main(int argc, char **argv)
 	start_logging();
 	//init_alloctrace("wificntlr");
 
-	start_controller();
+	run_controller();
 
 	stop_logging();
 

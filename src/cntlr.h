@@ -411,7 +411,6 @@ struct sta_error_response {
 
 #define COMM_HANDLE(c)	(((struct controller *)(c))->ubus_ctx)
 
-extern int start_controller(void);
 struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr);
 struct netif_iface *find_interface_by_ssid(struct controller *c,
 		struct node *n, char *ssid);
