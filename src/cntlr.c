@@ -1994,7 +1994,7 @@ static void send_buildcmdu_cb(struct ubus_request *req,
 	uint8_t *tlv = NULL;
 	struct cmdu_buff *cmdu = NULL;
 	struct controller *c;
-	uint16_t mid;
+	uint16_t mid = 0;
 	struct blob_attr *tb[2];
 	static const struct blobmsg_policy cb_attr[2] = {
 		[0] = { .name = "type", .type = BLOBMSG_TYPE_INT32 },
