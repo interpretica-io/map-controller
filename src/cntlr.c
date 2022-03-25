@@ -1377,6 +1377,7 @@ static void radio_clean_iflist(struct netif_radio *r)
 
 	list_for_each_entry_safe(ni, tmp, &r->iflist, list) {
 		list_del(&ni->list);
+		free(ni->metrics);
 		free(ni);
 	}
 }
