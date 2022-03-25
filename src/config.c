@@ -725,6 +725,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	};
 	struct uci_option *tb[NUM_CREDS];
 	struct iface_credential *cred;
+	bool use_default_security = false;
 
 	if (c->num_bss >= 32)
 		return -1;
@@ -782,6 +783,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		}
 
 		//TODO: ciphers (if any)
+	} else {
+		use_default_security = true;
 	}
 
 	if (tb[CRED_KEY])
@@ -809,6 +812,12 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	} else {
 		cred->multi_ap = 2; /* default to fhbss */
 		cred->mode = AP_WIFI_FBSS;
+	}
+
+	if (use_default_security) {
+		cred->sec |= WIFI_SECURITY_WPA3PSK;
+		if (!!(cred->multi_ap & 2))
+			cred->sec |= WIFI_SECURITY_WPA3PSK_T;
 	}
 
 	if (tb[CRED_D_BSTA]) {
