@@ -48,7 +48,6 @@ struct bcn_metrics {
 	uint8_t rcpi;
 	uint8_t rsni;
 	uint8_t bssid[6];
-
 	struct list_head list;
 };
 
@@ -387,6 +386,9 @@ struct controller {
 	mapmodule_cmdu_mask_t cmdu_mask;
 	void *subscriber;
 	bool subscribed;
+
+	struct list_head sclist;	/* steer-control module list */
+	struct steer_control *sctrl;	/* active steer-control module */
 };
 
 struct sta_channel_report {
@@ -434,7 +436,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr);
 struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac);
-void cntlr_add_sta_steer_attempt(struct controller *c, uint8_t *sta_mac,
+void cntlr_update_sta_steer_counters(struct controller *c, uint8_t *sta_mac,
 		uint8_t *src_bssid, uint8_t *dst_bssid,
 		enum steer_method method, enum steer_trigger trigger);
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr);
@@ -459,5 +461,8 @@ void cntlr_radio_update_band(struct netif_radio *radio);
 bool cntlr_node_opclass_expired(struct node *node);
 
 int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent);
+
+void cntlr_load_steer_modules(struct controller *c);
+void cntlr_unload_steer_modules(struct controller *c);
 
 #endif /* CNTLR_H */

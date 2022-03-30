@@ -524,6 +524,7 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 	INIT_LIST_HEAD(&cfg->radiolist);
 	INIT_LIST_HEAD(&cfg->nodelist);
 	INIT_LIST_HEAD(&cfg->aplist);
+	INIT_LIST_HEAD(&cfg->sclist);
 	return 0;
 }
 
@@ -539,6 +540,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_ENABLE_BSTA_STEER,
 		CNTLR_USE_BCN_METRICS,
 		CNTLR_USE_USTA_METRICS,
+		CNTLR_STEER_MODULE,
 		NUM_CNTLR_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
@@ -550,6 +552,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
 		{ .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
 		{ .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
+		{ .name = "steer_module", .type = UCI_TYPE_LIST },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
@@ -604,6 +607,23 @@ static int cntlr_config_get_base(struct controller_config *c,
 		const char *val = tb[CNTLR_USE_USTA_METRICS]->v.string;
 
 		c->use_usta_metrics = atoi(val) == 1 ? true : false;
+	}
+
+	if (tb[CNTLR_STEER_MODULE]) {
+		struct uci_element *e;
+		struct steer_control_config *sc;
+
+		dbg("Steer module: ");
+		uci_foreach_element(&tb[CNTLR_STEER_MODULE]->v.list, e) {
+			dbg("%s ", e->name);
+
+			sc = calloc(1, sizeof(*sc));
+			if (sc) {
+				strncpy(sc->name, e->name, 63);
+				list_add_tail(&sc->list, &c->sclist);
+			}
+		}
+		dbg("\n");
 	}
 
 	return 0;

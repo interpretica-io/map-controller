@@ -19,12 +19,14 @@ OBJS = \
 	config.o \
 	main.o
 
+OBJS += steer_module.o
+
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -rdynamic -ldl
 LIBS += -leasy
 LIBS += -lieee1905 -lmaputil
 
-plugin_subdirs ?= $(wildcard plugins/*)
+plugin_subdirs ?= $(wildcard plugins/*/*)
 plugin_sofile = $(wildcard $(d)/*.so)
 plugin_files = $(foreach d, $(plugin_subdirs), $(plugin_sofile))
 HOOKS = pre-commit

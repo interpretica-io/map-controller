@@ -137,6 +137,11 @@ struct radio_policy {
 	struct list_head list;                /* link to next policy */
 };
 
+struct steer_control_config {
+	char name[64];
+	struct list_head list;
+};
+
 struct controller_config {
 	bool enabled;
 	bool has_registrar_5g;
@@ -152,6 +157,7 @@ struct controller_config {
 	struct list_head nodelist;
 	struct list_head aplist;
 	struct list_head radiolist;
+	struct list_head sclist;		/* steer-control list */
 };
 
 struct controller;

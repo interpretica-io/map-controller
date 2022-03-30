@@ -44,6 +44,7 @@
 #include "cntlr_ubus.h"
 #include "cntlr_map.h"
 #include "cntlr_cmdu.h"
+#include "steer_module.h"
 
 #define map_plugin	"ieee1905.map"
 
@@ -352,9 +353,12 @@ static int forall_node_update_neighbors(struct controller *c)
 }
 #endif
 
-void cntlr_add_sta_steer_attempt(struct controller *c, uint8_t *sta_mac,
-		uint8_t *src_bssid, uint8_t *dst_bssid,
-		enum steer_method method, enum steer_trigger trigger)
+void cntlr_update_sta_steer_counters(struct controller *c,
+				     uint8_t *sta_mac,
+				     uint8_t *src_bssid,
+				     uint8_t *dst_bssid,
+				     enum steer_method method,
+				     enum steer_trigger trigger)
 {
 	trace("%s:--->\n", __func__);
 
@@ -402,103 +406,118 @@ void cntlr_add_sta_steer_attempt(struct controller *c, uint8_t *sta_mac,
 	s->num_steer_attempts += 1;
 }
 
-#define STEER_ATTEMPT_MIN_INTV 30000 /* ms */
+static int cntlr_steer_sta(struct controller *c, struct sta *s,
+			   struct steer_target *to, uint32_t mode,
+			   uint32_t reason)
+{
+	struct cmdu_buff *cmdu;
+
+
+	if (!to || hwaddr_is_zero(to->bssid)) {
+		dbg("%s: steer verdict = ok, but target AP = NULL!\n", __func__);
+		return 0;
+	}
+
+	if (!memcmp(to->bssid, s->bssid, 6)) {
+		s->stats.no_candidate_cnt++;
+		dbg("%s: " MACFMT " connected to best AP! No steer needed.\n",
+		    __func__);
+		return 0;
+	}
+
+	dbg("%s: Try to steer " MACFMT " from " MACFMT " to " MACFMT "\n",
+	     __func__, MAC2STR(s->macaddr), MAC2STR(s->bssid), MAC2STR(to->bssid));
+
+	UNUSED(mode);	//TODO
+	UNUSED(reason);
+
+	cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
+					s->bssid, 0,
+					1, (uint8_t (*)[6])s->macaddr,
+					1, (uint8_t (*)[6])to->bssid,
+					1); /* mandate */
+	if (!cmdu) {
+		warn("%s: Failed to generate cmdu for steering sta!\n", __func__);
+		return -1;
+	}
+
+	cntlr_update_sta_steer_counters(c, s->macaddr, s->bssid, to->bssid,
+					METHOD_BTM_REQ, TRIGGER_LINK_QUALITY);
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return 0;
+}
+
 static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 {
 	trace("%s:--->\n", __func__);
 
 	struct sta *s = container_of(t, struct sta, bcn_metrics_timer);
-	struct bcn_metrics *best = NULL, *b = NULL;
 	struct node *n = s->fh->agent;
 	struct controller *c = n->cntlr;
 	struct netif_iface *bss = NULL;
+	struct bcn_metrics *b = NULL, *tmp;
+	struct steer_sta candidate = {
+		.s = s,
+		.nbrlist = NULL,
+		.bcnlist = &s->bcnlist,
+		.best = NULL,
+	};
+	int ret;
 
-	dbg("|%s:%d| for "MACFMT" attached to bssid " MACFMT "\n",
-	    __func__, __LINE__,
-	    MAC2STR(s->macaddr), MAC2STR(s->bssid));
-	dbg("|%s:%d| node = "MACFMT"\n", __func__, __LINE__,
-	    MAC2STR(n->alid));
 
-	//for (i = 0; i < s->num_bcn_metrics; i++) {
-	list_for_each_entry(b, &s->bcnlist, list) {
-		dbg("|%s:%d| bcn "MACFMT" \n", __func__, __LINE__,
-				MAC2STR(b->bssid));
+	dbg("%s: STA " MACFMT" connected to " MACFMT " in Node " MACFMT"\n",
+	    __func__, MAC2STR(s->macaddr), MAC2STR(s->bssid), MAC2STR(n->alid));
 
+	list_for_each_entry_safe(b, tmp, &s->bcnlist, list) {
+		dbg("bcn-report from " MACFMT "\n", MAC2STR(b->bssid));
+
+		/* Skip entry not in our network */
 		bss = cntlr_iterate_fbss(c, b->bssid);
 		if (!bss) {
-			/* Skip - bss not in the mesh */
-			dbg("|%s:%d| bssid "MACFMT" is not in the mesh\n",
-					__func__, __LINE__, MAC2STR(b->bssid));
-			continue;
-		}
-
-		if (!best) {
-			best = b;
-			continue;
-		}
-
-		dbg("|%s:%d| best rcpi %u this rcpi %u\n", __func__, __LINE__,
-				best->rcpi, b->rcpi);
-
-		if ((b->rcpi - best->rcpi) > 10) {
-			dbg("|%s:%d| new best bcn "MACFMT" with rcpi %d\n",
-					__func__, __LINE__,
-					MAC2STR(b->bssid),
-					b->rcpi);
-			best = b;
+			list_del(&b->list);
+			free(b);
+			dbg("Delete alien entry "MACFMT"\n", MAC2STR(b->bssid));
 		}
 	}
 
-	if (!best) {
-		dbg("|%s:%d| no best bcn!\n", __func__, __LINE__);
+	if (!c->cfg.enable_sta_steer)
+		return;
+
+	/* check if sta should be steered? */
+	ret = cntlr_maybe_steer_sta(c, &candidate);
+	if (ret) {
+		dbg("cntlr_maybe_steer_sta() ret = %d\n", ret);
 		return;
 	}
 
-	if (!hwaddr_is_zero(best->bssid)) {
-		struct cmdu_buff *cmdu;
-
-		if (!c->cfg.enable_sta_steer) {
-			trace("|%s:%d| better bssid found, but will not steer "MACFMT",\
-			       because the 'enable_sta_steer' is not set!\n",
-			       __func__, __LINE__, MAC2STR(s->macaddr));
-			return;
-		}
-
-		/* Do not steer too often */
+	switch (candidate.verdict) {
+	case STEER_VERDICT_OK:
 		if (!timestamp_expired(&s->stats.last_steer_time, STEER_ATTEMPT_MIN_INTV)) {
-			dbg("|%s:%d| previous steer request less than 30s ago\n", __func__, __LINE__);
+			dbg("%s: last steer attempt < %us ago; skip steering\n",
+			    __func__, STEER_ATTEMPT_MIN_INTV / 1000);
 			return;
 		}
 
-		if (!memcmp(best->bssid, s->bssid, 6)) {
-			/* No better bssid found - update stats */
-			s->stats.no_candidate_cnt++;
-			dbg("|%s:%d| same bssid - do not steer!\n",
-			     __func__, __LINE__);
-			return;
-		}
-
-		dbg("|%s:%d| new bssid, wow! try to steer sta " \
-		     MACFMT " from " MACFMT " to " MACFMT "\n",
-		     __func__, __LINE__,
-		     MAC2STR(s->macaddr), MAC2STR(s->bssid), MAC2STR(best->bssid));
-
-		cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
-						s->bssid, 0,
-						1, (uint8_t (*)[6])s->macaddr,
-						1, (uint8_t (*)[6])best->bssid,
-						1); /* mandate */
-		if (cmdu) {
-			cntlr_add_sta_steer_attempt(c, s->macaddr, s->bssid, best->bssid,
-					METHOD_BTM_REQ, TRIGGER_LINK_QUALITY);
-			send_cmdu(c, cmdu);
-			cmdu_free(cmdu);
-		}
+		cntlr_steer_sta(c, s, candidate.best, candidate.mode, candidate.reason);
+		break;
+	case STEER_VERDICT_NOK:
+		return;
+	case STEER_VERDICT_MAYBE:
+		/* TODO: check next steer-control ? */
+		break;
+	case STEER_VERDICT_EXCLUDE:
+		/* TODO: exclude this STA from subsequent steer attempts */
+		break;
+	default:
+		break;
 	}
+
 	dbg("%s exiting\n", __func__);
 }
 
-static void cntlr_init_steer_stats(struct sta *s)
+static void cntlr_init_sta_steer_counters(struct sta *s)
 {
 	memset(&s->stats, 0, sizeof(struct steer_stats));
 
@@ -531,7 +550,7 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 	memcpy(s->macaddr, macaddr, 6);
 	list_add(&s->list, &c->stalist);
 	s->bcn_metrics_timer.cb = cntlr_bcn_metrics_parse;
-	cntlr_init_steer_stats(s);
+	cntlr_init_sta_steer_counters(s);
 
 	return s;
 }
@@ -2485,6 +2504,12 @@ void run_controller(void)
 	ubus_register_event_handler(ctx, &c->evh, "ubus.object.*");
 
 	controller_subscribe_for_cmdus(c);
+
+	/* steer-control */
+	INIT_LIST_HEAD(&c->sclist);
+	cntlr_load_steer_modules(c);
+	if (!list_empty(&c->sclist))
+		cntlr_assign_steer_module_default(c);
 
 	uloop_run();
 
