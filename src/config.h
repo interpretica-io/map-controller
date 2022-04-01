@@ -154,6 +154,8 @@ struct controller_config {
 	bool use_usta_metrics;
 	int num_bss;
 	int num_apolicy;
+	int acs_timeout;
+	int dfs_cleanup_timeout;
 	struct list_head nodelist;
 	struct list_head aplist;
 	struct list_head radiolist;

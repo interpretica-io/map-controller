@@ -45,6 +45,7 @@
 #include "cntlr_map.h"
 #include "cntlr_cmdu.h"
 #include "steer_module.h"
+#include "cntlr_acs.h"
 
 #define map_plugin	"ieee1905.map"
 
@@ -2174,6 +2175,31 @@ static void cntlr_periodic_run(struct uloop_timeout *t)
 	uloop_timeout_set(&c->heartbeat, 10 * 1000);
 }
 
+static void cntlr_acs_run(struct uloop_timeout *t)
+{
+	struct controller *c = container_of(t, struct controller, acs);
+	bool skip_dfs = false;
+
+	/* Run ACS recalc here */
+	dbg("acs timeout - run recalc\n");
+	cntlr_acs_recalc(c, skip_dfs);
+
+	if (c->cfg.acs_timeout)
+		uloop_timeout_set(&c->acs, c->cfg.acs_timeout * 1000);
+}
+
+static void cntlr_dfs_cleanup_run(struct uloop_timeout *t)
+{
+	struct controller *c = container_of(t, struct controller, dfs_cleanup);
+
+	/* Run background CAC here */
+	dbg("dfs bgcac timeout - run cleanup\n");
+	cntlr_dfs_cleanup(c);
+
+	if (c->cfg.dfs_cleanup_timeout)
+		uloop_timeout_set(&c->dfs_cleanup, c->cfg.dfs_cleanup_timeout * 1000);
+}
+
 static void cntlr_start(struct uloop_timeout *t)
 {
 	struct controller *c = container_of(t, struct controller, start_timer);
@@ -2493,12 +2519,19 @@ void run_controller(void)
 	c->radar_timer.cb = cntlr_radar_exit;
 	c->signal_handler.cb = cntlr_signal_periodic_run;
 	c->query_nodes.cb = cntlr_query_nodes;
+	c->acs.cb = cntlr_acs_run;
+	c->dfs_cleanup.cb = cntlr_dfs_cleanup_run;
 
 	uloop_timeout_set(&c->heartbeat, 5 * 1000);
 	uloop_timeout_set(&c->discovery_timer, 0);
 	uloop_timeout_set(&c->start_timer, waitext ? 5 * 1000 : 0);
 	uloop_timeout_set(&c->signal_handler, 5 * 1000);
 	uloop_timeout_set(&c->query_nodes, 60 * 1000);
+
+	if (c->cfg.acs_timeout)
+		uloop_timeout_set(&c->acs, c->cfg.acs_timeout * 1000);
+	if (c->cfg.dfs_cleanup_timeout)
+		uloop_timeout_set(&c->dfs_cleanup, c->cfg.dfs_cleanup_timeout * 1000);
 
 	c->evh.cb = cntlr_event_handler;
 	ubus_register_event_handler(ctx, &c->evh, "ubus.object.*");

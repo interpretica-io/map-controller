@@ -231,6 +231,15 @@ void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs)
 	}
 }
 
+void cntlr_acs_recalc(struct controller *c, bool skip_dfs)
+{
+	struct node *n = NULL;
+
+	list_for_each_entry(n, &c->nodelist, list) {
+		cntlr_acs_node_channel_recalc(n, skip_dfs);
+	}
+}
+
 static bool cntlr_dfs_get_usable(struct opclass_entry *entry, struct cac_data *cac_data)
 {
 	uint8_t reas;
@@ -280,7 +289,7 @@ static bool cntlr_dfs_get_cac_data(struct netif_radio *radio, struct cac_data *c
 	for (i = 0; i < opclass->opclass_entry_num; i++) {
 		entry = &opclass->opclass_entry[i];
 
-		if (entry->opclass != cur_opclass->opclass_entry[0].opclass)
+		if (entry->bw != cur_opclass->opclass_entry[0].bw)
 			continue;
 
 		if (!cntlr_dfs_get_usable(entry, cac_data))
@@ -327,5 +336,14 @@ void cntlr_dfs_node_cleanup(struct node *node)
 
 	list_for_each_entry(radio, &node->radiolist, list) {
 		cntlr_dfs_radio_cleanup(node, radio);
+	}
+}
+
+void cntlr_dfs_cleanup(struct controller *c)
+{
+	struct node *n = NULL;
+
+	list_for_each_entry(n, &c->nodelist, list) {
+		cntlr_dfs_node_cleanup(n);
 	}
 }

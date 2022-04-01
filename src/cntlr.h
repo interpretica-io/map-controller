@@ -360,6 +360,8 @@ struct controller {
 	struct ubus_context *ubus_ctx;
 	struct ubus_event_handler evh;
 	struct uloop_timeout heartbeat;
+	struct uloop_timeout acs;
+	struct uloop_timeout dfs_cleanup;
 	int num_nodes;
 	int num_tx_links;
 	int num_rx_links;

@@ -395,10 +395,45 @@ static const struct blobmsg_policy link_metric_policy_params[__LINK_POLICY_MAX] 
 };
 #endif
 
+static char *cntrl_status_reason(uint8_t reason)
+{
+	switch (reason) {
+	case CHANNEL_PREF_REASON_UNSPEC:
+		return "none";
+	case CHANNEL_PREF_REASON_NON11_INTERFERENCE:
+		return "non11-interference";
+	case CHANNEL_PREF_REASON_INT_OBSS_INTERFERENCE:
+		return "int-obss-interference";
+	case CHANNEL_PREF_REASON_EXT_OBSS_INTERFERENCE:
+		return "ext-obss-interference";
+	case CHANNEL_PREF_REASON_REDUCED_COVERAGE:
+		return "reduced-coverage";
+	case CHANNEL_PREF_REASON_REDUCED_THROUGHPUT:
+		return "reduced-throughput";
+	case CHANNEL_PREF_REASON_IN_DEVICE_INTERFERENCE:
+		return "in-device-interference";
+	case CHANNEL_PREF_REASON_DFS_NOP:
+		return "dfs-nop";
+	case CHANNEL_PREF_REASON_SHARED_BHAUL_PREVENT:
+		return "shared-bhaul-prevent";
+	case CHANNEL_PREF_REASON_DFS_USABLE:
+		return "dfs-usable";
+	case CHANNEL_PREF_REASON_DFS_AVAILABLE:
+		return "dfs-available";
+	case CHANNEL_PREF_REASON_REG_DISALLOWED:
+		return "reg-disallowed";
+	default:
+		break;
+	}
+
+	return "unknown";
+}
+
 static void cntlr_status_add_opclass(struct blob_buf *bb, struct opclass *opclass, const char *name, int bw_higher)
 {
 	char age[64];
 	void *a, *aa, *t, *tt;
+	uint8_t reas, pref;
 	int j, k;
 
 	/* Add age */
@@ -411,16 +446,18 @@ static void cntlr_status_add_opclass(struct blob_buf *bb, struct opclass *opclas
 			continue;
 		t = blobmsg_open_table(bb, "");
 		blobmsg_add_u32(bb, "opclass", opclass->opclass_entry[j].opclass);
-		blobmsg_add_u32(bb, "bw", opclass->opclass_entry[j].bw);
+		blobmsg_add_u32(bb, "bandwidth", opclass->opclass_entry[j].bw);
 		if (strstr(name, "cur"))
 			blobmsg_add_u32(bb, "txpower", opclass->opclass_entry[j].txpower);
-		aa = blobmsg_open_array(bb, "chans");
+		aa = blobmsg_open_array(bb, "channels");
 		for (k = 0; k < opclass->opclass_entry[j].channels_num; k++) {
 			tt = blobmsg_open_table(bb, "");
-			blobmsg_add_u32(bb, "chan", opclass->opclass_entry[j].channels[k].channel);
+			blobmsg_add_u32(bb, "channel", opclass->opclass_entry[j].channels[k].channel);
 			if (!strstr(name, "cur")) {
-				blobmsg_add_u32(bb, "pref", (opclass->opclass_entry[j].channels[k].preference & CHANNEL_PREF_MASK) >> 4);
-				blobmsg_add_u32(bb, "reas", opclass->opclass_entry[j].channels[k].preference & CHANNEL_PREF_REASON);
+				pref = (opclass->opclass_entry[j].channels[k].preference & CHANNEL_PREF_MASK) >> 4;
+				reas = opclass->opclass_entry[j].channels[k].preference & CHANNEL_PREF_REASON;
+				blobmsg_add_u32(bb, "preference", pref);
+				blobmsg_add_string(bb, "reason", cntrl_status_reason(reas));
 			}
 			blobmsg_close_table(bb, tt);
 		}
@@ -575,6 +612,25 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 	blobmsg_close_array(&bb, a);
 	ubus_send_reply(ctx, req, bb.head);
 	blob_buf_free(&bb);
+	return UBUS_STATUS_OK;
+}
+
+static int cntlr_timers(struct ubus_context *ctx, struct ubus_object *obj,
+		struct ubus_request_data *req, const char *method,
+		struct blob_attr *msg)
+{
+	struct blob_buf bb = {0};
+	struct controller *c = container_of(obj, struct controller, obj);
+	void *t;
+
+	blob_buf_init(&bb, 0);
+	t = blobmsg_open_table(&bb, "channel_planning");
+	blobmsg_add_u32(&bb, "acs", uloop_timeout_remaining(&c->acs));
+	blobmsg_add_u32(&bb, "dfs_cleanup", uloop_timeout_remaining(&c->dfs_cleanup));
+	blobmsg_close_table(&bb, t);
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
 	return UBUS_STATUS_OK;
 }
 
@@ -2953,6 +3009,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 	struct ubus_method *obj_methods;
 	struct ubus_method m[] = {
 		UBUS_METHOD_NOARG("status", cntlr_status),
+		UBUS_METHOD_NOARG("timers", cntlr_timers),
 		UBUS_METHOD("steer_summary", cntlr_steer_summary,
 				steer_summary_params),
 		UBUS_METHOD("steer_history", cntlr_steer_history,

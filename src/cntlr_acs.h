@@ -23,4 +23,6 @@ struct acs_params {
 int cntlr_acs_radio_channel_recalc(struct netif_radio *radio, struct acs_params *params);
 void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs);
 void cntlr_dfs_node_cleanup(struct node *node);
+void cntlr_acs_recalc(struct controller *c, bool skip_dfs);
+void cntlr_dfs_cleanup(struct controller *c);
 #endif
