@@ -126,6 +126,18 @@ static int clean_steer_excl(struct node_policy *p)
 	return 0;
 }
 
+int clean_radio_list(struct list_head *radiolist)
+{
+	struct radio_policy *p = NULL, *tmp;
+
+	list_for_each_entry_safe(p, tmp, radiolist, list) {
+		list_del(&p->list);
+		free(p);
+	}
+
+	return 0;
+}
+
 int clean_agent_policies(struct controller_config *cfg)
 {
 	struct node_policy *p = NULL, *tmp;
@@ -134,6 +146,7 @@ int clean_agent_policies(struct controller_config *cfg)
 		clean_steer_btm_excl(p);
 		clean_steer_excl(p);
 		clean_agentlist(p);
+		clean_radio_list(&p->radiolist);
 		list_del(&p->list);
 		free(p);
 	}
@@ -146,18 +159,6 @@ int clean_cred_list(struct controller_config *cfg)
 	struct iface_credential *p = NULL, *tmp;
 
 	list_for_each_entry_safe(p, tmp, &cfg->aplist, list) {
-		list_del(&p->list);
-		free(p);
-	}
-
-	return 0;
-}
-
-int clean_radio_list(struct controller_config *cfg)
-{
-	struct radio_policy *p = NULL, *tmp;
-
-	list_for_each_entry_safe(p, tmp, &cfg->radiolist, list) {
 		list_del(&p->list);
 		free(p);
 	}
@@ -1269,7 +1270,7 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 	/* clean old lists */
 	clean_cred_list(&old);
 	clean_agent_policies(&old); /* cleans nodelist */
-	clean_radio_list(&old);
+	clean_radio_list(&old.radiolist);
 
 	uci_free_context(ctx);
 
@@ -1280,6 +1281,6 @@ int cntlr_config_clean(struct controller_config *cfg)
 {
 	clean_cred_list(cfg);
 	clean_agent_policies(cfg); /* cleans nodelist */
-	clean_radio_list(cfg);
+	clean_radio_list(&cfg->radiolist);
 	return 0;
 }
