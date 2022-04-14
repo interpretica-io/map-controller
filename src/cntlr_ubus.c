@@ -625,8 +625,8 @@ static int cntlr_timers(struct ubus_context *ctx, struct ubus_object *obj,
 
 	blob_buf_init(&bb, 0);
 	t = blobmsg_open_table(&bb, "channel_planning");
-	blobmsg_add_u32(&bb, "acs", uloop_timeout_remaining(&c->acs));
-	blobmsg_add_u32(&bb, "dfs_cleanup", uloop_timeout_remaining(&c->dfs_cleanup));
+	blobmsg_add_u32(&bb, "channel_plan", uloop_timeout_remaining(&c->acs));
+	blobmsg_add_u32(&bb, "allow_bgdfs", uloop_timeout_remaining(&c->dfs_cleanup));
 	blobmsg_close_table(&bb, t);
 	ubus_send_reply(ctx, req, bb.head);
 	blob_buf_free(&bb);

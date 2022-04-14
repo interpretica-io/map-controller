@@ -542,8 +542,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_USE_BCN_METRICS,
 		CNTLR_USE_USTA_METRICS,
 		CNTLR_STEER_MODULE,
-		CNTLR_ACS_TIMEOUT,
-		CNTLR_DFS_CLEANUP_TIMEOUT,
+		CNTLR_CHANNEL_PLAN_TIMEOUT,
+		CNTLR_BGDFS_TIMEOUT,
 		NUM_CNTLR_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
@@ -556,8 +556,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
 		{ .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
 		{ .name = "steer_module", .type = UCI_TYPE_LIST },
-		{ .name = "acs", .type = UCI_TYPE_STRING },
-		{ .name = "dfs_cleanup", .type = UCI_TYPE_STRING },
+		{ .name = "channel_plan", .type = UCI_TYPE_STRING },
+		{ .name = "allow_bgdfs", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
@@ -631,8 +631,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		dbg("\n");
 	}
 
-	if (tb[CNTLR_ACS_TIMEOUT]) {
-		const char *val = tb[CNTLR_ACS_TIMEOUT]->v.string;
+	if (tb[CNTLR_CHANNEL_PLAN_TIMEOUT]) {
+		const char *val = tb[CNTLR_CHANNEL_PLAN_TIMEOUT]->v.string;
 
 		c->acs_timeout = atoi(val);
 		/* TODO agree conf param - by default run each 3 hours */
@@ -640,8 +640,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 			c->acs_timeout = 3600 * 3;
 	}
 
-	if (tb[CNTLR_DFS_CLEANUP_TIMEOUT]) {
-		const char *val = tb[CNTLR_DFS_CLEANUP_TIMEOUT]->v.string;
+	if (tb[CNTLR_BGDFS_TIMEOUT]) {
+		const char *val = tb[CNTLR_BGDFS_TIMEOUT]->v.string;
 
 		c->dfs_cleanup_timeout = atoi(val);
 		if (c->dfs_cleanup_timeout < 120)
