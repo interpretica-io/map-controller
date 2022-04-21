@@ -1,9 +1,10 @@
 {
-	"mapagent": [
+	"mapcontroller": [
 	{
-	    "section": "mapcontroller",
+	    "section": "controller",
 	    "description": "Mapcontroller daemon Configuration",
 	    "multi": false,
+	    "required": "yes",
 	    "options": [
 	    {
 		"name": "enabled",
@@ -24,21 +25,7 @@
 		"type": "integer",
 		"required": "no",
 		"default": "",
-		"description": "The bands on which mapcontroller acts as registrar, separated by space"
-	    },
-	    {
-		"name": "primary_vid",
-		"type": "integer",
-		"required": "no",
-		"default": "0",
-		"description": "Primary VLAN ID"
-	    },
-	    {
-		"name": "primary_pcp",
-		"type": "integer",
-		"required": "no",
-		"default": "0",
-		"description": "PCP for primary VLAN ID"
+		"description": "The bands on which mapcontroller acts as registrar, space separated"
 	    },
 	    {
 		"name": "enable_sta_steer",
@@ -53,27 +40,41 @@
 		"required": "no",
 		"default": "0",
 		"description": "Whether controller mandated RCPI based backhaul STA steering shall be enabled"
-	    }
-	    ]
-	},
-	{
-	    "section": "interface",
-	    "description": "Bridge interface configuration. MUST BE A NAMED SECTION",
-	    "multi": true,
-	    "options": [
-	    {
-		"name":"proto",
-		"type":"string",
-		"required":"no",
-		"default": "dhcp",
-		"description": "The protocol to be used by the bridge. If bridge exists protocol will not be overwritten"
 	    },
 	    {
-		"name":"ipaddr",
-		"type":"string",
-		"required":"no",
-		"default": null,
-		"description": "IPv4 adress to be used by the bridge. If bridge exists IP address will not be overwritten"
+		"name": "resend_num",
+		"type": "integer",
+		"required": "no",
+		"default": "0",
+		"description": "Number of retry attempts for CMDUs which expect a response if none is received"
+	    },
+	    {
+		"name": "use_bcn_metrics",
+		"type": "boolean",
+		"required": "no",
+		"default": false,
+		"description": "If beacon metrics are to be used to get RCPI values to APs for steering"
+	    },
+	    {
+		"name": "steer_module",
+		"type": "list",
+		"required": "no",
+		"default": "",
+		"description": "Pluggable steering algorithm. Plugin .so files are loaded from /usr/lib/mapcontroller"
+	    },
+	    {
+		"name": "channel_plan",
+		"type": "integer",
+		"required": "no",
+		"default": "0",
+		"description": "Interval in seconds at which channel planning calculations will take place. 0 means disabled and a value less than than 180 will default to 180"
+	    },
+	    {
+		"name": "allow_bgdfs",
+		"type": "integer",
+		"required": "no",
+		"default": "0",
+		"description": "Interval in seconds at which background CAC will be triggered. 0 means disabled and a value less than than 120 will default to 120"
 	    }
 	    ]
 	},
@@ -81,6 +82,7 @@
 	    "section": "ap",
 	    "description": "Wireless credentials to be configured",
 	    "multi": true,
+	    "required": "no",
 	    "options":[
 	    {
 		"name": "band",
@@ -92,16 +94,16 @@
 	    {
 		"name": "ssid",
 		"type": "string",
-		"required": "yes",
+		"required": "no",
 		"default": "",
-		"description": "SSID to be transferred"
+		"description": "SSID of the configured AP"
 	    },
 	    {
 		"name": "encryption",
 		"type": "string",
 		"required": "no",
-		"default": "psk2+aes",
-		"description": "Encryption for the credentials"
+		"default": "sae-mixed",
+		"description": "Encryption for the credentials. Defaults to sae-mixed for fronthauls and sae for backhauls"
 	    },
 	    {
 		"name": "key",
@@ -109,13 +111,6 @@
 		"required": "yes",
 		"default": "",
 		"description": "Password for the SSID"
-	    },
-	    {
-		"name": "network",
-		"type": "string",
-		"required": "yes",
-		"default": "lan",
-		"description": "Interface section (mapped against name)"
 	    },
 	    {
 		"name": "type",
@@ -137,34 +132,169 @@
 		"required": "no",
 		"default": "0",
 		"description": "List of profiles to disallow connection over the interface"
+	    },
+	    {
+		"name": "enabled",
+		"type": "boolean",
+		"required": "no",
+		"default": true,
+		"description": "If false, do not start beaconing on this AP (effectively disabled)"
 	    }
 	    ]
 	},
 	{
-		"section": "policy",
-		"description": "A policy as provided by mapcontroller to a mapagent",
+		"section": "node",
+		"description": "Represents an ieee1905 device in the network. Contains node-specific info and policies",
+		"required": "no",
 		"multi": true,
 		"options":[
 		{
-		    "name": "agent_id",
-		    "type": "list",
-		    "required": "no",
-		    "default": "",
-		    "description": "List of AL-IDs to which the policy should be provided. If excluded, the policy applies to all agents not listed in another section"
+			"name": "agent_id",
+			"type": "string",
+			"required": "yes",
+			"default": "",
+			"description": "AL mac of the node represented by this section"
 		},
 		{
 			"name": "steer_exclude",
 			"type": "list",
 			"required": "no",
 			"default": "",
-			"description": "List of clients to be excluded from steering. NOT YET IMPLEMENTED"
+			"description": "List of clients to be excluded from steering."
 		},
 		{
 			"name": "steer_exclude_btm",
 			"type": "list",
 			"required": "no",
 			"default": "",
-			"description": "List of clients to be excluded from BTM steering. NOT YET IMPLEMENTED"
+			"description": "List of clients to be excluded from BTM steering."
+		},
+		{
+			"name": "report_scan",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Whether independent channel shall be reported."
+		},
+		{
+			"name": "report_sta_assocfails",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Whether sta association fails shall be reported."
+		},
+		{
+			"name": "report_sta_assocfails_rate",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Maximum frequency at which sta association fails shall be reported."
+		},
+		{
+			"name": "report_metric_periodic",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "The interval at which AP Metrics shall be reported."
+		},
+		{
+			"name": "disallow_bsta_p1",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Whether to disallow profile 1 bsta connections."
+		},
+		{
+			"name": "disallow_bsta_p2",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Whether to disallow profile 2 bsta connections."
+		},
+		{
+			"name": "backhaul_ul_macaddr",
+			"type": "string",
+			"required": "no",
+			"default": "",
+			"description": "Mac address of the upstream device interface"
+		},
+		{
+			"name": "backhaul_dl_macaddr",
+			"type": "string",
+			"required": "no",
+			"default": "",
+			"description": "Mac address of the downstream device interface"
+		},
+		{
+			"name": "backhaul_type",
+			"type": "string",
+			"required": "no",
+			"default": "",
+			"description": "wifi or eth"
+		},
+		{
+			"name": "primary_vid",
+			"type": "integer",
+			"required": "no",
+			"default": "1",
+			"description": "Primary VID used for VLAN segregation"
+		},
+		{
+			"name": "primary_pcp",
+			"type": "integer",
+			"required": "no",
+			"default": "0",
+			"description": "Default PCP used"
+		},
+		{
+			"name": "steer_disallow",
+			"type": "boolean",
+			"required": "no",
+			"default": false,
+			"description": "Disallow steering to this node. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "coordinated_cac",
+			"type": "boolean",
+			"required": "no",
+			"default": false,
+			"description": "Disallow coordinated CAC to this node. NOT YET IMPLEMENTED"
+		},
+		{
+			"name": "traffic_separation",
+			"type": "boolean",
+			"required": "no",
+			"default": false,
+			"description": "Enable traffic separation. NOT YET IMPLEMENTED"
+		}
+		]
+	},
+	{
+		"section": "radio",
+		"description": "Represents a radio of a node.",
+		"multi": true,
+		"required": "no",
+		"options":[
+		{
+			"name": "agent_id",
+			"type": "string",
+			"required": "yes",
+			"default": "",
+			"description": "AL mac of the node which has this radio"
+		},
+		{
+			"name": "band",
+			"type": "string",
+			"required": "yes",
+			"default": "",
+			"description": "2 or 5"
+		},
+		{
+			"name": "macaddr",
+			"type": "string",
+			"required": "yes",
+			"default": "",
+			"description": "Mac address of the radio"
 		},
 		{
 			"name": "steer_policy",
@@ -178,91 +308,49 @@
 			"type": "integer",
 			"required": "no",
 			"default": "0",
-			"description": "Channel utilization threshold. NOT YET IMPLEMENTED"
+			"description": "Channel utilization threshold."
 		},
 		{
 			"name": "rcpi_threshold",
 			"type": "integer",
 			"required": "no",
 			"default": "0",
-			"description": "Threshold at which agent will perform steering"
-		},
-		{
-			"name": "report_scan",
-			"type": "integer",
-			"required": "no",
-			"default": "0",
-			"description": "Whether independent channel shall be reported. NOT YET IMPLEMENTED"
-		},
-		{
-			"name": "report_sta_assocfails",
-			"type": "integer",
-			"required": "no",
-			"default": "0",
-			"description": "Whether sta association fails shall be reported. NOT YET IMPLEMENTED"
-		},
-		{
-			"name": "report_sta_assocfails_rate",
-			"type": "integer",
-			"required": "no",
-			"default": "0",
-			"description": "Maximum frequency at which sta association fails shall be reported. NOT YET IMPLEMENTED"
-		},
-		{
-			"name": "report_metric_periodic",
-			"type": "integer",
-			"required": "no",
-			"default": "0",
-			"description": "The interval at which AP Metrics shall be reported. NOT YET IMPLEMENTED"
+			"description": "Indicate RCPI threshold used for agent-initiated steering. Defaults to 86 for 5GHz and 70 for 2.4GHz"
 		},
 		{
 			"name": "report_rcpi_threshold",
 			"type": "integer",
 			"required": "no",
 			"default": "0",
-			"description": "Threshold at which agent will report unsolicated STA associated client statistics"
+			"description": "RCPI threshold at which the agent will start sending unsolicited metric reporting to controller. 0 means do not report. Defaults to 96 for 5GHz and 80 for 2.4GHz"
 		},
 		{
 			"name": "report_util_threshold",
 			"type": "integer",
 			"required": "no",
 			"default": "0",
-			"description": "Threshold at which utilization will be reported. NOT YET IMPLEMENTED"
+			"description": "Threshold at which utilization will be reported."
 		},
 		{
 			"name": "rcpi_hysteresis_margin",
 			"type": "integer",
 			"required": "no",
 			"default": "0",
-			"description": "Threshold at which hysteresis will be reported. NOT YET IMPLEMENTED"
+			"description": "Threshold at which hysteresis will be reported."
 		},
 		{
 			"name": "include_sta_stats",
 			"type": "integer",
 			"required": "no",
 			"default": "0",
-			"description": "Whether to include STA traffic stats TLV with the AP metrics response. NOT YET IMPLEMENTED"
+			"description": "Whether to include STA traffic stats TLV with the AP metrics response."
 		},
 		{
 			"name": "include_sta_metric",
 			"type": "integer",
 			"required": "no",
 			"default": "0",
-			"description": "Whether to include associated STA link metrics TLV in the AP metrics response. NOT YET IMPLEMENTED"
-		},
-		{
-			"name": "disallow_bsta_p1",
-			"type": "integer",
-			"required": "no",
-			"default": "0",
-			"description": "Whether to disallow profile 1 bsta connections. NOT YET IMPLEMENTED"
-		},
-		{
-			"name": "disallow_bsta_p2",
-			"type": "integer",
-			"required": "no",
-			"default": "0",
-			"description": "Whether to disallow profile 2 bsta connections. NOT YET IMPLEMENTED"
+			"description": "Whether to include associated STA link metrics TLV in the AP metrics response."
 		}
 		]
 	}
