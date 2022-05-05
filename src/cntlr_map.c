@@ -584,6 +584,13 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 		return -1;
 	}
 
+	if (!tv[3][0]) {
+		dbg("|%s:%d| Discard ap-autoconfig search due to missing "\
+		    "support service TLV\n", __func__, __LINE__);
+		return -1;
+	}
+
+
 	memcpy(aladdr_origin, tv[0][0]->data, 6);
 	if (hwaddr_is_zero(aladdr_origin)) {
 		trace("%s: Discard ap-autoconfig search from aladdr = 0!\n",
@@ -711,6 +718,12 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 	if (!validate_ap_autoconfig_response(rx_cmdu, tv)) {
 		dbg("cmdu validation: [AP_AUTOCONFIG_RESPONSE] failed\n");
+		return -1;
+	}
+
+	if (!tv[1][0]) {
+		dbg("|%s:%d| discard AP-Autoconfig response due to missing"\
+		    "supported service tlv\n", __func__, __LINE__);
 		return -1;
 	}
 
