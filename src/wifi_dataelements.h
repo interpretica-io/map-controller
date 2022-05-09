@@ -187,6 +187,12 @@ struct wifi_opclass_current_element {
 	int8_t txpower;
 };
 
+struct wifi_opclass_disallowed_element {
+	bool enabled;
+	uint8_t opclass;
+	uint32_t num_channels;
+	uint8_t *chanlist;
+};
 
 struct wifi_sta_element {
 	struct list_head list;
@@ -366,6 +372,7 @@ struct wifi_radio_element {
 	uint32_t num_bss;
 	uint32_t num_supp_opclass;
 	uint32_t num_curr_opclass;
+	uint32_t num_disallowed_opclass;
 	uint32_t num_unassoc_sta;
 	uint32_t num_scanresult;
 
@@ -376,6 +383,7 @@ struct wifi_radio_element {
 	struct list_head bsslist;		/* list of wifi_bss_element */
 	struct list_head supp_opclasslist;	/* list of wifi_opclass_supported_element */
 	struct list_head curr_opclasslist;	/* list of wifi_opclass_current_element */
+	struct list_head disallowed_opclasslist; /* wifi_opclass_disallowed_element */
 	struct list_head unassoc_stalist;	/* list of wifi_unassoc_sta_element */
 	struct list_head scanlist;		/* list of wifi_scanres_element */
 
