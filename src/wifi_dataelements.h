@@ -271,6 +271,8 @@ struct wifi_radio_capabilities {
 	uint8_t he;
 	uint8_t he_ap;
 	uint8_t he_bsta;
+	uint32_t num_supp_opclass;
+	struct list_head supp_opclasslist;	/* list of wifi_opclass_supported_element */
 	struct wifi_akm_suite akm_fbss;
 	struct wifi_akm_suite akm_bbss;
 };
@@ -370,7 +372,6 @@ struct wifi_radio_element {
 	char country_code[4];
 
 	uint32_t num_bss;
-	uint32_t num_supp_opclass;
 	uint32_t num_curr_opclass;
 	uint32_t num_disallowed_opclass;
 	uint32_t num_unassoc_sta;
@@ -381,7 +382,6 @@ struct wifi_radio_element {
 	struct wifi_caps_element caps;
 
 	struct list_head bsslist;		/* list of wifi_bss_element */
-	struct list_head supp_opclasslist;	/* list of wifi_opclass_supported_element */
 	struct list_head curr_opclasslist;	/* list of wifi_opclass_current_element */
 	struct list_head disallowed_opclasslist; /* wifi_opclass_disallowed_element */
 	struct list_head unassoc_stalist;	/* list of wifi_unassoc_sta_element */
