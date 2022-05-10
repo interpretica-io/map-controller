@@ -280,6 +280,12 @@ struct wifi_sta_element {
 	struct wifi_multiap_sta multi_apsta;
 };
 
+struct wifi_multiap_steering {
+	uint64_t blacklist_attempt_cnt;
+	uint64_t btm_attempt_cnt;
+	uint64_t btm_query_resp_cnt;
+};
+
 enum counter_unit { COUNTER_UNIT_KB = 1, COUNTER_UNIT_MB = 2 };
 
 struct wifi_bss_element {
@@ -316,6 +322,8 @@ struct wifi_bss_element {
 	bool r2_disallowed;
 	bool multi_bssid;
 	bool transmitted_bssid;
+
+	struct wifi_multiap_steering steer_stats;
 };
 
 struct wifi_radio_capabilities {
