@@ -346,7 +346,7 @@ struct wifi_backhaul_element {
 struct wifi_unassoc_sta_element {
 	struct list_head list;
 	uint8_t macaddr[6];
-	uint8_t rssi;
+	uint8_t rcpi;
 	//struct wifi_sta_measurement meas;
 };
 
