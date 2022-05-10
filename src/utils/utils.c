@@ -470,7 +470,7 @@ int json_get_bool(struct json_object *object, const char *key)
 
 }
 
-int readfrom_configfile(const char *filename, uint8_t **out, size_t *olen)
+int readfrom_configfile(const char *filename, uint8_t **out, uint32_t *olen)
 {
 	struct stat sb;
 	size_t rem;

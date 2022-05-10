@@ -169,6 +169,6 @@ void do_daemonize(const char *pidfile);
 
 
 int writeto_configfile(const char *filename, void *in, size_t len);
-int readfrom_configfile(const char *filename, uint8_t **out, size_t *olen);
+int readfrom_configfile(const char *filename, uint8_t **out, uint32_t *olen);
 
 #endif /* UTILS_H */
