@@ -493,6 +493,17 @@ struct wifi_network_device {
 	uint8_t has_easymesh_agent;		// 0, 1 or 2
 };
 
+struct wifi_network_steer_summary {
+	uint64_t no_candidate_cnt;
+	uint64_t blacklist_attempt_cnt;
+	uint64_t blacklist_success_cnt;
+	uint64_t blacklist_failure_cnt;
+	uint64_t btm_attempt_cnt;
+	uint64_t btm_success_cnt;
+	uint64_t btm_failure_cnt;
+	uint64_t btm_query_resp_cnt;
+};
+
 /* ssids in the multiap network */
 struct wifi_network_ssid {
 	bool enabled;
@@ -517,6 +528,7 @@ struct wifi_network {
 	macaddr_t *disallow_scslist;
 	macaddr_t *disallow_mscslist;
 	uint32_t num_devices;
+	struct wifi_network_steer_summary steer_summary;
 	struct wifi_network_device device[];
 };
 
