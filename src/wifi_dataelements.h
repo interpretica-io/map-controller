@@ -72,11 +72,15 @@ enum wifi_bsstype {
 	AP_WIFI_COMBINED,
 };
 
-typedef struct ipaddress {
-	uint8_t ver;
-	uint8_t addr[16];
-} ipaddr_t;
-
+#ifndef EASY_IF_UTILS_H
+struct ip_address {
+	int family;	/* AF_INET or AF_INET6 */
+	union {
+		struct in_addr ip4;
+		struct in6_addr ip6;
+	} addr;
+};
+#endif
 
 struct wifi_sta_meas_report {
 	struct list_head list;
@@ -216,8 +220,8 @@ struct wifi_sta_element {
 	uint32_t tx_errors;
 	uint32_t rx_errors;
 	uint32_t rtx_pkts;            /* total retransmitted packets */
-	struct ip_address ipaddr;
-	//ipaddr_t ipaddr;
+	struct ip_address ipv4_addr;
+	struct ip_address ipv6_addr;
 	char hostname[128];
 	uint8_t num_meas_reports;
 	struct list_head meas_reportlist;	/* list of wifi_sta_meas_report */
