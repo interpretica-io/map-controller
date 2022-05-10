@@ -198,6 +198,54 @@ struct wifi_opclass_disallowed_element {
 	uint8_t *chanlist;
 };
 
+struct wifi_steer_summary {
+	uint64_t no_candidate_cnt;
+	uint64_t blacklist_attempt_cnt;
+	uint64_t blacklist_success_cnt;
+	uint64_t blacklist_failure_cnt;
+	uint64_t btm_attempt_cnt;
+	uint64_t btm_success_cnt;
+	uint64_t btm_failure_cnt;
+	uint64_t btm_query_resp_cnt;
+};
+
+struct wifi_apsta_steer_summary {
+	struct wifi_steer_summary summary;
+	uint32_t time_since_steer;
+};
+
+enum steer_trigger {
+	STEER_TRIGGER_UNKNOWN,
+	STEER_TRIGGER_UTIL,
+	STEER_TRIGGER_LINK_QUALITY,
+	STEER_TRIGGER_BK_UTIL
+};
+
+enum steer_method {
+	STEER_METHOD_ASSOC_CTL,
+	STEER_METHOD_BTM_REQ,
+	STEER_METHOD_ASYNC_BTM
+};
+
+struct wifi_apsta_steer_history {
+	struct list_head list;
+	struct timespec time;
+	uint8_t origin_bssid[6];
+	enum steer_trigger trigger;
+	enum steer_method method;
+	uint8_t dst_bssid[6];
+	uint32_t duration; /* seconds */
+};
+
+struct wifi_multiap_sta {
+	time_t assoc_time;
+	uint8_t anpi;                             /* avg noise to power indicator */
+	struct wifi_apsta_steer_summary steer_summary;
+
+	uint8_t num_steer_hist;
+	struct list_head steer_history;	/* list of wifi_apsta_steer_history  */
+};
+
 struct wifi_sta_element {
 	struct list_head list;
 	timestamp_t tsp;
@@ -229,6 +277,7 @@ struct wifi_sta_element {
 	size_t reassoc_framelen;
 	uint8_t *reassoc_frame;
 	struct list_head tid_qsizelist;	/* list of wifi_tid_queuesize */
+	struct wifi_multiap_sta multi_apsta;
 };
 
 enum counter_unit { COUNTER_UNIT_KB = 1, COUNTER_UNIT_MB = 2 };
@@ -497,17 +546,6 @@ struct wifi_network_device {
 	uint8_t has_easymesh_agent;		// 0, 1 or 2
 };
 
-struct wifi_network_steer_summary {
-	uint64_t no_candidate_cnt;
-	uint64_t blacklist_attempt_cnt;
-	uint64_t blacklist_success_cnt;
-	uint64_t blacklist_failure_cnt;
-	uint64_t btm_attempt_cnt;
-	uint64_t btm_success_cnt;
-	uint64_t btm_failure_cnt;
-	uint64_t btm_query_resp_cnt;
-};
-
 /* ssids in the multiap network */
 struct wifi_network_ssid {
 	bool enabled;
@@ -532,7 +570,7 @@ struct wifi_network {
 	macaddr_t *disallow_scslist;
 	macaddr_t *disallow_mscslist;
 	uint32_t num_devices;
-	struct wifi_network_steer_summary steer_summary;
+	struct wifi_steer_summary steer_summary;
 	struct wifi_network_device device[];
 };
 

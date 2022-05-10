@@ -785,6 +785,7 @@ static int cntlr_steer_summary(struct ubus_context *ctx, struct ubus_object *obj
 		blobmsg_add_string(&bb, "macaddr", sta);
 		s = cntlr_find_sta(c, macaddr);
 
+		/* TODO: tr-181: store in STA.{i}.MultiAPSTA.SteeringSummaryStats */
 		if (s) {
 			blobmsg_add_u64(&bb, "fail_no_candidate",
 					s->stats.no_candidate_cnt);
@@ -822,6 +823,7 @@ static int cntlr_steer_summary(struct ubus_context *ctx, struct ubus_object *obj
 		uint64_t sum_btm_query_resp_cnt = 0;
 		struct sta *t = NULL;
 
+		/* TODO: tr-181: store in data elements; periodic upd */
 		list_for_each_entry(t, &c->stalist, list) {
 			cntlr_update_steer_summary(&sum_no_candidate_cnt,
 					t->stats.no_candidate_cnt);

@@ -147,6 +147,7 @@ struct sta {
 
 	struct list_head bcnlist;
 
+	/* TODO: tr-181: move UnassociatedSTA to Radio */
 	struct list_head unassoclist;
 
 	struct netif_iface *fh; /* the AP interface the sta is connected at */

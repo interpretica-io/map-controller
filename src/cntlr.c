@@ -372,6 +372,7 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 		return;
 	}
 
+	/* TODO: tr-181: use STA.{i}.MultiAPSTA.SteeringHistory.{i} */
 	if (s->num_steer_attempts >= MAX_LOG_STEER_ATTEMPTS) {
 		int i;
 
