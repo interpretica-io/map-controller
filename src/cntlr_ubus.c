@@ -637,11 +637,11 @@ static int cntlr_timers(struct ubus_context *ctx, struct ubus_object *obj,
 const char *steer_method2str(enum steer_method type)
 {
 	switch (type) {
-	case METHOD_ASSOC_CTL:
+	case STEER_METHOD_ASSOC_CTL:
 		return "assoc_ctl";
-	case METHOD_BTM_REQ:
+	case STEER_METHOD_BTM_REQ:
 		return "btm";
-	case METHOD_ASYNC_BTM:
+	case STEER_METHOD_ASYNC_BTM:
 		return "async_btm";
 	}
 	return "unknown";
@@ -650,13 +650,13 @@ const char *steer_method2str(enum steer_method type)
 const char *steer_trigger2str(enum steer_trigger type)
 {
 	switch (type) {
-	case TRIGGER_UNKNOWN:
+	case STEER_TRIGGER_UNKNOWN:
 		return "unknown";
-	case TRIGGER_UTIL:
+	case STEER_TRIGGER_UTIL:
 		return "channel_util";
-	case TRIGGER_LINK_QUALITY:
+	case STEER_TRIGGER_LINK_QUALITY:
 		return "link_quality";
-	case TRIGGER_BK_UTIL:
+	case STEER_TRIGGER_BK_UTIL:
 		return "bk_link_util";
 	}
 	return "unknown";
@@ -1138,8 +1138,8 @@ static void cntlr_update_sta_steering_stats(struct controller *c, uint8_t *bssid
 							sta_id[i],
 							bssid,
 							target_bbsid[i],
-							METHOD_BTM_REQ,
-							TRIGGER_UNKNOWN);
+							STEER_METHOD_BTM_REQ,
+							STEER_TRIGGER_UNKNOWN);
 		}
 	/* Multiple STAs and single BSSID - one attempt per STA */
 	} else if (sta_nr > 0 && bssid_nr == 1) {
@@ -1148,8 +1148,8 @@ static void cntlr_update_sta_steering_stats(struct controller *c, uint8_t *bssid
 							sta_id[i],
 							bssid,
 							target_bbsid[0],
-							METHOD_BTM_REQ,
-							TRIGGER_UNKNOWN);
+							STEER_METHOD_BTM_REQ,
+							STEER_TRIGGER_UNKNOWN);
 		}
 	}
 	/* No STA provided, request applies to ALL associated STAs */
@@ -1162,8 +1162,8 @@ static void cntlr_update_sta_steering_stats(struct controller *c, uint8_t *bssid
 								s->macaddr,
 								bssid,
 								target_bbsid[0],
-								METHOD_BTM_REQ,
-								TRIGGER_UNKNOWN);
+								STEER_METHOD_BTM_REQ,
+								STEER_TRIGGER_UNKNOWN);
 			}
 		}
 	}
@@ -1174,8 +1174,8 @@ static void cntlr_update_sta_steering_stats(struct controller *c, uint8_t *bssid
 							sta_id[i],
 							bssid,
 							NULL,
-							METHOD_BTM_REQ,
-							TRIGGER_UNKNOWN);
+							STEER_METHOD_BTM_REQ,
+							STEER_TRIGGER_UNKNOWN);
 		}
 	}
 }

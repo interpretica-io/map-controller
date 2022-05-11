@@ -38,7 +38,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	UNUSED(p);	//TODO
 
 	s->verdict = STEER_VERDICT_UNDECIDED;
-	s->reason = 2;	//TRIGGER_LINK_QUALITY
+	s->reason = 2;	//STEER_TRIGGER_LINK_QUALITY
 
 	if (list_empty(s->bcnlist))
 		return 0;

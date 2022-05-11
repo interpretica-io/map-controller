@@ -444,7 +444,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 	}
 
 	cntlr_update_sta_steer_counters(c, s->macaddr, s->bssid, to->bssid,
-					METHOD_BTM_REQ, TRIGGER_LINK_QUALITY);
+					STEER_METHOD_BTM_REQ, STEER_TRIGGER_LINK_QUALITY);
 	send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
