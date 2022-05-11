@@ -455,7 +455,7 @@ struct wifi_radio_element {
 	struct wifi_radio_scan_capabilities scan_caps;
 	struct wifi_radio_cac_capabilities cac_caps;
 
-	struct wifi_radio_capabilities caps;
+	struct wifi_radio_capabilities radio_caps;
 };
 
 struct wifi_default_8021q {
