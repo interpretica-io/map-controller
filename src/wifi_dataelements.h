@@ -504,6 +504,11 @@ struct wifi_network_device_backhaul {
 	uint32_t ul_rate;             /* latest data rate in Kbps: bsta -> ap */
 };
 
+/* TODO: fill in or remove from wifi_network_device */
+struct wifi_network_tspolicy {
+	bool foo;
+};
+
 struct wifi_network_device {
 	uint8_t macaddr[6];        /* unique device-id: eui-48 address */
 	uint8_t map_caps[2];       /* multi-ap caps */
