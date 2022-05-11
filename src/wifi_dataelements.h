@@ -454,6 +454,8 @@ struct wifi_radio_element {
 	char vendor[64];			/* chipset vendor */
 	struct wifi_radio_scan_capabilities scan_caps;
 	struct wifi_radio_cac_capabilities cac_caps;
+
+	struct wifi_radio_capabilities caps;
 };
 
 struct wifi_default_8021q {
