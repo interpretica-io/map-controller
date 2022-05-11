@@ -18,6 +18,8 @@
 #include <cmdu_ackq.h>
 #include <map_module.h>
 
+#include "wifi_dataelements.h"
+
 extern const char *ubus_socket;
 
 typedef uint32_t object_t;
@@ -86,19 +88,6 @@ struct una_sta_metrics {
 	uint8_t ul_rcpi;
 
 	struct list_head list;
-};
-
-enum steer_trigger {
-	TRIGGER_UNKNOWN,
-	TRIGGER_UTIL,
-	TRIGGER_LINK_QUALITY,
-	TRIGGER_BK_UTIL
-};
-
-enum steer_method {
-	METHOD_ASSOC_CTL,
-	METHOD_BTM_REQ,
-	METHOD_ASYNC_BTM
 };
 
 struct steer_attempt {
@@ -367,7 +356,7 @@ struct controller {
 	int num_tx_links;
 	int num_rx_links;
 	struct list_head nodelist;
-	struct list_head stalist;
+	struct list_head stalist; /* list of sta */
 	struct list_head bcnreqlist;
 	struct list_head linklist;
 	struct uloop_timeout radar_timer;

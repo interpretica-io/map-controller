@@ -17,7 +17,7 @@ extern "C" {
 #endif
 
 #ifndef WIFI_H		/* deprecate eventually this section */
-enum wifi_band {
+enum wifi_freqband {
 	BAND_2       = 1 << 0,        /**< 0x1 for 2.4Ghz band. */
 	BAND_5       = 1 << 1,        /**< 0x2 for 5Ghz band. */
 	BAND_DUAL    = 3,             /**< 0x3 for both 2.4 and 5Ghz bands */
