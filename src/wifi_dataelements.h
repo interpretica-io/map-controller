@@ -84,8 +84,20 @@ struct ip_address {
 
 struct wifi_sta_meas_report {
 	struct list_head list;
-	size_t len;
-	uint8_t *data;
+
+	uint8_t opclass;
+	uint8_t channel;
+	uint64_t meas_start_time;
+	uint16_t meas_duration;
+	uint8_t rfi; /* Reported Frame Information */
+	uint8_t rcpi;
+	uint8_t rsni;
+	uint8_t bssid[6];
+	//uint8_t antena_id;
+	//uint32_t parent_tsf;
+
+	uint32_t num_opt_subelem;
+	uint8_t optional[];
 };
 
 struct wifi_opclass_channels {
@@ -198,6 +210,11 @@ struct wifi_opclass_disallowed_element {
 	uint8_t *chanlist;
 };
 
+/* The maximum value that can be represented as an unsignedLong
+ * (i.e. 0xffffffffffffffff) indicates that no data is available
+ * for this parameter.
+ */
+#define STEER_STATS_NO_DATA UINT64_MAX
 struct wifi_steer_summary {
 	uint64_t no_candidate_cnt;
 	uint64_t blacklist_attempt_cnt;
@@ -207,11 +224,15 @@ struct wifi_steer_summary {
 	uint64_t btm_success_cnt;
 	uint64_t btm_failure_cnt;
 	uint64_t btm_query_resp_cnt;
-};
 
-struct wifi_apsta_steer_summary {
-	struct wifi_steer_summary summary;
-	uint32_t time_since_steer;
+	/* Reperesents time Associated Device was last attempted to be
+	 * Note: Calculate delta from now (secs) for reporting.
+	 * Note: field not used for per Network statistics.
+	 */
+	struct timespec last_tsp;
+
+	/* Private fields */
+	int failed_steer_attempts;
 };
 
 enum steer_trigger {
@@ -230,20 +251,21 @@ enum steer_method {
 struct wifi_apsta_steer_history {
 	struct list_head list;
 	struct timespec time;
-	uint8_t origin_bssid[6];
+	uint8_t src_bssid[6];
 	enum steer_trigger trigger;
 	enum steer_method method;
 	uint8_t dst_bssid[6];
+	/* Failed attempt will leave this 0 */
 	uint32_t duration; /* seconds */
 };
 
 struct wifi_multiap_sta {
 	time_t assoc_time;
 	uint8_t anpi;                             /* avg noise to power indicator */
-	struct wifi_apsta_steer_summary steer_summary;
-
+	struct wifi_steer_summary stats;
+#define MAX_STEER_HISTORY 10
 	uint8_t num_steer_hist;
-	struct list_head steer_history;	/* list of wifi_apsta_steer_history  */
+	struct wifi_apsta_steer_history steer_history[MAX_STEER_HISTORY];
 };
 
 struct wifi_sta_element {
@@ -277,7 +299,7 @@ struct wifi_sta_element {
 	size_t reassoc_framelen;
 	uint8_t *reassoc_frame;
 	struct list_head tid_qsizelist;	/* list of wifi_tid_queuesize */
-	struct wifi_multiap_sta multi_apsta;
+	struct wifi_multiap_sta mapsta;
 };
 
 struct wifi_multiap_steering {

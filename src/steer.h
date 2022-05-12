@@ -15,6 +15,8 @@
 #include <stdint.h>
 #include <libubox/list.h>
 
+#include "wifi_dataelements.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -43,21 +45,12 @@ struct steer_config {
 	uint8_t ch_utilization;
 };
 
-struct steer_target {
-	uint8_t opclass;
-	uint8_t channel;
-	uint8_t rcpi;
-	uint8_t rsni;
-	uint8_t bssid[6];
-	struct list_head list;
-};
-
 struct steer_sta {
 	struct sta *s;
 	struct list_head *nbrlist;
-	struct list_head *bcnlist;
+	struct list_head *meas_reportlist;
 	steer_verdict_t verdict;
-	struct steer_target *best;
+	struct wifi_sta_meas_report *best;
 	uint32_t reason;
 	uint32_t mode;
 };

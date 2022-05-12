@@ -298,7 +298,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 				memcpy(s->bssid, bssid, 6);
 				s->fh = fh;
-				s->conntime = conntime;
+				s->de_sta->conn_time = conntime;
 
 				bsta = cntlr_iterate_fbss(c, macaddr);
 				if (bsta) {
@@ -308,7 +308,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 					bsta->active = true;
 					s->type = IEEE1905;
 					s->agent = bsta->agent;
-					//s->failed_steer_attempts = 0;
+					//s->de_sta->mapsta.stats.failed_steer_attempts = 0;
 					//timestamp_reset(s->stats.last_steer_time);
 				}
 
@@ -1237,7 +1237,7 @@ static int cntlr_request_usta_metrics(struct controller *c,
 		for (j = 0; j < r->cur_opclass.opclass_entry_num; j++) {
 			metrics[0].channel = fh->channel;
 			metrics[0].num_sta = 1;
-			memcpy(metrics[0].sta[0].macaddr, s->macaddr, 6);
+			memcpy(metrics[0].sta[0].macaddr, s->de_sta->macaddr, 6);
 
 			usta_cmdu = cntlr_gen_unassoc_sta_metric_query(c,
 					n->alid, r->cur_opclass.opclass_entry[j].opclass, 1, metrics);
@@ -1264,7 +1264,7 @@ static void cntlr_request_bcn_metrics_bsta(struct controller *c, struct sta *s)
 	dbg("%s: --->\n", __func__);
 
 	bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
-			s->fh->agent->alid, s->macaddr, 0, 0,
+			s->fh->agent->alid, s->de_sta->macaddr, 0, 0,
 			wildcard, 0, s->fh->ssid, 0, NULL, 0, NULL);
 
 	if (bcn_cmdu) {
@@ -1356,14 +1356,14 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 		}
 	}
 
-	dbg("|%s:%d| alid " MACFMT " s->macaddr " MACFMT " num_report = %d\n",
+	dbg("|%s:%d| alid " MACFMT " s->de_sta->macaddr " MACFMT " num_report = %d\n",
 	    __func__, __LINE__,
 	    MAC2STR(s->fh->agent->alid),
-	    MAC2STR(s->macaddr),
+	    MAC2STR(s->de_sta->macaddr),
 	    num_report);
 
 	bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
-			s->fh->agent->alid, s->macaddr,
+			s->fh->agent->alid, s->de_sta->macaddr,
 			opclass, channel,
 			wildcard, 0, s->fh->ssid,
 			num_report, reports, 0, NULL);
@@ -1382,14 +1382,14 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 
 int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
-	int i;
+	int i, idx = 0;
 	int offset = 0;
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[3][16] = { 0 };
 	struct node *n;
 	struct tlv_policy sta_policy[] = {
 		[0] = { .type = MAP_TLV_ASSOCIATED_STA_LINK_METRICS, .present = TLV_PRESENT_MORE },
-		[1] = { .type = MAP_TLV_ERROR_CODE, .present = TLV_PRESENT_MORE },
+		[1] = { .type = MAP_TLV_ERROR_CODE, .present = TLV_PRESENT_OPTIONAL_ONE },
 		[2] = { .type = MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, .present = TLV_PRESENT_MORE }
 	};
 
@@ -1402,6 +1402,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	if (!n)
 		return -1;
 
+	/* TODO: use while[0][idx]*/
 	if (tv[0][0]) {
 		struct sta *s;
 		uint8_t *tv_data = (uint8_t *)tv[0][0]->data;
@@ -1420,10 +1421,11 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				(struct assoc_sta_link_metrics_bss *)&tv_data[offset];
 
 			memcpy(s->bssid, b->bssid, 6);
-			s->dl_thput = BUF_GET_BE32(b->dl_thput);
-			s->ul_thput = BUF_GET_BE32(b->ul_thput);
+			s->de_sta->dl_est_thput = BUF_GET_BE32(b->dl_thput);
+			s->de_sta->ul_est_thput = BUF_GET_BE32(b->ul_thput);
 			s->time_delta = BUF_GET_BE32(b->time_delta);
-			s->ul_rcpi = b->ul_rcpi;
+			/* TODO: update s->de_sta->tsp here */
+			s->de_sta->rcpi = b->ul_rcpi;
 
 			offset += sizeof(*b);
 		}
@@ -1436,7 +1438,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		if (!rp)
 			return -1;
 
-		if (s->type == IEEE1905 && s->ul_rcpi < rp->rcpi_threshold) {
+		if (s->type == IEEE1905 && s->de_sta->rcpi < rp->rcpi_threshold) {
 
 			if (!c->cfg.enable_bsta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any " \
@@ -1454,7 +1456,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				/* TODO: set timeout here (?) */
 			}
 
-		} else if (s->type == NON_IEEE1905 && s->ul_rcpi < rp->rcpi_threshold) {
+		} else if (s->type == NON_IEEE1905 && s->de_sta->rcpi < rp->rcpi_threshold) {
 
 			if (!c->cfg.enable_sta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any " \
@@ -1495,6 +1497,39 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				}
 			}
 		}
+	}
+
+	idx = 0;
+	while (tv[2][idx]) {
+		struct sta *s;
+		uint8_t *tv_data = (uint8_t *)tv[2][idx]->data;
+		struct tlv_sta_ext_link_metric *p =
+			(struct tlv_sta_ext_link_metric *)tv_data;
+
+		s = cntlr_find_sta(c, p->macaddr);
+		if (!s)
+			return -1;
+
+
+		s = cntlr_find_sta(c, p->macaddr);
+		if (!s)
+			return -1;
+
+		offset = sizeof(*p);
+		for (i = 0; i < p->num_bss; i++) {
+			struct sta_ext_link_metric_bss *b =
+				(struct sta_ext_link_metric_bss *)&tv_data[offset];
+
+			memcpy(s->bssid, b->bssid, 6);
+
+			s->de_sta->dl_rate = BUF_GET_BE32(b->dl_rate);
+			s->de_sta->ul_rate = BUF_GET_BE32(b->ul_rate);
+			s->de_sta->dl_utilization = BUF_GET_BE32(b->rx_util);
+			s->de_sta->ul_utilization = BUF_GET_BE32(b->tx_util);
+
+			offset += sizeof(*b);
+		}
+		idx++;
 	}
 
 	return 0;
@@ -1549,7 +1584,7 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 	}
 
 	dbg("%s %d for "MACFMT" attached to bssid " MACFMT " node = " \
-	    MACFMT "\n", __func__, __LINE__, MAC2STR(s->macaddr),
+	    MACFMT "\n", __func__, __LINE__, MAC2STR(s->de_sta->macaddr),
 	    MAC2STR(s->bssid), MAC2STR(n->alid));
 
 	list_for_each_entry(u, &s->unassoclist, list) {
@@ -1588,22 +1623,22 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		    (s->type == NON_IEEE1905 && !c->cfg.enable_sta_steer)) {
 			trace("|%s:%d| better bssid found, but will not steer "MACFMT",\
 			       because the 'enable_(b)sta_steer' is not set!\n",
-			       __func__, __LINE__, MAC2STR(s->macaddr));
+			       __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
 			return;
 		}
 
 		dbg("%s %d better bssid found! try to steer " MACFMT " \
 		    from " MACFMT " to " MACFMT "\n",
 		    __func__, __LINE__,
-		    MAC2STR(s->macaddr), MAC2STR(s->bssid), MAC2STR(best_fh->bssid));
+		    MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(best_fh->bssid));
 
 		if (s->type == IEEE1905)
 			cmdu = cntlr_gen_backhaul_steer_request(c, s->agent->alid,
-					s->macaddr, best_fh->bssid, 0, 0);
+					s->de_sta->macaddr, best_fh->bssid, 0, 0);
 		else
 			cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
 					s->bssid, 0,
-					1, (uint8_t (*)[6])s->macaddr,
+					1, (uint8_t (*)[6])s->de_sta->macaddr,
 					1, (uint8_t (*)[6])best_fh->bssid,
 					1);
 
@@ -1653,6 +1688,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 			struct una_sta_metrics *u;
 			struct unassoc_sta_link_metrics_sta *b =
 				(struct unassoc_sta_link_metrics_sta *)&tv_data[offset];
+			/* TODO: use wifi_radio_element.unassoc_stalist */
 			struct sta *s = cntlr_find_sta(c, b->macaddr);
 
 			if (!s) {
@@ -1691,14 +1727,14 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 	return ret;
 }
 
-struct bcn_metrics *cntlr_find_sta_bcn_metric(struct controller *c,
+struct wifi_sta_meas_report *cntlr_find_sta_bcn_metric(struct controller *c,
 		struct sta *s, uint8_t *mac)
 {
-	struct bcn_metrics *b = NULL;
+	struct wifi_sta_meas_report *b = NULL;
 
 	dbg("%s %d\n", __func__, __LINE__);
 
-	list_for_each_entry(b, &s->bcnlist, list) {
+	list_for_each_entry(b, &s->de_sta->meas_reportlist, list) {
 		dbg("%s %d mac "MACFMT" bssid " MACFMT"\n", __func__, __LINE__,
 				MAC2STR(b->bssid), MAC2STR(mac));
 		if (!memcmp(b->bssid, mac, 6))
@@ -1755,12 +1791,10 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		return -1;
 	}
 
-	//s->num_bcn_metrics = resp->num_element;
-
 	ppos = resp->element;
 	for (i = 0; i < resp->num_element; i++) {
 		struct bcn_meas_element *elem;
-		struct bcn_metrics *b;
+		struct wifi_sta_meas_report *b;
 
 		elem = (struct bcn_meas_element *) ppos;
 
@@ -1783,7 +1817,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			if (!b)
 				continue;
 
-			list_add(&b->list, &s->bcnlist);
+			list_add(&b->list, &s->de_sta->meas_reportlist);
 			memcpy(b->bssid, elem->bssid, 6);
 		}
 
@@ -1799,23 +1833,27 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	return ret;
 }
 
-static struct steer_attempt *sta_lookup_steer_attempt(struct sta *s,
-		uint8_t *src, uint8_t *dst)
+static struct wifi_apsta_steer_history *sta_lookup_steer_attempt(
+		struct sta *s, uint8_t *src, uint8_t *dst)
 {
 	int i;
-	int size = (s->num_steer_attempts < MAX_LOG_STEER_ATTEMPTS) ?
-				s->num_steer_attempts : MAX_LOG_STEER_ATTEMPTS;
+	uint8_t num_attempts = s->de_sta->mapsta.num_steer_hist;
+	int size = (num_attempts < MAX_STEER_HISTORY) ?
+				num_attempts : MAX_STEER_HISTORY;
+	struct wifi_multiap_sta *mapsta;
 
 	trace("%s: --->\n", __func__);
+
+	mapsta = &s->de_sta->mapsta;
 
 	/* Target BSSID is empty (error): use most recent unanswered attempt */
 	if (!dst) {
 		for (i = size - 1; i >= 0 ; i--) {
-			if (!s->attempts[i].answered &&
-					!memcmp(s->attempts[i].src_bssid, src, 6)) {
+			if (!mapsta->steer_history[i].duration &&
+					!memcmp(mapsta->steer_history[i].src_bssid, src, 6)) {
 				dbg("|%s:%d| empty dst bssid - updated first unused attempt!\n",
 				    __func__, __LINE__);
-				return &s->attempts[i];
+				return &mapsta->steer_history[i];
 			}
 		}
 		return NULL;
@@ -1826,21 +1864,21 @@ static struct steer_attempt *sta_lookup_steer_attempt(struct sta *s,
 
 	/* Target BSSID non-empty - lookup attempt based on that */
 	for (i = 0; i < size; i++) {
-		if (!s->attempts[i].answered &&
-				!memcmp(s->attempts[i].src_bssid, src, 6) &&
-				!memcmp(s->attempts[i].dst_bssid, dst, 6))
-			return &s->attempts[i];
+		if (!mapsta->steer_history[i].duration &&
+				!memcmp(mapsta->steer_history[i].src_bssid, src, 6) &&
+				!memcmp(mapsta->steer_history[i].dst_bssid, dst, 6))
+			return &mapsta->steer_history[i];
 	}
 
 	dbg("|%s:%d| dst "MACFMT" not found on attempt list!\n",
 		__func__, __LINE__, MAC2STR(dst));
 
-	/* Target BSSID not found. Check for auto bssid attempt & ignore dst. */
+	/* Target BSSID not found. Check if provided in an attempt */
 	for (i = 0; i < size; i++) {
-		if (!s->attempts[i].answered &&
-				!memcmp(s->attempts[i].src_bssid, src, 6) &&
-				s->attempts[i].auto_bssid)
-			return &s->attempts[i];
+		if (!mapsta->steer_history[i].duration &&
+				!memcmp(mapsta->steer_history[i].src_bssid, src, 6) &&
+				!mapsta->steer_history[i].dst_bssid)
+			return &mapsta->steer_history[i];
 	}
 
 	dbg("|%s:%d| auto bssid not found on attempt list!\n",
@@ -1858,7 +1896,7 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 	struct tlv_steer_btm_report *resp;
 	struct tlv *tv[1][16] = {0};
 	struct sta *s;
-	struct steer_attempt *attempt;
+	struct wifi_apsta_steer_history *attempt;
 	int ret = 0;
 
 	trace("%s: --->\n", __func__);
@@ -1891,21 +1929,21 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 	if (!attempt)
 		dbg("|%s:%d| could not find an attempt matching this btm report\n",
 		    __func__, __LINE__);
-	else
-		attempt->answered = true;
 
 	if (resp->status) {
-		s->failed_steer_attempts++;
+		s->de_sta->mapsta.stats.failed_steer_attempts++;
 		/* Update Steering Summary Stats */
-		s->stats.btm_failure_cnt++;
+		s->de_sta->mapsta.stats.btm_failure_cnt++;
+		c->dlem.network.steer_summary.btm_failure_cnt++;
 
 		if (attempt)
 			/* 'A failed steering attempt will leave this parameter 0' */
 			attempt->duration = 0;
 	} else {
-		s->failed_steer_attempts = 0;
+		s->de_sta->mapsta.stats.failed_steer_attempts = 0;
 		/* Update Steering Summary Stats */
-		s->stats.btm_success_cnt++;
+		s->de_sta->mapsta.stats.btm_success_cnt++;
+		c->dlem.network.steer_summary.btm_success_cnt++;
 
 		if (attempt)
 			attempt->duration = timestamp_elapsed_sec(&attempt->time);
@@ -1914,7 +1952,8 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 	/* Number of asynchronous BTM Queries for which a BTM
 	 * Request was issued to this Associated Device.
 	 */
-	s->stats.btm_query_resp_cnt++;
+	s->de_sta->mapsta.stats.btm_query_resp_cnt++;
+	c->dlem.network.steer_summary.btm_query_resp_cnt++;
 
 	return ret;
 }

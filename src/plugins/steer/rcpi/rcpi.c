@@ -32,7 +32,7 @@ static int rcpi_steer_exit(void *priv);
 int rcpi_steer(void *priv, struct steer_sta *s)
 {
 	struct rcpi_steer_control *p = (struct rcpi_steer_control *)priv;
-	struct steer_target *b;
+	struct wifi_sta_meas_report *b;
 
 	trace("%s: --------->\n", __func__);
 	UNUSED(p);	//TODO
@@ -40,11 +40,11 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	s->verdict = STEER_VERDICT_UNDECIDED;
 	s->reason = 2;	//STEER_TRIGGER_LINK_QUALITY
 
-	if (list_empty(s->bcnlist))
+	if (list_empty(s->meas_reportlist))
 		return 0;
 
-	s->best = list_first_entry(s->bcnlist, struct steer_target, list);
-	list_for_each_entry(b, s->bcnlist, list) {
+	s->best = list_first_entry(s->meas_reportlist, struct wifi_sta_meas_report, list);
+	list_for_each_entry(b, s->meas_reportlist, list) {
 		if ((b->rcpi - s->best->rcpi) > p->diffsnr) {
 			dbg("%s: new best bcn from "MACFMT" with rcpi %d\n",
 			    __func__, MAC2STR(b->bssid), b->rcpi);

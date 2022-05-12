@@ -44,15 +44,6 @@ struct cac_data {
 	uint8_t cac_action;
 };
 
-struct bcn_metrics {
-	uint8_t opclass;
-	uint8_t channel;
-	uint8_t rcpi;
-	uint8_t rsni;
-	uint8_t bssid[6];
-	struct list_head list;
-};
-
 struct bcn_meas_element {
 	uint8_t tag_number;
 	uint8_t tag_length;
@@ -90,54 +81,15 @@ struct una_sta_metrics {
 	struct list_head list;
 };
 
-struct steer_attempt {
-	struct timespec time;
-	uint8_t src_bssid[6];
-	uint8_t dst_bssid[6];
-	enum steer_trigger trigger;
-	enum steer_method method;
-	uint32_t duration; /* seconds */
-	bool auto_bssid;
-	bool answered;
-};
-
-#define STEER_STATS_NO_DATA 0xffffffffffffffff
-struct steer_stats {
-	/* The maximum value that can be represented as an unsignedLong
-	 * (i.e. 0xffffffffffffffff) indicates that no data is available
-	 * for this parameter.
-	 */
-	uint64_t no_candidate_cnt;
-	uint64_t blacklist_attempt_cnt;
-	uint64_t blacklist_success_cnt;
-	uint64_t blacklist_failure_cnt;
-	uint64_t btm_attempt_cnt;
-	uint64_t btm_success_cnt;
-	uint64_t btm_failure_cnt;
-	uint64_t btm_query_resp_cnt;
-	/* Reperesents time this Associated Device was last attempted
-	 * to be steered. Calculate delta from now (secs) for reporting
-	 */
-	struct timespec last_steer_time;
-};
-
 struct sta {
-	uint8_t macaddr[6];
 	uint8_t bssid[6];
-	uint16_t conntime;
 
 	uint32_t time_delta;
-	uint32_t ul_thput;
-	uint32_t dl_thput;
-	uint8_t ul_rcpi;
 
-	//uint8_t num_bcn_metrics;
-	//struct bcn_metrics bcns[8];
-
-	struct list_head bcnlist;
-
-	/* TODO: tr-181: move UnassociatedSTA to Radio */
+	/* TODO: change name to match the data (e.g. umetriclist) */
 	struct list_head unassoclist;
+
+	struct wifi_sta_element *de_sta;
 
 	struct netif_iface *fh; /* the AP interface the sta is connected at */
 
@@ -146,21 +98,13 @@ struct sta {
 	struct uloop_timeout bcn_metrics_timer;
 	struct timespec last_bcn_metrics_query;
 
-	int failed_steer_attempts;
-
-	uint8_t num_steer_attempts;
-#define MAX_LOG_STEER_ATTEMPTS 10
-	struct steer_attempt attempts[MAX_LOG_STEER_ATTEMPTS];
-
-	struct steer_stats stats;
-
 	struct list_head list;
 };
 
 /** Latest combined infra metrics data **/
 struct bss_metrics {
 	// struct node *n;
-	// struct list_head list;
+	// struct wifi_steer_summary list;
 	uint8_t bssid[6];
 	// bool active;	/* for add to list */
 	uint8_t ch_util;
@@ -381,6 +325,8 @@ struct controller {
 
 	struct list_head sclist;	/* steer-control module list */
 	struct steer_control *sctrl;	/* active steer-control module */
+
+	struct wifi_data_element dlem; /* wifi data elements */
 };
 
 struct sta_channel_report {

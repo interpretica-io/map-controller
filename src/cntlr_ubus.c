@@ -569,29 +569,32 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 
 	a = blobmsg_open_array(&bb, "stations");
 	list_for_each_entry(s, &c->stalist, list) {
-		struct bcn_metrics *bcn;
+		struct wifi_sta_meas_report *bcn;
 		void *ttt, *tttt;
 		char stastr[18] = {0};
 		char bssstr[18] = {0};
 
-		hwaddr_ntoa(s->macaddr, stastr);
+		hwaddr_ntoa(s->de_sta->macaddr, stastr);
 		hwaddr_ntoa(s->bssid, bssstr);
 
 		ttt = blobmsg_open_table(&bb, "");
 
 		blobmsg_add_string(&bb, "macaddr", stastr);
 		blobmsg_add_string(&bb, "bssid", bssstr);
-		blobmsg_add_u16(&bb, "conntime", s->conntime);
+		blobmsg_add_u16(&bb, "conntime", s->de_sta->conn_time);
 		blobmsg_add_u32(&bb, "time_delta", s->time_delta);
-		blobmsg_add_u32(&bb, "ul_thput", s->ul_thput);
-		blobmsg_add_u32(&bb, "dl_thput", s->dl_thput);
-		blobmsg_add_u32(&bb, "ul_rcpi", s->ul_rcpi);
+		blobmsg_add_u32(&bb, "dl_rate", s->de_sta->dl_rate);
+		blobmsg_add_u32(&bb, "ul_rate", s->de_sta->ul_rate);
+		blobmsg_add_u32(&bb, "dl_utilization", s->de_sta->dl_utilization);
+		blobmsg_add_u32(&bb, "ul_utilization", s->de_sta->ul_utilization);
+		blobmsg_add_u32(&bb, "dl_est_thput", s->de_sta->dl_est_thput);
+		blobmsg_add_u32(&bb, "ul_est_thput", s->de_sta->ul_est_thput);
+		blobmsg_add_u32(&bb, "ul_rcpi", s->de_sta->rcpi);
 		//blobmsg_add_u32(&bb, "last_steer_time", s->stats.last_steer_time);
-		blobmsg_add_u32(&bb, "failed_steer_attempts", s->failed_steer_attempts);
-		//blobmsg_add_u16(&bb, "num_bcn_metrics", s->num_bcn_metrics);
+		blobmsg_add_u32(&bb, "failed_steer_attempts", s->de_sta->mapsta.stats.failed_steer_attempts);
 
-		tttt = blobmsg_open_array(&bb, "bcn_metrics");
-		list_for_each_entry(bcn, &s->bcnlist, list) {
+		tttt = blobmsg_open_array(&bb, "meas_reportlist");
+		list_for_each_entry(bcn, &s->de_sta->meas_reportlist, list) {
 			void *ttttt;
 
 			ttttt = blobmsg_open_table(&bb, "");
@@ -697,20 +700,24 @@ static int cntlr_steer_history(struct ubus_context *ctx, struct ubus_object *obj
 		struct tm *info;
 		char macstr[18] = {0};
 		char str_tm[32] = {0};
+		uint8_t num_attempts;
 		int size;
 		int i;
 
-		if (!hwaddr_is_zero(macaddr) && memcmp(s->macaddr, macaddr, 6))
+		if (!hwaddr_is_zero(macaddr) &&
+				memcmp(s->de_sta->macaddr, macaddr, 6))
 			continue;
 
 		t = blobmsg_open_table(&bb, "");
-		hwaddr_ntoa(s->macaddr, macstr);
+		hwaddr_ntoa(s->de_sta->macaddr, macstr);
 
 		ttt = blobmsg_open_array(&bb, macstr);
-		size = s->num_steer_attempts < MAX_LOG_STEER_ATTEMPTS ?
-				s->num_steer_attempts : MAX_LOG_STEER_ATTEMPTS;
+		num_attempts = s->de_sta->mapsta.num_steer_hist;
+		size = num_attempts < MAX_STEER_HISTORY ?
+				num_attempts : MAX_STEER_HISTORY;
 		for (i = 0; i < size; i++) {
-			struct steer_attempt *attempt = &s->attempts[i];
+			struct wifi_apsta_steer_history *attempt =
+					&s->de_sta->mapsta.steer_history[i];
 
 			tttt = blobmsg_open_table(&bb, "");
 			/* TODO: fix dummy values */
@@ -736,18 +743,6 @@ static int cntlr_steer_history(struct ubus_context *ctx, struct ubus_object *obj
 	ubus_send_reply(ctx, req, bb.head);
 	blob_buf_free(&bb);
 	return UBUS_STATUS_OK;
-}
-
-static void cntlr_update_steer_summary(uint64_t *sum, uint64_t elem)
-{
-	if (*sum == STEER_STATS_NO_DATA)
-		/* at least one subelement was unspecified */
-		return;
-
-	if (elem == STEER_STATS_NO_DATA)
-		*sum = STEER_STATS_NO_DATA;
-	else
-		*sum += elem;
 }
 
 static int cntlr_steer_summary(struct ubus_context *ctx, struct ubus_object *obj,
@@ -785,80 +780,47 @@ static int cntlr_steer_summary(struct ubus_context *ctx, struct ubus_object *obj
 		blobmsg_add_string(&bb, "macaddr", sta);
 		s = cntlr_find_sta(c, macaddr);
 
-		/* TODO: tr-181: store in STA.{i}.MultiAPSTA.SteeringSummaryStats */
 		if (s) {
 			blobmsg_add_u64(&bb, "fail_no_candidate",
-					s->stats.no_candidate_cnt);
+					s->de_sta->mapsta.stats.no_candidate_cnt);
 			blobmsg_add_u64(&bb, "assoc_cntlr_attempts",
-					s->stats.blacklist_attempt_cnt);
+					s->de_sta->mapsta.stats.blacklist_attempt_cnt);
 			blobmsg_add_u64(&bb, "assoc_cntlr_success",
-					s->stats.blacklist_success_cnt);
+					s->de_sta->mapsta.stats.blacklist_success_cnt);
 			blobmsg_add_u64(&bb, "assoc_cntlr_fail",
-					s->stats.blacklist_failure_cnt);
+					s->de_sta->mapsta.stats.blacklist_failure_cnt);
 			blobmsg_add_u64(&bb, "btm_attempts",
-					s->stats.btm_attempt_cnt);
+					s->de_sta->mapsta.stats.btm_attempt_cnt);
 			blobmsg_add_u64(&bb, "btm_success",
-					s->stats.btm_success_cnt);
+					s->de_sta->mapsta.stats.btm_success_cnt);
 			blobmsg_add_u64(&bb, "btm_fail",
-					s->stats.btm_failure_cnt);
+					s->de_sta->mapsta.stats.btm_failure_cnt);
 			blobmsg_add_u64(&bb, "btm_query_resp",
-					s->stats.btm_query_resp_cnt);
+					s->de_sta->mapsta.stats.btm_query_resp_cnt);
 
 			if (!hwaddr_is_zero(macaddr))
 				blobmsg_add_u32(&bb, "time_since_steer",
-						timestamp_elapsed_sec(&s->stats.last_steer_time));
+						timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_tsp));
 		}
-
 	} else {
-
-		/* The summary of statistics for Wi-Fi network. */
-
-		uint64_t sum_no_candidate_cnt = 0;
-		uint64_t sum_blacklist_attempt_cnt = 0;
-		uint64_t sum_blacklist_success_cnt = 0;
-		uint64_t sum_blacklist_failure_cnt = 0;
-		uint64_t sum_btm_attempt_cnt = 0;
-		uint64_t sum_btm_success_cnt = 0;
-		uint64_t sum_btm_failure_cnt = 0;
-		uint64_t sum_btm_query_resp_cnt = 0;
-		struct sta *t = NULL;
-
-		/* TODO: tr-181: store in data elements; periodic upd */
-		list_for_each_entry(t, &c->stalist, list) {
-			cntlr_update_steer_summary(&sum_no_candidate_cnt,
-					t->stats.no_candidate_cnt);
-			cntlr_update_steer_summary(&sum_blacklist_attempt_cnt,
-					t->stats.blacklist_attempt_cnt);
-			cntlr_update_steer_summary(&sum_blacklist_success_cnt,
-					t->stats.blacklist_success_cnt);
-			cntlr_update_steer_summary(&sum_blacklist_failure_cnt,
-					t->stats.blacklist_failure_cnt);
-			cntlr_update_steer_summary(&sum_btm_attempt_cnt,
-					t->stats.btm_attempt_cnt);
-			cntlr_update_steer_summary(&sum_btm_success_cnt,
-					t->stats.btm_success_cnt);
-			cntlr_update_steer_summary(&sum_btm_failure_cnt,
-					t->stats.btm_failure_cnt);
-			cntlr_update_steer_summary(&sum_btm_query_resp_cnt,
-					t->stats.btm_query_resp_cnt);
-		}
+		/* The summary of statistics per Wi-Fi network. */
 
 		blobmsg_add_u64(&bb, "fail_no_candidate",
-				sum_no_candidate_cnt);
+				c->dlem.network.steer_summary.no_candidate_cnt);
 		blobmsg_add_u64(&bb, "assoc_cntlr_attempts",
-				sum_blacklist_attempt_cnt);
+				c->dlem.network.steer_summary.blacklist_attempt_cnt);
 		blobmsg_add_u64(&bb, "assoc_cntlr_success",
-				sum_blacklist_success_cnt);
+				c->dlem.network.steer_summary.blacklist_success_cnt);
 		blobmsg_add_u64(&bb, "assoc_cntlr_fail",
-				sum_blacklist_failure_cnt);
+				c->dlem.network.steer_summary.blacklist_failure_cnt);
 		blobmsg_add_u64(&bb, "btm_attempts",
-				sum_btm_attempt_cnt);
+				c->dlem.network.steer_summary.btm_attempt_cnt);
 		blobmsg_add_u64(&bb, "btm_success",
-				sum_btm_success_cnt);
+				c->dlem.network.steer_summary.btm_success_cnt);
 		blobmsg_add_u64(&bb, "btm_fail",
-				sum_btm_failure_cnt);
+				c->dlem.network.steer_summary.btm_failure_cnt);
 		blobmsg_add_u64(&bb, "btm_query_resp",
-				sum_btm_query_resp_cnt);
+				c->dlem.network.steer_summary.btm_query_resp_cnt);
 	}
 
 	ubus_send_reply(ctx, req, bb.head);
@@ -1154,12 +1116,12 @@ static void cntlr_update_sta_steering_stats(struct controller *c, uint8_t *bssid
 	}
 	/* No STA provided, request applies to ALL associated STAs */
 	else if (sta_nr == 0 && bssid_nr == 1) {
-		struct sta *s;
+		struct sta *s = NULL;
 
 		list_for_each_entry(s, &c->stalist, list) {
 			if (!memcmp(s->bssid, bssid, 6)) {
 				cntlr_update_sta_steer_counters(c,
-								s->macaddr,
+								s->de_sta->macaddr,
 								bssid,
 								target_bbsid[0],
 								STEER_METHOD_BTM_REQ,

@@ -189,7 +189,7 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 	struct sta *s = NULL;
 
 	list_for_each_entry(s, &c->stalist, list) {
-		if (!memcmp(s->macaddr, mac, 6))
+		if (!memcmp(s->de_sta->macaddr, mac, 6))
 			return s;
 	}
 
@@ -363,8 +363,9 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 {
 	trace("%s:--->\n", __func__);
 
-	struct steer_attempt *a;
+	struct wifi_apsta_steer_history *a;
 	struct sta *s = cntlr_find_sta(c, sta_mac);
+	struct wifi_multiap_sta *mapsta;
 
 	if (!s) {
 		dbg("|%s:%d| Unrecognized STA "MACFMT", skip!\n",
@@ -372,17 +373,17 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 		return;
 	}
 
-	/* TODO: tr-181: use STA.{i}.MultiAPSTA.SteeringHistory.{i} */
-	if (s->num_steer_attempts >= MAX_LOG_STEER_ATTEMPTS) {
+	mapsta = &s->de_sta->mapsta;
+	if (mapsta->num_steer_hist >= MAX_STEER_HISTORY) {
 		int i;
 
-		for (i = 0; i < MAX_LOG_STEER_ATTEMPTS - 1; i++) {
-			memcpy(&s->attempts[i], &s->attempts[(i+1)],
-					sizeof(struct steer_attempt));
+		for (i = 0; i < MAX_STEER_HISTORY - 1; i++) {
+			memcpy(&mapsta->steer_history[i], &mapsta->steer_history[i+1],
+					sizeof(struct wifi_apsta_steer_history));
 		}
-		a = &s->attempts[MAX_LOG_STEER_ATTEMPTS - 1];
+		a = &mapsta->steer_history[MAX_STEER_HISTORY - 1];
 	} else {
-		a = &s->attempts[s->num_steer_attempts];
+		a = &mapsta->steer_history[mapsta->num_steer_hist];
 	}
 
 	/* Update SteeringHistory */
@@ -397,19 +398,20 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 	a->trigger = trigger;
 	a->method = method;
 	a->duration = 0;
-	a->answered = false;
-	a->auto_bssid = dst_bssid ? false : true;
 
-	/* Update SteeringSummaryStats */
-	/*TODO: split counter for opportunity & mandate */
-	s->stats.btm_attempt_cnt++;
+	/* Update SteeringSummaryStats - per STA & per Network */
+	s->de_sta->mapsta.stats.btm_attempt_cnt++;
+	c->dlem.network.steer_summary.btm_attempt_cnt++;
+
+	/*TODO: add counter for opportunity (incl blacklis count) */
+
 	/* Record tsp for most recent steer attempt */
-	timestamp_update(&s->stats.last_steer_time);
-	s->num_steer_attempts += 1;
+	timestamp_update(&s->de_sta->mapsta.stats.last_tsp);
+	mapsta->num_steer_hist += 1;
 }
 
 static int cntlr_steer_sta(struct controller *c, struct sta *s,
-			   struct steer_target *to, uint32_t mode,
+			   struct wifi_sta_meas_report *to, uint32_t mode,
 			   uint32_t reason)
 {
 	struct cmdu_buff *cmdu;
@@ -421,21 +423,22 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 	}
 
 	if (!memcmp(to->bssid, s->bssid, 6)) {
-		s->stats.no_candidate_cnt++;
+		s->de_sta->mapsta.stats.no_candidate_cnt++;
+		c->dlem.network.steer_summary.no_candidate_cnt++;
 		dbg("%s: " MACFMT " connected to best AP! No steer needed.\n",
 		    __func__);
 		return 0;
 	}
 
 	dbg("%s: Try to steer " MACFMT " from " MACFMT " to " MACFMT "\n",
-	     __func__, MAC2STR(s->macaddr), MAC2STR(s->bssid), MAC2STR(to->bssid));
+	     __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(to->bssid));
 
 	UNUSED(mode);	//TODO
 	UNUSED(reason);
 
 	cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
 					s->bssid, 0,
-					1, (uint8_t (*)[6])s->macaddr,
+					1, (uint8_t (*)[6])s->de_sta->macaddr,
 					1, (uint8_t (*)[6])to->bssid,
 					1); /* mandate */
 	if (!cmdu) {
@@ -443,7 +446,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 		return -1;
 	}
 
-	cntlr_update_sta_steer_counters(c, s->macaddr, s->bssid, to->bssid,
+	cntlr_update_sta_steer_counters(c, s->de_sta->macaddr, s->bssid, to->bssid,
 					STEER_METHOD_BTM_REQ, STEER_TRIGGER_LINK_QUALITY);
 	send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
@@ -459,20 +462,20 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 	struct node *n = s->fh->agent;
 	struct controller *c = n->cntlr;
 	struct netif_iface *bss = NULL;
-	struct bcn_metrics *b = NULL, *tmp;
+	struct wifi_sta_meas_report *b = NULL, *tmp;
 	struct steer_sta candidate = {
 		.s = s,
 		.nbrlist = NULL,
-		.bcnlist = &s->bcnlist,
+		.meas_reportlist = &s->de_sta->meas_reportlist,
 		.best = NULL,
 	};
 	int ret;
 
 
 	dbg("%s: STA " MACFMT" connected to " MACFMT " in Node " MACFMT"\n",
-	    __func__, MAC2STR(s->macaddr), MAC2STR(s->bssid), MAC2STR(n->alid));
+	    __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(n->alid));
 
-	list_for_each_entry_safe(b, tmp, &s->bcnlist, list) {
+	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
 		dbg("bcn-report from " MACFMT "\n", MAC2STR(b->bssid));
 
 		/* Skip entry not in our network */
@@ -496,7 +499,7 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 
 	switch (candidate.verdict) {
 	case STEER_VERDICT_OK:
-		if (!timestamp_expired(&s->stats.last_steer_time, STEER_ATTEMPT_MIN_INTV)) {
+		if (!timestamp_expired(&s->de_sta->mapsta.stats.last_tsp, STEER_ATTEMPT_MIN_INTV)) {
 			dbg("%s: last steer attempt < %us ago; skip steering\n",
 			    __func__, STEER_ATTEMPT_MIN_INTV / 1000);
 			return;
@@ -519,20 +522,30 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 	dbg("%s exiting\n", __func__);
 }
 
+/* TODO: deprecate after assoc control steering added */
 static void cntlr_init_sta_steer_counters(struct sta *s)
 {
-	memset(&s->stats, 0, sizeof(struct steer_stats));
+	memset(&s->de_sta->mapsta.stats, 0, sizeof(struct wifi_steer_summary));
 
 	/* TODO: implement stats marked as NO_DATA */
-	s->stats.blacklist_attempt_cnt = STEER_STATS_NO_DATA;
-	s->stats.blacklist_success_cnt = STEER_STATS_NO_DATA;
-	s->stats.blacklist_failure_cnt = STEER_STATS_NO_DATA;
-	//s->stats.no_candidate_cnt = 0;
-	//s->stats.btm_attempt_cnt = 0;
-	//s->stats.btm_success_cnt = 0;
-	//s->stats.btm_failure_cnt = 0;
-	//s->stats.btm_query_resp_cnt = 0;
-	//s->stats.last_steer_time = 0;
+	s->de_sta->mapsta.stats.blacklist_attempt_cnt = STEER_STATS_NO_DATA;
+	s->de_sta->mapsta.stats.blacklist_success_cnt = STEER_STATS_NO_DATA;
+	s->de_sta->mapsta.stats.blacklist_failure_cnt = STEER_STATS_NO_DATA;
+}
+
+struct wifi_sta_element *cntlr_wifi_sta(struct controller *c,
+		uint8_t *macaddr)
+{
+	struct wifi_sta_element *wse = NULL;
+
+	wse = calloc(1, sizeof(struct wifi_sta_element));
+	if (!wse)
+		return NULL;
+
+	INIT_LIST_HEAD(&wse->meas_reportlist);
+	memcpy(wse->macaddr, macaddr, 6);
+
+	return wse;
 }
 
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
@@ -547,12 +560,16 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 	if (!s)
 		return NULL;
 
-	INIT_LIST_HEAD(&s->bcnlist);
 	INIT_LIST_HEAD(&s->unassoclist);
-	memcpy(s->macaddr, macaddr, 6);
 	list_add(&s->list, &c->stalist);
 	s->bcn_metrics_timer.cb = cntlr_bcn_metrics_parse;
 	cntlr_init_sta_steer_counters(s);
+
+	s->de_sta = cntlr_wifi_sta(c, macaddr);
+	if (!s->de_sta) {
+		free(s);
+		return NULL;
+	}
 
 	return s;
 }
@@ -594,7 +611,7 @@ static void forall_node_get_usta_metrics(struct controller *c)
 		struct cmdu_buff *cmdu;
 
 		/* TODO: */
-		//cmdu = cntlr_gen_unassoc_sta_metric_query(c, s->fh->agent->alid, s->macaddr,
+		//cmdu = cntlr_gen_unassoc_sta_metric_query(c, s->fh->agent->alid, s->de_sta->macaddr,
 		// opclass, num_metrics, metrics);
 		if (!cmdu)
 			continue;
@@ -612,7 +629,7 @@ static void forall_node_get_sta_metrics(struct controller *c)
 	list_for_each_entry(s, &c->stalist, list) {
 		struct cmdu_buff *cmdu;
 
-		cmdu = cntlr_gen_sta_metric_query(c, s->fh->agent->alid, s->macaddr);
+		cmdu = cntlr_gen_sta_metric_query(c, s->fh->agent->alid, s->de_sta->macaddr);
 		if (!cmdu)
 			continue;
 
@@ -1363,6 +1380,8 @@ void node_clean_stalist(struct controller *c)
 	struct sta *s = NULL, *tmp;
 
 	list_for_each_entry_safe(s, tmp, &c->stalist, list) {
+		/* FIXME: del s->de_sta->list */
+		free(s->de_sta);
 		list_del(&s->list);
 		free(s);
 	}
@@ -1416,9 +1435,9 @@ static void cntlr_clean_nodelist(struct controller *c)
 
 void free_bcn_metrics(struct controller *c, struct sta *s)
 {
-	struct bcn_metrics *b = NULL, *tmp;
+	struct wifi_sta_meas_report *b = NULL, *tmp;
 
-	list_for_each_entry_safe(b, tmp, &s->bcnlist, list) {
+	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
 		list_del(&b->list);
 		free(b);
 	}
@@ -2557,6 +2576,9 @@ void run_controller(void)
 	cntlr_load_steer_modules(c);
 	if (!list_empty(&c->sclist))
 		cntlr_assign_steer_module_default(c);
+
+	/* The counters in MultiAPSteeringSummaryStats are all reset on reboot. */
+	memset(&c->dlem.network.steer_summary, 0, sizeof(struct wifi_steer_summary));
 
 	uloop_run();
 
