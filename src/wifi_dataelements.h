@@ -478,20 +478,8 @@ struct wifi_sp_rule {
 	struct list_head list;
 };
 
-enum network_link_type {
-	LINK_TYPE_NONE = 0,
-	LINK_TYPE_WIFI = 1,
-	LINK_TYPE_ETH = 3,
-};
-
-struct wifi_network_device_backhaul {
+struct wifi_backhaul_stats {
 	timestamp_t tsp;
-	enum network_link_type linktype;
-	uint8_t bsta_macaddr[6];
-	uint8_t upstream_bbss_macaddr[6];
-	uint8_t upstream_device_macaddr[6];
-	uint32_t num_curr_opclass;
-	struct list_head curr_opclasslist;	/* list of wifi_opclass_current_element */
 	uint64_t tx_bytes;
 	uint64_t rx_bytes;
 	uint32_t tx_pkts;
@@ -507,6 +495,43 @@ struct wifi_network_device_backhaul {
 /* TODO: fill in or remove from wifi_network_device */
 struct wifi_network_tspolicy {
 	bool foo;
+};
+
+enum network_link_type {
+	LINK_TYPE_NONE = 0,
+	LINK_TYPE_WIFI = 1,
+	LINK_TYPE_ETH = 2,
+	LINK_TYPE_MOCA = 3,
+	LINK_TYPE_GHN = 4,
+	LINK_TYPE_HPNA = 5,
+	LINK_TYPE_HOME = 6,
+	LINK_TYPE_UPA = 7,
+};
+
+struct wifi_network_device_backhaul {
+	enum network_link_type linktype;
+	uint8_t bsta_macaddr[6];
+	uint8_t upstream_device_macaddr[6];
+	uint8_t upstream_bbss_macaddr[6];
+	uint32_t num_curr_opclass;
+	struct list_head curr_opclasslist;	/* list of wifi_opclass_current_element */
+
+	struct wifi_backhaul_stats stats;
+};
+
+enum operation_mode {
+	NOT_SUPPORTED = 0,
+	SUPPORTED = 1,
+	RUNNING = 2,
+};
+
+struct wifi_multi_ap_device {
+	uint8_t oui[3];
+	timestamp_t last_contacttime;
+	struct wifi_network_device *dev_ref;
+	enum operation_mode controller_opmode;
+	enum operation_mode agent_opmode;
+	struct wifi_network_device_backhaul backhaul;
 };
 
 struct wifi_network_device {
@@ -540,6 +565,8 @@ struct wifi_network_device {
 	struct list_head default_8021qlist;		/* list of wifi_default_8021q */
 	struct list_head cac_statuslist;		/* list of wifi_cac_status */
 	struct list_head sp_rulelist;			/* list of wifi_sp_rule */
+
+	struct wifi_multi_ap_device multi_ap_device;
 
 	uint8_t dscp_mapping[64];
 	uint8_t max_prules;
