@@ -116,7 +116,7 @@ int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
 	t->len = sizeof(*data);
 
 	data = (struct tlv_default_8021q_settings *) t->data;
-	BUF_PUT_BE16(data->pvid, np->pvid);
+	BUF_PUT_BE16(data->pvid, c->cfg.primary_vid);
 	data->pcp = (np->pcp << 5) & PCP_MASK;
 
 	ret = cmdu_put_tlv(frm, t);

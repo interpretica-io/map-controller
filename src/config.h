@@ -156,6 +156,8 @@ struct controller_config {
 	int num_apolicy;
 	int acs_timeout;
 	int dfs_cleanup_timeout;
+	unsigned int primary_vid;
+	unsigned int default_pcp;
 	struct list_head nodelist;
 	struct list_head aplist;
 	struct list_head radiolist;

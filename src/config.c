@@ -544,6 +544,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_STEER_MODULE,
 		CNTLR_CHANNEL_PLAN_TIMEOUT,
 		CNTLR_BGDFS_TIMEOUT,
+		CNTLR_PRIMARY_VID,
+		CNTLR_DEFAULT_PCP,
 		NUM_CNTLR_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
@@ -558,6 +560,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "steer_module", .type = UCI_TYPE_LIST },
 		{ .name = "channel_plan", .type = UCI_TYPE_STRING },
 		{ .name = "allow_bgdfs", .type = UCI_TYPE_STRING },
+		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
+		{ .name = "default_pcp", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
@@ -647,6 +651,15 @@ static int cntlr_config_get_base(struct controller_config *c,
 		if (c->dfs_cleanup_timeout < 120)
 			c->dfs_cleanup_timeout = 120;
 	}
+
+	if (tb[CNTLR_PRIMARY_VID]) {
+		const char *val = tb[CNTLR_PRIMARY_VID]->v.string;
+
+		c->primary_vid = atoi(val);
+		if (c->primary_vid > 0xfff)
+			c->primary_vid = 0;
+	}
+
 
 	return 0;
 }
@@ -921,8 +934,6 @@ static int cntlr_config_get_agent_node(struct controller_config *c,
 		{ .name = "backhaul_ul_macaddr", .type = UCI_TYPE_STRING },
 		{ .name = "backhaul_dl_macaddr", .type = UCI_TYPE_STRING },
 		{ .name = "backhaul_type", .type = UCI_TYPE_STRING },
-		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
-		{ .name = "primary_pcp", .type = UCI_TYPE_STRING },
 		{ .name = "report_sta_assocfails", .type = UCI_TYPE_STRING },
 		{ .name = "report_sta_assocfails_rate", .type = UCI_TYPE_STRING },
 		{ .name = "report_metric_periodic", .type = UCI_TYPE_STRING },
@@ -952,7 +963,7 @@ static int cntlr_config_get_agent_node(struct controller_config *c,
 		INIT_LIST_HEAD(&a->steer_exlist);
 		INIT_LIST_HEAD(&a->btmsteer_exlist);
 
-		a->pvid = 1;
+		a->pvid = 0;
 	} else
 		return -1;
 
