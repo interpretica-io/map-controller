@@ -549,6 +549,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	struct cmdu_buff *resp;
 	uint16_t msglen;
 	uint8_t *msg;
+	uint16_t e_auth = 0;
 	uint8_t e_band = 0;
 	uint16_t attrlen = 0;
 	int ret;
@@ -572,6 +573,15 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		goto out;
 	}
 
+	ret = wsc_msg_get_attr(msg, msglen, ATTR_AUTH_TYPE_FLAGS,
+			       (uint8_t *) &e_auth, &attrlen);
+	if (ret) {
+		trace("Error getting auth from wsc msg\n");
+		goto out;
+	}
+
+	e_auth = buf_get_be16((uint8_t *) &e_auth);
+
 	ret = cntlr_gen_8021q_settings(c, resp, np);
 	if (ret)
 		goto out;
@@ -589,9 +599,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 			continue;
 
 		/* Will return non-zero if band did not match OR on failure */
-		ret = cntlr_gen_wsc(c, resp, cred, msg, msglen, e_band);
-		if (ret)
-			continue;
+		cntlr_gen_wsc(c, resp, cred, msg, msglen, e_band, e_auth);
 	}
 
 	hwaddr_ntoa(radio_id, macstr);

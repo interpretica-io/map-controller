@@ -29,7 +29,7 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
 		uint8_t band);
 int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 		struct iface_credential *iface_cred, uint8_t *msg, uint16_t msglen,
-		uint8_t band);
+		uint8_t band, uint16_t auth);
 int cntlr_gen_ap_radio_identifier(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *hwaddr);
 int cntlr_gen_supp_role(struct controller *c, struct cmdu_buff *frm,

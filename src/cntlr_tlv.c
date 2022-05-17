@@ -182,12 +182,13 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
 
 int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 		struct iface_credential *iface_cred, uint8_t *msg, uint16_t msglen,
-		uint8_t band)
+		uint8_t band, uint16_t m1_auth)
 {
 	struct tlv *t;
 	struct wps_credential cred = {0};
 	uint8_t *m2;
 	uint16_t m2_size;
+	uint16_t cred_auth;
 	int ret;
 	uint8_t oui[3] = {IOP_VENDOR_ID_1, IOP_VENDOR_ID_2, IOP_VENDOR_ID_3};
 	uint8_t out[256] = {0};
@@ -214,7 +215,17 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	/* backhaul STA */
 	cred.mapie |= (iface_cred->disallow_bsta << 2);
 	/* teardown bit */
-	//cred.mapie |= 1 << 4;
+	cred_auth = wifi_sec_to_auth_types(iface_cred->sec);
+
+	/* if m1 does not support cred auth or cred auth is strictly higher,
+	 * reject and teardown
+	 */
+	if ((cred_auth & m1_auth) != cred_auth) {
+		cred.mapie |= 1 << 4;
+		warn("|%s:%d| setting teardown bit (m1 auth:%04x "\
+		     "creds auth:%04x)\n", __func__, __LINE__,
+		     m1_auth, cred_auth);
+	}
 
 	strncpy(cred.manufacturer, iface_cred->manufacturer, 64);
 	strncpy(cred.model_name, iface_cred->model_name, 32);
