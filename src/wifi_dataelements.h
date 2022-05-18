@@ -341,7 +341,7 @@ struct wifi_bss_element {
 	uint8_t bssid[6];
 	char ssid[33];
 	bool enabled;
-	uint32_t uptime;
+	uint32_t uptime; /* 'LastChange' in TR-181 */
 	uint64_t tx_ucast_bytes;
 	uint64_t rx_ucast_bytes;
 	uint64_t tx_mcast_bytes;
@@ -349,10 +349,11 @@ struct wifi_bss_element {
 	uint64_t tx_bcast_bytes;
 	uint64_t rx_bcast_bytes;
 	enum counter_unit unit;
-	uint8_t is_ac_be;	//deprecate
-	uint8_t is_ac_bk;	//"
-	uint8_t is_ac_vo;	//"
-	uint8_t is_ac_vi;	//"
+#define ESP_AC_BE	0x80
+#define ESP_AC_BK	0x40
+#define ESP_AC_VO	0x20
+#define ESP_AC_VI	0x10
+	uint8_t esp_ac;	/** Estimated Service Parameters Information */
 	uint8_t est_wmm_be[3];
 	uint8_t est_wmm_bk[3];
 	uint8_t est_wmm_vi[3];
@@ -371,6 +372,8 @@ struct wifi_bss_element {
 	bool transmitted_bssid;
 
 	struct wifi_multiap_steering steer_stats;
+
+	uint8_t ch_util;
 };
 
 struct wifi_radio_capabilities {

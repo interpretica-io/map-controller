@@ -101,24 +101,6 @@ struct sta {
 	struct list_head list;
 };
 
-/** Latest combined infra metrics data **/
-struct bss_metrics {
-	// struct node *n;
-	// struct wifi_steer_summary list;
-	uint8_t bssid[6];
-	// bool active;	/* for add to list */
-	uint8_t ch_util;
-	uint16_t num_sta;	/** Number of STAs currently associated */
-#define ESP_AC_BE	0x80
-#define ESP_AC_BK	0x40
-#define ESP_AC_VO	0x20
-#define ESP_AC_VI	0x10
-	uint8_t esp_ac;	/** Estimated Service Parameters Information */
-	uint8_t esp_be[3];
-	uint8_t esp[];
-	// uint8_t upstream_bssid[6];
-};
-
 enum media_type {
 	ETH,
 	WIFI
@@ -129,22 +111,20 @@ enum media_type {
  */
 struct netif_iface {
 	char ifname[16];
-	char ssid[33];
 	int band;
 	enum media_type med_type;
 	uint32_t bssid_info;
-	uint8_t bssid[6];
 	uint8_t reg;
 	uint8_t phy;
 	int channel;
 	int capacity;
 	int type;
-	bool active;
-	struct timespec tsp;
 	struct node *agent;
-	struct bss_metrics *metrics;	/** AP Metrics TLV data **/
-	struct list_head list;
 	uint8_t upstream_bssid[6]; /* in the case of the interface is a bsta interface */
+
+	struct wifi_bss_element *de_bss;
+
+	struct list_head list;
 };
 
 /** Latest combined infra metrics data **/
@@ -214,7 +194,7 @@ struct netif_radio {
 	struct opclass opclass;
 
 	struct node *agent;
-	struct list_head iflist; /** list of netif_fhbss */
+	struct list_head iflist; /** list of netif_iface */
 	struct list_head list;
 };
 

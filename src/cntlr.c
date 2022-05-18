@@ -62,7 +62,7 @@ struct netif_iface *find_interface_by_mac_nor(struct controller *c,
 	list_for_each_entry(n, &c->nodelist, list) {
 		list_for_each_entry(r, &n->radiolist, list) {
 			list_for_each_entry(p, &r->iflist, list) {
-				if (!memcmp(p->bssid, hwaddr, 6))
+				if (!memcmp(p->de_bss->bssid, hwaddr, 6))
 					return p;
 			}
 		}
@@ -78,7 +78,7 @@ struct netif_iface *find_interface_by_mac(struct controller *c,
 	struct netif_iface *p = NULL;
 
 	list_for_each_entry(p, &r->iflist, list) {
-		if (!memcmp(p->bssid, hwaddr, 6))
+		if (!memcmp(p->de_bss->bssid, hwaddr, 6))
 			return p;
 	}
 
@@ -93,10 +93,10 @@ struct netif_radio *find_radio_by_ssid(struct controller *c,
 
 	list_for_each_entry(r, &n->radiolist, list) {
 
-		struct netif_iface *p;
+		struct netif_iface *p = NULL;
 
 		list_for_each_entry(p, &r->iflist, list) {
-			if (!memcmp(p->ssid, ssid, 33))
+			if (!memcmp(p->de_bss->ssid, ssid, 33))
 				return r;
 		}
 	}
@@ -115,7 +115,7 @@ struct netif_iface *find_interface_by_ssid(struct controller *c,
 		struct netif_iface *p = NULL;
 
 		list_for_each_entry(p, &r->iflist, list) {
-			if (!memcmp(p->ssid, ssid, 33))
+			if (!memcmp(p->de_bss->ssid, ssid, 33))
 				return p;
 		}
 	}
@@ -147,7 +147,7 @@ struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid)
 	list_for_each_entry(n, &c->nodelist, list) {
 		list_for_each_entry(r, &n->radiolist, list) {
 			list_for_each_entry(p, &r->iflist, list) {
-				if (!memcmp(p->bssid, bssid, 6))
+				if (!memcmp(p->de_bss->bssid, bssid, 6))
 					return r;
 			}
 		}
@@ -162,7 +162,8 @@ struct netif_link *find_link_by_mac(struct controller *c, uint8_t *upstream, uin
 	struct netif_link *l = NULL;
 
 	list_for_each_entry(l, &c->linklist, list) {
-		if (!memcmp(l->upstream->bssid, upstream, 6) && !memcmp(l->downstream->bssid, downstream, 6))
+		if (!memcmp(l->upstream->de_bss->bssid, upstream, 6)
+				&& !memcmp(l->downstream->de_bss->bssid, downstream, 6))
 			return l;
 	}
 
@@ -217,7 +218,7 @@ struct netif_iface *cntlr_get_fbss_by_mac(struct controller *c, struct node *n,
 	struct netif_iface *p;
 
 	list_for_each_entry(p, &n->iflist, list) {
-		if (!memcmp(p->bssid, mac, 6))
+		if (!memcmp(p->de_bss->bssid, mac, 6))
 			return p;
 	}
 
@@ -234,7 +235,7 @@ struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac)
 	list_for_each_entry(n, &c->nodelist, list) {
 		list_for_each_entry(r, &n->radiolist, list) {
 			list_for_each_entry(p, &r->iflist, list) {
-				if (!memcmp(p->bssid, mac, 6))
+				if (!memcmp(p->de_bss->bssid, mac, 6))
 					return p;
 			}
 		}
@@ -252,10 +253,10 @@ struct node *find_node_by_iface(struct controller *c, uint8_t *bssid)
 		struct netif_radio *r;
 
 		list_for_each_entry(r, &n->radiolist, list) {
-			struct netif_iface *p;
+			struct netif_iface *p = NULL;
 
 			list_for_each_entry(p, &r->iflist, list) {
-				if (!memcmp(p->bssid, bssid, 6))
+				if (!memcmp(p->de_bss->bssid, bssid, 6))
 					return n;
 			}
 		}
@@ -323,7 +324,7 @@ struct node *get_node_by_bssid(struct controller *c, unsigned char *bssid)
 
 	list_for_each_entry(n, &c->nodelist, list) {
 		list_for_each_entry(p, &n->iflist, list) {
-			if (memcmp(bssid, p->bssid, 6))
+			if (memcmp(bssid, p->de_bss->bssid, 6))
 				continue;
 
 			return n;
@@ -606,6 +607,21 @@ int invoke_disconnect_sta_by_bssid(struct controller *c, unsigned char *bssid,
 }
 
 
+struct wifi_bss_element *cntlr_wifi_bss(struct controller *c,
+					      uint8_t *hwaddr)
+{
+	struct wifi_bss_element *bss = NULL;
+
+	bss = calloc(1, sizeof(struct wifi_bss_element));
+	if (!bss)
+		return NULL;
+
+	//INIT_LIST_HEAD(&bss->stalist);
+	memcpy(bss->bssid, hwaddr, 6);
+
+	return bss;
+}
+
 struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 					      struct netif_radio *r,
 					      uint8_t *hwaddr)
@@ -614,7 +630,7 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 
 	n = find_interface_by_mac(c, r, hwaddr);
 	if (n) {
-		n->active = true;
+		n->de_bss->enabled = true;
 		n->band = r->band;
 		return n;
 	}
@@ -623,19 +639,18 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 	if (!n)
 		return NULL;
 
-	n->metrics = calloc(12, sizeof(*n->metrics)); /* TODO: dummy value to 1 */
-	if (!n->metrics) {
-		trace("|%s:%d| Alloc error\n");
+	n->de_bss = cntlr_wifi_bss(c, hwaddr);
+	if (!n->de_bss) {
 		free(n);
 		return NULL;
 	}
 
-	memcpy(n->bssid, hwaddr, 6);
 	n->type = NETIF_FHBSS;
-	n->active = true;
+	n->de_bss->enabled = true;
 	list_add(&n->list, &r->iflist);
 	n->agent = r->agent;
 	n->band = r->band;
+
 	return n;
 }
 
@@ -969,14 +984,13 @@ void node_clean_linklist(struct controller *c)
         }
 }
 
-
 static void radio_clean_iflist(struct netif_radio *r)
 {
 	struct netif_iface *ni = NULL, *tmp;
 
 	list_for_each_entry_safe(ni, tmp, &r->iflist, list) {
+		free(ni->de_bss);
 		list_del(&ni->list);
-		free(ni->metrics);
 		free(ni);
 	}
 }
@@ -1050,7 +1064,8 @@ struct netif_link *alloc_link_init(struct controller *c,
 		goto out_metrics;
 
 	trace("Adding link | " MACFMT " <---> " MACFMT " |\n",
-	      MAC2STR(l->upstream->bssid), MAC2STR(l->downstream->bssid));
+		  MAC2STR(l->upstream->de_bss->bssid),
+		  MAC2STR(l->downstream->de_bss->bssid));
 	list_add(&l->list, &c->linklist);
 
 	return l;
@@ -1397,7 +1412,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 				bsslist = new_bsslist;
 				num_bss++;
 				bss_index = (num_bss - 1) * 6;
-				memcpy(bsslist + bss_index, bss->bssid, 6);
+				memcpy(bsslist + bss_index, bss->de_bss->bssid, 6);
 			}
 		}
 		cmdu = cntlr_gen_ap_metrics_query(c, hwaddr, num_bss, bsslist, num_radio, radiolist);

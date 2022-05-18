@@ -992,7 +992,7 @@ int cntlr_gen_ap_metrics_tlv(struct controller *c,
 	struct tlv_ap_metrics *data;
 
 	struct netif_iface *ifc;
-	struct bss_metrics *metrics;
+	struct wifi_bss_element *bss;
 
 	t = cmdu_reserve_tlv(frm, 512);
 	if (!t)
@@ -1006,26 +1006,32 @@ int cntlr_gen_ap_metrics_tlv(struct controller *c,
 		trace("Incorrect bssid!\n");
 		return -1;
 	}
-	metrics = ifc->metrics;
+	bss = ifc->de_bss;
+	memcpy(data->bssid, bss->bssid, 6);
+	data->channel_utilization = bss->ch_util;
+	data->num_station = bss->num_stations;
+	data->esp_ac = bss->esp_ac;
+
+	/* Mandatory ESP Information field for BE */
+	if (!(bss->esp_ac & ESP_AC_BE)) {
+		dbg("|%s %d|: BE not set, forcing 1\n", __func__, __LINE__);
+		/* Easy Mesh Spec 17.2.22: "This field shall be set to one" */
+		data->esp_ac |= ESP_AC_BE;
+	}
+	memcpy(data->esp_be, bss->est_wmm_be, 3);
+
+	/* Optional ESP Information Fields for BK, VO & VI */
 	index = 0;
-	memcpy(data->bssid, metrics->bssid, 6);
-	data->channel_utilization = metrics->ch_util;
-	data->num_station = metrics->num_sta;
-	data->esp_ac = metrics->esp_ac;
-	if (metrics->esp_ac & ESP_AC_BE) {
-			memcpy(data->esp + index, metrics->esp + index, 3);
-		}
-		if (metrics->esp_ac & ESP_AC_BK) {
-			memcpy(data->esp + index, metrics->esp + index, 3);
-			index += 3;
-		}
-		if (metrics->esp_ac & ESP_AC_VO) {
-			memcpy(data->esp + index, metrics->esp + index, 3);
-			index += 3;
-		}
-		if (metrics->esp_ac & ESP_AC_VI) {
-			memcpy(data->esp + index, metrics->esp + index, 3);
-		}
+	if (bss->esp_ac & ESP_AC_BK) {
+		memcpy(data->esp + index, bss->est_wmm_bk, 3);
+		index += 3;
+	}
+	if (bss->esp_ac & ESP_AC_VO) {
+		memcpy(data->esp + index, bss->est_wmm_vo, 3);
+		index += 3;
+	}
+	if (bss->esp_ac & ESP_AC_VI)
+		memcpy(data->esp + index, bss->est_wmm_vi, 3);
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
@@ -1051,15 +1057,15 @@ int cntlr_gen_tx_link_metric_tlv(struct controller *c,
 
 	t->type = TLV_TYPE_TRANSMITTER_LINK_METRIC;
 	data = (struct tlv_tx_linkmetric *) t->data;
-	n = find_node_by_iface(c, link_info->upstream->bssid);
+	n = find_node_by_iface(c, link_info->upstream->de_bss->bssid);
 	memcpy(data->aladdr, n->alid, 6);
-	n = find_node_by_iface(c, link_info->downstream->bssid);
+	n = find_node_by_iface(c, link_info->downstream->de_bss->bssid);
 	memcpy(data->neighbor_aladdr, n->alid, 6);
 	t->len = 12; /* link */
 	for (int i = 0; i < c->num_tx_links; i++) {
 		info = (struct tx_link_info *)&data->link[i];
-		memcpy(info->local_macaddr, link_info->upstream->bssid, 6);
-		memcpy(info->neighbor_macaddr, link_info->downstream->bssid, 6);
+		memcpy(info->local_macaddr, link_info->upstream->de_bss->bssid, 6);
+		memcpy(info->neighbor_macaddr, link_info->downstream->de_bss->bssid, 6);
 		BUF_PUT_BE16(info->mediatype, link_info->metrics->type);
 		info->has_bridge = link_info->metrics->bridge;
 		BUF_PUT_BE32(info->errors, link_info->metrics->packet_tx_error);
@@ -1094,15 +1100,15 @@ int cntlr_gen_rx_link_metric_tlv(struct controller *c,
 
 	t->type = TLV_TYPE_RECEIVER_LINK_METRIC;
 	data = (struct tlv_rx_linkmetric *) t->data;
-	n = find_node_by_iface(c, link_info->upstream->bssid);
+	n = find_node_by_iface(c, link_info->upstream->de_bss->bssid);
 	memcpy(data->aladdr, n->alid, 6);
-	n = find_node_by_iface(c, link_info->downstream->bssid);
+	n = find_node_by_iface(c, link_info->downstream->de_bss->bssid);
 	memcpy(data->neighbor_aladdr, n->alid, 6);
 	t->len = 12; /* link */
 	for (int i = 0; i < c->num_rx_links; i++) {
 		info = (struct rx_link_info *)&data->link[i];
-		memcpy(info->local_macaddr, link_info->upstream->bssid, 6);
-		memcpy(info->neighbor_macaddr, link_info->downstream->bssid, 6);
+		memcpy(info->local_macaddr, link_info->upstream->de_bss->bssid, 6);
+		memcpy(info->neighbor_macaddr, link_info->downstream->de_bss->bssid, 6);
 		BUF_PUT_BE16(info->mediatype, link_info->metrics->type);
 		BUF_PUT_BE32(info->errors, link_info->metrics->packet_rx_error);
 		BUF_PUT_BE32(info->packets, link_info->metrics->packet_rec);

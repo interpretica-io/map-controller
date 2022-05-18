@@ -104,8 +104,8 @@ static void cntlr_update_steer_params(struct controller *c, struct sta *s)
     list_for_each_entry(n, &c->nodelist, list) {
         list_for_each_entry(r, &n->radiolist, list) {
             list_for_each_entry(p, &r->iflist, list) {
-				if (p->ssid && s->fh && s->fh->ssid
-				    && !memcmp(p->ssid, s->fh->ssid, 33))
+				if (p->de_bss->ssid && s->fh && s->fh->de_bss->ssid
+				    && !memcmp(p->de_bss->ssid, s->fh->de_bss->ssid, 33))
 					_cntlr_update_steer_params(c, &r->cur_opclass);
             }
         }
@@ -159,7 +159,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 			list_for_each_entry(p, &r->iflist, list) {
 				if (p->type == NETIF_BSTA)
 					continue;
-				p->active = false;
+				p->de_bss->enabled = false;
 				p->type = NETIF_FHBSS;
 			}
 
@@ -181,12 +181,14 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 				offset += 1; /* ssidlen */
 
-				memset(fh->ssid, 0, sizeof(fh->ssid));
-				len = (ssidlen > sizeof(fh->ssid) - 1
-						? sizeof(fh->ssid) - 1 : ssidlen);
-				memcpy(fh->ssid, &tv_data[offset], len);
+				memset(fh->de_bss->ssid, 0, sizeof(fh->de_bss->ssid));
+				len = (ssidlen > sizeof(fh->de_bss->ssid) - 1
+						? sizeof(fh->de_bss->ssid) - 1 : ssidlen);
+				memcpy(fh->de_bss->ssid, &tv_data[offset], len);
 
 				offset += ssidlen; /* ssid */
+
+				/* TODO: update fh->de_bss->tsp here */
 			}
 		}
 	}
@@ -307,7 +309,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 					/* The client is an agent and the iface is a bSTA */
 					memcpy(bsta->upstream_bssid, bssid, 6);
 					bsta->type = NETIF_BSTA;
-					bsta->active = true;
+					bsta->de_bss->enabled = true;
 					s->type = IEEE1905;
 					s->agent = bsta->agent;
 					//s->de_sta->mapsta.stats.failed_steer_attempts = 0;
@@ -1123,16 +1125,16 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	//struct node *n;
 	//struct netif_radio *r;
 	struct netif_iface *ifc;
-	struct bss_metrics *a;
+	struct wifi_bss_element *b;
 	//struct link_metrics *link;
 	struct tlv *tv[6][16] = { 0 };
 	struct tlv_policy metric_policy[] = {
 		[0] = { .type = MAP_TLV_AP_METRICS, .present = TLV_PRESENT_MORE },
-		[1] = { .type = MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS, .present = TLV_PRESENT_MORE },
-		[2] = { .type = MAP_TLV_ASSOCIATED_STA_LINK_METRICS, .present = TLV_PRESENT_MORE },
+		[1] = { .type = MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS, .present = TLV_PRESENT_OPTIONAL_MORE },
+		[2] = { .type = MAP_TLV_ASSOCIATED_STA_LINK_METRICS, .present = TLV_PRESENT_OPTIONAL_MORE },
 		[3] = { .type = MAP_TLV_AP_EXTENDED_METRICS, .present = TLV_PRESENT_MORE },
-		[4] = { .type = MAP_TLV_RADIO_METRICS, .present = TLV_PRESENT_MORE },
-		[5] = { .type = MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, .present = TLV_PRESENT_MORE }
+		[4] = { .type = MAP_TLV_RADIO_METRICS, .present = TLV_PRESENT_OPTIONAL_MORE },
+		[5] = { .type = MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, .present = TLV_PRESENT_OPTIONAL_MORE }
 	};
 	struct tlv_ap_metrics *p;
 
@@ -1142,6 +1144,8 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	}
 
 	trace("Storing AP metrics of |" MACFMT "|\n", MAC2STR(cmdu->origin));
+
+	/* TODO: validate frame */
 
 	/* Parsing AP Metrics TLV */
 	cmdu_parse_tlvs(cmdu, tv, metric_policy, 6);
@@ -1157,26 +1161,31 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		if (!ifc)
 			continue;
 
-		a = ifc->metrics;
+		b = ifc->de_bss;
+		b->ch_util = p->channel_utilization;
+		b->num_stations = p->num_station;
+		/* Estimated service parameter fields for AC */
+		b->esp_ac = p->esp_ac;
+
+		/* AC=BE is mandatory */
+		if (p->esp_ac & ESP_AC_BE)
+			memcpy(b->est_wmm_be, p->esp_be, 3);
+		else
+			/* Easy Mesh Spec 17.2.22: "This field shall be set to one" */
+			dbg("|%s %d| AC=BE is not set in TLV\n", __func__, __LINE__);
+
+		/* Optional (0 or 3 octets) for AC=BK, AC=VO & AC=VI */
 		index = 0;
-		memcpy(a->bssid, p->bssid, 6);
-		a->ch_util = p->channel_utilization;
-		a->num_sta = p->num_station;
-		a->esp_ac = p->esp_ac;
-		if (p->esp_ac & ESP_AC_BE) {
-			memcpy(a->esp + index, p->esp + index, 3);
-		}
 		if (p->esp_ac & ESP_AC_BK) {
-			memcpy(a->esp + index, p->esp + index, 3);
+			memcpy(b->est_wmm_bk, p->esp + index, 3);
 			index += 3;
 		}
 		if (p->esp_ac & ESP_AC_VO) {
-			memcpy(a->esp + index, p->esp + index, 3);
+			memcpy(b->est_wmm_vo, p->esp + index, 3);
 			index += 3;
 		}
-		if (p->esp_ac & ESP_AC_VI) {
-			memcpy(a->esp + index, p->esp + index, 3);
-		}
+		if (p->esp_ac & ESP_AC_VI)
+			memcpy(b->est_wmm_vi, p->esp + index, 3);
 	}
 
 		/* trying to print out what is stored */
@@ -1186,37 +1195,37 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		// list_for_each_entry(r, &n->radiolist, list) {
 		// list_for_each_entry(ifc, &r->iflist, list) {
 
-		// a = ifc->metrics;
+		// b = ifc->de_bss;
 		// unsigned char est_str[16];
 		// trace("STORED:\n");
-		// trace("\tbssid: " MACFMT "\n", MAC2STR(a->bssid));
-		// trace("\tchannel_utilization: %d\n", a->ch_util);
-		// trace("\tnum_station: %d\n", BUF_GET_BE16(a->num_sta));
-		// trace("\tesp_ac: %d\n", a->esp_ac);
-		// if (a->esp_ac & ESP_AC_BE) {
+		// trace("\tbssid: " MACFMT "\n", MAC2STR(p->bssid));
+		// trace("\tchannel_utilization: %d\n", b->ch_util);
+		// trace("\tnum_station: %d\n", BUF_GET_BE16(b->num_stations));
+		// trace("\tesp_ac: %d\n", b->esp_ac);
+		// if (b->esp_ac & ESP_AC_BE) {
 		// 	out_len = sizeof(est_str);
 		// 	memset(est_str, 0, sizeof(est_str));
-		// 	base64_encode(a->esp_be, 3, est_str, &out_len);
+		// 	base64_encode(b->est_wmm_be, 3, est_str, &out_len);
 		// 	trace("\tservice_param_info_be:%s\n", (char *)est_str);
 		// }
-		// if (a->esp_ac & ESP_AC_BK) {
+		// if (b->esp_ac & ESP_AC_BK) {
 		// 	out_len = sizeof(est_str);
 		// 	memset(est_str, 0, sizeof(est_str));
-		// 	base64_encode(a->esp + index, 3, est_str, &out_len);
+		// 	base64_encode(b->est_wmm_bk, 3, est_str, &out_len);
 		// 	trace("\tservice_param_info_bk:%s\n", (char *)est_str);
 		// 	index += 3;
 		// }
-		// if (a->esp_ac & ESP_AC_VO) {
+		// if (b->esp_ac & ESP_AC_VO) {
 		// 	out_len = sizeof(est_str);
 		// 	memset(est_str, 0, sizeof(est_str));
-		// 	base64_encode(a->esp + index, 3, est_str, &out_len);
+		// 	base64_encode(b->est_wmm_vo, 3, est_str, &out_len);
 		// 	trace("\tservice_param_info_vo:%s\n", (char *)est_str);
 		// 	index += 3;
 		// }
-		// if (a->esp_ac & ESP_AC_VI) {
+		// if (b->esp_ac & ESP_AC_VI) {
 		// 	out_len = sizeof(est_str);
 		// 	memset(est_str, 0, sizeof(est_str));
-		// 	base64_encode(a->esp + index, 3, est_str, &out_len);
+		// 	base64_encode(a->est_wmm_vi, 3, est_str, &out_len);
 		// 	trace("\tservice_param_info_vi:%s\n", (char *)est_str);
 		// }
 		// }}}
@@ -1246,8 +1255,8 @@ static int cntlr_request_usta_metrics(struct controller *c,
 
 	if (n->ap_cap & UNASSOC_STA_REPORTING_ONCHAN) {
 
-		r = find_radio_by_ssid(c, n, s->fh->ssid);
-		fh = find_interface_by_ssid(c, n, s->fh->ssid);
+		r = find_radio_by_ssid(c, n, s->fh->de_bss->ssid);
+		fh = find_interface_by_ssid(c, n, s->fh->de_bss->ssid);
 
 		if (!r || !fh)
 			return -1;
@@ -1283,7 +1292,7 @@ static void cntlr_request_bcn_metrics_bsta(struct controller *c, struct sta *s)
 
 	bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
 			s->fh->agent->alid, s->de_sta->macaddr, 0, 0,
-			wildcard, 0, s->fh->ssid, 0, NULL, 0, NULL);
+			wildcard, 0, s->fh->de_bss->ssid, 0, NULL, 0, NULL);
 
 	if (bcn_cmdu) {
 		send_cmdu(c, bcn_cmdu);
@@ -1383,7 +1392,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
 			s->fh->agent->alid, s->de_sta->macaddr,
 			opclass, channel,
-			wildcard, 0, s->fh->ssid,
+			wildcard, 0, s->fh->de_bss->ssid,
 			num_report, reports, 0, NULL);
 
 	if (bcn_cmdu) {
@@ -1419,8 +1428,8 @@ static int update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmet
 		}
 		metrics = txlink->metrics;
 		metrics->l = txlink;
-		memcpy(metrics->l->upstream->bssid, txlinfo->local_macaddr, 6);
-		memcpy(metrics->l->downstream->bssid, txlinfo->neighbor_macaddr, 6);
+		memcpy(metrics->l->upstream->de_bss->bssid, txlinfo->local_macaddr, 6);
+		memcpy(metrics->l->downstream->de_bss->bssid, txlinfo->neighbor_macaddr, 6);
 		metrics->type = BUF_GET_BE16(txlinfo->mediatype);
 		metrics->bridge = txlinfo->has_bridge;
 		metrics->packet_tx_error = BUF_GET_BE32(txlinfo->errors);
@@ -1454,8 +1463,8 @@ static int update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmet
 		}
 		metrics = rxlink->metrics;
 		metrics->l = rxlink;
-		memcpy(metrics->l->upstream->bssid, rxlinfo->local_macaddr, 6);
-		memcpy(metrics->l->downstream->bssid, rxlinfo->neighbor_macaddr, 6);
+		memcpy(metrics->l->upstream->de_bss->bssid, rxlinfo->local_macaddr, 6);
+		memcpy(metrics->l->downstream->de_bss->bssid, rxlinfo->neighbor_macaddr, 6);
 		metrics->type = BUF_GET_BE16(rxlinfo->mediatype);
 		metrics->packet_rec = BUF_GET_BE32(rxlinfo->packets);
 		metrics->packet_rx_error = BUF_GET_BE32(rxlinfo->errors);
@@ -1760,10 +1769,10 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		return;
 
 	/* Get appropriate netif on best node based on current ssid */
-	best_fh = find_interface_by_ssid(c, best->agent, s->fh->ssid);
+	best_fh = find_interface_by_ssid(c, best->agent, s->fh->de_bss->ssid);
 
-	if (best_fh && !hwaddr_is_zero(best_fh->bssid)
-			&& memcmp(best_fh->bssid, s->bssid, 6)) {
+	if (best_fh && !hwaddr_is_zero(best_fh->de_bss->bssid)
+			&& memcmp(best_fh->de_bss->bssid, s->bssid, 6)) {
 
 		struct cmdu_buff *cmdu;
 
@@ -1778,16 +1787,17 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		dbg("%s %d better bssid found! try to steer " MACFMT " \
 		    from " MACFMT " to " MACFMT "\n",
 		    __func__, __LINE__,
-		    MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(best_fh->bssid));
+		    MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid),
+		    MAC2STR(best_fh->de_bss->bssid));
 
 		if (s->type == IEEE1905)
 			cmdu = cntlr_gen_backhaul_steer_request(c, s->agent->alid,
-					s->de_sta->macaddr, best_fh->bssid, 0, 0);
+					s->de_sta->macaddr, best_fh->de_bss->bssid, 0, 0);
 		else
 			cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
 					s->bssid, 0,
 					1, (uint8_t (*)[6])s->de_sta->macaddr,
-					1, (uint8_t (*)[6])best_fh->bssid,
+					1, (uint8_t (*)[6])best_fh->de_bss->bssid,
 					1);
 
 		if (cmdu) {
