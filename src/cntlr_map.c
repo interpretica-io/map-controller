@@ -1128,14 +1128,6 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	struct wifi_bss_element *b;
 	//struct link_metrics *link;
 	struct tlv *tv[6][16] = { 0 };
-	struct tlv_policy metric_policy[] = {
-		[0] = { .type = MAP_TLV_AP_METRICS, .present = TLV_PRESENT_MORE },
-		[1] = { .type = MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS, .present = TLV_PRESENT_OPTIONAL_MORE },
-		[2] = { .type = MAP_TLV_ASSOCIATED_STA_LINK_METRICS, .present = TLV_PRESENT_OPTIONAL_MORE },
-		[3] = { .type = MAP_TLV_AP_EXTENDED_METRICS, .present = TLV_PRESENT_MORE },
-		[4] = { .type = MAP_TLV_RADIO_METRICS, .present = TLV_PRESENT_OPTIONAL_MORE },
-		[5] = { .type = MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, .present = TLV_PRESENT_OPTIONAL_MORE }
-	};
 	struct tlv_ap_metrics *p;
 
 	if (!cmdu) {
@@ -1145,10 +1137,10 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	trace("Storing AP metrics of |" MACFMT "|\n", MAC2STR(cmdu->origin));
 
-	/* TODO: validate frame */
-
-	/* Parsing AP Metrics TLV */
-	cmdu_parse_tlvs(cmdu, tv, metric_policy, 6);
+	if (!validate_ap_metrics_response(cmdu, tv)) {
+		dbg("cmdu validation: [AP_METRICS_RESPONSE] failed\n");
+		return -1;
+	}
 
 	/* Storing AP Metrics TLV */
 	idx = 0;
