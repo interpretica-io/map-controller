@@ -25,12 +25,6 @@ extern const char *ubus_socket;
 typedef uint32_t object_t;
 #define OBJECT_INVALID	((uint32_t)-1)
 
-enum iface_type {
-	NETIF_FHBSS,
-	NETIF_BKBSS,
-	NETIF_BSTA
-};
-
 enum device_type {
 	NON_IEEE1905,
 	IEEE1905
@@ -111,18 +105,19 @@ enum media_type {
  */
 struct netif_iface {
 	char ifname[16];
-	int band;
-	enum media_type med_type;
-	uint32_t bssid_info;
-	uint8_t reg;
-	uint8_t phy;
-	int channel;
-	int capacity;
-	int type;
+
+	int band;					/* TODO unused: deprecate */
+	enum media_type med_type;	/* TODO unused: deprecate */
+	uint32_t bssid_info;		/* TODO unused: deprecate */
+	uint8_t reg;				/* TODO unused: deprecate */
+	uint8_t phy;				/* TODO unused: deprecate */
+	int channel;				/* TODO unused: deprecate */
+	int capacity;				/* TODO unused: deprecate */
+
 	struct node *agent;
 	uint8_t upstream_bssid[6]; /* in the case of the interface is a bsta interface */
 
-	struct wifi_bss_element *de_bss;
+	struct wifi_bss_element *bss;
 
 	struct list_head list;
 };

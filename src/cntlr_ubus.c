@@ -530,21 +530,21 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			list_for_each_entry(fh, &p->iflist, list) {
 				char type[32] = {0};
 
-				if (!fh->de_bss->enabled)
+				if (!fh->bss->enabled)
 					continue;
 
 				memset(bssidstr, 0, sizeof(bssidstr));
-				hwaddr_ntoa(fh->de_bss->bssid, bssidstr);
+				hwaddr_ntoa(fh->bss->bssid, bssidstr);
 				ttttt = blobmsg_open_table(&bb, "");
-				if (fh->type == NETIF_FHBSS) {
+				if (fh->bss->is_fbss) {
 					blobmsg_add_string(&bb, "bssid", bssidstr);
 					strcpy(type, "fronthaul");
-					blobmsg_add_string(&bb, "ssid", fh->de_bss->ssid);
-				} else if (fh->type == NETIF_BKBSS) {
+					blobmsg_add_string(&bb, "ssid", fh->bss->ssid);
+				} else if (fh->bss->is_bbss) {
 					blobmsg_add_string(&bb, "bssid", bssidstr);
 					strcpy(type, "backhaul");
-					blobmsg_add_string(&bb, "ssid", fh->de_bss->ssid);
-				} else if (fh->type == NETIF_BSTA) {
+					blobmsg_add_string(&bb, "ssid", fh->bss->ssid);
+				} else {
 					blobmsg_add_string(&bb, "macaddr", bssidstr);
 					strcpy(type, "station");
 				}

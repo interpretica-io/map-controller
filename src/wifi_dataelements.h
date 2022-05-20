@@ -61,7 +61,6 @@ enum wifi_security_type {
 };
 #endif
 
-
 typedef char timestamp_t[32];
 typedef uint8_t guid_t[16];
 typedef uint8_t macaddr_t[6], node_id_t[6];
@@ -295,7 +294,7 @@ struct wifi_multiap_sta {
 
 struct wifi_sta_element {
 	struct list_head list;
-	timestamp_t tsp;
+	time_t tsp;
 	uint8_t macaddr[6];
 	//wifi6caps
 	//clientcaps
@@ -337,7 +336,7 @@ enum counter_unit { COUNTER_UNIT_KB = 1, COUNTER_UNIT_MB = 2 };
 
 struct wifi_bss_element {
 	struct list_head list;
-	timestamp_t tsp;
+	time_t tsp;
 	uint8_t bssid[6];
 	char ssid[33];
 	bool enabled;

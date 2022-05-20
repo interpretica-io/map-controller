@@ -160,8 +160,9 @@ static bool cntlr_acs_radio_is_bsta_connected(struct netif_radio *radio)
 
 	list_for_each_entry(iface, &radio->iflist, list) {
 		/* Check if sta iface connected */
-		if (iface->type != NETIF_BSTA)
+		if (iface->bss->is_bbss || iface->bss->is_fbss)
 			continue;
+
 		if (hwaddr_is_zero(iface->upstream_bssid))
 			continue;
 
@@ -265,9 +266,9 @@ static bool cntrlr_radio_is_ap_iface(struct netif_radio *radio)
 
 	list_for_each_entry(iface, &radio->iflist, list) {
 		/* Check if AP iface connected */
-		if (iface->type == NETIF_FHBSS)
+		if (iface->bss->is_fbss)
 			return true;
-		if (iface->type == NETIF_BKBSS)
+		if (iface->bss->is_bbss)
 			return true;
 	}
 

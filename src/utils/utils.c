@@ -188,6 +188,36 @@ int timestamp_expired(struct timespec *a, unsigned int tmo_ms)
 	return 0;
 }
 
+char *time_to_timestamp(time_t *t, char *tsp)
+{
+	char tmpbuf[64] = {0};
+	struct tm res;
+	char sign;
+	long int toff, toff_hour, toff_min;
+
+	if (!tsp)
+		return NULL;
+
+	/* E.g. "2019-02-11T06:42:31.23039-08:00" */
+
+	localtime_r(t, &res);
+	tzset();
+	toff = timezone;
+	sign = toff > 0 ? '-' : '+';
+	toff *= -1L;
+
+	toff_hour = toff / 3600;
+	toff_min = (toff % 3600) / 60;
+
+	snprintf(tmpbuf, sizeof(tmpbuf), "%04d-%02d-%02dT%02d:%02d:%02d%c%02ld:%02ld",
+			 res.tm_year + 1900, res.tm_mon + 1, res.tm_mday,
+			 res.tm_hour, res.tm_min, res.tm_sec,
+			 sign, toff_hour, toff_min);
+
+	snprintf(tsp, 64, "%s", tmpbuf);
+	return tsp;
+}
+
 /** list utility functions */
 /**
  * list_num_entries - gets number of entries on the list

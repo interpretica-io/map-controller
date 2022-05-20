@@ -1006,7 +1006,7 @@ int cntlr_gen_ap_metrics_tlv(struct controller *c,
 		trace("Incorrect bssid!\n");
 		return -1;
 	}
-	bss = ifc->de_bss;
+	bss = ifc->bss;
 	memcpy(data->bssid, bss->bssid, 6);
 	data->channel_utilization = bss->ch_util;
 	data->num_station = bss->num_stations;
@@ -1057,15 +1057,15 @@ int cntlr_gen_tx_link_metric_tlv(struct controller *c,
 
 	t->type = TLV_TYPE_TRANSMITTER_LINK_METRIC;
 	data = (struct tlv_tx_linkmetric *) t->data;
-	n = find_node_by_iface(c, link_info->upstream->de_bss->bssid);
+	n = find_node_by_iface(c, link_info->upstream->bss->bssid);
 	memcpy(data->aladdr, n->alid, 6);
-	n = find_node_by_iface(c, link_info->downstream->de_bss->bssid);
+	n = find_node_by_iface(c, link_info->downstream->bss->bssid);
 	memcpy(data->neighbor_aladdr, n->alid, 6);
 	t->len = 12; /* link */
 	for (int i = 0; i < c->num_tx_links; i++) {
 		info = (struct tx_link_info *)&data->link[i];
-		memcpy(info->local_macaddr, link_info->upstream->de_bss->bssid, 6);
-		memcpy(info->neighbor_macaddr, link_info->downstream->de_bss->bssid, 6);
+		memcpy(info->local_macaddr, link_info->upstream->bss->bssid, 6);
+		memcpy(info->neighbor_macaddr, link_info->downstream->bss->bssid, 6);
 		BUF_PUT_BE16(info->mediatype, link_info->metrics->type);
 		info->has_bridge = link_info->metrics->bridge;
 		BUF_PUT_BE32(info->errors, link_info->metrics->packet_tx_error);
@@ -1100,15 +1100,15 @@ int cntlr_gen_rx_link_metric_tlv(struct controller *c,
 
 	t->type = TLV_TYPE_RECEIVER_LINK_METRIC;
 	data = (struct tlv_rx_linkmetric *) t->data;
-	n = find_node_by_iface(c, link_info->upstream->de_bss->bssid);
+	n = find_node_by_iface(c, link_info->upstream->bss->bssid);
 	memcpy(data->aladdr, n->alid, 6);
-	n = find_node_by_iface(c, link_info->downstream->de_bss->bssid);
+	n = find_node_by_iface(c, link_info->downstream->bss->bssid);
 	memcpy(data->neighbor_aladdr, n->alid, 6);
 	t->len = 12; /* link */
 	for (int i = 0; i < c->num_rx_links; i++) {
 		info = (struct rx_link_info *)&data->link[i];
-		memcpy(info->local_macaddr, link_info->upstream->de_bss->bssid, 6);
-		memcpy(info->neighbor_macaddr, link_info->downstream->de_bss->bssid, 6);
+		memcpy(info->local_macaddr, link_info->upstream->bss->bssid, 6);
+		memcpy(info->neighbor_macaddr, link_info->downstream->bss->bssid, 6);
 		BUF_PUT_BE16(info->mediatype, link_info->metrics->type);
 		BUF_PUT_BE32(info->errors, link_info->metrics->packet_rx_error);
 		BUF_PUT_BE32(info->packets, link_info->metrics->packet_rec);

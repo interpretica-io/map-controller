@@ -66,6 +66,7 @@ static inline int timestamp_invalid(struct timespec *ts)
 
 uint32_t timestamp_elapsed_sec(struct timespec *ts);
 int timestamp_expired(struct timespec *a, unsigned int tmo_ms);
+char *time_to_timestamp(time_t *t, char *tsp);
 
 /* bytes from-to hexstring helper functions */
 int hex2byte(const char *hex);
@@ -170,5 +171,4 @@ void do_daemonize(const char *pidfile);
 
 int writeto_configfile(const char *filename, void *in, size_t len);
 int readfrom_configfile(const char *filename, uint8_t **out, uint32_t *olen);
-
 #endif /* UTILS_H */
