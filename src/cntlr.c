@@ -2506,6 +2506,11 @@ void run_controller(void)
 
 	cntlr_config_defaults(c, &c->cfg);
 
+	cntlr_resync_config(c, false);
+
+	if (!c->cfg.enabled)
+		goto out_exit;
+
 	{
 		/* TODO: diff always 1 after first round, will cause failures on
 		 * first reload */
@@ -2516,10 +2521,7 @@ void run_controller(void)
 			alloc_node_init(c, np->agent_id);
 		}
 	}
-	cntlr_resync_config(c, false);
 
-	if (!c->cfg.enabled)
-		goto out_exit;
 
 	//cntlr_register_events(c);
 
