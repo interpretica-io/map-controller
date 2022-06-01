@@ -2169,8 +2169,11 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 			}
 		}
 		cmdu = cntlr_gen_ap_metrics_query(c, hwaddr, num_bss, bsslist, num_radio, radiolist);
-		if (!cmdu)
+		if (!cmdu) {
 			trace("cmdu_gen failed!\n");
+			goto error;
+		}
+
 		send_cmdu(c, cmdu);
 
 		/* 1905 Link metric query */
