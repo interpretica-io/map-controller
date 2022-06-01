@@ -1,10 +1,9 @@
 /*
- * cntlr.c
- * wifi controller core
+ * cntlr.c - Multi-AP controller
  *
- * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2020-2022 IOPSYS Software Solutions AB. All rights reserved.
  *
- * Author: anjan.chanda@iopsys.eu
+ * See LICENSE file for source code license information.
  *
  */
 
@@ -1341,134 +1340,6 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 	uloop_timeout_set(&c->signal_handler, 1 * 1000);
 }
 
-int update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetric *txl, int len)
-{
-	int i = 0;
-	int size = 0;
-	struct tx_link_info *txlinfo;
-	struct netif_link *txlink;
-	struct link_metrics *metrics;
-
-	/* For each tx link in the mesg */
-	size = len - (sizeof(struct tlv_tx_linkmetric));
-	size = size / (sizeof(struct tx_link_info));
-	for (i = 0; i < size; i++) {
-		txlinfo = (struct tx_link_info *)&txl->link[i];
-		/* Find or alloc the backhaul link to the controller */
-		txlink = alloc_link_init(c, txlinfo->local_macaddr, txlinfo->neighbor_macaddr);
-		if (!txlink) {
-			trace("No link!\n");
-			return -1;
-		}
-		metrics = txlink->metrics;
-		metrics->l = txlink;
-		memcpy(metrics->l->upstream->bssid, txlinfo->local_macaddr, 6);
-		memcpy(metrics->l->downstream->bssid, txlinfo->neighbor_macaddr, 6);
-		metrics->type = BUF_GET_BE16(txlinfo->mediatype);
-		metrics->bridge = txlinfo->has_bridge;
-		metrics->packet_tx_error = BUF_GET_BE32(txlinfo->errors);
-		metrics->packet_trans = BUF_GET_BE32(txlinfo->packets);
-		metrics->thp = BUF_GET_BE16(txlinfo->max_throughput);
-		metrics->link_av = BUF_GET_BE16(txlinfo->availability);
-		metrics->phy_rate = BUF_GET_BE16(txlinfo->phyrate);
-	}
-	c->num_tx_links += size;
-	return 0;
-}
-
-int update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetric *rxl, int len)
-{
-	int i = 0;
-	int size = 0;
-	struct rx_link_info *rxlinfo;
-	struct netif_link *rxlink;
-	struct link_metrics *metrics;
-
-	/* For each rx link in the mesg */
-	size = len - (sizeof(struct tlv_rx_linkmetric));
-	size = size / (sizeof(struct rx_link_info));
-	for (i = 0; i < size; i++) {
-		rxlinfo = (struct rx_link_info *)&rxl->link[i];
-		/* Find or alloc the backhaul link to the controller */
-		rxlink = alloc_link_init(c, rxlinfo->local_macaddr, rxlinfo->neighbor_macaddr);
-		if (!rxlink) {
-			trace("No link!\n");
-			return 0;
-		}
-		metrics = rxlink->metrics;
-		metrics->l = rxlink;
-		memcpy(metrics->l->upstream->bssid, rxlinfo->local_macaddr, 6);
-		memcpy(metrics->l->downstream->bssid, rxlinfo->neighbor_macaddr, 6);
-		metrics->type = BUF_GET_BE16(rxlinfo->mediatype);
-		metrics->packet_rec = BUF_GET_BE32(rxlinfo->packets);
-		metrics->packet_rx_error = BUF_GET_BE32(rxlinfo->errors);
-		metrics->rssi = rxlinfo->rssi;
-	}
-	c->num_rx_links += size;
-	return 0;
-}
-
-int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cstruct)
-{
-	trace("%s: --->\n", __func__);
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_TRANSMITTER_LINK_METRIC, .present = TLV_PRESENT_MORE},
-		[1] = { .type = TLV_TYPE_RECEIVER_LINK_METRIC, .present = TLV_PRESENT_MORE},
-	};
-	struct tlv *tv[2][16];
-	int num = 0;
-	int ret;
-
-	if (cstruct == NULL || c == NULL)
-		return -1;
-
-	/* Reset number of links */
-	c->num_tx_links = 0;
-	c->num_rx_links = 0;
-
-	/* Parsing 1905 Link Metrics TLV */
-	cmdu_parse_tlvs(cstruct, tv, a_policy, 2);
-
-	/* Storing 1905 Link Metrics TLV */
-	while (tv[0][num]) {
-		struct tlv_tx_linkmetric *txl =
-			(struct tlv_tx_linkmetric *)tv[0][num]->data;
-
-		if (hwaddr_is_zero(txl->aladdr) ||
-			hwaddr_is_zero(txl->neighbor_aladdr)) {
-			trace("%s: Discard Tx-link response\n", __func__);
-			return -1;
-		}
-		/* Storing tx 1905 Link Metric data */
-		ret = update_txlink_metric_data(c, txl, BUF_GET_BE16(tv[0][num]->len));
-		if (ret) {
-			trace("|update_txlink_metric_data| Link not found!\n");
-			return -1;
-		}
-		num++;
-	}
-
-	num = 0;
-	while (tv[1][num]) {
-		struct tlv_rx_linkmetric *rxl =
-			(struct tlv_rx_linkmetric *)tv[1][num]->data;
-
-		if (hwaddr_is_zero(rxl->aladdr) ||
-			hwaddr_is_zero(rxl->neighbor_aladdr)) {
-			trace("%s: Discard Tx-link response\n", __func__);
-			return -1;
-		}
-		/* Storing rx 1905 Link Metric data */
-		ret = update_rxlink_metric_data(c, rxl, BUF_GET_BE16(tv[0][num]->len));
-		if (ret) {
-			trace("|update_txlink_metric_data| Link not found!\n");
-			return -1;
-		}
-		num++;
-	}
-
-	return 0;
-}
 
 static void combined_link_metric_periodic_collection(struct controller *c)
 {
@@ -1534,7 +1405,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		send_cmdu(c, cmdu);
 
 		/* 1905 Link metric query */
-		ieee1905_buildcmdu(c, CMDU_TYPE_LINK_METRIC_RESPONSE);
+		ieee1905_buildcmdu_linkmetric_resp(c, CMDU_TYPE_LINK_METRIC_RESPONSE);	//FIXME: why here?
 		cmdu_free(cmdu);
 	}
 error:
@@ -1688,16 +1559,8 @@ static int controller_subscribe_for_cmdus(struct controller *c)
 			-1);
 	memcpy(c->cmdu_mask, cmdu_mask, sizeof(c->cmdu_mask));
 
-	trace("<----------------------------------- %s\n", __func__);
-	for (;;) {
-		ret = ubus_lookup_id(c->ubus_ctx, map_plugin, &map_id);
-		if (!ret)
-			break;
-
-		trace("%s not up yet, sleeping for 2s!\n", map_plugin);
-		sleep(2);
-	}
-
+	trace("%s: wait for map-plugin\n", __func__);
+	cntlr_wait_for_object_timeout(c, map_plugin, -1, &map_id);
 	c->map_oid = map_id;
 
 	/* register as client to the map module */
@@ -1715,44 +1578,6 @@ static int controller_subscribe_for_cmdus(struct controller *c)
 	}
 
 	return ret;
-}
-
-static void ieee1905_info_cb(struct ubus_request *req, int type,
-			     struct blob_attr *msg)
-{
-	struct controller *c = (struct controller *)req->priv;
-	struct blob_attr *tb[1];
-	static const struct blobmsg_policy ieee_attrs[1] = {
-		[0] = { .name = "ieee1905id", .type = BLOBMSG_TYPE_STRING },
-	};
-
-	blobmsg_parse(ieee_attrs, 1, tb, blob_data(msg), blob_len(msg));
-
-	if (tb[0]) {
-		char *mac;
-
-		mac = blobmsg_get_string(tb[0]);
-		hwaddr_aton(mac, c->almac);
-		dbg("almac = " MACFMT "\n", MAC2STR(c->almac));
-	}
-}
-
-static int cntlr_wait_for_ieee1905(struct controller *c)
-{
-	uint32_t ieee1905_obj;
-
-	for (;;) {
-		int ret;
-
-		ret = ubus_lookup_id(c->ubus_ctx, "ieee1905", &ieee1905_obj);
-		if (!ret)
-			break;
-
-		trace("%s not up yet, sleeping for 2s!\n", map_plugin);
-		sleep(2);
-	}
-
-	return ubus_call_object(c, ieee1905_obj, "info", ieee1905_info_cb, c);
 }
 
 static int cntlr_ackq_timeout_cb(struct cmdu_ackq *q, struct cmdu_ackq_entry *e)
@@ -1848,6 +1673,7 @@ void run_controller(void)
 	struct ubus_context *ctx;
 	/* struct ubus_event_handler *ev; */
 	sigset_t base_mask;
+	int ret;
 
 	sigemptyset(&base_mask);
 	sigaddset(&base_mask, SIGHUP);
@@ -1882,7 +1708,9 @@ void run_controller(void)
 
 	ubus_add_uloop(ctx);
 
-	cntlr_wait_for_ieee1905(c);
+	ret = cntlr_get_ieee1905_almac(c, c->almac);
+	if (ret)
+		goto out_exit;
 
 	cntlr_config_defaults(c, &c->cfg);
 

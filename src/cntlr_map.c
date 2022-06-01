@@ -1380,6 +1380,136 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	return (num_report ? num_report : 1);
 }
 
+static int update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetric *txl, int len)
+{
+	int i = 0;
+	int size = 0;
+	struct tx_link_info *txlinfo;
+	struct netif_link *txlink;
+	struct link_metrics *metrics;
+
+	/* For each tx link in the mesg */
+	size = len - (sizeof(struct tlv_tx_linkmetric));
+	size = size / (sizeof(struct tx_link_info));
+	for (i = 0; i < size; i++) {
+		txlinfo = (struct tx_link_info *)&txl->link[i];
+		/* Find or alloc the backhaul link to the controller */
+		txlink = alloc_link_init(c, txlinfo->local_macaddr, txlinfo->neighbor_macaddr);
+		if (!txlink) {
+			trace("No link!\n");
+			return -1;
+		}
+		metrics = txlink->metrics;
+		metrics->l = txlink;
+		memcpy(metrics->l->upstream->bssid, txlinfo->local_macaddr, 6);
+		memcpy(metrics->l->downstream->bssid, txlinfo->neighbor_macaddr, 6);
+		metrics->type = BUF_GET_BE16(txlinfo->mediatype);
+		metrics->bridge = txlinfo->has_bridge;
+		metrics->packet_tx_error = BUF_GET_BE32(txlinfo->errors);
+		metrics->packet_trans = BUF_GET_BE32(txlinfo->packets);
+		metrics->thp = BUF_GET_BE16(txlinfo->max_throughput);
+		metrics->link_av = BUF_GET_BE16(txlinfo->availability);
+		metrics->phy_rate = BUF_GET_BE16(txlinfo->phyrate);
+	}
+	c->num_tx_links += size;
+	return 0;
+}
+
+static int update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetric *rxl, int len)
+{
+	int i = 0;
+	int size = 0;
+	struct rx_link_info *rxlinfo;
+	struct netif_link *rxlink;
+	struct link_metrics *metrics;
+
+	/* For each rx link in the mesg */
+	size = len - (sizeof(struct tlv_rx_linkmetric));
+	size = size / (sizeof(struct rx_link_info));
+	for (i = 0; i < size; i++) {
+		rxlinfo = (struct rx_link_info *)&rxl->link[i];
+		/* Find or alloc the backhaul link to the controller */
+		rxlink = alloc_link_init(c, rxlinfo->local_macaddr, rxlinfo->neighbor_macaddr);
+		if (!rxlink) {
+			trace("No link!\n");
+			return 0;
+		}
+		metrics = rxlink->metrics;
+		metrics->l = rxlink;
+		memcpy(metrics->l->upstream->bssid, rxlinfo->local_macaddr, 6);
+		memcpy(metrics->l->downstream->bssid, rxlinfo->neighbor_macaddr, 6);
+		metrics->type = BUF_GET_BE16(rxlinfo->mediatype);
+		metrics->packet_rec = BUF_GET_BE32(rxlinfo->packets);
+		metrics->packet_rx_error = BUF_GET_BE32(rxlinfo->errors);
+		metrics->rssi = rxlinfo->rssi;
+	}
+	c->num_rx_links += size;
+	return 0;
+}
+
+/* selfdevice link metrics */
+int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu)
+{
+	trace("%s: --->\n", __func__);
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_TRANSMITTER_LINK_METRIC, .present = TLV_PRESENT_MORE},
+		[1] = { .type = TLV_TYPE_RECEIVER_LINK_METRIC, .present = TLV_PRESENT_MORE},
+	};
+	struct tlv *tv[2][16];
+	int num = 0;
+	int ret;
+
+	if (cmdu == NULL || c == NULL)
+		return -1;
+
+	/* Reset number of links */
+	c->num_tx_links = 0;
+	c->num_rx_links = 0;
+
+	/* Parsing 1905 Link Metrics TLV */
+	cmdu_parse_tlvs(cmdu, tv, a_policy, 2);
+
+	/* Storing 1905 Link Metrics TLV */
+	while (tv[0][num]) {
+		struct tlv_tx_linkmetric *txl =
+			(struct tlv_tx_linkmetric *)tv[0][num]->data;
+
+		if (hwaddr_is_zero(txl->aladdr) ||
+			hwaddr_is_zero(txl->neighbor_aladdr)) {
+			trace("%s: Discard Tx-link response\n", __func__);
+			return -1;
+		}
+		/* Storing tx 1905 Link Metric data */
+		ret = update_txlink_metric_data(c, txl, BUF_GET_BE16(tv[0][num]->len));
+		if (ret) {
+			trace("|update_txlink_metric_data| Link not found!\n");
+			return -1;
+		}
+		num++;
+	}
+
+	num = 0;
+	while (tv[1][num]) {
+		struct tlv_rx_linkmetric *rxl =
+			(struct tlv_rx_linkmetric *)tv[1][num]->data;
+
+		if (hwaddr_is_zero(rxl->aladdr) ||
+			hwaddr_is_zero(rxl->neighbor_aladdr)) {
+			trace("%s: Discard Tx-link response\n", __func__);
+			return -1;
+		}
+		/* Storing rx 1905 Link Metric data */
+		ret = update_rxlink_metric_data(c, rxl, BUF_GET_BE16(tv[0][num]->len));
+		if (ret) {
+			trace("|update_txlink_metric_data| Link not found!\n");
+			return -1;
+		}
+		num++;
+	}
+
+	return 0;
+}
+
 int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	int i, idx = 0;

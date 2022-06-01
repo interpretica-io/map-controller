@@ -23,6 +23,12 @@ int ubus_call_object(struct controller *c, uint32_t obj,
 		     void (*response_cb)(struct ubus_request *, int, struct blob_attr *),
 		     void *priv);
 
-int ieee1905_buildcmdu(struct controller *c, uint16_t msg_type);
+
+int cntlr_wait_for_object_timeout(struct controller *c, void *object,
+				  uint32_t tmo_msecs, void *res);
+
+int ieee1905_buildcmdu_linkmetric_resp(struct controller *c, uint16_t msg_type);
+
+int cntlr_get_ieee1905_almac(struct controller *c, uint8_t *almac);
 
 #endif /* CNTLR_UBUS_H */

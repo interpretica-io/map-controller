@@ -3100,7 +3100,7 @@ int ubus_call_object(struct controller *c, uint32_t obj,
 	return 0;
 }
 
-static void ieee1905_buildcmdu_cb(struct ubus_request *req, int type,
+static void ieee1905_buildcmdu_lm_cb(struct ubus_request *req, int type,
 				  struct blob_attr *msg)
 {
 	char tlv_str[500] = {0};
@@ -3133,19 +3133,21 @@ static void ieee1905_buildcmdu_cb(struct ubus_request *req, int type,
 	}
 	strtob(tlv_str, b_len, tlv);
 
-	cmdu = cmdu_alloc_custom(msg_type, &mid, NULL, c->almac, tlv, b_len);
-	if (!cmdu)
-		goto out;
+	if (msg_type == CMDU_TYPE_LINK_METRIC_RESPONSE) {
+		cmdu = cmdu_alloc_custom(msg_type, &mid, NULL, c->almac, tlv, b_len);
+		if (!cmdu)
+			goto out;
 
-	handle_link_metrics_response(c, cmdu);
+		handle_link_metrics_response(c, cmdu);
+		cmdu_free(cmdu);
+	}
 
-	cmdu_free(cmdu);
 out:
 	free(tlv);
 	return;
 }
 
-int ieee1905_buildcmdu(struct controller *c, uint16_t msg_type)
+int ieee1905_buildcmdu_linkmetric_resp(struct controller *c, uint16_t msg_type)
 {
 	struct blob_buf b = { 0 };
 	int ret = 0;
@@ -3166,7 +3168,7 @@ int ieee1905_buildcmdu(struct controller *c, uint16_t msg_type)
 	trace("\t\t%s: %d\n", __func__, __LINE__);
 
 	ret = ubus_invoke(c->ubus_ctx, id, "buildcmdu",
-			b.head, ieee1905_buildcmdu_cb, c, 5000);
+			b.head, ieee1905_buildcmdu_lm_cb, c, 5000);
 	if (ret) {
 		dbg("[%s:%d] ubus call failed for |i1905 buildcmdu|",
 			 __func__, __LINE__);
@@ -3177,3 +3179,64 @@ out:
 	return ret;
 }
 
+
+int cntlr_wait_for_object_timeout(struct controller *c, void *object,
+				  uint32_t tmo_msecs, void *res)
+{
+	uint32_t obj;
+
+	//TODO: handle tmo_msecs
+	// -1 = forever
+
+	for (;;) {
+		int ret;
+
+		ret = ubus_lookup_id(c->ubus_ctx, (char *)object, &obj);
+		if (!ret) {
+			*((uint32_t *)res) = obj;
+			return 0;
+		}
+
+		trace("%s not up yet, sleeping for 2s!\n", (char *)object);
+		sleep(1);
+	}
+}
+
+static void ieee1905_cb_get_almac(struct ubus_request *req, int type,
+				  struct blob_attr *msg)
+{
+	uint8_t *macaddr = (uint8_t *)req->priv;
+	struct blob_attr *tb[1];
+	static const struct blobmsg_policy ieee_attrs[1] = {
+		[0] = { .name = "ieee1905id", .type = BLOBMSG_TYPE_STRING },
+	};
+
+	blobmsg_parse(ieee_attrs, 1, tb, blob_data(msg), blob_len(msg));
+
+	if (tb[0]) {
+		uint8_t almac[6] = {0};
+		char *mac;
+
+		mac = blobmsg_get_string(tb[0]);
+		if (hwaddr_aton(mac, almac)) {
+			memcpy(macaddr, almac, 6);
+			dbg("almac = " MACFMT "\n", MAC2STR(macaddr));
+		}
+	}
+}
+
+int cntlr_get_ieee1905_almac(struct controller *c, uint8_t *almac)
+{
+	uint32_t obj;
+	int ret;
+
+	if (!almac)
+		return -1;
+
+	memset(almac, 0, 6);
+	ret = cntlr_wait_for_object_timeout(c, "ieee1905", -1, &obj);
+	if (!ret)
+		ret = ubus_call_object(c, obj, "info", ieee1905_cb_get_almac, almac);
+
+	return ret;
+}
