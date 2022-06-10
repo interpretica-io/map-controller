@@ -608,6 +608,8 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		strcpy(band, "2");
 	if (e_band == BAND_5)
 		strcpy(band, "5");
+	if (e_band == BAND_6)
+		strcpy(band, "6");
 
 	cntlr_config_add_agent_radio(&c->cfg, alidstr, macstr, band);
 	cntlr_resync_config(c, true);

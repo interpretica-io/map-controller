@@ -608,9 +608,11 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 	}
 
 	freq = (struct tlv_autoconfig_band *)tv[2][0]->data;
-	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
-		trace("%s: Discard ap-autoconfig search for invalid WiFi band\n",
-			__func__);
+	if (freq->band != IEEE80211_FREQUENCY_BAND_2_4_GHZ &&
+	    freq->band != IEEE80211_FREQUENCY_BAND_5_GHZ &&
+	    freq->band != IEEE80211_FREQUENCY_BAND_6_GHZ) {
+		trace("%s: Discard ap-autoconfig search for invalid WiFi band %d\n",
+			__func__, freq->band);
 		return -1;
 	}
 
@@ -620,11 +622,25 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 	} else if (freq->band == IEEE80211_FREQUENCY_BAND_5_GHZ) {
 		if (!c->cfg.has_registrar_5g)
 			return -1;
+	} else if (freq->band == IEEE80211_FREQUENCY_BAND_6_GHZ) {
+		if (!c->cfg.has_registrar_6g)
+			return -1;
 	} else
 		return -1;
 
-	snprintf(freq_band, sizeof(freq_band), "%s",
-			(freq->band == IEEE80211_FREQUENCY_BAND_2_4_GHZ) ? "2" : "5");
+	switch (freq->band) {
+	case IEEE80211_FREQUENCY_BAND_2_4_GHZ:
+		sprintf(freq_band, "%d", 2);
+		break;
+	case IEEE80211_FREQUENCY_BAND_5_GHZ:
+		sprintf(freq_band, "%d", 5);
+		break;
+	case IEEE80211_FREQUENCY_BAND_6_GHZ:
+		sprintf(freq_band, "%d", 6);
+		break;
+	default:
+		return -1;
+	}
 
 	/* if supports agent, add to config */
 	for (i = 1; i <= tv[3][0]->data[0]; i++) {

@@ -36,6 +36,7 @@
 #include "cntlr.h"
 #include "config.h"
 
+#define CONFIG_DEFAULT_RCPI_TH_6G 86
 #define CONFIG_DEFAULT_RCPI_TH_5G 86
 #define CONFIG_DEFAULT_RCPI_TH_2G 70
 
@@ -576,6 +577,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 	if (tb[CNTLR_REGISTRAR]) {
 		const char *val = tb[CNTLR_REGISTRAR]->v.string;
 
+		c->has_registrar_6g = !strstr(val, "6") ? false : true;
 		c->has_registrar_5g = !strstr(val, "5") ? false : true;
 		c->has_registrar_2g = !strstr(val, "2") ? false : true;
 	}
@@ -798,6 +800,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			cred->band = BAND_5;
 		else if (atoi(tb[CRED_BAND]->v.string) == 2)
 			cred->band = BAND_2;
+		else if (atoi(tb[CRED_BAND]->v.string) == 6)
+			cred->band = BAND_6;
 		else
 			cred->band = BAND_UNKNOWN;
 	} else
@@ -1085,6 +1089,9 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 		} else if (atoi(tb[RADIO_BAND]->v.string) == 2) {
 			a->band = BAND_2;
 			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_2G;
+		} else if (atoi(tb[RADIO_BAND]->v.string) == 6) {
+			a->band = BAND_6;
+			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_6G;
 		} else
 			a->band = BAND_UNKNOWN;
 

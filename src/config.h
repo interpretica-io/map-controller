@@ -116,6 +116,7 @@ struct steer_control_config {
 
 struct controller_config {
 	bool enabled;
+	bool has_registrar_6g;
 	bool has_registrar_5g;
 	bool has_registrar_2g;
 	int debug_level;
