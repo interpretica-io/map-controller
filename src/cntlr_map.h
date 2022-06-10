@@ -16,7 +16,7 @@ int send_cmdu_ubus(struct controller *a, struct cmdu_buff *cmdu);
 uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu);
 
 
-int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu);
+extern int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu);
 
 //struct cntlr_ackq_cookie *cntlr_alloc_ackq_cookie(struct cmdu_buff *cmdu);
 //void cntlr_free_ackq_cookie(struct agent_ackq_cookie *c);
