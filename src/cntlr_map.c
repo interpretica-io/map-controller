@@ -34,7 +34,9 @@
 #include <timer_impl.h>
 #include <cmdu.h>
 #include <i1905_wsc.h>
+#ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 #include <cntlrsync.h>
+#endif
 #include <1905_tlvs.h>
 #include <map2.h>
 #include <map_module.h>
