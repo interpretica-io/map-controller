@@ -1196,6 +1196,12 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 {
 	uint8_t diff = 0;
 
+	/* traffic separation change */
+	if (prev->primary_vid != cfg->primary_vid ||
+	    prev->default_pcp != cfg->default_pcp) {
+		diff |= CONFIG_DIFF_VLAN;
+	}
+
 	/* credentials diff */
 	if (prev->num_bss != cfg->num_bss) {
 		dbg("|%s:%d| number of credentials differed\n", __func__, __LINE__);
@@ -1237,8 +1243,7 @@ void config_copy_cntlr_config(struct controller_config *curr,
 	INIT_LIST_HEAD(&old->nodelist);
 	INIT_LIST_HEAD(&old->aplist);
 
-	old->num_bss = curr->num_bss;
-	old->num_apolicy = curr->num_apolicy;
+	memcpy(old, curr, offsetof(struct controller_config, nodelist));
 
 	list_copy(&curr->radiolist, &old->radiolist, struct radio_policy);
 	list_copy(&curr->nodelist, &old->nodelist, struct node_policy);
