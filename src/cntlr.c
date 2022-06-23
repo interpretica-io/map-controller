@@ -524,7 +524,10 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 /* TODO: deprecate after assoc control steering added */
 static void cntlr_init_sta_steer_counters(struct sta *s)
 {
-	memset(&s->de_sta->mapsta.stats, 0, sizeof(struct wifi_steer_summary));
+	if (!s || !s->de_sta)
+		return;
+
+	s->de_sta->mapsta.stats = (struct wifi_steer_summary){0};
 
 	/* TODO: implement stats marked as NO_DATA */
 	s->de_sta->mapsta.stats.blacklist_attempt_cnt = STEER_STATS_NO_DATA;
@@ -562,13 +565,14 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 	INIT_LIST_HEAD(&s->unassoclist);
 	list_add(&s->list, &c->stalist);
 	s->bcn_metrics_timer.cb = cntlr_bcn_metrics_parse;
-	cntlr_init_sta_steer_counters(s);
 
 	s->de_sta = cntlr_wifi_sta(c, macaddr);
 	if (!s->de_sta) {
 		free(s);
 		return NULL;
 	}
+
+	cntlr_init_sta_steer_counters(s);
 
 	return s;
 }
