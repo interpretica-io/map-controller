@@ -1330,12 +1330,13 @@ int cntlr_gen_tlv_error_code(struct controller *c,
 }
 
 int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
-		uint8_t num_radios, const uint8_t *num_ch_to_scan, uint8_t **channel, char (*radio)[18])
+		struct scan_req_data *req_data)
 {
 	struct tlv *t;
 	struct tlv_channel_scan_request *data;
 	struct channel_scan_request_radio *radio_data;
 	struct channel_scan_request_opclass *opclass_data;
+	int num_channel;
 	uint8_t *channel_data;
 	int ret, offset;
 
@@ -1347,29 +1348,37 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 	/* Define the TLV */
 	t->type = MAP_TLV_CHANNEL_SCAN_REQ;
 	data = (struct tlv_channel_scan_request *) t->data;
-	data->mode = SCAN_REQUEST_FRESH_SCAN;
-	data->num_radio = num_radios;
+	if (req_data->is_fresh_scan)
+		data->mode |= SCAN_REQUEST_FRESH_SCAN;
+	data->num_radio = req_data->num_radio;
 	offset = sizeof(*data);
+
+	if (data->num_radio > SCAN_REQ_MAX_NUM_RADIO)
+		return -1;
 
 	for (int i = 0; i < data->num_radio; i++) {
 		radio_data = (struct channel_scan_request_radio *)&t->data[offset];
-		if (!hwaddr_aton(radio[i], radio_data->radio)) {
-			dbg("failed to hwaddr radio_id\n");
-			return UBUS_STATUS_UNKNOWN_ERROR;
-		}
-		radio_data->num_opclass = 1; /* TODO */
+		memcpy(radio_data->radio, req_data->radios[i].radio_mac, 6); /* radio id */
+
+		radio_data->num_opclass = req_data->radios[i].num_opclass;
+		if (radio_data->num_opclass > SCAN_REQ_MAX_NUM_OPCLASS)
+			return -1;
 		offset += sizeof(*radio_data);
 
 		for (int j = 0; j < radio_data->num_opclass; j++) {
 			opclass_data = (struct channel_scan_request_opclass *) &t->data[offset];
-			opclass_data->classid = 80;
-			opclass_data->num_channel = num_ch_to_scan[i];
+			opclass_data->classid = req_data->radios[i].opclasses[j].classid;
+			num_channel = req_data->radios[i].opclasses[j].num_channel;
+			if (num_channel > SCAN_REQ_MAX_NUM_CHAN)
+				return -1;
+			opclass_data->num_channel = num_channel;
 			offset += sizeof(*opclass_data);
 
-			channel_data = (uint8_t *) &t->data[offset];
-			memcpy(channel_data, channel[i], opclass_data->num_channel);
-
-			offset += opclass_data->num_channel;
+			if (num_channel) {
+				channel_data = (uint8_t *) &t->data[offset];
+				memcpy(channel_data, req_data->radios[i].opclasses[j].channels, num_channel);
+				offset += num_channel;
+			}
 		}
 	}
 	/* Update the TLV length */
@@ -1383,7 +1392,6 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 
 	return 0;
 }
-
 
 int cntlr_gen_channel_pref(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *radio_id, uint8_t class_id, uint8_t channel_nr,

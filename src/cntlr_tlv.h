@@ -62,8 +62,7 @@ int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *macaddr, uint8_t *target_bssid, uint8_t op_class,
 		uint8_t channel);
 int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
-		uint8_t num_radios, const uint8_t *num_ch_to_scan, uint8_t **channel,
-		char (*radio)[18]);
+		struct scan_req_data *req_data);
 int cntlr_gen_steer_request(struct controller *c,
 		struct cmdu_buff *frm, uint8_t tlv_type,
 		uint8_t *bss_id, uint32_t steer_timeout,

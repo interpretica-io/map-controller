@@ -240,16 +240,18 @@ static const struct blobmsg_policy ap_metric_query_params[__AP_METRIC_QUERY_MAX]
 enum {
 	SCAN_POLICY_AGENT,
 	SCAN_POLICY_RADIO,
-	//SCAN_POLICY_OP_CLASS, //OP
+	SCAN_POLICY_CLASSID,
 	SCAN_POLICY_CHANNEL,
+	SCAN_POLICY_FRESH_SCAN,
 	__SCAN_POLICY_MAX,
 };
 
 static const struct blobmsg_policy scan_policy_params[__SCAN_POLICY_MAX] = {
 	[SCAN_POLICY_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
 	[SCAN_POLICY_RADIO] = { .name = "radio", .type = BLOBMSG_TYPE_ARRAY },
-	//[SCAN_POLICY_OP_CLASS] = { .name = "opclass", .type = BLOBMSG_TYPE_INT32 },  // OP
-	[SCAN_POLICY_CHANNEL] = { .name = "channel", .type = BLOBMSG_TYPE_ARRAY }
+	[SCAN_POLICY_CLASSID] = { .name = "opclass", .type = BLOBMSG_TYPE_ARRAY },
+	[SCAN_POLICY_CHANNEL] = { .name = "channel", .type = BLOBMSG_TYPE_ARRAY },
+	[SCAN_POLICY_FRESH_SCAN] = { .name = "fresh_scan", .type = BLOBMSG_TYPE_BOOL }
 };
 
 enum {
@@ -2078,17 +2080,18 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 			struct blob_attr *msg)
 {
 	trace("|%s:%d| Parsing the message\n", __func__, __LINE__);
+
 	struct blob_attr *tb[__SCAN_POLICY_MAX];
 	struct controller *c = container_of(obj, struct controller, obj);
-	char agent[18] = {0};
-	char (*radio_str)[18] = NULL;
-	uint8_t **channel = NULL; /* array of channels per radio */
-	uint8_t *num_ch_to_scan = NULL; /* array of number of channels per radio */
+	char mac_str[18] = {0};
+	uint8_t agent_mac[6] = {0};
 	uint8_t num_radios; /* number of radios */
-	uint8_t num_ch_arrays;
-	struct cmdu_buff *cmdu_data;
+	uint8_t num_ch_arrays = 0, num_opclass = 0;
 	int rem, rem1, i, j, k;
 	struct blob_attr *attr, *cur;
+	struct scan_req_data scan_req_data = {};
+	uint8_t classid = 0;
+	int num_channel;
 	int ret = UBUS_STATUS_OK;
 
 	blobmsg_parse(scan_policy_params, __SCAN_POLICY_MAX, tb,
@@ -2104,114 +2107,149 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
-	// if (!tb[SCAN_POLICY_OP_CLASS]){ //OP
-	// 	dbg("Must provide operating class\n");
-	// 	return UBUS_STATUS_INVALID_ARGUMENT;
-	// }
-
-	if (!tb[SCAN_POLICY_CHANNEL]) {
-		dbg("Must provide channel\n");
+	if (!tb[SCAN_POLICY_CHANNEL] && !tb[SCAN_POLICY_CLASSID]) {
+		dbg("Must provide channel list or opclass id for each radio\n");
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
-	strncpy(agent, blobmsg_data(tb[SCAN_POLICY_AGENT]), sizeof(agent) - 1);
-	num_ch_arrays = blobmsg_check_array(tb[SCAN_POLICY_CHANNEL], BLOBMSG_TYPE_ARRAY);
+	strncpy(mac_str, blobmsg_data(tb[SCAN_POLICY_AGENT]), sizeof(mac_str) - 1);
+
+	if (!hwaddr_aton(mac_str, agent_mac)) {
+		dbg("failed to hwaddr cmdu origin\n");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	if (tb[SCAN_POLICY_FRESH_SCAN])
+		scan_req_data.is_fresh_scan = blobmsg_get_bool(tb[SCAN_POLICY_FRESH_SCAN]);
+	else
+		/* always request for a fresh scan if not specified explicitly */
+		scan_req_data.is_fresh_scan = true;
+
+	dbg("|%s:%d| is_fresh_scan:%d\n",
+	    __func__, __LINE__, scan_req_data.is_fresh_scan ? 1 : 0);
+
+	if (tb[SCAN_POLICY_CHANNEL])
+		num_ch_arrays = blobmsg_check_array(tb[SCAN_POLICY_CHANNEL], BLOBMSG_TYPE_ARRAY);
+
+	if (tb[SCAN_POLICY_CLASSID])
+		num_opclass = blobmsg_check_array(tb[SCAN_POLICY_CLASSID], BLOBMSG_TYPE_INT32);
+
+	if (!num_ch_arrays && !num_opclass) {
+		dbg("Either channel list or opclass id must be provided for each radio\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
 	num_radios = blobmsg_check_array(tb[SCAN_POLICY_RADIO], BLOBMSG_TYPE_STRING);
-	if (num_radios != num_ch_arrays) {
+
+	if (num_radios > SCAN_REQ_MAX_NUM_RADIO) {
+		dbg("Number of radios exceeds maximum of %d\n",
+		    SCAN_REQ_MAX_NUM_RADIO);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (num_ch_arrays && num_ch_arrays != num_radios) {
 		dbg("Number of channel arrays has to be the same as number of radios\n");
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
-	/* Allocate the arrays for channel and radio */
-	num_ch_to_scan = calloc(num_radios, sizeof(uint8_t));
-	if (!num_ch_to_scan) {
-		dbg("Out of memory!\n");
-		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	if (num_opclass && num_opclass != num_radios) {
+		dbg("Number of opclass ids has to be the same as number of radios\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
-	channel = (uint8_t **)calloc(num_radios, sizeof(uint8_t *));
-	if (!channel) {
-		dbg("Out of memory for channels!\n");
-		ret = UBUS_STATUS_UNKNOWN_ERROR;
-		goto out;
+
+	scan_req_data.num_radio = num_radios;
+	for (i = 0; i < num_radios; i++) {
+		/* Bottom layer limitation - one opclass per radio */
+		scan_req_data.radios[i].num_opclass = 1;
 	}
-	radio_str = calloc(num_radios, 18*sizeof(char));
-	if (!radio_str) {
-		dbg("Out of memory for radios!\n");
-		ret = UBUS_STATUS_UNKNOWN_ERROR;
-		goto out;
-	}
+
 	i = 0;
 	rem = 0;
 	rem1 = 0;
+
+	/* Current usage:
+	 * ubus call map.controller scan '{"agent":"46:d4:37:6a:f4:c0",
+	 * "radio":["44:d4:37:6a:f4:ce"], "channel":[[1]], "opclass":[81], "fresh_scan":TRUE}'
+	 */
+
 	/* Radio */
 	blobmsg_for_each_attr(attr, tb[SCAN_POLICY_RADIO], rem) {
 		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING) {
 			dbg("|%s:%d| Radios have to be string.\n", __func__, __LINE__);
 			continue;
 		}
-		strncpy(radio_str[i], blobmsg_data(attr), 17);
+
+		strncpy(mac_str, blobmsg_data(attr), 17);
+		if (!hwaddr_aton(mac_str, scan_req_data.radios[i].radio_mac)) {
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+
 		i++;
 	}
 
+	/* Input is an array of channels (attr - current channel array) */
 	k = 0;
-	/* Array of channels (attr - current array) */
 	blobmsg_for_each_attr(attr, tb[SCAN_POLICY_CHANNEL], rem) {
-		if (blobmsg_type(attr) != BLOBMSG_TYPE_ARRAY) {
-			dbg("|%s:%d| Channels have to be grouped into arrays.\n", __func__, __LINE__);
-			continue;
-		}
-		num_ch_to_scan[k] = blobmsg_check_array(attr, BLOBMSG_TYPE_INT32);
-		channel[k] = calloc(num_ch_to_scan[k], sizeof(uint8_t));
-		if (!channel[k]) {
-			dbg("Out of memory!\n");
-			ret = UBUS_STATUS_UNKNOWN_ERROR;
-			goto out;
-		}
-		trace("|%s:%d| Radio: %s | Scan request for channels:", __func__, __LINE__, radio_str[k]);
-		/* Channels (cur - current channel) */
-		blobmsg_for_each_attr(cur, attr, rem1) {
-			int ch = 0;
 
-			ch = blobmsg_get_u32(cur);
-			if (ch <= 0) {
-				trace("Send the valid channel data\n");
-				ret = UBUS_STATUS_INVALID_ARGUMENT;
-				goto out;
+		num_channel = blobmsg_check_array(attr, BLOBMSG_TYPE_INT32);
+		if (num_channel < 0 || num_channel > SCAN_REQ_MAX_NUM_CHAN) {
+			dbg("|%s:%d| Channel list invalid.\n", __func__, __LINE__);
+			return UBUS_STATUS_INVALID_ARGUMENT;
+		}
+
+		scan_req_data.radios[k].opclasses[0].num_channel = num_channel;
+
+		dbg("|%s:%d| Radio: " MACFMT " | scan request, num_channel = %d\n",
+		    __func__, __LINE__,
+		    MAC2STR(scan_req_data.radios[k].radio_mac), num_channel);
+
+		/* Channels (cur - current channel) */
+		j = 0;
+		blobmsg_for_each_attr(cur, attr, rem1) {
+			uint8_t ch = (uint8_t) blobmsg_get_u32(cur);
+
+			/* Get opclass id (once) if not provided explicitly */
+			if (!classid && !num_opclass)  {
+				struct netif_radio *r;
+
+				r = find_radio_by_mac(c, scan_req_data.radios[k].radio_mac);
+				if (!r) {
+					dbg("|%s:%d| Could not find netif radio: " MACFMT "\n",
+					    __func__, __LINE__,
+					    MAC2STR(scan_req_data.radios[k].radio_mac));
+					return UBUS_STATUS_UNKNOWN_ERROR;
+				}
+
+				classid = cntlr_get_classid_ht20(r, ch);
+				/* one classid per radio */
+				scan_req_data.radios[k].opclasses[0].classid = classid;
 			}
 
-			channel[k][j] = (uint8_t)ch;
-			trace(" %d", channel[k][j]);
+			scan_req_data.radios[k].opclasses[0].channels[j] = ch;
 			j++;
 		}
-		if (j == 0) /* all_ch_scan */
-			trace(" all");
-		trace("\n");
 		k++;
-		j = 0;
 	}
 
-	cmdu_data = cntlr_gen_channel_scan_request(c, agent, num_radios, num_ch_to_scan, channel, radio_str);
-	if (!cmdu_data) {
-		ret = UBUS_STATUS_UNKNOWN_ERROR;
-		goto out;
+	if (k != num_radios)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	/* Opclasses (cur - current opclass id) */
+	k = 0;
+	blobmsg_for_each_attr(cur, tb[SCAN_POLICY_CLASSID], rem1) {
+
+		classid = (uint8_t) blobmsg_get_u32(cur);
+		/* classid provided explicitly - override the HT20 one if set */
+		scan_req_data.radios[k].opclasses[0].classid = classid;
+
+		dbg("|%s:%d| Radio: " MACFMT " | scan request's class id = %d\n",
+		    __func__, __LINE__,
+		    MAC2STR(scan_req_data.radios[k].radio_mac), classid);
+
+		k++;
 	}
 
-	send_cmdu(c, cmdu_data);
-	cmdu_free(cmdu_data);
-
-out:
-	if (radio_str)
-		free(radio_str);
-
-	if (channel) {
-		for (i = 0; i < num_radios; i++) {
-			if (channel[i])
-				free(channel[i]);
-		}
-		free(channel);
-	}
-
-	if (num_ch_to_scan)
-		free(num_ch_to_scan);
+	ret = cntlr_send_channel_scan_request(c, agent_mac, &scan_req_data);
 
 	return ret;
 }

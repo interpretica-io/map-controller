@@ -53,9 +53,7 @@ struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
 		struct cmdu_buff *rx_cmdu,
 		struct sta_error_response *sta_resp, uint32_t sta_count);
 struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
-		char *agent,
-		uint8_t num_radios, uint8_t *num_ch_to_scan,
-		uint8_t **channel, char (*radio)[18]);
+		uint8_t *agent, struct scan_req_data *req_data);
 struct cmdu_buff *cntlr_gen_channel_preference_query(struct controller *c,
 		uint8_t *agent);
 struct cmdu_buff* cntlr_gen_cac_req(struct controller *c, uint8_t *agent,
@@ -75,6 +73,8 @@ struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c,
 int cntrl_send_channel_preference_query(struct controller *c, uint8_t *agent);
 int cntrl_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
 				 uint8_t channel, uint8_t opclass, uint8_t pref);
+int cntlr_send_channel_scan_request(struct controller *c, uint8_t *agent_mac,
+		struct scan_req_data *data);
 int cntlr_send_cac_req(struct controller *c, uint8_t *agent,
 		       int num_data, struct cac_data *data);
 int cntlr_send_cac_term(struct controller *c, uint8_t *agent,

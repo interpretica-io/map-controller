@@ -137,6 +137,21 @@ struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 	return NULL;
 }
 
+/* find radio by macaddress, search all nodes */
+struct netif_radio *find_radio_by_mac(struct controller *c, uint8_t *mac)
+{
+	struct node *n = NULL;
+	struct netif_radio *r = NULL;
+
+	list_for_each_entry(n, &c->nodelist, list) {
+		r = find_radio_by_node(c, n, mac);
+		if (r)
+			return r;
+	}
+
+	return NULL;
+}
+
 /* finds radio struct from interface macaddr */
 struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid)
 {
@@ -674,6 +689,8 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	list_add(&r->list, &n->radiolist);
 	r->agent = n;
 
+	/* TODO: schedule initial channel scan */
+
 	return r;
 }
 
@@ -737,6 +754,29 @@ static enum wifi_freqband get_op_class_band(int opclass)
 	default:
 		return BAND_UNKNOWN;
 	}
+}
+
+uint8_t cntlr_get_classid_ht20(struct netif_radio *nr, uint8_t channel)
+{
+	int i, j;
+	struct opclass_entry *entry;
+
+	if (nr == NULL)
+		return -1;
+
+	for (i = 0; i < nr->opclass.opclass_entry_num; i++) {
+		entry = &nr->opclass.opclass_entry[i];
+
+		if (entry->bw != 20)
+			continue;
+
+		for (j = 0; j < entry->channels_num; j++) {
+			if (entry->channels[j].channel == channel)
+				return entry->opclass;
+		}
+	}
+
+	return 0; /* Not found */
 }
 
 static struct opclass_entry *cntlr_radio_opclass_find_entry(struct opclass *opclass, uint8_t id)

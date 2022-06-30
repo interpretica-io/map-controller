@@ -668,13 +668,11 @@ struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
 }
 
 struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
-		char *agent, uint8_t num_radios, uint8_t *num_ch_to_scan,
-		uint8_t **channel, char (*radio)[18])
+		uint8_t *agent_mac, struct scan_req_data *req_data)
 {
 	int ret;
 	uint16_t mid = 0;
 	struct cmdu_buff *resp;
-	uint8_t origin[6];
 
 	/* Allocate the cmdu_data structure */
 	resp = cmdu_alloc_frame(3000);
@@ -684,16 +682,11 @@ struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
 	}
 	cmdu_set_type(resp, CMDU_CHANNEL_SCAN_REQUEST);
 	cmdu_set_mid(resp, mid);
-	ret = cntlr_gen_channel_scan_req(c, resp, num_radios, num_ch_to_scan, channel, radio);
+	ret = cntlr_gen_channel_scan_req(c, resp, req_data);
 	if (ret)
 		goto error;
 
-	if (!hwaddr_aton(agent, origin)) {
-		dbg("failed to hwaddr cmdu origin\n");
-		goto error;
-	}
-
-	memcpy(resp->origin, origin, 6);
+	memcpy(resp->origin, agent_mac, 6);
 	cmdu_put_eom(resp);
 
 	return resp;
@@ -810,6 +803,22 @@ struct cmdu_buff* cntlr_gen_cac_term(struct controller *c, uint8_t *agent,
 
 	return req;
 
+}
+
+int cntlr_send_channel_scan_request(struct controller *c, uint8_t *agent_mac,
+			struct scan_req_data *data)
+{
+	struct cmdu_buff *cmdu_data = NULL;
+
+	cmdu_data = cntlr_gen_channel_scan_request(c, agent_mac, data);
+
+	if (!cmdu_data)
+		return -1;
+
+	send_cmdu(c, cmdu_data);
+	cmdu_free(cmdu_data);
+
+	return 0;
 }
 
 int cntlr_send_cac_req(struct controller *c, uint8_t *agent,

@@ -1299,26 +1299,6 @@ static void cntlr_request_bcn_metrics_bsta(struct controller *c, struct sta *s)
 	}
 }
 
-static uint8_t cntlr_get_opclass_ht20(struct netif_radio *nr, uint8_t channel)
-{
-    int i, j;
-	struct opclass_entry *entry;
-
-	for (i = 0; i < nr->opclass.opclass_entry_num; i++) {
-		entry = &nr->opclass.opclass_entry[i];
-
-		if (entry->bw != 20)
-			continue;
-
-		for (j = 0; j < entry->channels_num; j++) {
-			if (entry->channels[j].channel == channel)
-				return entry->opclass;
-		}
-	}
-
-	return 0; /* Not found */
-}
-
 static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 {
 	struct cmdu_buff *bcn_cmdu;
@@ -1351,7 +1331,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 
 	if (sp->channels_num == 1) {
 		/* won't use channel report */
-		opclass = cntlr_get_opclass_ht20(nr, sp->channels[0]); /* /20 */
+		opclass = cntlr_get_classid_ht20(nr, sp->channels[0]); /* /20 */
 		if (!opclass)
 			return -1;
 		channel = sp->channels[0];
@@ -1360,7 +1340,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 		opclass = 0;
 		channel = 255; /* use channel report */
 		for (i = 0; i < sp->channels_num; i++) {
-			opc = cntlr_get_opclass_ht20(nr, sp->channels[i]);
+			opc = cntlr_get_classid_ht20(nr, sp->channels[i]);
 			if (!opc)
 				continue;
 			op_ch[num_report].opclass = opc;

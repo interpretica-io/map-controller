@@ -38,6 +38,23 @@ struct cac_data {
 	uint8_t cac_action;
 };
 
+#define SCAN_REQ_MAX_NUM_RADIO 4
+#define SCAN_REQ_MAX_NUM_OPCLASS 8
+#define SCAN_REQ_MAX_NUM_CHAN 16
+struct scan_req_data {
+	bool is_fresh_scan;
+	uint8_t num_radio;
+	struct scan_req_radio {
+		uint8_t radio_mac[6];
+		uint8_t num_opclass;
+		struct scan_req_opclass {
+			uint8_t classid;
+			uint8_t num_channel;
+			uint8_t channels[SCAN_REQ_MAX_NUM_CHAN];
+		} opclasses[SCAN_REQ_MAX_NUM_OPCLASS];
+	} radios[SCAN_REQ_MAX_NUM_RADIO];
+};
+
 struct bcn_meas_element {
 	uint8_t tag_number;
 	uint8_t tag_length;
@@ -335,6 +352,7 @@ struct netif_link *alloc_link_init(struct controller *c,
 		uint8_t *upstream, uint8_t *downstream);
 struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 		uint8_t *radio);
+struct netif_radio *find_radio_by_mac(struct controller *c, uint8_t *mac);
 struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid);
 struct node *find_node_by_mac(struct controller *c, uint8_t *mac);
 struct node *find_node_by_iface(struct controller *c, uint8_t *bssid);
@@ -361,6 +379,7 @@ bool cntlr_resync_config(struct controller *c, bool reload);
 void free_bcn_metrics(struct controller *c, struct sta *s);
 void free_usta_metrics(struct controller *c, struct sta *s);
 
+uint8_t cntlr_get_classid_ht20(struct netif_radio *nr, uint8_t channel);
 int cntlr_radio_opclass_add(struct netif_radio *radio, uint8_t opclass,
 			    uint8_t channel, uint8_t preference);
 void cntlr_radio_opclass_reset(struct netif_radio *radio);
