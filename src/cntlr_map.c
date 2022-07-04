@@ -68,27 +68,27 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-static void _cntlr_update_steer_params(struct controller *c, struct opclass *op)
+static void _cntlr_update_steer_params(struct controller *c, struct wifi_opclass *op)
 {
 	int i, j, k;
 	bool found;
-	struct opclass_entry *oe;
+	struct wifi_opclass_entry *oe;
 	struct steering *sp;
 
-	for (i = 0; i < op->opclass_entry_num; i++) {
-		oe = &op->opclass_entry[i];
-		for (j = 0; j < oe->channels_num; j++) {
+	for (i = 0; i < op->entry_num; i++) {
+		oe = &op->entry[i];
+		for (j = 0; j < oe->channel_num; j++) {
 			sp = &c->steer_params;
 			found = false;
 			for (k = 0; k < sp->channels_num; k++) {
-				if(sp->channels[k] == oe->channels[j].channel) {
+				if(sp->channels[k] == oe->channel[j].channel) {
 					found = true;
 					break;
 				}
 			}
 
 			if (!found) {
-				sp->channels[sp->channels_num] = oe->channels[j].channel;
+				sp->channels[sp->channels_num] = oe->channel[j].channel;
 				sp->channels_num++;
 			}
 		}
@@ -106,7 +106,7 @@ static void cntlr_update_steer_params(struct controller *c, struct sta *s)
             list_for_each_entry(p, &r->iflist, list) {
 				if (p->bss->ssid && s->fh && s->fh->bss->ssid
 				    && !memcmp(p->bss->ssid, s->fh->bss->ssid, 33))
-					_cntlr_update_steer_params(c, &r->cur_opclass);
+					_cntlr_update_steer_params(c, &r->radio_el->cur_opclass);
             }
         }
     }
@@ -313,8 +313,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 					/* The client is an agent and the iface is a bSTA */
 					memcpy(bsta->upstream_bssid, bssid, 6);
 					/* bsta - unmark bbss & fbss */
-					fh->bss->is_bbss = false;
-					fh->bss->is_fbss = false;
+					bsta->bss->is_bbss = false;
+					bsta->bss->is_fbss = false;
 					bsta->bss->enabled = true;
 					s->type = IEEE1905;
 					s->agent = bsta->agent;
@@ -976,9 +976,10 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 			r->band = BAND_5;
 		else if (r->num_opclass && r->opclass[0] == 81)
 			r->band = BAND_2;
-#endif
 
-		dbg("%s %d radio "MACFMT" is on band %d\n", __func__, __LINE__, MAC2STR(r->macaddr), r->band);
+		dbg("%s %d radio "MACFMT" is on band %d\n", __func__, __LINE__,
+		    MAC2STR(r->radio->macaddr), r->band);
+#endif
 	}
 
 	return 0;
@@ -995,7 +996,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 		[3] = { .type = MAP_TLV_CAC_STATUS_REPORT, .present = TLV_PRESENT_ONE },
 	};
 	struct tlv *tv[ARRAY_SIZE(pref_policy)][16] = { 0 };
-	struct netif_radio *radio;
+	struct netif_radio *r;
 	struct node *node;
 
 	trace("%s: --->\n", __func__);
@@ -1016,12 +1017,12 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 		offset += 6;
 		num_opclass = t->data[offset++];
 
-		radio = find_radio_by_node(cntlr, node, mac);
-		if (!radio)
+		r = find_radio_by_node(cntlr, node, mac);
+		if (!r)
 			continue;
 
 		/* TODO skip this if unsolicited report received */
-		cntlr_radio_opclass_reset(radio);
+		cntlr_radio_opclass_reset(r->radio_el);
 
 		for (i = 0; i < num_opclass; i++) {
 			uint8_t opclass;
@@ -1035,7 +1036,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 
 			for (j = 0; j < num_channel; j++) {
 				channel = t->data[offset++];
-				if (cntlr_radio_opclass_add(radio, opclass, channel, preference))
+				if (cntlr_radio_opclass_add(r->radio_el, opclass, channel, preference))
 					warn("opclass_add %u %u %u failed\n", opclass, channel, preference);
 			}
 
@@ -1043,7 +1044,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 			offset++;
 
 		}
-		cntlr_radio_opclass_dump(radio);
+		cntlr_radio_opclass_dump(r->radio_el);
 	}
 
 	return 0;
@@ -1095,21 +1096,19 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 		}
 
 		/* Reset current settings */
-		cntlr_radio_cur_opclass_reset(r);
+		cntlr_radio_cur_opclass_reset(r->radio_el);
 
 		num_opclass = p[offset++];
 		txpower = p[offset + 2 * num_opclass];
 		for (i = 0; i < num_opclass; i++) {
 			opclass = p[offset++];
 			channel = p[offset++];
-			if (WARN_ON(cntlr_radio_cur_opclass_add(r, opclass, channel, txpower)))
+			if (WARN_ON(cntlr_radio_cur_opclass_add(r->radio_el, opclass, channel, txpower)))
 				continue;
 		}
 		offset++;
 
-		/* Upate band based on current opclass */
-		cntlr_radio_update_band(r);
-		cntlr_radio_cur_opclass_dump(r);
+		cntlr_radio_cur_opclass_dump(r->radio_el);
 	}
 
 	return 0;
@@ -1259,14 +1258,14 @@ static int cntlr_request_usta_metrics(struct controller *c,
 		if (!r || !fh)
 			return -1;
 
-		for (j = 0; j < r->cur_opclass.opclass_entry_num; j++) {
+		for (j = 0; j < r->radio_el->cur_opclass.entry_num; j++) {
 			/* TODO: refactor to allow more than one channel */
-			metrics[0].channel = r->cur_opclass.opclass_entry[0].channels[0].channel;
+			metrics[0].channel = r->radio_el->cur_opclass.entry[0].channel[0].channel;
 			metrics[0].num_sta = 1;
 			memcpy(metrics[0].sta[0].macaddr, s->de_sta->macaddr, 6);
 
 			usta_cmdu = cntlr_gen_unassoc_sta_metric_query(c,
-					n->alid, r->cur_opclass.opclass_entry[j].opclass, 1, metrics);
+					n->alid, r->radio_el->cur_opclass.entry[j].id, 1, metrics);
 
 			if (usta_cmdu) {
 				send_cmdu(c, usta_cmdu);
@@ -1331,7 +1330,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 
 	if (sp->channels_num == 1) {
 		/* won't use channel report */
-		opclass = cntlr_get_classid_ht20(nr, sp->channels[0]); /* /20 */
+		opclass = cntlr_get_classid_ht20(nr->radio_el, sp->channels[0]); /* /20 */
 		if (!opclass)
 			return -1;
 		channel = sp->channels[0];
@@ -1340,7 +1339,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 		opclass = 0;
 		channel = 255; /* use channel report */
 		for (i = 0; i < sp->channels_num; i++) {
-			opc = cntlr_get_classid_ht20(nr, sp->channels[i]);
+			opc = cntlr_get_classid_ht20(nr->radio_el, sp->channels[i]);
 			if (!opc)
 				continue;
 			op_ch[num_report].opclass = opc;
@@ -1571,7 +1570,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		if (!r)
 			return -1;
 
-		rp = agent_find_radio_policy(c, r->macaddr);
+		rp = agent_find_radio_policy(c, r->radio_el->macaddr);
 		if (!rp)
 			return -1;
 

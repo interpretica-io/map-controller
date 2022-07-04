@@ -431,7 +431,8 @@ static char *cntrl_status_reason(uint8_t reason)
 	return "unknown";
 }
 
-static void cntlr_status_add_opclass(struct blob_buf *bb, struct opclass *opclass, const char *name, int bw_higher)
+static void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_opclass *opclass,
+				const char *name, int bw_higher)
 {
 	char age[64];
 	void *a, *aa, *t, *tt;
@@ -440,24 +441,24 @@ static void cntlr_status_add_opclass(struct blob_buf *bb, struct opclass *opclas
 
 	/* Add age */
 	snprintf(age, sizeof(age), "%s_age", name);
-	blobmsg_add_u32(bb, age, (uint32_t) (time(NULL) - opclass->opclass_entry_time));
+	blobmsg_add_u32(bb, age, (uint32_t) timestamp_elapsed_sec(&opclass->entry_time));
 
 	a = blobmsg_open_array(bb, name);
-	for (j = 0; j < opclass->opclass_entry_num; j++) {
-		if (opclass->opclass_entry[j].bw < bw_higher)
+	for (j = 0; j < opclass->entry_num; j++) {
+		if (opclass->entry[j].bandwidth < bw_higher)
 			continue;
 		t = blobmsg_open_table(bb, "");
-		blobmsg_add_u32(bb, "opclass", opclass->opclass_entry[j].opclass);
-		blobmsg_add_u32(bb, "bandwidth", opclass->opclass_entry[j].bw);
+		blobmsg_add_u32(bb, "opclass", opclass->entry[j].id);
+		blobmsg_add_u32(bb, "bandwidth", opclass->entry[j].bandwidth);
 		if (strstr(name, "cur"))
-			blobmsg_add_u32(bb, "txpower", opclass->opclass_entry[j].txpower);
+			blobmsg_add_u32(bb, "txpower", opclass->entry[j].max_txpower);
 		aa = blobmsg_open_array(bb, "channels");
-		for (k = 0; k < opclass->opclass_entry[j].channels_num; k++) {
+		for (k = 0; k < opclass->entry[j].channel_num; k++) {
 			tt = blobmsg_open_table(bb, "");
-			blobmsg_add_u32(bb, "channel", opclass->opclass_entry[j].channels[k].channel);
+			blobmsg_add_u32(bb, "channel", opclass->entry[j].channel[k].channel);
 			if (!strstr(name, "cur")) {
-				pref = (opclass->opclass_entry[j].channels[k].preference & CHANNEL_PREF_MASK) >> 4;
-				reas = opclass->opclass_entry[j].channels[k].preference & CHANNEL_PREF_REASON;
+				pref = (opclass->entry[j].channel[k].preference & CHANNEL_PREF_MASK) >> 4;
+				reas = opclass->entry[j].channel[k].preference & CHANNEL_PREF_REASON;
 				blobmsg_add_u32(bb, "preference", pref);
 				blobmsg_add_string(bb, "reason", cntrl_status_reason(reas));
 			}
@@ -515,18 +516,18 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			void *tttt, *ttttt;
 			struct netif_iface *fh = NULL;
 
-			hwaddr_ntoa(p->macaddr, macaddrstr);
+			hwaddr_ntoa(p->radio_el->macaddr, macaddrstr);
 			tt = blobmsg_open_table(&bb, "");
 			blobmsg_add_string(&bb, "macaddr", macaddrstr);
 
 			/* Show current/prefered opclasses */
-			cntlr_status_add_opclass(&bb, &p->cur_opclass, "cur_opclass", 20);
+			cntlr_status_add_opclass(&bb, &p->radio_el->cur_opclass, "cur_opclass", 20);
 
 			/* Limit opclass output if possible */
-			if (p->cur_opclass.opclass_entry_num)
-				limit_bw = p->cur_opclass.opclass_entry[0].bw;
+			if (p->radio_el->cur_opclass.entry_num)
+				limit_bw = p->radio_el->cur_opclass.entry[0].bandwidth;
 
-			cntlr_status_add_opclass(&bb, &p->opclass, "opclass", limit_bw);
+			cntlr_status_add_opclass(&bb, &p->radio_el->opclass, "opclass", limit_bw);
 
 			tttt = blobmsg_open_array(&bb, "interfaces");
 			list_for_each_entry(fh, &p->iflist, list) {
@@ -2220,7 +2221,7 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 					return UBUS_STATUS_UNKNOWN_ERROR;
 				}
 
-				classid = cntlr_get_classid_ht20(r, ch);
+				classid = cntlr_get_classid_ht20(r->radio_el, ch);
 				/* one classid per radio */
 				scan_req_data.radios[k].opclasses[0].classid = classid;
 			}

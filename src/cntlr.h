@@ -177,36 +177,15 @@ struct netif_link {
 	struct list_head list;
 };
 
-struct opclass_entry {
-	uint8_t opclass;
-	int bw;
-	int txpower;
-
-	int channels_num;
-	struct {
-		uint8_t channel;
-		uint8_t preference;
-	} channels[64];
-};
-
-struct opclass {
-	struct opclass_entry opclass_entry[64];
-	int opclass_entry_num;
-	time_t opclass_entry_time;
-};
-
 /* TODO - fill this structure */
 struct netif_radio {
 	char name[16];
-	uint8_t macaddr[6];
-	enum wifi_freqband band;
-	bool isup;
-
-	struct opclass cur_opclass;
-	struct opclass opclass;
 
 	struct node *agent;
 	struct list_head iflist; /** list of netif_iface */
+
+	struct wifi_radio_element *radio_el;
+
 	struct list_head list;
 };
 
@@ -379,17 +358,16 @@ bool cntlr_resync_config(struct controller *c, bool reload);
 void free_bcn_metrics(struct controller *c, struct sta *s);
 void free_usta_metrics(struct controller *c, struct sta *s);
 
-uint8_t cntlr_get_classid_ht20(struct netif_radio *nr, uint8_t channel);
-int cntlr_radio_opclass_add(struct netif_radio *radio, uint8_t opclass,
+uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel);
+int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
 			    uint8_t channel, uint8_t preference);
-void cntlr_radio_opclass_reset(struct netif_radio *radio);
-void cntlr_radio_opclass_dump(struct netif_radio *radio);
+void cntlr_radio_opclass_reset(struct wifi_radio_element *radio);
+void cntlr_radio_opclass_dump(struct wifi_radio_element *radio);
 
-int cntlr_radio_cur_opclass_add(struct netif_radio *radio, uint8_t opclass,
+int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
 				uint8_t channel, uint8_t txpower);
-void cntlr_radio_cur_opclass_reset(struct netif_radio *radio);
-void cntlr_radio_cur_opclass_dump(struct netif_radio *radio);
-void cntlr_radio_update_band(struct netif_radio *radio);
+void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio);
+void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio);
 bool cntlr_node_opclass_expired(struct node *node);
 
 int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent);

@@ -130,7 +130,7 @@ struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 	struct netif_radio *p = NULL;
 
 	list_for_each_entry(p, &n->radiolist, list) {
-		if (!memcmp(p->macaddr, radio_mac, 6))
+		if (!memcmp(p->radio_el->macaddr, radio_mac, 6))
 			return p;
 	}
 
@@ -646,7 +646,6 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 	n = find_interface_by_mac(c, r, hwaddr);
 	if (n) {
 		n->bss->enabled = true;
-		n->band = r->band; /* TODO unused: deprecate */
 		return n;
 	}
 
@@ -665,9 +664,19 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 	n->bss->enabled = true;
 	list_add(&n->list, &r->iflist);
 	n->agent = r->agent;
-	n->band = r->band; /* TODO unused: deprecate */
 
 	return n;
+}
+
+struct wifi_radio_element *cntlr_wifi_radio(struct controller *c)
+{
+	struct wifi_radio_element *radio = NULL;
+
+	radio = calloc(1, sizeof(struct wifi_radio_element));
+	if (!radio)
+		return NULL;
+
+	return radio;
 }
 
 struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
@@ -684,10 +693,15 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	if (!r)
 		return NULL;
 
-	memcpy(r->macaddr, radio, 6);
 	INIT_LIST_HEAD(&r->iflist);
 	list_add(&r->list, &n->radiolist);
 	r->agent = n;
+	r->radio_el = cntlr_wifi_radio(c);
+	if (!r->radio_el) {
+		free(r);
+		return NULL;
+	}
+	memcpy(r->radio_el->macaddr, radio, 6);
 
 	/* TODO: schedule initial channel scan */
 
@@ -726,6 +740,7 @@ static int get_op_class_bw(int op_class)
 	}
 }
 
+#if 0
 static enum wifi_freqband get_op_class_band(int opclass)
 {
 	switch (opclass) {
@@ -755,38 +770,40 @@ static enum wifi_freqband get_op_class_band(int opclass)
 		return BAND_UNKNOWN;
 	}
 }
+#endif
 
-uint8_t cntlr_get_classid_ht20(struct netif_radio *nr, uint8_t channel)
+uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel)
 {
 	int i, j;
-	struct opclass_entry *entry;
+	struct wifi_opclass_entry *entry;
 
-	if (nr == NULL)
+	if (radio == NULL)
 		return -1;
 
-	for (i = 0; i < nr->opclass.opclass_entry_num; i++) {
-		entry = &nr->opclass.opclass_entry[i];
+	for (i = 0; i < radio->opclass.entry_num; i++) {
+		entry = &radio->opclass.entry[i];
 
-		if (entry->bw != 20)
+		if (entry->bandwidth != 20)
 			continue;
 
-		for (j = 0; j < entry->channels_num; j++) {
-			if (entry->channels[j].channel == channel)
-				return entry->opclass;
+		for (j = 0; j < entry->channel_num; j++) {
+			if (entry->channel[j].channel == channel)
+				return entry->id;
 		}
 	}
 
 	return 0; /* Not found */
 }
 
-static struct opclass_entry *cntlr_radio_opclass_find_entry(struct opclass *opclass, uint8_t id)
+static struct wifi_opclass_entry *cntlr_radio_opclass_find_entry(struct wifi_opclass *opclass,
+			uint8_t id)
 {
-	struct opclass_entry *entry;
+	struct wifi_opclass_entry *entry;
 	int i;
 
-	for (i = 0; i < opclass->opclass_entry_num; i++) {
-		entry = &opclass->opclass_entry[i];
-		if (entry->opclass != id)
+	for (i = 0; i < opclass->entry_num; i++) {
+		entry = &opclass->entry[i];
+		if (entry->id != id)
 			continue;
 
 		return entry;
@@ -795,130 +812,131 @@ static struct opclass_entry *cntlr_radio_opclass_find_entry(struct opclass *opcl
 	return NULL;
 }
 
-static struct opclass_entry *cntlr_radio_opclass_new_entry(struct opclass *opclass)
+static struct wifi_opclass_entry *cntlr_radio_opclass_new_entry(struct wifi_opclass *opclass)
 {
-	struct opclass_entry *entry;
+	struct wifi_opclass_entry *entry;
 
-	if (opclass->opclass_entry_num >= ARRAY_SIZE(opclass->opclass_entry))
+	if (opclass->entry_num >= ARRAY_SIZE(opclass->entry))
 		return NULL;
 
-	entry = &opclass->opclass_entry[opclass->opclass_entry_num];
-	opclass->opclass_entry_num++;
-	opclass->opclass_entry_time = time(NULL);
+	entry = &opclass->entry[opclass->entry_num];
+	opclass->entry_num++;
+	timestamp_update(&opclass->entry_time);
 
 	return entry;
 }
 
-static int cntlr_radio_opclass_add_channel(struct opclass_entry *entry, uint8_t channel, uint8_t preference)
+static int cntlr_radio_opclass_add_channel(struct wifi_opclass_entry *entry,
+				uint8_t channel, uint8_t preference)
 {
 	int i;
 
 	/* First check if we already have this */
-	for (i = 0; i < entry->channels_num; i++) {
-		if (entry->channels[i].channel == channel) {
-			entry->channels[i].preference = preference;
+	for (i = 0; i < entry->channel_num; i++) {
+		if (entry->channel[i].channel == channel) {
+			entry->channel[i].preference = preference;
 			return 0;
 		}
 	}
 
 	/* Add new channel */
-	if (entry->channels_num >= ARRAY_SIZE(entry->channels))
+	if (entry->channel_num >= ARRAY_SIZE(entry->channel))
 		return -1;
 
-	entry->channels[entry->channels_num].channel = channel;
-	entry->channels[entry->channels_num].preference = preference;
-	entry->channels_num++;
+	entry->channel[entry->channel_num].channel = channel;
+	entry->channel[entry->channel_num].preference = preference;
+	entry->channel_num++;
 
 	return 0;
 }
 
-static void _cntlr_radio_opclass_reset(struct opclass *opclass)
+static void _cntlr_radio_opclass_reset(struct wifi_opclass *opclass)
 {
-	opclass->opclass_entry_num = 0;
-	memset(opclass->opclass_entry, 0, sizeof(opclass->opclass_entry));
+	opclass->entry_num = 0;
+	memset(opclass->entry, 0, sizeof(opclass->entry));
 }
 
-static void _cntlr_radio_opclass_dump(struct opclass *opclass)
+static void _cntlr_radio_opclass_dump(struct wifi_opclass *opclass)
 {
-	struct opclass_entry *entry;
+	struct wifi_opclass_entry *entry;
 	int i, j;
 
-	dbg(">>> opclass num: %d\n", opclass->opclass_entry_num);
-	for (i = 0; i < opclass->opclass_entry_num; i++) {
-		entry = &opclass->opclass_entry[i];
-		dbg("opclass: %u\n", entry->opclass);
-		for (j = 0; j < entry->channels_num; j++) {
+	dbg(">>> opclass num: %d\n", opclass->entry_num);
+	for (i = 0; i < opclass->entry_num; i++) {
+		entry = &opclass->entry[i];
+		dbg("opclass: %u\n", entry->id);
+		for (j = 0; j < entry->channel_num; j++) {
 			dbg("\tchan %u pref %u reason %u\n",
-			    entry->channels[j].channel,
-			    (entry->channels[j].preference & CHANNEL_PREF_MASK) >> 4,
-			    entry->channels[j].preference & CHANNEL_PREF_REASON);
+			    entry->channel[j].channel,
+			    (entry->channel[j].preference & CHANNEL_PREF_MASK) >> 4,
+			    entry->channel[j].preference & CHANNEL_PREF_REASON);
 		}
 	}
 	dbg("<<<\n");
 }
 
-void cntlr_radio_opclass_reset(struct netif_radio *radio)
+void cntlr_radio_opclass_reset(struct wifi_radio_element *radio)
 {
 	_cntlr_radio_opclass_reset(&radio->opclass);
 }
 
-int cntlr_radio_opclass_add(struct netif_radio *radio, uint8_t opclass,
+int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
 			    uint8_t channel, uint8_t preference)
 {
-	struct opclass_entry *entry;
+	struct wifi_opclass_entry *entry;
 
-	entry = cntlr_radio_opclass_find_entry(&radio->opclass, opclass);
+	entry = cntlr_radio_opclass_find_entry(&radio->opclass, classid);
 	if (!entry)
 		entry = cntlr_radio_opclass_new_entry(&radio->opclass);
 	if (!entry)
 		return -1;
 
-	entry->opclass = opclass;
-	entry->bw = get_op_class_bw(opclass);
+	entry->id = classid;
+	entry->bandwidth = get_op_class_bw(classid);
 	return cntlr_radio_opclass_add_channel(entry, channel, preference);
 }
 
-void cntlr_radio_opclass_dump(struct netif_radio *radio)
+void cntlr_radio_opclass_dump(struct wifi_radio_element *radio)
 {
 	_cntlr_radio_opclass_dump(&radio->opclass);
 }
 
-void cntlr_radio_cur_opclass_reset(struct netif_radio *radio)
+void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio)
 {
 	_cntlr_radio_opclass_reset(&radio->cur_opclass);
 }
 
-int cntlr_radio_cur_opclass_add(struct netif_radio *radio, uint8_t opclass,
+int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
 				uint8_t channel, uint8_t txpower)
 {
-	struct opclass_entry *entry;
+	struct wifi_opclass_entry *entry;
 
-	entry = cntlr_radio_opclass_find_entry(&radio->cur_opclass, opclass);
+	entry = cntlr_radio_opclass_find_entry(&radio->cur_opclass, classid);
 	if (!entry)
 		entry = cntlr_radio_opclass_new_entry(&radio->cur_opclass);
 	if (!entry)
 		return -1;
 
-	entry->opclass = opclass;
-	entry->bw = get_op_class_bw(opclass);
-	entry->txpower = txpower;
+	entry->id = classid;
+	entry->bandwidth = get_op_class_bw(classid);
+	entry->max_txpower = txpower;
 	return cntlr_radio_opclass_add_channel(entry, channel, 15 << 4);
 }
 
-void cntlr_radio_cur_opclass_dump(struct netif_radio *radio)
+void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio)
 {
 	_cntlr_radio_opclass_dump(&radio->cur_opclass);
 }
 
-static bool cntlr_radio_opclass_expired(struct netif_radio *radio)
+static bool cntlr_radio_opclass_expired(struct wifi_radio_element *radio)
 {
-	time_t age;
+	uint32_t age;
 
-	if (!radio->opclass.opclass_entry_num)
+	if (!radio->opclass.entry_num)
 		return true;
 
-	age = time(NULL) - radio->opclass.opclass_entry_time;
-	if (((unsigned int) age) > 120)
+	age = timestamp_elapsed_sec(&radio->opclass.entry_time);
+	if (age > 120)
 		return true;
 
 	return false;
@@ -926,16 +944,17 @@ static bool cntlr_radio_opclass_expired(struct netif_radio *radio)
 
 bool cntlr_node_opclass_expired(struct node *node)
 {
-	struct netif_radio *radio = NULL;
+	struct netif_radio *r= NULL;
 	bool expired = false;
 
-	list_for_each_entry(radio, &node->radiolist, list) {
-		expired |= cntlr_radio_opclass_expired(radio);
+	list_for_each_entry(r, &node->radiolist, list) {
+		expired |= cntlr_radio_opclass_expired(r->radio_el);
 	}
 
 	return expired;
 }
 
+#if 0
 static enum wifi_freqband cntlr_radio_opclass_get_band(struct opclass *opclass)
 {
 	enum wifi_freqband band;
@@ -951,11 +970,7 @@ static enum wifi_freqband cntlr_radio_opclass_get_band(struct opclass *opclass)
 
 	return ret;
 }
-
-void cntlr_radio_update_band(struct netif_radio *radio)
-{
-	radio->band = cntlr_radio_opclass_get_band(&radio->cur_opclass);
-}
+#endif
 
 struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr)
 {
@@ -1035,11 +1050,13 @@ static void radio_clean_iflist(struct netif_radio *r)
 		free(ni);
 	}
 }
+
 static void node_clean_radiolist(struct node *n)
 {
 	struct netif_radio *r = NULL, *tmp;
 
 	list_for_each_entry_safe(r, tmp, &n->radiolist, list) {
+		free(r->radio_el);
 		list_del(&r->list);
 		radio_clean_iflist(r);
 		free(r);
@@ -1406,7 +1423,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 	trace("%s: --->\n", __func__);
 	struct cmdu_buff *cmdu;
 	struct node *p;
-	struct netif_radio *radio;
+	struct netif_radio *r;
 	struct netif_iface *bss;
 	uint8_t *bsslist = NULL, *new_bsslist = NULL;
 	uint8_t *radiolist = NULL, *new_radiolist = NULL;
@@ -1421,7 +1438,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		num_bss = 0;
 		memcpy(hwaddr, p->alid, 6);
 		/* For each radio */
-		list_for_each_entry(radio, &p->radiolist, list) {
+		list_for_each_entry(r, &p->radiolist, list) {
 			/* Building a radiolist of all radios */
 			new_radiolist = (uint8_t *)realloc(radiolist,
 							6 * (num_radio + 1) * sizeof(uint8_t));
@@ -1434,10 +1451,10 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 			radiolist = new_radiolist;
 			num_radio++;
 			radio_index = (num_radio - 1) * 6;
-			memcpy(radiolist + radio_index, radio->macaddr, 6);
+			memcpy(radiolist + radio_index, r->radio_el->macaddr, 6);
 
 			/* For each bss in radio */
-			list_for_each_entry(bss, &radio->iflist, list) {
+			list_for_each_entry(bss, &r->iflist, list) {
 				if (!bss->bss->is_fbss && !bss->bss->is_bbss)
 					/* if bss is a bsta */
 					continue;
