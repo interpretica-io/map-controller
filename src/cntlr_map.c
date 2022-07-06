@@ -706,7 +706,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 				/* cppcheck-suppress wrongPrintfScanfArgNum */
 				snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(rx_cmdu->origin));
-				cntlr_notify_event(c, "wifi.controller", data);
+				cntlr_notify_event(c, "map.controller", data);
 			}
 		} else {
 			dbg("|%s:%d| Invalid Supported Service value, return\n",
@@ -811,7 +811,7 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 		/* cppcheck-suppress wrongPrintfScanfArgNum */
 		snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(rx_cmdu->origin));
-		cntlr_notify_event(c, "wifi.controller", data);
+		cntlr_notify_event(c, "map.controller", data);
 	}
 
 	return 0;
