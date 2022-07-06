@@ -155,11 +155,31 @@ int clean_agent_policies(struct controller_config *cfg)
 	return 0;
 }
 
+int clean_vendor_ie(struct wsc_vendor_ie *ext)
+{
+	list_del(&ext->list);
+	free(ext->payload);
+	free(ext);
+	return 0;
+}
+
+int clean_vendor_ies(struct list_head *vendor_ies)
+{
+	struct wsc_vendor_ie *p = NULL, *tmp;
+
+	list_for_each_entry_safe(p, tmp, vendor_ies, list) {
+		clean_vendor_ie(p);
+	}
+
+	return 0;
+}
+
 int clean_cred_list(struct controller_config *cfg)
 {
 	struct iface_credential *p = NULL, *tmp;
 
 	list_for_each_entry_safe(p, tmp, &cfg->aplist, list) {
+		clean_vendor_ies(&p->vendor_ies);
 		list_del(&p->list);
 		free(p);
 	}
@@ -768,6 +788,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		CRED_TYPE,
 		CRED_D_BSTA,
 		CRED_ENABLED,
+		CRED_VENDOR_IE,
 		NUM_CREDS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -778,7 +799,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		[CRED_VLAN] = { .name = "vid", .type = UCI_TYPE_STRING },
 		[CRED_TYPE] = { .name = "type", .type = UCI_TYPE_STRING },
 		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_LIST },
-		[CRED_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING }
+		[CRED_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING },
+		[CRED_VENDOR_IE] = { .name = "vendor_ie", .type = UCI_TYPE_LIST }
 	};
 	struct uci_option *tb[NUM_CREDS];
 	struct iface_credential *cred;
@@ -790,6 +812,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	cred = calloc(1, sizeof(*cred));
 	if (!cred)
 		return -1;
+
+	INIT_LIST_HEAD(&cred->vendor_ies);
 
 	cred->enabled = true;
 
@@ -890,6 +914,57 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_ENABLED])
 		cred->enabled = atoi(tb[CRED_ENABLED]->v.string);
 
+	if (tb[CRED_VENDOR_IE]) {
+		struct uci_element *x;
+
+		uci_foreach_element(&tb[CRED_VENDOR_IE]->v.list, x) {
+			char *vendor_ie = x->name;
+			struct wsc_vendor_ie *ext;
+			uint16_t len;
+			uint8_t offset = 0;
+			uint8_t *buf;
+
+			len = strlen(vendor_ie);
+			len = len / 2;
+			if (len < 4) {
+				dbg("payload len too short %d\n", len);
+				continue;
+			}
+			buf = calloc(1, len);
+			if (!buf)
+				continue;
+
+			strtob(vendor_ie, len, buf);
+
+			ext = calloc(1, sizeof(*ext));
+			if (!ext) {
+				free(buf);
+				continue;
+			}
+
+			memcpy(ext->oui, (uint8_t *) buf, 3);
+			offset += 3;
+			memcpy(&ext->attr, (uint8_t *) (buf + offset), 1);
+			offset += 1;
+
+			if (len > offset) {
+				ext->len = len - offset;
+				ext->payload = calloc(1, ext->len);
+				if (!ext->payload) {
+					free(buf);
+					free(ext);
+					continue;
+				}
+
+				memcpy(ext->payload,
+				       (uint8_t *) (buf + offset),
+				       ext->len);
+			}
+
+			list_add(&ext->list, &cred->vendor_ies);
+			free(buf);
+		}
+	}
 
 	cntlr_config_get_wsc_attributes(c, cred);
 
@@ -1191,6 +1266,65 @@ uint8_t cntlr_policy_exlist_diff(struct list_head *prev_policylist,
 	return diff;
 }
 
+uint8_t cntlr_vendor_ies_diff(struct list_head *prev_credslist,
+		struct list_head *curr_credslist)
+{
+	struct iface_credential *prev, *curr;
+	uint8_t diff = 0;
+
+	list_for_multiple_entry(prev, curr, prev_credslist, curr_credslist, list, list) {
+		struct wsc_vendor_ie *ie_prev, *ie_curr;
+
+		if (prev->num_vendor_ies != curr->num_vendor_ies) {
+			dbg("num of vendor ies differ\n");
+			diff |= CONFIG_DIFF_CREDENTIALS;
+			break;
+		} else if (list_memcmp(&prev->vendor_ies, &curr->vendor_ies,
+					struct wsc_vendor_ie,
+					(sizeof(struct wsc_vendor_ie) -
+					offsetof(struct wsc_vendor_ie, payload)))) {
+			dbg("vendor ie list differ\n");
+			diff |= CONFIG_DIFF_CREDENTIALS;
+			break;
+		} else { /* if we hit this else case then we know payload size are the same, check contents */
+			list_for_multiple_entry(ie_prev, ie_curr, &prev->vendor_ies, &curr->vendor_ies, list, list) {
+				if (memcmp(ie_prev->payload, ie_curr->payload, ie_curr->len)) {
+					dbg("payloads differ\n");
+					diff |= CONFIG_DIFF_CREDENTIALS;
+					break;
+				}
+			}
+			;
+		}
+	}
+
+	return diff;
+}
+
+uint8_t cntlr_creds_diff(struct controller_config *cfg,
+		struct controller_config *prev)
+{
+	uint8_t diff = 0;
+
+	/* credentials diff */
+	if (prev->num_bss != cfg->num_bss) {
+		dbg("|%s:%d| number of credentials differed\n", __func__, __LINE__);
+		diff |= CONFIG_DIFF_CREDENTIALS;
+	} else if (list_memcmp(&prev->aplist, &cfg->aplist,
+				struct iface_credential,
+				(sizeof(struct iface_credential) -
+				offsetof(struct iface_credential, list))
+			)) {
+		dbg("|%s:%d| bss credentials have changed\n", __func__, __LINE__);
+		diff |= CONFIG_DIFF_CREDENTIALS;
+	} else {
+		/* compare vendor ie list */
+		diff |= cntlr_vendor_ies_diff(&prev->aplist, &cfg->aplist);
+	}
+
+	return diff;
+}
+
 uint8_t cntlr_config_diff(struct controller_config *cfg,
 		struct controller_config *prev)
 {
@@ -1203,17 +1337,7 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 	}
 
 	/* credentials diff */
-	if (prev->num_bss != cfg->num_bss) {
-		dbg("|%s:%d| number of credentials differed\n", __func__, __LINE__);
-		diff |= CONFIG_DIFF_CREDENTIALS;
-	} else if (list_memcmp(&prev->aplist, &cfg->aplist,
-				struct iface_credential,
-				(sizeof(struct iface_credential) -
-				offsetof(struct iface_credential, list))
-			)) {
-		trace("|%s:%d| bss credentials have changed\n", __func__, __LINE__);
-		diff |= CONFIG_DIFF_CREDENTIALS;
-	}
+	diff |= cntlr_creds_diff(cfg, prev);
 
 	/* agent policy diff */
 	if (prev->num_apolicy != cfg->num_apolicy) {

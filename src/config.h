@@ -33,6 +33,14 @@ struct agent {
 	struct list_head list;
 };
 
+struct wsc_vendor_ie {
+	uint8_t oui[3];
+	uint8_t attr;
+	uint8_t len;
+	uint8_t *payload;
+	struct list_head list;
+};
+
 struct iface_credential {
 	enum wifi_freqband band;
 	enum wifi_security_type sec;
@@ -44,8 +52,10 @@ struct iface_credential {
 	enum wifi_bsstype mode;
 	uint8_t disallow_bsta;
 	bool enabled;
-	struct list_head list;
 
+	uint8_t num_vendor_ies;
+	struct list_head list;
+	struct list_head vendor_ies;     /* exclude stas from BTM steering */
 	/* wps attributes */
 	char manufacturer[65];
 	char model_name[33];

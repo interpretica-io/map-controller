@@ -191,8 +191,10 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	uint16_t cred_auth;
 	int ret;
 	uint8_t oui[3] = {IOP_VENDOR_ID_1, IOP_VENDOR_ID_2, IOP_VENDOR_ID_3};
-	uint8_t out[256] = {0};
-	size_t olen = 256;
+	uint8_t out[512] = {0};
+	size_t olen = 512, real_olen = 0;
+	struct wsc_vendor_ie *ext;
+
 #define ATTR_ENABLED (0x4C) /* IOPSYS m2 vendor extension */
 
 	t = cmdu_reserve_tlv(frm, 1000);
@@ -235,10 +237,20 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	memcpy(cred.device_type, iface_cred->device_type, 8);
 
 	wsc_build_vendor_extension(out, &olen, oui,
-		ATTR_ENABLED, 1, &(iface_cred->enabled),
-		-1);
+			ATTR_ENABLED, 1, &(iface_cred->enabled),
+			-1);
+	real_olen += olen;
+	olen = 512 - real_olen;
 
-	ret = wsc_build_m2(msg, msglen, &cred, out, olen, &m2, &m2_size);
+	list_for_each_entry(ext, &iface_cred->vendor_ies, list) {
+		wsc_build_vendor_extension((out + real_olen), &olen, ext->oui,
+				ext->attr, ext->len, ext->payload,
+				-1);
+		real_olen += olen;
+		olen = 512 - real_olen;
+	}
+
+	ret = wsc_build_m2(msg, msglen, &cred, out, real_olen, &m2, &m2_size);
 	if (ret) {
 		dbg("Error building m2!\n");
 		return ret;
