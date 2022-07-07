@@ -29,6 +29,7 @@
 #include <timer_impl.h>
 #include <cmdu.h>
 #include <1905_tlvs.h>
+#include <i1905_wsc.h>
 #include <map2.h>
 #include <map_module.h>
 #include <uci.h>

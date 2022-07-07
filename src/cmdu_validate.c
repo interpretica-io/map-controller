@@ -2,6 +2,7 @@
 #include <map2.h>
 #include <1905_tlvs.h>
 #include <cmdu.h>
+#include <i1905_wsc.h>
 
 #include <libubox/blobmsg.h>
 #include <libubox/blobmsg_json.h>

@@ -27,6 +27,8 @@
 #include <libubus.h>
 #include <uci.h>
 
+#include <i1905_wsc.h>
+
 #include <easy/easy.h>
 #include <bufutil.h>
 
@@ -157,19 +159,18 @@ int clean_agent_policies(struct controller_config *cfg)
 
 int clean_vendor_ie(struct wsc_vendor_ie *ext)
 {
-	list_del(&ext->list);
 	free(ext->payload);
-	free(ext);
 	return 0;
 }
 
-int clean_vendor_ies(struct list_head *vendor_ies)
+int clean_vendor_ies(struct iface_credential *iface_cred)
 {
-	struct wsc_vendor_ie *p = NULL, *tmp;
+	int i;
 
-	list_for_each_entry_safe(p, tmp, vendor_ies, list) {
-		clean_vendor_ie(p);
-	}
+	for (i = 0; i < iface_cred->num_ven_ies; i++)
+		clean_vendor_ie(&iface_cred->ven_ies[i]);
+
+	iface_cred->num_ven_ies = 0;
 
 	return 0;
 }
@@ -179,7 +180,7 @@ int clean_cred_list(struct controller_config *cfg)
 	struct iface_credential *p = NULL, *tmp;
 
 	list_for_each_entry_safe(p, tmp, &cfg->aplist, list) {
-		clean_vendor_ies(&p->vendor_ies);
+		clean_vendor_ies(p);
 		list_del(&p->list);
 		free(p);
 	}
@@ -813,8 +814,6 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (!cred)
 		return -1;
 
-	INIT_LIST_HEAD(&cred->vendor_ies);
-
 	cred->enabled = true;
 
 	uci_parse_section(s, opts, NUM_CREDS, tb);
@@ -914,6 +913,34 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_ENABLED])
 		cred->enabled = atoi(tb[CRED_ENABLED]->v.string);
 
+	do {
+		/* add iopsys vendor_ies for cred->enabled option */
+		struct wsc_vendor_ie *ext;
+		uint8_t offset = 0;
+		uint8_t iop_oui[3] = { 0x00, 0x22, 0x07 };
+		uint8_t attr = 0x4c;
+		uint8_t attr_len = 0x01;
+
+		ext = &cred->ven_ies[0];
+
+		memcpy(ext->oui, (uint8_t *) iop_oui, 3);
+		ext->len = 3;
+		ext->payload = calloc(1, ext->len);
+		if (!ext->payload)
+			break;
+
+		/* uses same format as WFA WSC vendor extension:
+		 * <attr:8><len:8><data>
+		 */
+		memcpy(ext->payload,  &attr, 1); /* IOP enabled attr */
+		offset += 1;
+		memcpy(ext->payload + offset, &attr_len, 1); /* len */
+		offset += 1;
+		memcpy(ext->payload + offset, &cred->enabled, 1); /* val */
+
+		cred->num_ven_ies++;
+	} while (0);
+
 	if (tb[CRED_VENDOR_IE]) {
 		struct uci_element *x;
 
@@ -924,35 +951,37 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			uint8_t offset = 0;
 			uint8_t *buf;
 
+			if (cred->num_ven_ies >= VEN_IES_MAX) {
+				dbg("at most %d vendor ies\n", VEN_IES_MAX);
+				break;
+			}
+
 			len = strlen(vendor_ie);
+			if (len % 2 != 0)
+				continue;
+
 			len = len / 2;
-			if (len < 4) {
+			if (len < 3) {
 				dbg("payload len too short %d\n", len);
 				continue;
 			}
+
 			buf = calloc(1, len);
 			if (!buf)
 				continue;
 
 			strtob(vendor_ie, len, buf);
 
-			ext = calloc(1, sizeof(*ext));
-			if (!ext) {
-				free(buf);
-				continue;
-			}
+			ext = &cred->ven_ies[cred->num_ven_ies];
 
 			memcpy(ext->oui, (uint8_t *) buf, 3);
 			offset += 3;
-			memcpy(&ext->attr, (uint8_t *) (buf + offset), 1);
-			offset += 1;
 
 			if (len > offset) {
 				ext->len = len - offset;
 				ext->payload = calloc(1, ext->len);
 				if (!ext->payload) {
 					free(buf);
-					free(ext);
 					continue;
 				}
 
@@ -961,7 +990,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 				       ext->len);
 			}
 
-			list_add(&ext->list, &cred->vendor_ies);
+			cred->num_ven_ies++;
 			free(buf);
 		}
 	}
@@ -1273,28 +1302,28 @@ uint8_t cntlr_vendor_ies_diff(struct list_head *prev_credslist,
 	uint8_t diff = 0;
 
 	list_for_multiple_entry(prev, curr, prev_credslist, curr_credslist, list, list) {
-		struct wsc_vendor_ie *ie_prev, *ie_curr;
-
-		if (prev->num_vendor_ies != curr->num_vendor_ies) {
+		if (prev->num_ven_ies != curr->num_ven_ies) {
 			dbg("num of vendor ies differ\n");
 			diff |= CONFIG_DIFF_CREDENTIALS;
 			break;
-		} else if (list_memcmp(&prev->vendor_ies, &curr->vendor_ies,
-					struct wsc_vendor_ie,
-					(sizeof(struct wsc_vendor_ie) -
-					offsetof(struct wsc_vendor_ie, payload)))) {
-			dbg("vendor ie list differ\n");
-			diff |= CONFIG_DIFF_CREDENTIALS;
-			break;
-		} else { /* if we hit this else case then we know payload size are the same, check contents */
-			list_for_multiple_entry(ie_prev, ie_curr, &prev->vendor_ies, &curr->vendor_ies, list, list) {
-				if (memcmp(ie_prev->payload, ie_curr->payload, ie_curr->len)) {
-					dbg("payloads differ\n");
+		} else {
+			int i;
+
+			for (i = 0; i < curr->num_ven_ies; i++) {
+				struct wsc_vendor_ie *curr_ie, *prev_ie;
+				uint16_t len = 0;
+
+				curr_ie = &curr->ven_ies[i];
+				prev_ie = &prev->ven_ies[i];
+
+				len = (prev_ie->len > curr_ie->len ?
+				       prev_ie->len : curr_ie->len);
+
+				if (memcmp(curr_ie->payload, prev_ie->payload, len)) {
 					diff |= CONFIG_DIFF_CREDENTIALS;
-					break;
+					return diff;
 				}
 			}
-			;
 		}
 	}
 
