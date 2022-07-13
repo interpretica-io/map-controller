@@ -170,14 +170,13 @@ struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 	if (!agent_mac || !sta_addr || !bssid)
 		return NULL;
 
-	dbg("%s %d\n", __func__, __LINE__);
 
 	resp = cmdu_alloc_simple(CMDU_BEACON_METRICS_QUERY, &mid);
 	if (!resp) {
 		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
-	dbg("%s %d\n", __func__, __LINE__);
+
 	/* Beacon metrics query TLV */
 	ret = cntlr_gen_tlv_beacon_metrics_query(c, resp,
 			sta_addr, opclass, channel, bssid,
@@ -186,7 +185,7 @@ struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 
 	if (ret)
 		goto fail;
-	dbg("%s %d\n", __func__, __LINE__);
+
 	/* destination agent */
 	memcpy(resp->origin, agent_mac, 6);
 
@@ -321,15 +320,17 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 		goto out;
 
 // #ifdef PROFILE2
-	/* Default 802.1Q setting TLV */
-	ret = cntlr_gen_8021q_settings(c, frm, found);
-	if (ret)
-		goto out;
+	if (c->cfg.enable_ts) {
+		/* Default 802.1Q setting TLV */
+		ret = cntlr_gen_8021q_settings(c, frm, found);
+		if (ret)
+			goto out;
 
-	/* Traffic Seperation Policy TLV */
-	ret = cntlr_gen_traffic_sep_policy(c, frm, BAND_5);
-	if (ret)
-		goto out;
+		/* Traffic Seperation Policy TLV */
+		ret = cntlr_gen_traffic_sep_policy(c, frm, BAND_5);
+		if (ret)
+			goto out;
+	}
 
 	/* Channel Scan Reporting Policy TLV */
 	ret = cntlr_gen_ch_scan_rep_policy(c, found, frm);
@@ -582,13 +583,15 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 
 	e_auth = buf_get_be16((uint8_t *) &e_auth);
 
-	ret = cntlr_gen_8021q_settings(c, resp, np);
-	if (ret)
-		goto out;
+	if (c->cfg.enable_ts) {
+		ret = cntlr_gen_8021q_settings(c, resp, np);
+		if (ret)
+			goto out;
 
-	ret = cntlr_gen_traffic_sep_policy(c, resp, e_band);
-	if (ret)
-		goto out;
+		ret = cntlr_gen_traffic_sep_policy(c, resp, e_band);
+		if (ret)
+			goto out;
+	}
 
 	ret = cntlr_gen_ap_radio_identifier(c, resp, radio_id);
 	if (ret)

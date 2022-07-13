@@ -568,6 +568,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_BGDFS_TIMEOUT,
 		CNTLR_PRIMARY_VID,
 		CNTLR_DEFAULT_PCP,
+		CNTLR_ENABLE_TS,
 		NUM_CNTLR_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
@@ -584,6 +585,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "allow_bgdfs", .type = UCI_TYPE_STRING },
 		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
 		{ .name = "default_pcp", .type = UCI_TYPE_STRING },
+		{ .name = "enable_ts", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
@@ -683,6 +685,11 @@ static int cntlr_config_get_base(struct controller_config *c,
 			c->primary_vid = 0;
 	}
 
+	if (tb[CNTLR_ENABLE_TS]) {
+		const char *val = tb[CNTLR_ENABLE_TS]->v.string;
+
+		c->enable_ts = !!atoi(val);
+	}
 
 	return 0;
 }
@@ -1361,7 +1368,8 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 
 	/* traffic separation change */
 	if (prev->primary_vid != cfg->primary_vid ||
-	    prev->default_pcp != cfg->default_pcp) {
+	    prev->default_pcp != cfg->default_pcp ||
+	    prev->enable_ts != cfg->enable_ts) {
 		diff |= CONFIG_DIFF_VLAN;
 	}
 
