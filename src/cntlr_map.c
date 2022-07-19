@@ -872,10 +872,78 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	return 0;
 }
 
-
 int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
+
+	return 0;
+}
+
+static void cntlr_scan_caps_opclass_dump(struct wifi_radio_scan_capabilities *scan_caps)
+{
+	int i, j;
+
+	dbg(">>> scan caps: opclass num: %d\n", scan_caps->opclass.entry_num);
+	for (i = 0; i < scan_caps->opclass.entry_num; i++) {
+		dbg("opclass: %u\n", scan_caps->opclass.entry[i].id);
+		for (j = 0; j < scan_caps->opclass.entry[i].channel_num; j++) {
+			dbg("\tchan %u\n", scan_caps->opclass.entry[i].channel[j].channel);
+		}
+	}
+	dbg("<<<\n");
+}
+
+/* Check Channel Scan Capabilities TLV */
+static int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
+		struct tlv *t)
+{
+	struct tlv_channel_scan_capability *tlv;
+	uint8_t *tv_data;
+	int i, j, k, offset = 0;
+
+	tlv = (struct tlv_channel_scan_capability *)t->data;
+	tv_data = (uint8_t *)tlv;
+
+	offset += sizeof(*tlv); /* num_radio */
+
+	for (i = 0; i < tlv->num_radio; i++) {
+		struct netif_radio *nr;
+		struct wifi_radio_scan_capabilities *caps;
+		struct channel_scan_capability_radio *csr =
+			(struct channel_scan_capability_radio *)&tv_data[offset];
+
+		nr = find_radio_by_node(c, n, csr->radio);
+		if (!nr)
+			return -1;
+
+		caps = &nr->radio_el->scan_caps;
+
+		caps->boot_only = !!(csr->cap & SCAN_CAP_ON_BOOT_ONLY);
+		caps->impact = !!(csr->cap & SCAN_CAP_IMPACT);
+		caps->interval = csr->min_scan_interval;
+
+		caps->opclass.entry_num = csr->num_opclass;
+
+		offset += sizeof(*csr); /* radio, cap, min_scan_interval, num_opclass */
+
+		for (j = 0; j < csr->num_opclass; j++) {
+			struct channel_scan_capability_opclass *opc =
+				(struct channel_scan_capability_opclass *)&tv_data[offset];
+
+			caps->opclass.entry[j].id = opc->classid;
+			caps->opclass.entry[j].channel_num = opc->num_channel;
+
+			offset += sizeof(*opc); /* classid & num_channel */
+
+			for (k = 0; k < opc->num_channel; k++) {
+				caps->opclass.entry[j].channel[k].channel = opc->channel[k];
+			}
+
+			offset += opc->num_channel;
+		}
+
+		cntlr_scan_caps_opclass_dump(caps);
+	}
 
 	return 0;
 }
@@ -890,48 +958,11 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	int offset = 0;
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[9][16];
-	struct tlv_policy d_policy[] = {
-		[0] = {
-			.type = MAP_TLV_AP_CAPABILITY,
-			.present = TLV_PRESENT_ONE
-		},
-		[1] = {
-			.type = MAP_TLV_AP_RADIO_BASIC_CAPABILITIES,
-			.present = TLV_PRESENT_MORE
-		},
-		[2] = {
-			.type = MAP_TLV_AP_HT_CAPABILITIES,
-			.present = TLV_PRESENT_MORE
-		},
-		[3] = {
-			.type = MAP_TLV_AP_VHT_CAPABILITIES,
-			.present = TLV_PRESENT_MORE
-		},
-		[4] = {
-			.type = MAP_TLV_AP_HE_CAPABILITIES,
-			.present = TLV_PRESENT_MORE
-		},
-		[5] = {
-			.type = MAP_TLV_CHANNEL_SCAN_CAPABILITY,
-			.present = TLV_PRESENT_ONE
-		},
-		[6] = {
-			.type = MAP_TLV_CAC_CAPABILITY,
-			.present = TLV_PRESENT_ONE
-		},
-		[7] = {
-			.type = MAP_TLV_PROFILE2_AP_CAPABILITY,
-			.present = TLV_PRESENT_ONE
-		},
-		[8] = {
-			.type = MAP_TLV_METRIC_COLLECTION_INTERVAL,
-			.present = TLV_PRESENT_ONE
-		}
-	};
 
-	cmdu_parse_tlvs(cmdu, tv, d_policy, 9);
-	if (!tv[1][0])
+	if (!validate_ap_caps_report(cmdu, tv)) {
+		dbg("cmdu validation: [AP_CAPS_REPORT] failed\n");
 		return -1;
+	}
 
 	n = find_node_by_mac(c, cmdu->origin);
 	if (!n)
@@ -981,6 +1012,10 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 		    MAC2STR(r->radio->macaddr), r->band);
 #endif
 	}
+
+	/* Channel scan capabilities TLV */
+	if (tv[5][0])
+		cntlr_parse_radio_scan_caps(c, n, tv[5][0]);
 
 	return 0;
 }

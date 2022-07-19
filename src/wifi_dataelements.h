@@ -114,7 +114,6 @@ struct wifi_opclass {
 	struct wifi_opclass_entry entry[64];
 };
 
-
 struct wifi_sta_meas_report {
 	struct list_head list;
 
@@ -391,8 +390,7 @@ struct wifi_radio_scan_capabilities {
 	bool boot_only;
 	uint8_t impact;
 	uint32_t interval;
-	size_t num_opclass;
-	struct list_head opclasslist;
+	struct wifi_opclass opclass;
 };
 
 enum wifi_cac_method {

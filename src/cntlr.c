@@ -671,13 +671,13 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 
 struct wifi_radio_element *cntlr_wifi_radio(struct controller *c)
 {
-	struct wifi_radio_element *radio = NULL;
+	struct wifi_radio_element *radio_el = NULL;
 
-	radio = calloc(1, sizeof(struct wifi_radio_element));
-	if (!radio)
+	radio_el = calloc(1, sizeof(struct wifi_radio_element));
+	if (!radio_el)
 		return NULL;
 
-	return radio;
+	return radio_el;
 }
 
 struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
