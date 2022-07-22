@@ -75,6 +75,13 @@
 		"required": "no",
 		"default": "0",
 		"description": "Interval in seconds at which background CAC will be triggered. 0 means disabled and a value less than than 120 will default to 120"
+	    },
+	    {
+		"name": "enable_ts",
+		"type": "boolean",
+		"required": "no",
+		"default": false,
+		"description": "Enable traffic separation in the EasyMesh network."
 	    }
 	    ]
 	},
@@ -259,13 +266,6 @@
 			"required": "no",
 			"default": false,
 			"description": "Disallow coordinated CAC to this node. NOT YET IMPLEMENTED"
-		},
-		{
-			"name": "traffic_separation",
-			"type": "boolean",
-			"required": "no",
-			"default": false,
-			"description": "Enable traffic separation. NOT YET IMPLEMENTED"
 		}
 		]
 	},
