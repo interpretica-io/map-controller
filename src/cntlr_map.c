@@ -2291,101 +2291,14 @@ int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
 int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	dbg("%s: --->\n", __func__);
-	int i, j, num = 256;
-	int offset = 0;
-	uint8_t time_len;
-	uint16_t num_neightbor;
-	uint8_t bw_len;
-	uint8_t *tv_data = NULL;
+
+	int num = 256;
 	struct tlv *tv_tsp[1][16];
 	struct tlv *tv_scan[256];
-	char timestamp[TIMESTAMP_MAX_LEN] = {0};
-	struct tlv_timestamp *p = NULL;
-
 
 	if (!validate_channel_scan_report(cmdu, tv_tsp, tv_scan, &num)) {
 		dbg("cmdu validation: [CHANNEL_SCAN_REPORT] failed\n");
 		return -1;
-	}
-
-	dbg("\nTLV type: MAP_TLV_TIMESTAMP\n");
-	tv_data = (uint8_t *)tv_tsp[0][0]->data;
-	p = (struct tlv_timestamp *)tv_data;
-
-	dbg("\tlen: %d\n", p->len);
-
-	/*Max size is 256 as per the Multi-ap r2 spec*/
-	if (p->len > (TIMESTAMP_MAX_LEN - 1))
-		return -1;
-
-	strncpy(timestamp, (char *)p->timestamp, p->len);
-	timestamp[p->len] = '\0';
-
-	dbg("\ttimestamp: %s\n", timestamp);
-	dbg("\n");
-
-	for (i = 0; i < num; i++) {
-		uint8_t info = 0x00;
-		tv_data = (uint8_t *)tv_scan[i]->data;
-		struct tlv_channel_scan_result *p1 = (struct tlv_channel_scan_result *)tv_data;
-
-		dbg("\nTLV type: MAP_TLV_CHANNEL_SCAN_RES\n");
-		dbg("\tradio: " MACFMT "\n", MAC2STR(p1->radio));
-		dbg("\topclass: %d\n", p1->opclass);
-		dbg("\tchannel: %d\n", p1->channel);
-		dbg("\tstatus: 0x%02x\n", p1->status);
-
-		offset = sizeof(*p1);
-		if (p1->status == 0x00) {
-			time_len = tv_data[offset++];
-
-			dbg("\tlen: %d\n", time_len - 1);
-			dbg("\ttimestamp: ");
-			for (j = 0; j < time_len; j++) {
-				dbg("%c", tv_data[offset]);
-				offset++;
-			}
-			dbg("\n");
-
-			dbg("\tutilization: %d\n", tv_data[offset]);
-			offset++;
-			dbg("\tnoise: %d\n", tv_data[offset]);
-			offset++;
-			num_neightbor = BUF_GET_BE16(tv_data[offset]);
-			dbg("\tnum_neighbor: %d\n", num_neightbor);
-			offset += 2;
-			for (j = 0; j < num_neightbor; j++) {
-				char ssidstr[33] = {0};
-				uint8_t len = 0, ssidlen;
-
-				dbg("\n\t\tbssid: " MACFMT "\n", MAC2STR(&tv_data[offset]));
-				offset += 6;
-				ssidlen = tv_data[offset++];
-				dbg("\t\tlen: %d\n", ssidlen);
-				len = (ssidlen + 1 > sizeof(ssidstr)
-						? sizeof(ssidstr) : ssidlen + 1);
-				snprintf(ssidstr, len, "%s", (char *)&tv_data[offset]);
-				dbg("\t\tssid: %s\n", ssidstr);
-				offset += ssidlen;
-				dbg("\t\trcpi: %d\n", (int)tv_data[offset]);
-				offset++;
-				bw_len = tv_data[offset++];
-				dbg("\t\tlen: %d\n", bw_len);
-				dbg("\t\tbwstr: %d\n", atoi((char *)&tv_data[offset]));
-				offset += bw_len;
-				info = tv_data[offset];
-				dbg("\t\tinfo: %d\n", offset);
-				offset++;
-
-				if (info & CH_SCAN_RESULT_BSSLOAD_PRESENT) {
-					dbg("\t\t\tch_util: %d\n", tv_data[offset]);
-					offset++;
-					dbg("\t\t\tsta_count: %d\n", tv_data[offset]);
-					offset += 2;
-				}
-			}
-		}
-		dbg("\n");
 	}
 
 	return 0;
