@@ -621,3 +621,25 @@ int writeto_configfile(const char *filename, void *in, size_t len)
 	close(fp);
 	return 0;
 }
+
+uint8_t rssi_to_rcpi(int rssi)
+{
+    if (!rssi)
+        return 255;
+    else if (rssi < -110)
+        return 0;
+    else if (rssi > 0)
+        return 220;
+    else
+        return (rssi + 110) * 2;
+}
+
+int rcpi_to_rssi(uint8_t rcpi)
+{
+	/* FIXME: */
+
+	if (rcpi > 220)
+		return 0;
+	else
+		return ((rcpi / 2) - 110);
+}

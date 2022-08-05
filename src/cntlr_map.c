@@ -53,6 +53,7 @@
 #include "cntlr_tlv.h"
 #include "cmdu_validate.h"
 
+/* Max size is 256 as per the Multi-ap r2 spec */
 #define TIMESTAMP_MAX_LEN 256
 
 typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_buff *cmdu);
@@ -946,6 +947,8 @@ static int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 
 		cntlr_scan_caps_opclass_dump(caps);
 	}
+
+	/* TODO: check re scanlist timestamps & issue channel scan */
 
 	return 0;
 }
@@ -2288,20 +2291,239 @@ int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
+static struct wifi_scanres_element *find_scanres_el(struct controller *c,
+		uint8_t *radio, char *timestamp)
+{
+	struct netif_radio *r = NULL;
+	struct wifi_scanres_element *b = NULL;
+
+	r = find_radio_by_mac(c, radio);
+	if (!r)
+		return NULL;
+
+	if (list_empty(&r->radio_el->scanlist))
+		return NULL;
+
+	list_for_each_entry(b, &r->radio_el->scanlist, list) {
+		if (!strncmp(timestamp, b->tsp, strlen(timestamp)))
+			return b;
+	}
+
+	return NULL;
+}
+
+static struct wifi_scanres_element *get_scanlist_element(struct controller *c,
+		uint8_t *radio, char *timestamp)
+{
+	struct wifi_scanres_element *b = NULL;
+	struct netif_radio *r;
+
+	/* Try to reuse element for data from same radio and time */
+	b = find_scanres_el(c, radio, timestamp);
+	if (!b) {
+		/* add new element */
+		r = find_radio_by_mac(c, radio);
+		if (!r)
+			return NULL;
+
+		b = calloc(1, sizeof(*b));
+		if (!b)
+			return NULL;
+
+		list_add(&b->list, &r->radio_el->scanlist);
+		r->radio_el->num_scanresult++;
+
+		strncpy(b->tsp, timestamp, sizeof(b->tsp) - 1);
+
+		/* Initialize opclass list for the measurement */
+		INIT_LIST_HEAD(&b->opclass_scanlist);
+	}
+
+	return b;
+}
+
+static int add_scanres_element(struct controller *c,
+		struct tlv_channel_scan_result *tlv, char *timestamp)
+{
+	struct wifi_scanres_element *el = NULL;
+	struct wifi_scanres_opclass_element *op = NULL, *otmp = NULL;
+	struct wifi_scanres_channel_element *ch = NULL, *ctmp = NULL;
+	uint8_t *tv_data = NULL;
+	int offset = 0;
+
+	/* Reuse old or add new element to the list */
+	el = get_scanlist_element(c, tlv->radio, timestamp);
+	if (!el)
+		return -1; /* error condition */
+
+	list_for_each_entry(otmp, &el->opclass_scanlist, list) {
+		if (otmp->opclass == tlv->opclass) {
+			op = otmp;
+			break;
+		}
+	}
+
+	if (!op) {
+		op = calloc(1, sizeof(*op));
+		if (!op)
+			goto error; /* error condition */
+
+		/* add opclass element to the list */
+		list_add(&op->list, &el->opclass_scanlist);
+		el->num_opclass_scanned++;
+
+		op->opclass = tlv->opclass;
+
+		/* Initialize channel list for this measurement */
+		INIT_LIST_HEAD(&op->channel_scanlist);
+	}
+
+	list_for_each_entry(ctmp, &op->channel_scanlist, list) {
+		if (ctmp->channel == tlv->channel) {
+			dbg("%s: channel %d already on the list\n", __func__, tlv->channel);
+			goto error; /* error condition */
+		}
+	}
+
+	ch = calloc(1, sizeof(*ch));
+	if (!ch)
+		goto error; /* error condition */
+
+	/* add channel element to the list */
+	list_add(&ch->list, &op->channel_scanlist);
+	op->num_channels_scanned++;
+
+	/* channel */
+	ch->channel = tlv->channel;
+
+	/* tsp */
+	memset(ch->tsp, 0, sizeof(ch->tsp)); /* null term */
+	memcpy(ch->tsp, tlv->detail[0].tsp.timestamp,
+		sizeof(ch->tsp) - 1 < tlv->detail[0].tsp.len ?
+		sizeof(ch->tsp) - 1 : tlv->detail[0].tsp.len);
+
+	/* don't use struct detail anylonger due to variable tsp len */
+	tv_data = (uint8_t*)&tlv->detail[0];
+	offset += sizeof(tlv->detail[0].tsp) + tlv->detail[0].tsp.len;
+
+	ch->utilization = tv_data[offset];
+	offset++; /* uint8_t utilization; */
+	ch->anpi = tv_data[offset];
+	offset++; /* uint8_t noise; */
+	ch->num_neighbors = BUF_GET_BE16(tv_data[offset]);
+	offset += 2; /* uint16_t num_neighbor; */
+
+	dbg("%s: channel %d, tsp: %s, util: %d, noise: %d, num_nbr: %d\n",
+	    __func__, ch->channel, ch->tsp, ch->utilization, ch->anpi, ch->num_neighbors);
+
+	INIT_LIST_HEAD(&ch->nbrlist);
+
+	/* Initialize nbrlist for this channel of current measurement */
+	if (ch->num_neighbors) {
+		int i;
+		struct wifi_scanres_neighbor_element *nbr = NULL;
+
+		for (i = 0; i < ch->num_neighbors; i++) {
+			uint8_t len = 0, ssidlen;
+			uint8_t info = 0x00;
+			uint8_t bw_len;
+
+			nbr = calloc(1, sizeof(*nbr));
+			if (!nbr)
+				goto error; /* error condition */
+
+			/* add nbr element to the list */
+			list_add(&nbr->list, &ch->nbrlist);
+
+			memcpy(nbr->bssid, &tv_data[offset], 6);
+			offset += 6;
+			ssidlen = tv_data[offset++];
+			len = (ssidlen + 1 > sizeof(nbr->ssid)
+					? sizeof(nbr->ssid) : ssidlen + 1);
+			snprintf(nbr->ssid, len, "%s", (char *)&tv_data[offset]);
+			offset += ssidlen;
+			nbr->rssi = rcpi_to_rssi((int)tv_data[offset]);
+			offset++;
+			bw_len = tv_data[offset++];
+			nbr->bw = atoi((char *)&tv_data[offset]);
+			offset += bw_len;
+			info = tv_data[offset];
+			offset++;
+
+			if (info & CH_SCAN_RESULT_BSSLOAD_PRESENT) {
+				nbr->utilization = tv_data[offset];
+				offset++;
+				nbr->num_stations = BUF_GET_BE16(tv_data[offset]);
+				offset += 2;
+			}
+		}
+	}
+	return 0;
+
+error:
+	cntlr_radio_clean_scanlist_el(el);
+	return -1;
+}
+
+static int cntlr_radio_update_scanlist(void *cntlr, char *timestamp,
+		struct tlv **tv_scan, int num_result)
+{
+	struct controller *c = (struct controller *) cntlr;
+	int i;
+
+	/* Go trhough all results */
+	for (i = 0; i < num_result; i++) {
+		struct tlv_channel_scan_result *tlv=
+				(struct tlv_channel_scan_result *)tv_scan[i]->data;
+
+		dbg("%s: radio " MACFMT " scan status: %d, opclass/channel: %d/%d\n",
+		    __func__,  MAC2STR(tlv->radio), tlv->status,
+		    tlv->opclass, tlv->channel);
+
+		/* Skip unsuccesfull scans */
+		if (tlv->status != CH_SCAN_STATUS_SUCCESS)
+			continue;
+
+		if (add_scanres_element(c, tlv, timestamp))
+			return -1;
+	}
+
+	return 0;
+}
+
 int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	dbg("%s: --->\n", __func__);
 
-	int num = 256;
+	int num_result = 256;
 	struct tlv *tv_tsp[1][16];
 	struct tlv *tv_scan[256];
+	char timestamp[TIMESTAMP_MAX_LEN] = {0};
+	int len;
+	struct tlv_timestamp *p = NULL;
+	uint8_t *tv_data = NULL;
 
-	if (!validate_channel_scan_report(cmdu, tv_tsp, tv_scan, &num)) {
+	/* TODO: remove outdated entries from all radio scanlists */
+
+	if (!validate_channel_scan_report(cmdu, tv_tsp, tv_scan, &num_result)) {
 		dbg("cmdu validation: [CHANNEL_SCAN_REPORT] failed\n");
 		return -1;
 	}
 
-	return 0;
+	tv_data = (uint8_t *)tv_tsp[0][0]->data;
+	p = (struct tlv_timestamp *)tv_data;
+
+	if (p->len > (TIMESTAMP_MAX_LEN - 1))
+		return -1;
+
+	memset(timestamp, 0, sizeof(timestamp));
+	len = (p->len > sizeof(timestamp) - 1
+		? sizeof(timestamp) - 1 : p->len);
+	memcpy(timestamp, p->timestamp, len);
+
+	dbg("%s: timestamp = %s\n", __func__, timestamp);
+
+	return cntlr_radio_update_scanlist(cntlr, timestamp, tv_scan, num_result);
 }
 
 int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu)

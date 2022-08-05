@@ -174,4 +174,7 @@ void do_daemonize(const char *pidfile);
 
 int writeto_configfile(const char *filename, void *in, size_t len);
 int readfrom_configfile(const char *filename, uint8_t **out, uint32_t *olen);
+
+uint8_t rssi_to_rcpi(int rssi);
+int rcpi_to_rssi(uint8_t rcpi);
 #endif /* UTILS_H */

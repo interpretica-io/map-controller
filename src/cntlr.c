@@ -677,6 +677,8 @@ struct wifi_radio_element *cntlr_wifi_radio(struct controller *c)
 	if (!radio_el)
 		return NULL;
 
+	INIT_LIST_HEAD(&radio_el->scanlist);
+
 	return radio_el;
 }
 
@@ -704,7 +706,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	}
 	memcpy(r->radio_el->macaddr, radio, 6);
 
-	/* TODO: schedule initial channel scan */
+	/* TODO: schedule first channel scan once scan caps avail */
 
 	return r;
 }
@@ -1052,12 +1054,50 @@ static void radio_clean_iflist(struct netif_radio *r)
 	}
 }
 
+int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el)
+{
+	struct wifi_scanres_opclass_element *op = NULL, *otmp;
+	struct wifi_scanres_channel_element *ch = NULL, *ctmp;
+	struct wifi_scanres_neighbor_element *nbr = NULL, *ntmp;
+
+	if (!el)
+		return -1; /* error condition */
+
+	list_for_each_entry_safe(op, otmp, &el->opclass_scanlist, list) {
+		list_for_each_entry_safe(ch, ctmp, &op->channel_scanlist, list) {
+			list_for_each_entry_safe(nbr, ntmp, &ch->nbrlist, list) {
+				list_del(&nbr->list);
+				free(nbr);
+			}
+			list_del(&ch->list);
+			free(ch);
+		}
+		list_del(&op->list);
+		free(op);
+	}
+
+	list_del(&el->list);
+	free(el);
+
+	return 0;
+}
+
+static void radio_clean_radio_el(struct netif_radio *r)
+{
+	struct wifi_scanres_element *b = NULL, *tmp;
+
+	list_for_each_entry_safe(b, tmp, &r->radio_el->scanlist, list) {
+		cntlr_radio_clean_scanlist_el(b);
+	}
+	free(r->radio_el);
+}
+
 static void node_clean_radiolist(struct node *n)
 {
 	struct netif_radio *r = NULL, *tmp;
 
 	list_for_each_entry_safe(r, tmp, &n->radiolist, list) {
-		free(r->radio_el);
+		radio_clean_radio_el(r);
 		list_del(&r->list);
 		radio_clean_iflist(r);
 		free(r);
