@@ -67,6 +67,9 @@ static inline int timestamp_invalid(struct timespec *ts)
 uint32_t timestamp_elapsed_sec(struct timespec *ts);
 int timestamp_expired(struct timespec *a, unsigned int tmo_ms);
 char *time_to_timestamp(time_t *t, char *tsp);
+time_t timestamp_to_time(const char *tsp);
+struct timespec time_to_timespec(time_t *t);
+struct timespec tsp_to_timespec(const char *tsp);
 
 /* bytes from-to hexstring helper functions */
 int hex2byte(const char *hex);
