@@ -48,13 +48,12 @@ config wifi-radio
 ```
 
 
-
 ## Working functionality (automatic steering)
 Controller initiated mandate steering is now working as follows:
 Depending on the settings there'll be more or less frequent checks done by the controller. - Frequency of the checks depends on the frequency of the associated sta link metrics responses received from the nodes, which depends on the settings as explained earlier (util_threshold, rcpi_threshold, include_sta_metric). Controller will check if RCPI goes below some threshold (currently defined to 160 in controller). If so, then controller will request for beacon metrics and/or unassociated STA link metrics for given client. After some time it will then compare current RCPI of that given station with the values obtained in metrics and only try to (BTM) steer that station if there's a better candidate found. - The delta RCPI of at least 10 is required.
 
 ## UBUS call inititated steering
-In order to steer STA one can use existing UBUS API as follows
+In order to steer the STA one can also use a map-controller UBUS API as follows
 
 ``` shell
 ubus call map.controller steer '{"agent":"46:d4:37:6a:f7:d0", "src_bssid":"7e:d4:37:6a:f7:d8", "sta":["e0:d4:e8:79:c4:ee"], "steer_req_mode":true, "target_bssid":["44:d4:37:6a:f4:cf"]}'
@@ -63,15 +62,8 @@ ubus call map.controller steer '{"agent":"46:d4:37:6a:f7:d0", "src_bssid":"7e:d4
 
 The parameters are:
 - agent - alid of the agent node of the source BSSID
-- src_bssid - source BSSID to which the STA is currently connecte
+- src_bssid - source BSSID to which the STA is currently connected
 - sta - MAC address of the STA to be steered
 - steer_req_mode - true for mandate, false for opportunity (experimental)
-- target_bssid - target BSSID
+- target_bssid - target BSSID to which the STA is requested to connect
 
-## Known issues / missing features
-- beacon metrics used for steering decission are being requested on hardcoded opclass/channel pairs
-- opportunity window steering
-- agent initiated rcpi based steering
-- code refactoring of source code - move steering into separate module
-- verify test specification compliance (i.e. WFA tests)
-- use of unassociated STA link metrics for steering decission
