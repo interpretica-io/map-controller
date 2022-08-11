@@ -491,6 +491,7 @@ root@iopsys-021000000001:~# ubus -v list map.controller
 	"client_assoc_cntlr":{"agent":"String","bssid":"String","assoc_cntl_mode":"Integer","assoc_valid_timeout":"Integer","stalist":"Array"}
 	"ap_metric_query":{"agent":"String","bsslist":"Array","radiolist":"Array"}
 	"scan":{"agent":"String","radio":"Array","opclass":"Array","channel":"Array","fresh_scan":"Boolean"}
+	"scan_results":{"radio":"Array"}
 	"sta_metric_query":{"agent":"String","sta":"String"}
 	"unassoc_sta_lm_query":{"agent":"String","opclass":"Integer","metrics":"Array"}
 	"bcn_metrics_query":{"agent":"String","sta":"String","opclass":"Integer","channel":"Integer","bssid":"String","reporting_detail":"Integer","ssid":"String","channel_report":"Array","request_element":"Array"}
@@ -500,4 +501,5 @@ root@iopsys-021000000001:~# ubus -v list map.controller
 	"cac_term":{"agent":"String","radiolist":"Array"}
 	"higher_layer_data":{"agent":"String","protocol":"Integer","data":"String"}
 	"send_combined_metrics":{"agent":"String","bssid":"String"}
+	"sync":{"agent":"String"}
 ```
