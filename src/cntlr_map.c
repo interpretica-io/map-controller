@@ -2312,16 +2312,18 @@ static struct wifi_scanres_element *find_scanres_el(struct controller *c,
 	return NULL;
 }
 
+#define SCANRES_MAX_NUM 4 /* maximum number of stored results per radio */
 static struct wifi_scanres_element *get_scanlist_element(struct controller *c,
 		uint8_t *radio, char *timestamp)
 {
+	trace("%s: --->\n", __func__);
+
 	struct wifi_scanres_element *b = NULL;
 	struct netif_radio *r;
 
-	/* Try to reuse element for data from same radio and time */
+	/* Reuse element if data from same radio and time */
 	b = find_scanres_el(c, radio, timestamp);
 	if (!b) {
-		/* add new element */
 		r = find_radio_by_mac(c, radio);
 		if (!r)
 			return NULL;
@@ -2330,7 +2332,20 @@ static struct wifi_scanres_element *get_scanlist_element(struct controller *c,
 		if (!b)
 			return NULL;
 
-		list_add(&b->list, &r->radio_el->scanlist);
+		/* Keep only SCANRES_MAX_NUM results per radio */
+		if (r->radio_el->num_scanresult >= SCANRES_MAX_NUM) {
+			struct wifi_scanres_element *el = NULL;
+
+			/* remove oldest (fifo queue) element */
+			el = list_first_entry(&r->radio_el->scanlist, struct wifi_scanres_element, list);
+			if (el) {
+				if (!cntlr_radio_clean_scanlist_el(el))
+					r->radio_el->num_scanresult--;
+			}
+		}
+
+		/* add new element (to fifo queue) */
+		list_add_tail(&b->list, &r->radio_el->scanlist);
 		r->radio_el->num_scanresult++;
 
 		strncpy(b->tsp, timestamp, sizeof(b->tsp) - 1);
@@ -2345,6 +2360,8 @@ static struct wifi_scanres_element *get_scanlist_element(struct controller *c,
 static int add_scanres_element(struct controller *c,
 		struct tlv_channel_scan_result *tlv, char *timestamp)
 {
+	trace("%s: --->\n", __func__);
+
 	struct wifi_scanres_element *el = NULL;
 	struct wifi_scanres_opclass_element *op = NULL, *otmp = NULL;
 	struct wifi_scanres_channel_element *ch = NULL, *ctmp = NULL;
@@ -2465,11 +2482,36 @@ error:
 	return -1;
 }
 
+#define SCANRES_MAX_AGE 1800 /* secs */
+static void cntlr_radio_remove_old_scanres(struct controller *c)
+{
+	struct node *n = NULL;
+	struct netif_radio *r = NULL;
+	struct wifi_scanres_element *el = NULL, *tmp;
+
+	list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(r, &n->radiolist, list) {
+			list_for_each_entry_safe(el, tmp, &r->radio_el->scanlist, list) {
+				struct timespec ts;
+
+				ts = tsp_to_timespec(el->tsp);
+				if (timestamp_expired(&ts, SCANRES_MAX_AGE * 1000)) {
+					cntlr_radio_clean_scanlist_el(el);
+					r->radio_el->num_scanresult--;
+				}
+			}
+		}
+	}
+}
+
 static int cntlr_radio_update_scanlist(void *cntlr, char *timestamp,
 		struct tlv **tv_scan, int num_result)
 {
 	struct controller *c = (struct controller *) cntlr;
 	int i;
+
+	/* remove outdated entries from all radio scanlists */
+	cntlr_radio_remove_old_scanres(c);
 
 	/* Go trhough all results */
 	for (i = 0; i < num_result; i++) {
@@ -2502,8 +2544,6 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 	int len;
 	struct tlv_timestamp *p = NULL;
 	uint8_t *tv_data = NULL;
-
-	/* TODO: remove outdated entries from all radio scanlists */
 
 	if (!validate_channel_scan_report(cmdu, tv_tsp, tv_scan, &num_result)) {
 		dbg("cmdu validation: [CHANNEL_SCAN_REPORT] failed\n");
