@@ -181,6 +181,7 @@ struct netif_link {
 	struct list_head list;
 };
 
+#define MAX_NUM_RADIO 8
 /* TODO - fill this structure */
 struct netif_radio {
 	char name[16];

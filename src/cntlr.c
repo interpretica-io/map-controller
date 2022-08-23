@@ -706,8 +706,6 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	}
 	memcpy(r->radio_el->macaddr, radio, 6);
 
-	/* TODO: schedule first channel scan once scan caps avail */
-
 	return r;
 }
 
@@ -1309,7 +1307,6 @@ static void cntlr_query_nodes(struct uloop_timeout *t)
 	uloop_timeout_set(&c->query_nodes, 60 * 1000);
 }
 
-#define RADIO_MAX 8
 bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 {
 	bool reloaded = false;
@@ -1350,7 +1347,7 @@ bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 			int num_bk = 1;
 			uint8_t bk_id[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 			struct radio_policy *rp = NULL;
-			uint8_t radio_id[RADIO_MAX * 6] = {0};
+			uint8_t radio_id[MAX_NUM_RADIO * 6] = {0};
 			int num_radio = 0;
 
 			if ((diff & CONFIG_DIFF_AGENT_POLICY) && !n->np->is_policy_diff)
