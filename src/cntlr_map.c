@@ -1009,14 +1009,17 @@ static int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 
 
 		/* put addr into an array of radio MACs to be scanned */
-		memcpy(&radio_id[num_radio],
+		if (c->cfg.initial_channel_scan)
+			memcpy(&radio_id[num_radio],
 					nr->radio_el->macaddr,
 					6);
+
 		num_radio++;
 	}
 
 	/* issue a channel scan on reported radios */
-	cntlr_initial_channel_scan_from_caps(c, n, radio_id, num_radio);
+	if (c->cfg.initial_channel_scan)
+		cntlr_initial_channel_scan_from_caps(c, n, radio_id, num_radio);
 
 	return 0;
 }

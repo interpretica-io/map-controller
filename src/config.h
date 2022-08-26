@@ -127,6 +127,7 @@ struct controller_config {
 	bool enable_bsta_steer;
 	bool use_bcn_metrics;
 	bool use_usta_metrics;
+	bool initial_channel_scan;
 	int num_bss;
 	int num_apolicy;
 	int acs_timeout;

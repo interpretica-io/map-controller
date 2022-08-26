@@ -33,6 +33,7 @@ config controller 'controller'
 	option enable_bsta_steer '0'
 	option use_bcn_metrics '0'
 	option use_usta_metrics '0'
+	option initial_channel_scan '0'
 	option primary_vid '1'
 	option primary_pcp '0'
 	option allow_bgdfs '0'
@@ -400,7 +401,17 @@ config:
 config controller 'controller'
         option enable_sta_steer '1'
         option use_bcn_metrics '1'
+		option initial_channel_scan '1'
 ```
+
+BTM steering may also work fine w/o the initial_channel_scan set - it
+depends on the bottom layer implementation.
+
+Setting the initial_channel_scan option itself will cause a radio scan request
+to be issued towards given node and it's reported radios, providing there was
+no prior scan results reported on given radio. This radio channel scan will
+be issued once controller obtains first scan capability information tlv from
+given node. Radios, opclasses and channels to scan depend on these scan caps.
 
 The steering decision is based upon drop of the STA RCPI below certain
 threshold, which can be modified per radio via UCI config:

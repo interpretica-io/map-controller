@@ -563,6 +563,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_ENABLE_BSTA_STEER,
 		CNTLR_USE_BCN_METRICS,
 		CNTLR_USE_USTA_METRICS,
+		CNTLR_INITIAL_CHANNEL_SCAN,
 		CNTLR_STEER_MODULE,
 		CNTLR_CHANNEL_PLAN_TIMEOUT,
 		CNTLR_BGDFS_TIMEOUT,
@@ -580,6 +581,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
 		{ .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
 		{ .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
+		{ .name = "initial_channel_scan", .type = UCI_TYPE_STRING },
 		{ .name = "steer_module", .type = UCI_TYPE_LIST },
 		{ .name = "channel_plan", .type = UCI_TYPE_STRING },
 		{ .name = "allow_bgdfs", .type = UCI_TYPE_STRING },
@@ -641,6 +643,12 @@ static int cntlr_config_get_base(struct controller_config *c,
 		const char *val = tb[CNTLR_USE_USTA_METRICS]->v.string;
 
 		c->use_usta_metrics = atoi(val) == 1 ? true : false;
+	}
+
+	if (tb[CNTLR_INITIAL_CHANNEL_SCAN]) {
+		const char *val = tb[CNTLR_INITIAL_CHANNEL_SCAN]->v.string;
+
+		c->initial_channel_scan = atoi(val) == 1 ? true : false;
 	}
 
 	if (tb[CNTLR_STEER_MODULE]) {
