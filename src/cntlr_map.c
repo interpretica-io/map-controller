@@ -1033,13 +1033,18 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 	struct tlv *tv[ARRAY_SIZE(pref_policy)][16] = { 0 };
 	struct netif_radio *r;
 	struct node *node;
+	int ret;
 
 	trace("%s: --->\n", __func__);
 	node = find_node_by_mac(cntlr, cmdu->origin);
 	if (!node)
 		return -1;
 
-	cmdu_parse_tlvs(cmdu, tv, pref_policy, 4);
+	ret = cmdu_parse_tlvs(cmdu, tv, pref_policy, 4);
+	if (ret) {
+		dbg("%s: parse_tlv failed\n", __func__);
+		return ret;
+	}
 
 	idx = 0;
 	while (tv[0][idx]) {
@@ -1100,6 +1105,7 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 	};
 	struct controller *c = (struct controller *) cntlr;
 	struct node *n;
+	int ret;
 
 	trace("%s: --->\n", __func__);
 
@@ -1107,7 +1113,11 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 	if (!n)
 		return -1;
 
-	cmdu_parse_tlvs(cmdu, tv, op_policy, 1);
+	ret = cmdu_parse_tlvs(cmdu, tv, op_policy, 1);
+	if (ret) {
+		dbg("%s: parse_tlv failed\n", __func__);
+		return ret;
+	}
 
 	while (tv[0][idx]) {
 		int i;
@@ -1507,7 +1517,11 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu)
 	c->num_rx_links = 0;
 
 	/* Parsing 1905 Link Metrics TLV */
-	cmdu_parse_tlvs(cmdu, tv, a_policy, 2);
+	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 2);
+	if (ret) {
+		dbg("%s: parse_tlv failed\n", __func__);
+		return ret;
+	}
 
 	/* Storing 1905 Link Metrics TLV */
 	while (tv[0][num]) {
@@ -1562,11 +1576,16 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		[1] = { .type = MAP_TLV_ERROR_CODE, .present = TLV_PRESENT_OPTIONAL_ONE },
 		[2] = { .type = MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, .present = TLV_PRESENT_MORE }
 	};
+	int ret;
 
 	trace("%s: --->\n", __func__);
 	dbg("parsing sta link metric response |" MACFMT "\n",
 			MAC2STR(cmdu->origin));
-	cmdu_parse_tlvs(cmdu, tv, sta_policy, 3);
+	ret = cmdu_parse_tlvs(cmdu, tv, sta_policy, 3);
+	if (ret) {
+		dbg("%s: parse_tlv failed\n", __func__);
+		return ret;
+	}
 
 	n = find_node_by_mac(c, cmdu->origin);
 	if (!n)
@@ -2398,8 +2417,13 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	int num = 0;
 	struct node *n;
 	struct controller *c = (struct controller *) cntlr;
+	int ret;
 
-	cmdu_parse_tlvs(cmdu, tv, d_policy, 1);
+	ret = cmdu_parse_tlvs(cmdu, tv, d_policy, 1);
+	if (ret) {
+		dbg("%s: parse_tlv failed\n", __func__);
+		return ret;
+	}
 
 	n = find_node_by_mac(c, cmdu->origin);
 	if (!n)
