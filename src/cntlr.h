@@ -20,6 +20,10 @@
 
 #include "wifi_dataelements.h"
 
+#ifndef EASYMESH_VENDOR_EXT_OUI
+#define EASYMESH_VENDOR_EXT_OUI         (uint8_t *)"\x00\x11\x22"
+#endif
+
 extern const char *ubus_socket;
 
 typedef uint32_t object_t;

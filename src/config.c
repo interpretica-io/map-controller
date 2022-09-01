@@ -924,13 +924,12 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		/* add iopsys vendor_ies for cred->enabled option */
 		struct wsc_vendor_ie *ext;
 		uint8_t offset = 0;
-		uint8_t iop_oui[3] = { 0x00, 0x22, 0x07 };
 		uint8_t attr = 0x4c;
 		uint8_t attr_len = 0x01;
 
 		ext = &cred->ven_ies[0];
 
-		memcpy(ext->oui, (uint8_t *) iop_oui, 3);
+		memcpy(ext->oui, EASYMESH_VENDOR_EXT_OUI, 3);
 		ext->len = 3;
 		ext->payload = calloc(1, ext->len);
 		if (!ext->payload)

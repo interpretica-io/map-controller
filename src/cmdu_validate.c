@@ -973,6 +973,7 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 		uint16_t tlv_len = 0;
 		struct tlv_vendor_bbss *tlv;
 		int i, offset = 0;
+		uint8_t oui2[3];  /* TODO: use the same vendor oui-type */
 
 		tlv_len = tlv_length(tv[10][num]);
 		if (!tlv_len)
@@ -986,9 +987,9 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 		if (offset + 3 > tlv_len)
 			return false;
 
-		/* TODO: move to IOPSYS OUI */
-		if (tlv->oui[0] != 0x00 || tlv->oui[1] != 0x22 ||
-				tlv->oui[2] != 0x08) {
+		memcpy(oui2, EASYMESH_VENDOR_EXT_OUI, 3);
+		oui2[2]++;
+		if (memcmp(tlv->oui, oui2, 3)) {
 			num++;
 			continue;
 		}

@@ -200,15 +200,17 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 	while (tv[10][num]) {
 		struct tlv_vendor_bbss *tlv;
 		int i, offset = 0;
+		uint8_t oui2[3];  /* TODO: use the same vendor oui-type */
 
 		tlv = (struct tlv_vendor_bbss *)tv[10][num]->data;
 		if (!tlv)
 			return -1;
 
 		/* oui (3 bytes) */
-		/* TODO: move to IOPSYS OUI */
-		if (tlv->oui[0] != 0x00 || tlv->oui[1] != 0x22 ||
-				tlv->oui[2] != 0x08) {
+		memcpy(oui2, EASYMESH_VENDOR_EXT_OUI, 3);
+		oui2[2]++;
+
+		if (memcmp(tlv->oui, oui2, 3)) {
 			num++;
 			continue;
 		}
