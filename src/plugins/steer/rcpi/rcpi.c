@@ -38,10 +38,12 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	UNUSED(p);	//TODO
 
 	s->verdict = STEER_VERDICT_UNDECIDED;
-	s->reason = 2;	//STEER_TRIGGER_LINK_QUALITY
+	s->reason = STEER_REASON_UNDEFINED;
 
-	if (list_empty(s->meas_reportlist))
+	if (list_empty(s->meas_reportlist)) {
+		s->verdict = STEER_VERDICT_NOK;
 		return 0;
+	}
 
 	s->best = list_first_entry(s->meas_reportlist, struct wifi_sta_meas_report, list);
 	list_for_each_entry(b, s->meas_reportlist, list) {
@@ -51,6 +53,15 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 			s->best = b;
 		}
 	}
+
+	/* best bssid is a current one - no need to steer */
+	if (!memcmp(s->best->bssid, s->s->bssid, 6)) {
+		s->verdict = STEER_VERDICT_NOK;
+		return 0;
+	}
+
+	s->reason = STEER_REASON_LOW_RCPI;
+	s->verdict = STEER_VERDICT_OK;
 
 	return 0;
 }

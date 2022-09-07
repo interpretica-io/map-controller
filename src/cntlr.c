@@ -18,14 +18,6 @@
 #define _GNU_SOURCE
 #endif
 
-#include <json-c/json.h>
-#include <libubox/blobmsg.h>
-#include <libubox/blobmsg_json.h>
-#include <libubox/uloop.h>
-#include <libubox/ustream.h>
-#include <libubox/utils.h>
-#include <libubus.h>
-
 #include <easy/easy.h>
 
 #include <timer_impl.h>
@@ -38,7 +30,6 @@
 
 #include "utils/debug.h"
 #include "utils/utils.h"
-#include "config.h"
 #include "cntlr.h"
 #include "allsta.h"
 #include "cntlr_ubus.h"
@@ -431,7 +422,6 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 			   uint32_t reason)
 {
 	struct cmdu_buff *cmdu;
-
 
 	if (!to || hwaddr_is_zero(to->bssid)) {
 		dbg("%s: steer verdict = ok, but target AP = NULL!\n", __func__);

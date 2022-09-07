@@ -15,7 +15,7 @@
 #include <stdint.h>
 #include <libubox/list.h>
 
-#include "wifi_dataelements.h"
+#include "cntlr.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,6 +38,7 @@ enum steer_reason {
 };
 
 typedef enum steer_verdict steer_verdict_t;
+typedef enum steer_reason steer_reason_t;
 
 struct steer_config {
 	uint8_t rcpi_threshold;
@@ -51,7 +52,7 @@ struct steer_sta {
 	struct list_head *meas_reportlist;
 	steer_verdict_t verdict;
 	struct wifi_sta_meas_report *best;
-	uint32_t reason;
+	steer_reason_t reason;
 	uint32_t mode;
 };
 

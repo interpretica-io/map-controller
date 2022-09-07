@@ -25,9 +25,6 @@
 #include <libubox/ustream.h>
 #include <libubox/utils.h>
 #include <libubus.h>
-#include <uci.h>
-
-#include <i1905_wsc.h>
 
 #include <easy/easy.h>
 #include <bufutil.h>

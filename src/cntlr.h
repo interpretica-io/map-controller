@@ -18,7 +18,16 @@
 #include <cmdu_ackq.h>
 #include <map_module.h>
 
+#include <json-c/json.h>
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/uloop.h>
+#include <libubox/ustream.h>
+#include <libubox/utils.h>
+#include <libubus.h>
+
 #include "wifi_dataelements.h"
+#include "config.h"
 
 #ifndef EASYMESH_VENDOR_EXT_OUI
 #define EASYMESH_VENDOR_EXT_OUI         (uint8_t *)"\x00\x11\x22"

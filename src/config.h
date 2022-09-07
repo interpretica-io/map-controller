@@ -10,6 +10,9 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+#include <i1905_wsc.h>
+#include <uci.h>
+
 #include "wifi_dataelements.h"
 
 /* defined in main.c */
