@@ -39,6 +39,7 @@ void cntlr_assign_steer_module(struct controller *c, const char *name);
 
 int cntlr_register_steer_module(struct controller *c, const char *name);
 int cntlr_unregister_steer_module(struct controller *c, char *name);
+int cntlr_configure_steer_module(struct controller *c, struct steer_config *cfg);
 int cntlr_maybe_steer_sta(struct controller *c, struct steer_sta *s);
 
 

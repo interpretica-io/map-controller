@@ -43,6 +43,7 @@ typedef enum steer_reason steer_reason_t;
 struct steer_config {
 	uint8_t rcpi_threshold;
 	uint8_t rcpi_hysteresis;
+	uint8_t rcpi_diffsnr;
 	uint8_t ch_utilization;
 };
 
@@ -58,8 +59,8 @@ struct steer_sta {
 
 struct steer_control {
 	char name[64];
-	uint8_t rcpi_threshold;
-	uint8_t rcpi_hysteresis;
+	//uint8_t rcpi_threshold;
+	//uint8_t rcpi_hysteresis;
 	uint8_t cbinterval;
 	void *priv;
 	int (*init)(void **);

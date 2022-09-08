@@ -1868,8 +1868,16 @@ void run_controller(void)
 	/* steer-control */
 	INIT_LIST_HEAD(&c->sclist);
 	cntlr_load_steer_modules(c);
-	if (!list_empty(&c->sclist))
+	if (!list_empty(&c->sclist)) {
+		struct steer_config scfg = {};
+
 		cntlr_assign_steer_module_default(c);
+
+		scfg.rcpi_threshold = 100; /* TODO */
+		scfg.rcpi_hysteresis = 5; /* TODO */
+		scfg.rcpi_diffsnr = 10;
+		cntlr_configure_steer_module(c, &scfg);
+	}
 
 	/* The counters in MultiAPSteeringSummaryStats are all reset on reboot. */
 	memset(&c->dlem.network.steer_summary, 0, sizeof(struct wifi_steer_summary));

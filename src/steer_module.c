@@ -214,6 +214,16 @@ int cntlr_unregister_steer_module(struct controller *c, char *name)
 	return cntlr_unload_steer_module(sc);
 }
 
+int cntlr_configure_steer_module(struct controller *c, struct steer_config *cfg)
+{
+	struct steer_control *sc = cntlr_get_steer_control(c);
+
+	if (sc && sc->config)
+		return sc->config(sc->priv, cfg);
+
+	return 0;
+}
+
 int cntlr_maybe_steer_sta(struct controller *c, struct steer_sta *s)
 {
 	struct steer_control *sc = cntlr_get_steer_control(c);

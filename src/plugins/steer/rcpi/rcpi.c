@@ -21,12 +21,13 @@
 struct rcpi_steer_control {
 	uint8_t diffsnr;
 	uint8_t low;
-	int8_t hysteresis;
+	uint8_t hysteresis;
 	uint8_t rcpi_threshold;
 	void *self;
 };
 
 static int rcpi_steer_init(void **priv);
+static int rcpi_steer_config(void *priv, struct steer_config *cfg);
 static int rcpi_steer_exit(void *priv);
 
 int rcpi_steer(void *priv, struct steer_sta *s)
@@ -70,6 +71,7 @@ extern struct steer_control rcpi;
 struct steer_control rcpi = {
 	.name = "rcpi",
 	.init = rcpi_steer_init,
+	.config = rcpi_steer_config,
 	.exit = rcpi_steer_exit,
 	.steer = rcpi_steer,
 };
@@ -86,11 +88,30 @@ static int rcpi_steer_init(void **priv)
 	*priv = p;
 	p->self = &rcpi;
 	p->low = 90;
+	/* Initial values to be updated with steer_config */
 	p->rcpi_threshold = 100;
 	p->hysteresis = 5;
 	p->diffsnr = 10;
 
 	dbg("%s: ========================>\n", __func__);
+	return 0;
+}
+
+static int rcpi_steer_config(void *priv, struct steer_config *cfg)
+{
+	struct rcpi_steer_control *p = (struct rcpi_steer_control *)priv;
+
+	if (!p)
+		return -1;
+
+	p->rcpi_threshold = cfg->rcpi_threshold;
+	p->hysteresis = cfg->rcpi_hysteresis;
+	p->diffsnr = cfg->rcpi_diffsnr;
+
+	//TODO
+
+	dbg("%s: <========================\n", __func__);
+
 	return 0;
 }
 
