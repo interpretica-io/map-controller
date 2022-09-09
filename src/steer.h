@@ -45,6 +45,7 @@ struct steer_config {
 	uint8_t rcpi_hysteresis;
 	uint8_t rcpi_diffsnr;
 	uint8_t ch_utilization;
+	bool bandsteer;
 };
 
 struct steer_sta {

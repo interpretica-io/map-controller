@@ -650,6 +650,7 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 		return NULL;
 	}
 
+	n->band = get_band_from_opclass(r->radio_el->cur_opclass.entry[0].id);
 	n->bss->is_fbss = true;
 	n->bss->is_bbss = false;
 	n->bss->enabled = true;
@@ -733,8 +734,7 @@ static int get_bw_from_opclass(int op_class)
 	}
 }
 
-#if 0
-static enum wifi_freqband get_band_from_opclass(int opclass)
+enum wifi_freqband get_band_from_opclass(int opclass)
 {
 	/* TODO move to libwifi */
 
@@ -767,7 +767,6 @@ static enum wifi_freqband get_band_from_opclass(int opclass)
 		return BAND_UNKNOWN;
 	}
 }
-#endif
 
 uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel)
 {
@@ -1882,6 +1881,8 @@ void run_controller(void)
 		scfg.rcpi_threshold = 100; /* TODO */
 		scfg.rcpi_hysteresis = 5; /* TODO */
 		scfg.rcpi_diffsnr = 10;
+		scfg.bandsteer = c->cfg.bandsteer;
+
 		cntlr_configure_steer_module(c, &scfg);
 	}
 

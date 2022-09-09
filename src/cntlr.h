@@ -136,13 +136,13 @@ enum media_type {
 struct netif_iface {
 	char ifname[16];
 
-	int band;					/* TODO unused: deprecate */
-	enum media_type med_type;	/* TODO unused: deprecate */
-	uint32_t bssid_info;		/* TODO unused: deprecate */
-	uint8_t reg;				/* TODO unused: deprecate */
-	uint8_t phy;				/* TODO unused: deprecate */
-	int channel;				/* TODO unused: deprecate */
-	int capacity;				/* TODO unused: deprecate */
+	enum wifi_freqband band;
+	enum media_type med_type;	/* TODO unused */
+	uint32_t bssid_info;		/* TODO unused */
+	uint8_t reg;				/* TODO unused */
+	uint8_t phy;				/* TODO unused */
+	int channel;				/* TODO unused */
+	int capacity;				/* TODO unused */
 
 	struct node *agent;
 	uint8_t upstream_bssid[6]; /* in the case of the interface is a bsta interface */
@@ -374,6 +374,7 @@ int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el);
 void free_bcn_metrics(struct controller *c, struct sta *s);
 void free_usta_metrics(struct controller *c, struct sta *s);
 
+enum wifi_freqband get_band_from_opclass(int opclass);
 uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel);
 int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
 			    uint8_t channel, uint8_t preference);

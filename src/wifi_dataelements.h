@@ -24,6 +24,7 @@ enum wifi_freqband {
 	BAND_60      = 1 << 2,        /**< 0x4 for 60Ghz */
 	BAND_6       = 1 << 3,        /**< 0x8 for 6Ghz */
 	BAND_UNKNOWN = 1 << 4,        /**< 0x10 (and above) for unknown band */
+	__WIFI_FREQBAND_MAX
 };
 
 /** enum wifi_bw - bandwidth */

@@ -23,6 +23,7 @@ struct rcpi_steer_control {
 	uint8_t low;
 	uint8_t hysteresis;
 	uint8_t rcpi_threshold;
+	bool bandsteer;
 	void *self;
 };
 
@@ -30,13 +31,22 @@ static int rcpi_steer_init(void **priv);
 static int rcpi_steer_config(void *priv, struct steer_config *cfg);
 static int rcpi_steer_exit(void *priv);
 
+static bool is_bandsteer_allowed(void *priv)
+{
+	struct rcpi_steer_control *sctrl = (struct rcpi_steer_control *)priv;
+
+	if (sctrl->bandsteer)
+		return true;
+
+	return false;
+}
+
 int rcpi_steer(void *priv, struct steer_sta *s)
 {
-	struct rcpi_steer_control *p = (struct rcpi_steer_control *)priv;
+	struct rcpi_steer_control *sctrl = (struct rcpi_steer_control *)priv;
 	struct wifi_sta_meas_report *b;
 
 	trace("%s: --------->\n", __func__);
-	UNUSED(p);	//TODO
 
 	s->verdict = STEER_VERDICT_UNDECIDED;
 	s->reason = STEER_REASON_UNDEFINED;
@@ -48,10 +58,14 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 
 	s->best = list_first_entry(s->meas_reportlist, struct wifi_sta_meas_report, list);
 	list_for_each_entry(b, s->meas_reportlist, list) {
-		if ((b->rcpi - s->best->rcpi) > p->diffsnr) {
+		if ((b->rcpi - s->best->rcpi) > sctrl->diffsnr) {
 			dbg("%s: new best bcn from "MACFMT" with rcpi %d\n",
 			    __func__, MAC2STR(b->bssid), b->rcpi);
-			s->best = b;
+
+			if(!is_bandsteer_allowed(priv)
+				/* consider tBSS only from STA's current band */
+				&& get_band_from_opclass(b->opclass) != s->s->fh->band)
+					continue;
 		}
 	}
 
@@ -107,8 +121,7 @@ static int rcpi_steer_config(void *priv, struct steer_config *cfg)
 	p->rcpi_threshold = cfg->rcpi_threshold;
 	p->hysteresis = cfg->rcpi_hysteresis;
 	p->diffsnr = cfg->rcpi_diffsnr;
-
-	//TODO
+	p->bandsteer = cfg->bandsteer;
 
 	dbg("%s: <========================\n", __func__);
 
