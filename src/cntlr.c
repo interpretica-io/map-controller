@@ -699,8 +699,10 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	return r;
 }
 
-static int get_op_class_bw(int op_class)
+static int get_bw_from_opclass(int op_class)
 {
+	/* TODO move to libwifi */
+
 	switch (op_class) {
 	case 115:
 	case 118:
@@ -732,8 +734,10 @@ static int get_op_class_bw(int op_class)
 }
 
 #if 0
-static enum wifi_freqband get_op_class_band(int opclass)
+static enum wifi_freqband get_band_from_opclass(int opclass)
 {
+	/* TODO move to libwifi */
+
 	switch (opclass) {
 	case 81:
 	case 82:
@@ -757,6 +761,8 @@ static enum wifi_freqband get_op_class_band(int opclass)
 	case 129:
 	case 130:
 		return BAND_5;
+	case 133:
+		return BAND_6;
 	default:
 		return BAND_UNKNOWN;
 	}
@@ -883,7 +889,7 @@ int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
 		return -1;
 
 	entry->id = classid;
-	entry->bandwidth = get_op_class_bw(classid);
+	entry->bandwidth = get_bw_from_opclass(classid);
 	return cntlr_radio_opclass_add_channel(entry, channel, preference);
 }
 
@@ -909,7 +915,7 @@ int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t classi
 		return -1;
 
 	entry->id = classid;
-	entry->bandwidth = get_op_class_bw(classid);
+	entry->bandwidth = get_bw_from_opclass(classid);
 	entry->max_txpower = txpower;
 	return cntlr_radio_opclass_add_channel(entry, channel, 15 << 4);
 }
