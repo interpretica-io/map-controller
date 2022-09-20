@@ -2022,6 +2022,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	uint8_t *ppos;
 	struct sta *s;
 	struct bcnreq *br;
+	bool requested = false;
 	int i, ret = 0;
 
 	trace("%s: --->\n", __func__);
@@ -2042,13 +2043,16 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	resp = (struct tlv_beacon_metrics_resp *) tv[0][0]->data;
 
 	br = cntlr_find_bcnreq(c, resp->sta_macaddr, cmdu->origin);
-	if (!br || timestamp_expired(&br->tsp, 10000)) {
+	if (br && !timestamp_expired(&br->tsp, 10000))
+		/* matching request found for this response */
+		requested = true;
+	else {
 		dbg("|%s:%d| no active request for metrics "\
 			"of STA "MACFMT" on agent "MACFMT"\n",
 			__func__, __LINE__,
 			MAC2STR(resp->sta_macaddr),
 			MAC2STR(cmdu->origin));
-		return -1;
+		requested = false;
 	}
 
 	s = cntlr_find_sta(c, resp->sta_macaddr);
@@ -2092,6 +2096,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		b->opclass = elem->op_class;
 		b->rcpi = elem->rcpi;
 		b->rsni = elem->rsni;
+		b->requested = requested;
 
 		/* Move to the next measurement report */
 		ppos = ppos + elem->tag_length + 2;
@@ -2530,7 +2535,7 @@ static int add_scanres_element(struct controller *c,
 					? sizeof(nbr->ssid) : ssidlen + 1);
 			snprintf(nbr->ssid, len, "%s", (char *)&tv_data[offset]);
 			offset += ssidlen;
-			nbr->rssi = rcpi_to_rssi((int)tv_data[offset]);
+			nbr->rssi = rcpi_to_rssi(tv_data[offset]);
 			offset++;
 			bw_len = tv_data[offset++];
 			nbr->bw = atoi((char *)&tv_data[offset]);

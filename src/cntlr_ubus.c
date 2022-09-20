@@ -617,6 +617,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			blobmsg_add_u16(&bb, "rsni", bcn->rsni);
 			hwaddr_ntoa(bcn->bssid, bssstr);
 			blobmsg_add_string(&bb, "bssid", bssstr);
+			blobmsg_add_u32(&bb, "requested", (bcn->requested) ? 1 : 0);
 			blobmsg_close_table(&bb, ttttt);
 		}
 

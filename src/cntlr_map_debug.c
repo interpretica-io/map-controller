@@ -30,6 +30,7 @@
 
 #include "cntlr_map_debug.h"
 #include "cmdu_validate.h"
+#include "cntlr.h"
 
 int debug_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
 {
@@ -1024,24 +1025,7 @@ int debug_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		struct tlv_beacon_metrics_resp *resp =
 			(struct tlv_beacon_metrics_resp *) tv_data;
 		uint8_t *ppos = resp->element;
-		struct bcn_meas_element {
-			uint8_t tag_number;
-			uint8_t tag_length;
-			uint8_t meas_token;
-			uint8_t meas_report_mode;
-			uint8_t meas_report_type;
-			uint8_t op_class;
-			uint8_t channel;
-			uint8_t start_time[8];
-			uint8_t duration[2];
-			uint8_t frame_info;
-			uint8_t rcpi;
-			uint8_t rsni;
-			uint8_t bssid[6];
-			uint8_t antena_id;
-			uint8_t tsf[4];
-			uint8_t frame[];
-		} *elem;
+		struct bcn_meas_element *elem;
 		int i;
 
 		trace("MAP_TLV_BEACON_METRICS_RESPONSE:\n");

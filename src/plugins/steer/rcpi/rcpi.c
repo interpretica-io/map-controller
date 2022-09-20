@@ -59,13 +59,22 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	s->best = list_first_entry(s->meas_reportlist, struct wifi_sta_meas_report, list);
 	list_for_each_entry(b, s->meas_reportlist, list) {
 		if ((b->rcpi - s->best->rcpi) > sctrl->diffsnr) {
+
+			if(!is_bandsteer_allowed(priv)
+				/* Consider tBSS only from STA's current band */
+				&& get_band_from_opclass(b->opclass) != s->s->fh->band)
+					continue;
+
+			/* Use only measurements requested by cntlr explicitly */
+			if (!b->requested) {
+				dbg("%s: ignoring unexpected bcn\n", __func__);
+				continue;
+			}
+
 			dbg("%s: new best bcn from "MACFMT" with rcpi %d\n",
 			    __func__, MAC2STR(b->bssid), b->rcpi);
 
-			if(!is_bandsteer_allowed(priv)
-				/* consider tBSS only from STA's current band */
-				&& get_band_from_opclass(b->opclass) != s->s->fh->band)
-					continue;
+			s->best = b;
 		}
 	}
 

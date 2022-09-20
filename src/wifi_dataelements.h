@@ -129,6 +129,8 @@ struct wifi_sta_meas_report {
 	//uint8_t antena_id;
 	//uint32_t parent_tsf;
 
+	bool requested; /* beacon metrics query sent by cntlr */
+
 	uint32_t num_opt_subelem;
 	uint8_t optional[];
 };
