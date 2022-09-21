@@ -506,6 +506,7 @@ root@iopsys-021000000001:~# ubus -v list map.controller
 	"sta_metric_query":{"agent":"String","sta":"String"}
 	"unassoc_sta_lm_query":{"agent":"String","opclass":"Integer","metrics":"Array"}
 	"bcn_metrics_query":{"agent":"String","sta":"String","opclass":"Integer","channel":"Integer","bssid":"String","reporting_detail":"Integer","ssid":"String","channel_report":"Array","request_element":"Array"}
+	"bcn_metrics_resp":{"sta":"String"}
 	"bk_caps":{"agent":"String"}
 	"topology_query":{"agent":"String"}
 	"cac_req":{"agent":"String","radiolist":"Array"}
