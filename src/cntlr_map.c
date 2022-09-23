@@ -56,6 +56,10 @@
 /* Max size is 256 as per the Multi-ap r2 spec */
 #define TIMESTAMP_MAX_LEN 256
 
+#ifndef IEEE80211_FREQUENCY_BAND_6_GHZ
+#define IEEE80211_FREQUENCY_BAND_6_GHZ	(0x04)
+#endif
+
 typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_buff *cmdu);
 
 struct map_cmdu_calltable_t {
