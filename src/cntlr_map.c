@@ -124,7 +124,9 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[11][16] = {0};
 	struct node *n;
+#ifdef EASYMESH_VENDOR_EXT
 	int num = 0;
+#endif
 
 	n = find_node_by_mac(c, cmdu->origin);
 	if (!n)
@@ -200,7 +202,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 			}
 		}
 	}
-
+#ifdef EASYMESH_VENDOR_EXT
 	/* vendor tlv containing backhaul interfaces only */
 	while (tv[10][num]) {
 		struct tlv_vendor_bbss *tlv;
@@ -257,6 +259,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 		num++;
 	}
+#endif /*EASYMESH_VENDOR_EXT*/
 
 	if (tv[8][0]) {
 		struct tlv_assoc_client *tlv;

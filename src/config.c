@@ -808,7 +808,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		CRED_VLAN,
 		CRED_TYPE,
 		CRED_D_BSTA,
+#ifdef EASYMESH_VENDOR_EXT
 		CRED_ENABLED,
+#endif
 		CRED_VENDOR_IE,
 		NUM_CREDS,
 	};
@@ -820,7 +822,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		[CRED_VLAN] = { .name = "vid", .type = UCI_TYPE_STRING },
 		[CRED_TYPE] = { .name = "type", .type = UCI_TYPE_STRING },
 		[CRED_D_BSTA] = { .name = "disallow_bsta", .type = UCI_TYPE_LIST },
+#ifdef EASYMESH_VENDOR_EXT
 		[CRED_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING },
+#endif
 		[CRED_VENDOR_IE] = { .name = "vendor_ie", .type = UCI_TYPE_LIST }
 	};
 	struct uci_option *tb[NUM_CREDS];
@@ -833,8 +837,6 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	cred = calloc(1, sizeof(*cred));
 	if (!cred)
 		return -1;
-
-	cred->enabled = true;
 
 	uci_parse_section(s, opts, NUM_CREDS, tb);
 
@@ -929,7 +931,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			cred->disallow_bsta |= atoi(x->name);
 		}
 	}
-
+#ifdef EASYMESH_VENDOR_EXT
+	cred->enabled = true;
 	if (tb[CRED_ENABLED])
 		cred->enabled = atoi(tb[CRED_ENABLED]->v.string);
 
@@ -959,7 +962,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 		cred->num_ven_ies++;
 	} while (0);
-
+#endif /*EASYMESH_VENDOR_EXT*/
 	if (tb[CRED_VENDOR_IE]) {
 		struct uci_element *x;
 

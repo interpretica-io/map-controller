@@ -793,6 +793,9 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 	trace("%s: --->\n", __func__);
 
 	int ret = 0;
+#ifdef EASYMESH_VENDOR_EXT
+	int num = 0;
+#endif
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_DEVICE_INFORMATION_TYPE,
 				.present = TLV_PRESENT_ONE,
@@ -829,12 +832,13 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 				.minlen = 1, /* tlv_map_profile:profile */
 				.maxlen = 1,
 		},
+#ifdef EASYMESH_VENDOR_EXT
 		[10] = { .type = TLV_TYPE_VENDOR_SPECIFIC,
 				 .present = TLV_PRESENT_OPTIONAL_MORE,
-				 .minlen = 2, /* tlv_vendor_bbss:oui+num_radios */
+				 .minlen = 3, /* tlv_vendor_bbss:oui+num_radios */
 		}
+#endif
 	};
-	int num = 0;
 
 	trace("parsing topology response |" MACFMT "|CMDU: topology response\n",
 			MAC2STR(cmdu->origin));
@@ -968,6 +972,7 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 	if (check_map_profile_tlv(tv[9][0]))
 		return false;
 
+#ifdef EASYMESH_VENDOR_EXT
 	/* TLV_TYPE_VENDOR_SPECIFIC */
 	while (tv[10][num]) {
 		uint16_t tlv_len = 0;
@@ -1028,7 +1033,7 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 
 		num++;
 	}
-
+#endif /*EASYMESH_VENDOR_EXT*/
 	return true;
 }
 
