@@ -91,6 +91,7 @@ struct bcnreq {
 	uint8_t sta_mac[6];
 	uint8_t agent_mac[6];
 	struct timespec tsp;
+	int request_num;
 
 	struct list_head list;
 };

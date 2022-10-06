@@ -128,7 +128,8 @@ error:
 	return NULL;
 }
 
-struct bcnreq *cntlr_add_bcnreq(struct controller *c, uint8_t *sta_mac, uint8_t *agent_mac)
+struct bcnreq *cntlr_add_bcnreq(struct controller *c, uint8_t *sta_mac,
+		uint8_t *agent_mac, int num_req)
 {
 	struct bcnreq *br;
 
@@ -148,6 +149,7 @@ struct bcnreq *cntlr_add_bcnreq(struct controller *c, uint8_t *sta_mac, uint8_t 
 	memcpy(br->sta_mac, sta_mac, 6);
 	memcpy(br->agent_mac, agent_mac, 6);
 	timestamp_update(&br->tsp);
+	br->request_num = num_req;
 
 	list_add(&br->list, &c->bcnreqlist);
 
@@ -191,7 +193,7 @@ struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 
 	cmdu_put_eom(resp);
 
-	cntlr_add_bcnreq(c, sta_addr, agent_mac);
+	cntlr_add_bcnreq(c, sta_addr, agent_mac, num_report);
 
 	return resp;
 fail:
@@ -896,6 +898,7 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 	}
 
 	dbg("%s %d sta_id " MACFMT "\n", __func__, __LINE__, MAC2STR(stas[0]));
+
 	ret = cntlr_gen_steer_request(c, frm,
 			MAP_TLV_STEERING_REQUEST, bssid,
 			steer_timeout, sta_nr, stas, bssid_nr,
