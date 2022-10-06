@@ -1239,8 +1239,10 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 	if (tb[RADIO_UTIL_TH])
 		a->util_threshold = atoi(tb[RADIO_UTIL_TH]->v.string);
 
-	if (tb[RADIO_RCPI_TH])
+	if (tb[RADIO_RCPI_TH]) {
 		a->rcpi_threshold = atoi(tb[RADIO_RCPI_TH]->v.string);
+		a->report_rcpi_threshold = a->rcpi_threshold + 10;
+	}
 
 	if (tb[RADIO_RPT_RCPI_TH]) {
 		a->report_rcpi_threshold =
