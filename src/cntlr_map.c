@@ -1717,7 +1717,8 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		if (!rp)
 			return -1;
 
-		if (s->type == IEEE1905 && s->de_sta->rcpi < rp->rcpi_threshold) {
+		if (s->type == IEEE1905 &&
+				s->de_sta->rcpi < rp->report_rcpi_threshold) {
 
 			if (!c->cfg.enable_bsta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any " \
@@ -1735,7 +1736,8 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				/* TODO: set timeout here (?) */
 			}
 
-		} else if (s->type == NON_IEEE1905 && s->de_sta->rcpi < rp->rcpi_threshold) {
+		} else if (s->type == NON_IEEE1905 &&
+				s->de_sta->rcpi < rp->report_rcpi_threshold) {
 
 			if (!c->cfg.enable_sta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any " \

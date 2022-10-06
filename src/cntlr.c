@@ -460,15 +460,32 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 	return 0;
 }
 
-static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
+#define STEER_RCPI_DIFFSNR 10
+static void cntlr_configure_steer(struct controller *c, struct sta *s)
+{
+	struct netif_radio *r;
+	struct radio_policy *rp = NULL;
+	struct steer_config scfg = {};
+
+	r = find_radio_by_bssid(c, s->bssid);
+	if (!r)
+		return;
+
+	rp = agent_find_radio_policy(c, r->radio_el->macaddr);
+	if (!rp)
+		return;
+
+	scfg.rcpi_threshold = rp->rcpi_threshold;
+	scfg.rcpi_hysteresis = 5; /* TODO: unused */
+	scfg.rcpi_diffsnr = STEER_RCPI_DIFFSNR; /* TODO: config */
+	scfg.bandsteer = c->cfg.bandsteer;
+
+	cntlr_configure_steer_module(c, &scfg);
+}
+
+static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 {
 	trace("%s:--->\n", __func__);
-
-	struct sta *s = container_of(t, struct sta, bcn_metrics_timer);
-	struct node *n = s->fh->agent;
-	struct controller *c = n->cntlr;
-	struct netif_iface *bss = NULL;
-	struct wifi_sta_meas_report *b = NULL, *tmp;
 	struct steer_sta candidate = {
 		.s = s,
 		.nbrlist = NULL,
@@ -477,26 +494,7 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 	};
 	int ret;
 
-
-	dbg("%s: STA " MACFMT" connected to " MACFMT " in Node " MACFMT"\n",
-	    __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(n->alid));
-
-	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
-		dbg("bcn-report from " MACFMT "\n", MAC2STR(b->bssid));
-
-		/* Skip entry not in our network */
-		bss = cntlr_iterate_fbss(c, b->bssid);
-		if (!bss) {
-			list_del(&b->list);
-			free(b);
-			dbg("Delete alien entry "MACFMT"\n", MAC2STR(b->bssid));
-		}
-	}
-
-	if (!c->cfg.enable_sta_steer)
-		return;
-
-	/* check if sta should be steered? */
+	/* check if sta should be steered */
 	ret = cntlr_maybe_steer_sta(c, &candidate);
 	if (ret) {
 		dbg("cntlr_maybe_steer_sta() ret = %d\n", ret);
@@ -523,6 +521,38 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 		break;
 	default:
 		break;
+	}
+
+}
+
+static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
+{
+	trace("%s:--->\n", __func__);
+
+	struct sta *s = container_of(t, struct sta, bcn_metrics_timer);
+	struct node *n = s->fh->agent;
+	struct controller *c = n->cntlr;
+	struct netif_iface *bss = NULL;
+	struct wifi_sta_meas_report *b = NULL, *tmp;
+
+	dbg("%s: STA " MACFMT" connected to " MACFMT " in Node " MACFMT"\n",
+	    __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(n->alid));
+
+	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
+		dbg("bcn-report from " MACFMT "\n", MAC2STR(b->bssid));
+
+		/* Skip entry not in our network */
+		bss = cntlr_iterate_fbss(c, b->bssid);
+		if (!bss) {
+			list_del(&b->list);
+			free(b);
+			dbg("Delete alien entry "MACFMT"\n", MAC2STR(b->bssid));
+		}
+	}
+
+	if (c->cfg.enable_sta_steer) {
+		cntlr_configure_steer(c, s);
+		cntlr_try_steer_sta(c, s);
 	}
 
 	dbg("%s exiting\n", __func__);
@@ -1889,18 +1919,8 @@ void run_controller(void)
 	/* steer-control */
 	INIT_LIST_HEAD(&c->sclist);
 	cntlr_load_steer_modules(c);
-	if (!list_empty(&c->sclist)) {
-		struct steer_config scfg = {};
-
+	if (!list_empty(&c->sclist))
 		cntlr_assign_steer_module_default(c);
-
-		scfg.rcpi_threshold = 100; /* TODO */
-		scfg.rcpi_hysteresis = 5; /* TODO */
-		scfg.rcpi_diffsnr = 10;
-		scfg.bandsteer = c->cfg.bandsteer;
-
-		cntlr_configure_steer_module(c, &scfg);
-	}
 
 	/* The counters in MultiAPSteeringSummaryStats are all reset on reboot. */
 	memset(&c->dlem.network.steer_summary, 0, sizeof(struct wifi_steer_summary));

@@ -51,12 +51,20 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	s->verdict = STEER_VERDICT_UNDECIDED;
 	s->reason = STEER_REASON_UNDEFINED;
 
+	if (s->s->de_sta->rcpi >= sctrl->rcpi_threshold) {
+		/* RCPI stil above threshold level */
+		dbg("%s: RCPI above threshold level\n", __func__);
+		s->verdict = STEER_VERDICT_NOK; /* TODO: STEER_VERDICT_MAYBE */
+		return 0;
+	}
+
 	if (list_empty(s->meas_reportlist)) {
+		dbg("%s: report list is empty\n", __func__);
 		s->verdict = STEER_VERDICT_NOK;
 		return 0;
 	}
 
-	/* set first non-stale entry as temporary best */
+	/* find first fresh entry and set as tmp best */
 	s->best = NULL;
 	list_for_each_entry(b, s->meas_reportlist, list) {
 		if (!b->stale) {
@@ -67,6 +75,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 
 	if (s->best == NULL) {
 		/* only stale measurements on the list, do not steer */
+		dbg("%s: missing fresh reports\n", __func__);
 		s->verdict = STEER_VERDICT_NOK;
 		return 0;
 	}
