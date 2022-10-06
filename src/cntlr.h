@@ -373,6 +373,7 @@ bool cntlr_resync_config(struct controller *c, bool reload);
 
 int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el);
 void free_bcn_metrics(struct controller *c, struct sta *s);
+void cntlr_mark_old_bcn_metrics(struct controller *c, struct sta *s);
 void free_usta_metrics(struct controller *c, struct sta *s);
 
 enum wifi_freqband get_band_from_opclass(int opclass);

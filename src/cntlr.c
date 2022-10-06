@@ -1120,6 +1120,15 @@ void free_bcn_metrics(struct controller *c, struct sta *s)
 	}
 }
 
+void cntlr_mark_old_bcn_metrics(struct controller *c, struct sta *s)
+{
+	struct wifi_sta_meas_report *b = NULL, *tmp;
+
+	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
+		b->stale = true;
+	}
+}
+
 void free_usta_metrics(struct controller *c, struct sta *s)
 {
 	struct una_sta_metrics *u = NULL, *tmp;

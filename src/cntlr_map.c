@@ -1730,7 +1730,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			if (c->cfg.use_bcn_metrics) {
 				dbg("|%s:%d| request bcn metrics from bsta\n",
 				    __func__, __LINE__);
-				free_bcn_metrics(c, s);
+				cntlr_mark_old_bcn_metrics(c, s);
 				cntlr_request_bcn_metrics_bsta(c, s);
 				/* TODO: set timeout here (?) */
 			}
@@ -1752,7 +1752,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				if (timestamp_expired(&s->last_bcn_metrics_query, 20 * 1000)) {
 					dbg("|%s:%d| requesting bcn metrics from sta\n",
 					    __func__, __LINE__);
-					free_bcn_metrics(c, s);
+					cntlr_mark_old_bcn_metrics(c, s);
 					num_req = cntlr_request_bcn_metrics_sta(c, s);
 					if (num_req > 0) {
 						timestamp_update(&s->last_bcn_metrics_query);
@@ -2110,6 +2110,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		b->rcpi = elem->rcpi;
 		b->rsni = elem->rsni;
 		b->requested = requested;
+		b->stale = false;
 
 		/* Move to the next measurement report */
 		ppos = ppos + elem->tag_length + 2;

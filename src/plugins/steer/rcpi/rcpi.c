@@ -56,7 +56,21 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		return 0;
 	}
 
-	s->best = list_first_entry(s->meas_reportlist, struct wifi_sta_meas_report, list);
+	/* set first non-stale entry as temporary best */
+	s->best = NULL;
+	list_for_each_entry(b, s->meas_reportlist, list) {
+		if (!b->stale) {
+			s->best = b;
+			break;
+		}
+	}
+
+	if (s->best == NULL) {
+		/* only stale measurements on the list, do not steer */
+		s->verdict = STEER_VERDICT_NOK;
+		return 0;
+	}
+
 	list_for_each_entry(b, s->meas_reportlist, list) {
 		if ((b->rcpi - s->best->rcpi) > sctrl->diffsnr) {
 
@@ -65,9 +79,9 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 				&& get_band_from_opclass(b->opclass) != s->s->fh->band)
 					continue;
 
-			/* Use only measurements requested by cntlr explicitly */
-			if (!b->requested) {
-				dbg("%s: ignoring unexpected bcn\n", __func__);
+			/* Use only non-stale measurements */
+			if (b->stale) {
+				dbg("%s: ignoring stale bcn report\n", __func__);
 				continue;
 			}
 
@@ -81,6 +95,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	/* best bssid is a current one - no need to steer */
 	if (!memcmp(s->best->bssid, s->s->bssid, 6)) {
 		s->verdict = STEER_VERDICT_NOK;
+		dbg("%s: own BSS is best - no need to steer\n", __func__);
 		return 0;
 	}
 

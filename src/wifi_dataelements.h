@@ -130,6 +130,7 @@ struct wifi_sta_meas_report {
 	//uint32_t parent_tsf;
 
 	bool requested;	/* matching query sent by cntlr for this report */
+	bool stale;	/* outdated report got before most recent request sent */
 
 	uint32_t num_opt_subelem;
 	uint8_t optional[];
