@@ -45,6 +45,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 {
 	struct rcpi_steer_control *sctrl = (struct rcpi_steer_control *)priv;
 	struct wifi_sta_meas_report *b;
+	uint8_t current_bss_rcpi = s->s->de_sta->rcpi;
 
 	trace("%s: --------->\n", __func__);
 
@@ -64,24 +65,37 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		return 0;
 	}
 
-	/* find first fresh entry and set as tmp best */
+	/* Find temporary best - current or first fresh */
 	s->best = NULL;
 	list_for_each_entry(b, s->meas_reportlist, list) {
-		if (!b->stale) {
+		if (!memcmp(b->bssid, s->s->bssid, 6)) {
+			/* Current BSS's measurement is set as tmp best */
+			current_bss_rcpi = b->rcpi;
 			s->best = b;
 			break;
 		}
 	}
 
 	if (s->best == NULL) {
-		/* only stale measurements on the list, do not steer */
+		/* Missing meas for current BSS - find first fresh instead */
+		list_for_each_entry(b, s->meas_reportlist, list) {
+			if (!b->stale) {
+				s->best = b;
+				break;
+			}
+		}
+	}
+
+	if (s->best == NULL) {
+		/* Only stale measurements on the list, do not steer */
 		dbg("%s: missing fresh reports\n", __func__);
 		s->verdict = STEER_VERDICT_NOK;
 		return 0;
 	}
 
+	/* Find measurement with best RCPI on the list */
 	list_for_each_entry(b, s->meas_reportlist, list) {
-		if ((b->rcpi - s->best->rcpi) > sctrl->diffsnr) {
+		if (b->rcpi > s->best->rcpi) {
 
 			if(!is_bandsteer_allowed(priv)
 				/* Consider tBSS only from STA's current band */
@@ -101,10 +115,18 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		}
 	}
 
-	/* best bssid is a current one - no need to steer */
-	if (!memcmp(s->best->bssid, s->s->bssid, 6)) {
+	if (s->best->rcpi - current_bss_rcpi < sctrl->diffsnr) {
+		/* New best rcpi is not good enough */
+		dbg("%s: best[%d] - curr[%d] < difssnr[%d]\n",
+		    __func__, s->best->rcpi, current_bss_rcpi, sctrl->diffsnr);
 		s->verdict = STEER_VERDICT_NOK;
+		return 0;
+	}
+
+	/* Best bssid is a current one - no need to steer */
+	if (!memcmp(s->best->bssid, s->s->bssid, 6)) {
 		dbg("%s: own BSS is best - no need to steer\n", __func__);
+		s->verdict = STEER_VERDICT_NOK;
 		return 0;
 	}
 
