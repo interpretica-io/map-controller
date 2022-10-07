@@ -471,6 +471,9 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s)
 	if (!r)
 		return;
 
+	/* Ensure band is set in interface data struct */
+	s->fh->band = get_band_from_opclass(r->radio_el->cur_opclass.entry[0].id);
+
 	rp = agent_find_radio_policy(c, r->radio_el->macaddr);
 	if (!rp)
 		return;
