@@ -399,6 +399,11 @@ int cntlr_config_add_agent_radio(struct controller_config *c, char *al_mac,
 	struct uci_context *ctx = NULL;
 	struct uci_package *pkg;
 	struct uci_section *section;
+	char name[32] = { 0 };
+	static const char s[2] = ":";
+	char *token;
+	char mac[18] = { 0 };
+	struct uci_ptr ptr = {0};
 	int ret = -1;
 
 	pkg = uci_load_pkg(&ctx, "mapcontroller");
@@ -406,38 +411,35 @@ int cntlr_config_add_agent_radio(struct controller_config *c, char *al_mac,
 		return ret;
 
 	section = config_get_section(ctx, pkg, "radio", "macaddr", radio_mac);
-	if (!section) {
-		char name[32] = { 0 };
-		static const char s[2] = ":";
-		char *token;
-		char mac[18] = { 0 };
-		struct uci_ptr ptr = {0};
+	if (section)
+		goto out_pkg;
 
-		ret = uci_add_section(ctx, pkg, "radio", &section);
-		if (ret)
-			goto out_pkg;
+	/* create section */
+	ret = uci_add_section(ctx, pkg, "radio", &section);
+	if (ret)
+		goto out_pkg;
 
-		strncpy(mac, radio_mac, 18);
-		strncpy(name, "radio_", sizeof(name));
+	strncpy(mac, radio_mac, 18);
+	strncpy(name, "radio_", sizeof(name));
 
-		token = strtok(mac, s);
-		while (token != NULL) {
-			snprintf(name + strlen(name),
-				(sizeof(name) - strlen(name)),
-				"%s", token);
-			token = strtok(NULL, s);
-		}
-
-		ptr.p = pkg;
-		ptr.s = section;
-		ptr.value = name;
-		uci_rename(ctx, &ptr);
+	token = strtok(mac, s);
+	while (token != NULL) {
+		snprintf(name + strlen(name),
+			(sizeof(name) - strlen(name)),
+			"%s", token);
+		token = strtok(NULL, s);
 	}
+
+	ptr.p = pkg;
+	ptr.s = section;
+	ptr.value = name;
+	uci_rename(ctx, &ptr);
 
 	ret = uci_save(ctx, pkg);
 	if (ret)
 		goto out_pkg;
 
+	/* add default values */
 	ret = set_value(ctx, pkg, section, "agent_id", al_mac, UCI_TYPE_STRING);
 	if (ret)
 		goto out_pkg;
