@@ -549,6 +549,7 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 		if (!bss) {
 			list_del(&b->list);
 			free(b);
+			s->de_sta->num_meas_reports--;
 			dbg("Delete alien entry "MACFMT"\n", MAC2STR(b->bssid));
 		}
 	}
@@ -585,6 +586,7 @@ struct wifi_sta_element *cntlr_wifi_sta(struct controller *c,
 		return NULL;
 
 	INIT_LIST_HEAD(&wse->meas_reportlist);
+	wse->num_meas_reports = 0;
 	memcpy(wse->macaddr, macaddr, 6);
 
 	return wse;
@@ -1150,6 +1152,7 @@ void free_bcn_metrics(struct controller *c, struct sta *s)
 	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
 		list_del(&b->list);
 		free(b);
+		s->de_sta->num_meas_reports--;
 	}
 }
 
@@ -1158,6 +1161,7 @@ void cntlr_mark_old_bcn_metrics(struct controller *c, struct sta *s)
 	struct wifi_sta_meas_report *b = NULL, *tmp;
 
 	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
+		/* TODO: only most recent measurement marked as fresh */
 		b->stale = true;
 	}
 }

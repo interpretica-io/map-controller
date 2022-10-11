@@ -52,7 +52,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	s->verdict = STEER_VERDICT_UNDECIDED;
 	s->reason = STEER_REASON_UNDEFINED;
 
-	if (s->s->de_sta->rcpi >= sctrl->rcpi_threshold) {
+	if (current_bss_rcpi >= sctrl->rcpi_threshold) {
 		/* RCPI stil above threshold level */
 		dbg("%s: RCPI above threshold level\n", __func__);
 		s->verdict = STEER_VERDICT_NOK; /* TODO: STEER_VERDICT_MAYBE */
@@ -65,10 +65,10 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		return 0;
 	}
 
-	/* Find temporary best - current or first fresh */
+	/* Set temporary best - fresh for current BSS */
 	s->best = NULL;
 	list_for_each_entry(b, s->meas_reportlist, list) {
-		if (!memcmp(b->bssid, s->s->bssid, 6)) {
+		if (!b->stale && !memcmp(b->bssid, s->s->bssid, 6)) {
 			/* Current BSS's measurement is set as tmp best */
 			current_bss_rcpi = b->rcpi;
 			s->best = b;
@@ -77,7 +77,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	}
 
 	if (s->best == NULL) {
-		/* Missing meas for current BSS - find first fresh instead */
+		/* Missing fresh meas for current BSS - use first non stale entry */
 		list_for_each_entry(b, s->meas_reportlist, list) {
 			if (!b->stale) {
 				s->best = b;
@@ -97,16 +97,16 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	list_for_each_entry(b, s->meas_reportlist, list) {
 		if (b->rcpi > s->best->rcpi) {
 
-			if(!is_bandsteer_allowed(priv)
-				/* Consider tBSS only from STA's current band */
-				&& get_band_from_opclass(b->opclass) != s->s->fh->band)
-					continue;
-
 			/* Use only non-stale measurements */
 			if (b->stale) {
 				dbg("%s: ignoring stale bcn report\n", __func__);
 				continue;
 			}
+
+			if(!is_bandsteer_allowed(priv)
+				/* Consider tBSS only from STA's current band */
+				&& get_band_from_opclass(b->opclass) != s->s->fh->band)
+					continue;
 
 			dbg("%s: new best bcn from "MACFMT" with rcpi %d\n",
 			    __func__, MAC2STR(b->bssid), b->rcpi);

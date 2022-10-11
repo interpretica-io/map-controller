@@ -2009,23 +2009,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 	return ret;
 }
 
-struct wifi_sta_meas_report *cntlr_find_sta_bcn_metric(struct controller *c,
-		struct sta *s, uint8_t *mac)
-{
-	struct wifi_sta_meas_report *b = NULL;
-
-	dbg("%s %d\n", __func__, __LINE__);
-
-	list_for_each_entry(b, &s->de_sta->meas_reportlist, list) {
-		dbg("%s %d mac "MACFMT" bssid " MACFMT"\n", __func__, __LINE__,
-				MAC2STR(b->bssid), MAC2STR(mac));
-		if (!memcmp(b->bssid, mac, 6))
-			return b;
-	}
-
-	return NULL;
-}
-
+#define MAX_NUM_MEAS_REPORT 10 /* maximum number of stored results per sta */
 int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	struct controller *c = (struct controller *) cntlr;
@@ -2096,22 +2080,40 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			continue;
 		}
 
-		b = cntlr_find_sta_bcn_metric(c, s, elem->bssid);
-		if (!b) {
-			dbg("%s %d\n", __func__, __LINE__);
-			b = calloc(1, sizeof(*b));
-			if (!b)
-				continue;
+		b = calloc(1, sizeof(*b));
+		if (!b)
+			continue;
 
-			list_add(&b->list, &s->de_sta->meas_reportlist);
-			memcpy(b->bssid, elem->bssid, 6);
+		/* Keep only MAX_NUM_MEAS_REPORT results per STA */
+		if (s->de_sta->num_meas_reports >= MAX_NUM_MEAS_REPORT) {
+			struct wifi_sta_meas_report *rep = NULL;
+
+			dbg("%s %d removing oldest bcn measurement from the list\n",
+			    __func__, __LINE__);
+			/* remove oldest element */
+			rep = list_last_entry(&s->de_sta->meas_reportlist, struct wifi_sta_meas_report, list);
+			if (rep) {
+				list_del(&rep->list);
+				free(rep);
+				s->de_sta->num_meas_reports--;
+			}
 		}
 
+		dbg("%s %d adding new bcn measurement to the list\n",
+		    __func__, __LINE__);
+
+		/* add new measurement to the queue */
+		list_add(&b->list, &s->de_sta->meas_reportlist);
+		s->de_sta->num_meas_reports++;
+
+		/* fill in new measurement with data */
+		memcpy(b->bssid, elem->bssid, 6);
 		b->channel = elem->channel;
 		b->opclass = elem->op_class;
 		b->rcpi = elem->rcpi;
 		b->rsni = elem->rsni;
 		b->requested = requested;
+		/* TODO: only most recent measurement marked as fresh */
 		b->stale = false;
 
 		/* Move to the next measurement report */
