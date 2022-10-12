@@ -423,6 +423,8 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 {
 	struct cmdu_buff *cmdu;
 
+	trace("%s:--->\n", __func__);
+
 	if (!to || hwaddr_is_zero(to->bssid)) {
 		dbg("%s: steer verdict = ok, but target AP = NULL!\n", __func__);
 		return 0;

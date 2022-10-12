@@ -693,7 +693,6 @@ int cntlr_gen_steer_request(struct controller *c,
 	int ret, offset = 0;
 	int i;
 	uint8_t mode = 0x00;
-	uint8_t mac[6] = {0};
 	struct tlv *t;
 
 	t = cmdu_reserve_tlv(frm, 256);
@@ -701,12 +700,9 @@ int cntlr_gen_steer_request(struct controller *c,
 		return -1;
 
 	t->type = tlv_type;
-dbg("%s %d\n", __func__, __LINE__);
-	memset(mac, 0, sizeof(mac));
-	//hwaddr_aton(bss_id, mac);
 	memcpy(&t->data[offset], bssid, 6);	/* bssid */
-	dbg("%s %d\n", __func__, __LINE__);
 	offset += 6;
+
 	/* here we need to know if this is for
 	 * STA mandate or STA opportunity
 	 */
@@ -730,9 +726,8 @@ dbg("%s %d\n", __func__, __LINE__);
 	for (i = 0; i < sta_nr; i++) {
 		dbg("%s %d\n", __func__, __LINE__);
 
-		//memset(mac, 0, sizeof(mac));
-		//hwaddr_aton(sta_id[i], mac);
-		dbg("%s %d sta_id " MACFMT "\n", __func__, __LINE__, MAC2STR(sta_id[i]));
+		dbg("%s %d sta_id " MACFMT "\n",
+		    __func__, __LINE__, MAC2STR(sta_id[i]));
 
 		memcpy(&t->data[offset], sta_id[i], 6);	/* sta mac */
 		dbg("%s %d\n", __func__, __LINE__);
@@ -744,10 +739,8 @@ dbg("%s %d\n", __func__, __LINE__);
 		t->data[offset++] = (uint8_t) bssid_nr;		/* BSSID list count */
 
 		for (i = 0; i < bssid_nr; i++) {
-			dbg("%s %d\n", __func__, __LINE__);
-			memset(mac, 0, sizeof(mac));
-			//hwaddr_aton(target_bbsid[i], mac);
-			dbg("%s %d target_bssid " MACFMT "\n", __func__, __LINE__, MAC2STR(target_bbsid[i]));
+			dbg("%s %d target_bssid " MACFMT "\n",
+			    __func__, __LINE__, MAC2STR(target_bbsid[i]));
 
 			memcpy(&t->data[offset], target_bbsid[i], 6);	/* bssid */
 			dbg("%s %d\n", __func__, __LINE__);
