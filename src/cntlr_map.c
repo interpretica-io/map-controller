@@ -2042,7 +2042,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	resp = (struct tlv_beacon_metrics_resp *) tv[0][0]->data;
 
 	br = cntlr_find_bcnreq(c, resp->sta_macaddr, cmdu->origin);
-	if (br && !timestamp_expired(&br->tsp, br->request_num * 3 * 1000))
+	if (br && !timestamp_expired(&br->tsp, br->request_num * 5 * 1000))
 		/* matching request found for this response */
 		requested = true;
 	else {
