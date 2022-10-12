@@ -629,6 +629,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			blobmsg_add_string(&bb, "bssid", bssstr);
 			blobmsg_add_u32(&bb, "requested", bcn->requested);
 			blobmsg_add_u32(&bb, "stale", bcn->stale);
+			blobmsg_add_u64(&bb, "meas_start_time", bcn->meas_start_time);
 			blobmsg_close_table(&bb, ttttt);
 		}
 
@@ -2877,6 +2878,7 @@ int cntlr_bcn_metrics_resp(struct ubus_context *ctx, struct ubus_object *obj,
 			blobmsg_add_string(&bb, "bssid", bssstr);
 			blobmsg_add_u32(&bb, "requested", bcn->requested);
 			blobmsg_add_u32(&bb, "stale", bcn->stale);
+			blobmsg_add_u64(&bb, "meas_start_time", bcn->meas_start_time);
 			blobmsg_close_table(&bb, ttttt);
 		}
 

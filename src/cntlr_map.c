@@ -2115,6 +2115,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		b->requested = requested;
 		/* TODO: only most recent measurement marked as fresh */
 		b->stale = false;
+		memcpy(&b->meas_start_time, &elem->start_time, 8);
 
 		/* Move to the next measurement report */
 		ppos = ppos + elem->tag_length + 2;

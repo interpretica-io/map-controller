@@ -76,7 +76,7 @@ struct bcn_meas_element {
 	uint8_t meas_report_type;
 	uint8_t op_class;
 	uint8_t channel;
-	uint8_t start_time[8];
+	uint8_t start_time[8]; /* measuring STA's TSF timer */
 	uint8_t duration[2];
 	uint8_t frame_info;
 	uint8_t rcpi;

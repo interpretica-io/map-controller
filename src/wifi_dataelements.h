@@ -120,7 +120,7 @@ struct wifi_sta_meas_report {
 
 	uint8_t opclass;
 	uint8_t channel;
-	uint64_t meas_start_time;
+	uint64_t meas_start_time; /* measuring STA's TSF timer */
 	uint16_t meas_duration;
 	uint8_t rfi; /* Reported Frame Information */
 	uint8_t rcpi;
