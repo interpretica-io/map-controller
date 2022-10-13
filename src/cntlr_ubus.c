@@ -500,6 +500,34 @@ static const struct blobmsg_policy send_combined_metrics_params[__COMB_POLICY_MA
 	[COMB_POLICY_BSSID] = { .name = "bssid", .type = BLOBMSG_TYPE_STRING },
 };
 
+static void add_array_meas_reportlist(struct blob_buf *bb,
+		struct sta *s)
+{
+	void *t;
+	struct wifi_sta_meas_report *bcn;
+	char bssstr[18] = {0};
+
+	t = blobmsg_open_array(bb, "meas_reportlist");
+	list_for_each_entry(bcn, &s->de_sta->meas_reportlist, list) {
+		void *tt;
+
+		tt = blobmsg_open_table(bb, "");
+
+		blobmsg_add_u16(bb, "channel", bcn->channel);
+		blobmsg_add_u16(bb, "opclass", bcn->opclass);
+		blobmsg_add_u16(bb, "rcpi", bcn->rcpi);
+		blobmsg_add_u16(bb, "rsni", bcn->rsni);
+		hwaddr_ntoa(bcn->bssid, bssstr);
+		blobmsg_add_string(bb, "bssid", bssstr);
+		blobmsg_add_u32(bb, "requested", bcn->requested);
+		blobmsg_add_u32(bb, "stale", bcn->stale);
+		blobmsg_add_u64(bb, "meas_start_time", bcn->meas_start_time);
+		blobmsg_close_table(bb, tt);
+	}
+
+	blobmsg_close_array(bb, t);
+}
+
 static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -591,8 +619,7 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 
 	a = blobmsg_open_array(&bb, "stations");
 	list_for_each_entry(s, &c->stalist, list) {
-		struct wifi_sta_meas_report *bcn;
-		void *ttt, *tttt;
+		void *ttt;
 		char stastr[18] = {0};
 		char bssstr[18] = {0};
 
@@ -615,25 +642,8 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 		//blobmsg_add_u32(&bb, "last_steer_time", s->stats.last_steer_time);
 		blobmsg_add_u32(&bb, "failed_steer_attempts", s->de_sta->mapsta.stats.failed_steer_attempts);
 
-		tttt = blobmsg_open_array(&bb, "meas_reportlist");
-		list_for_each_entry(bcn, &s->de_sta->meas_reportlist, list) {
-			void *ttttt;
+		add_array_meas_reportlist(&bb, s);
 
-			ttttt = blobmsg_open_table(&bb, "");
-
-			blobmsg_add_u16(&bb, "channel", bcn->channel);
-			blobmsg_add_u16(&bb, "opclass", bcn->opclass);
-			blobmsg_add_u16(&bb, "rcpi", bcn->rcpi);
-			blobmsg_add_u16(&bb, "rsni", bcn->rsni);
-			hwaddr_ntoa(bcn->bssid, bssstr);
-			blobmsg_add_string(&bb, "bssid", bssstr);
-			blobmsg_add_u32(&bb, "requested", bcn->requested);
-			blobmsg_add_u32(&bb, "stale", bcn->stale);
-			blobmsg_add_u64(&bb, "meas_start_time", bcn->meas_start_time);
-			blobmsg_close_table(&bb, ttttt);
-		}
-
-		blobmsg_close_array(&bb, tttt);
 		blobmsg_close_table(&bb, ttt);
 	}
 
@@ -2848,41 +2858,21 @@ int cntlr_bcn_metrics_resp(struct ubus_context *ctx, struct ubus_object *obj,
 
 	a = blobmsg_open_array(&bb, "stations");
 	list_for_each_entry(s, &c->stalist, list) {
-		struct wifi_sta_meas_report *bcn;
-		void *ttt, *tttt;
+		void *ttt;
 		char stastr[18] = {0};
-		char bssstr[18] = {0};
 
 		if (!hwaddr_is_zero(sta_mac) &&
 				memcmp(s->de_sta->macaddr, sta_mac, 6))
 			continue;
 
 		hwaddr_ntoa(s->de_sta->macaddr, stastr);
-		hwaddr_ntoa(s->bssid, bssstr);
 
 		ttt = blobmsg_open_table(&bb, "");
 
 		blobmsg_add_string(&bb, "macaddr", stastr);
 
-		tttt = blobmsg_open_array(&bb, "meas_reportlist");
-		list_for_each_entry(bcn, &s->de_sta->meas_reportlist, list) {
-			void *ttttt;
+		add_array_meas_reportlist(&bb, s);
 
-			ttttt = blobmsg_open_table(&bb, "");
-
-			blobmsg_add_u16(&bb, "channel", bcn->channel);
-			blobmsg_add_u16(&bb, "opclass", bcn->opclass);
-			blobmsg_add_u16(&bb, "rcpi", bcn->rcpi);
-			blobmsg_add_u16(&bb, "rsni", bcn->rsni);
-			hwaddr_ntoa(bcn->bssid, bssstr);
-			blobmsg_add_string(&bb, "bssid", bssstr);
-			blobmsg_add_u32(&bb, "requested", bcn->requested);
-			blobmsg_add_u32(&bb, "stale", bcn->stale);
-			blobmsg_add_u64(&bb, "meas_start_time", bcn->meas_start_time);
-			blobmsg_close_table(&bb, ttttt);
-		}
-
-		blobmsg_close_array(&bb, tttt);
 		blobmsg_close_table(&bb, ttt);
 	}
 
