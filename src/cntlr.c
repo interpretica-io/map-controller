@@ -462,7 +462,6 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 	return 0;
 }
 
-#define STEER_RCPI_DIFFSNR 10
 static void cntlr_configure_steer(struct controller *c, struct sta *s)
 {
 	struct netif_radio *r;
@@ -482,7 +481,7 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s)
 
 	scfg.rcpi_threshold = rp->rcpi_threshold;
 	scfg.rcpi_hysteresis = 5; /* TODO: unused */
-	scfg.rcpi_diffsnr = STEER_RCPI_DIFFSNR; /* TODO: config */
+	scfg.rcpi_diffsnr = c->cfg.diffsnr;
 	scfg.bandsteer = c->cfg.bandsteer;
 
 	cntlr_configure_steer_module(c, &scfg);

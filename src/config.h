@@ -134,6 +134,7 @@ struct controller_config {
 	bool use_usta_metrics;
 	bool initial_channel_scan;
 	bool bandsteer;
+	unsigned int diffsnr;
 	int num_bss;
 	int num_apolicy;
 	int acs_timeout;

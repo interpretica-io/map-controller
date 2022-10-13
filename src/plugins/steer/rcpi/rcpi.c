@@ -145,7 +145,9 @@ struct steer_control rcpi = {
 	.steer = rcpi_steer,
 };
 
-
+#define DEFAULT_RCPI_THRESHOLD 86
+#define DEFAULT_RCPI_HYSTERESIS 5
+#define DEFAULT_RCPI_DIFFSNR 8
 static int rcpi_steer_init(void **priv)
 {
 	struct rcpi_steer_control *p;
@@ -158,9 +160,9 @@ static int rcpi_steer_init(void **priv)
 	p->self = &rcpi;
 	p->low = 90;
 	/* Initial values to be updated with steer_config */
-	p->rcpi_threshold = 100;
-	p->hysteresis = 5;
-	p->diffsnr = 10;
+	p->rcpi_threshold = DEFAULT_RCPI_THRESHOLD;
+	p->hysteresis = DEFAULT_RCPI_HYSTERESIS;
+	p->diffsnr = DEFAULT_RCPI_DIFFSNR;
 
 	dbg("%s: ========================>\n", __func__);
 	return 0;

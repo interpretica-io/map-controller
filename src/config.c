@@ -565,6 +565,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_INITIAL_CHANNEL_SCAN,
 		CNTLR_STEER_MODULE,
 		CNTLR_BANDSTEER,
+		CNTLR_DIFFSNR,
 		CNTLR_CHANNEL_PLAN_TIMEOUT,
 		CNTLR_BGDFS_TIMEOUT,
 		CNTLR_PRIMARY_VID,
@@ -584,6 +585,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "initial_channel_scan", .type = UCI_TYPE_STRING },
 		{ .name = "steer_module", .type = UCI_TYPE_LIST },
 		{ .name = "bandsteer", .type = UCI_TYPE_STRING },
+		{ .name = "diffsnr", .type = UCI_TYPE_STRING },
 		{ .name = "channel_plan", .type = UCI_TYPE_STRING },
 		{ .name = "allow_bgdfs", .type = UCI_TYPE_STRING },
 		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
@@ -673,6 +675,19 @@ static int cntlr_config_get_base(struct controller_config *c,
 		const char *val = tb[CNTLR_BANDSTEER]->v.string;
 
 		c->bandsteer = atoi(val) == 1 ? true : false;
+	}
+
+	if (tb[CNTLR_DIFFSNR]) {
+		const char *val = tb[CNTLR_DIFFSNR]->v.string;
+		int diffsnr;
+
+		diffsnr = atoi(val);
+		if (diffsnr < 1)
+			c->diffsnr = 1;
+		else if (diffsnr > 40)
+			c->diffsnr = 40;
+		else
+			c->diffsnr = diffsnr;
 	}
 
 	if (tb[CNTLR_CHANNEL_PLAN_TIMEOUT]) {
