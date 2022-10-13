@@ -546,7 +546,7 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 	INIT_LIST_HEAD(&cfg->radiolist);
 	INIT_LIST_HEAD(&cfg->nodelist);
 	INIT_LIST_HEAD(&cfg->aplist);
-	INIT_LIST_HEAD(&cfg->sclist);
+	INIT_LIST_HEAD(&cfg->scclist);
 	return 0;
 }
 
@@ -558,15 +558,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_REGISTRAR,
 		CNTLR_DEBUG,
 		CNTLR_RESEND_NUM,
-		CNTLR_ENABLE_STA_STEER,
-		CNTLR_ENABLE_BSTA_STEER,
-		CNTLR_USE_BCN_METRICS,
 		CNTLR_BCN_METRICS_MAX_NUM,
-		CNTLR_USE_USTA_METRICS,
 		CNTLR_INITIAL_CHANNEL_SCAN,
-		CNTLR_STEER_MODULE,
-		CNTLR_BANDSTEER,
-		CNTLR_DIFFSNR,
 		CNTLR_CHANNEL_PLAN_TIMEOUT,
 		CNTLR_BGDFS_TIMEOUT,
 		CNTLR_PRIMARY_VID,
@@ -579,15 +572,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "registrar", .type = UCI_TYPE_STRING },
 		{ .name = "debug", .type = UCI_TYPE_STRING },
 		{ .name = "resend_num", .type = UCI_TYPE_STRING },
-		{ .name = "enable_sta_steer", .type = UCI_TYPE_STRING },
-		{ .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
-		{ .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
 		{ .name = "bcn_metrics_max_num", .type = UCI_TYPE_STRING },
-		{ .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
 		{ .name = "initial_channel_scan", .type = UCI_TYPE_STRING },
-		{ .name = "steer_module", .type = UCI_TYPE_LIST },
-		{ .name = "bandsteer", .type = UCI_TYPE_STRING },
-		{ .name = "diffsnr", .type = UCI_TYPE_STRING },
 		{ .name = "channel_plan", .type = UCI_TYPE_STRING },
 		{ .name = "allow_bgdfs", .type = UCI_TYPE_STRING },
 		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
@@ -626,24 +612,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 		c->resend_num = atoi(val);
 	}
 
-	if (tb[CNTLR_ENABLE_STA_STEER]) {
-		const char *val = tb[CNTLR_ENABLE_STA_STEER]->v.string;
-
-		c->enable_sta_steer = atoi(val) == 1 ? true : false;
-	}
-
-	if (tb[CNTLR_ENABLE_BSTA_STEER]) {
-		const char *val = tb[CNTLR_ENABLE_BSTA_STEER]->v.string;
-
-		c->enable_bsta_steer = atoi(val) == 1 ? true : false;
-	}
-
-	if (tb[CNTLR_USE_BCN_METRICS]) {
-		const char *val = tb[CNTLR_USE_BCN_METRICS]->v.string;
-
-		c->use_bcn_metrics = atoi(val) == 1 ? true : false;
-	}
-
 	if (tb[CNTLR_BCN_METRICS_MAX_NUM]) {
 		const char *val = tb[CNTLR_BCN_METRICS_MAX_NUM]->v.string;
 
@@ -651,52 +619,10 @@ static int cntlr_config_get_base(struct controller_config *c,
 	} else
 		c->bcn_metrics_max_num = BCN_METRICS_MAX_NUM;
 
-	if (tb[CNTLR_USE_USTA_METRICS]) {
-		const char *val = tb[CNTLR_USE_USTA_METRICS]->v.string;
-
-		c->use_usta_metrics = atoi(val) == 1 ? true : false;
-	}
-
 	if (tb[CNTLR_INITIAL_CHANNEL_SCAN]) {
 		const char *val = tb[CNTLR_INITIAL_CHANNEL_SCAN]->v.string;
 
 		c->initial_channel_scan = atoi(val) == 1 ? true : false;
-	}
-
-	if (tb[CNTLR_STEER_MODULE]) {
-		struct uci_element *e;
-		struct steer_control_config *sc;
-
-		dbg("Steer module: ");
-		uci_foreach_element(&tb[CNTLR_STEER_MODULE]->v.list, e) {
-			dbg("%s ", e->name);
-
-			sc = calloc(1, sizeof(*sc));
-			if (sc) {
-				strncpy(sc->name, e->name, 63);
-				list_add_tail(&sc->list, &c->sclist);
-			}
-		}
-		dbg("\n");
-	}
-
-	if (tb[CNTLR_BANDSTEER]) {
-		const char *val = tb[CNTLR_BANDSTEER]->v.string;
-
-		c->bandsteer = atoi(val) == 1 ? true : false;
-	}
-
-	if (tb[CNTLR_DIFFSNR]) {
-		const char *val = tb[CNTLR_DIFFSNR]->v.string;
-		int diffsnr;
-
-		diffsnr = atoi(val);
-		if (diffsnr < 1)
-			c->diffsnr = 1;
-		else if (diffsnr > 40)
-			c->diffsnr = 40;
-		else
-			c->diffsnr = diffsnr;
 	}
 
 	if (tb[CNTLR_CHANNEL_PLAN_TIMEOUT]) {
@@ -820,6 +746,125 @@ static int cntlr_config_get_wsc_attributes(struct controller_config *cfg,
 
 	uci_unload(ctx, pkg);
 	uci_free_context(ctx);
+	return 0;
+}
+
+/* returns steer_control_config for given (plugin/section) name */
+static struct steer_control_config *find_steer_control_config(
+		struct controller_config *cc, char *name)
+{
+	struct steer_control_config *e = NULL;
+
+	list_for_each_entry(e, &cc->scclist, list) {
+		if (!strncmp(e->name, name, 63))
+			return e;
+	}
+
+	return NULL;
+}
+
+static int cntlr_config_get_steer_params(struct controller_config *cc,
+						struct uci_section *s)
+{
+	enum {
+		STEER_MODULE,
+		STEER_PLUGIN_ENABLED,
+		STEER_STA_ENABLE,
+		STEER_BSTA_ENABLE,
+		STEER_BCN_METRICS,
+		STEER_USTA_METRICS,
+		STEER_BANDSTEER,
+		STEER_DIFFSNR,
+		NUM_STEER_ATTRS
+	};
+	const struct uci_parse_option opts[] = {
+		[STEER_MODULE] = { .name = "steer_module", .type = UCI_TYPE_STRING },
+		[STEER_PLUGIN_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING },
+		[STEER_STA_ENABLE] = { .name = "enable_sta_steer", .type = UCI_TYPE_STRING },
+		[STEER_BSTA_ENABLE] = { .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
+		[STEER_BCN_METRICS] = { .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
+		[STEER_USTA_METRICS] = { .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
+		[STEER_BANDSTEER] = { .name = "bandsteer", .type = UCI_TYPE_STRING },
+		[STEER_DIFFSNR] = { .name = "diffsnr", .type = UCI_TYPE_STRING },
+	};
+	struct uci_option *tb[NUM_STEER_ATTRS];
+	struct steer_control_config *sc;
+	char name[64];
+
+	uci_parse_section(s, opts, NUM_STEER_ATTRS, tb);
+
+	/* Keep separate params for each steer module (section, plugin) */
+
+	if (!tb[STEER_MODULE]) {
+		dbg("|%s:%d| Missing steer module name\n", __func__, __LINE__);
+		return -1;
+	}
+
+	strncpy(name, tb[STEER_MODULE]->v.string, 63);
+
+	sc = find_steer_control_config(cc, name);
+	if (!sc) {
+		sc = calloc(1, sizeof(*sc));
+		if (!sc) {
+			warn("-ENOMEM!\n");
+			return -1;
+		}
+		strncpy(sc->name, name, 63);
+
+		list_add_tail(&sc->list, &cc->scclist);
+	}
+
+	dbg("|%s:%d| Steer module: %s ", __func__, __LINE__, sc->name);
+
+	if (tb[STEER_PLUGIN_ENABLED]) {
+		const char *val = tb[STEER_PLUGIN_ENABLED]->v.string;
+
+		sc->plugin_enabled = (atoi(val) == 1 ? true : false);
+	}
+
+	if (tb[STEER_STA_ENABLE]) {
+		const char *val = tb[STEER_STA_ENABLE]->v.string;
+
+		sc->enable_sta_steer = (atoi(val) == 1 ? true : false);
+	}
+
+	if (tb[STEER_BSTA_ENABLE]) {
+		const char *val = tb[STEER_BSTA_ENABLE]->v.string;
+
+		sc->enable_bsta_steer = (atoi(val) == 1 ? true : false);
+	}
+
+	if (tb[STEER_BCN_METRICS]) {
+		const char *val = tb[STEER_BCN_METRICS]->v.string;
+
+		sc->use_bcn_metrics = (atoi(val) == 1 ? true : false);
+	}
+
+	if (tb[STEER_USTA_METRICS]) {
+		const char *val = tb[STEER_USTA_METRICS]->v.string;
+
+		sc->use_usta_metrics = (atoi(val) == 1 ? true : false);
+	}
+
+	if (tb[STEER_BANDSTEER]) {
+		const char *val = tb[STEER_BANDSTEER]->v.string;
+
+		sc->bandsteer = (atoi(val) == 1 ? true : false);
+	}
+
+	if (tb[STEER_DIFFSNR]) {
+		const char *val = tb[STEER_DIFFSNR]->v.string;
+		int diffsnr;
+
+		diffsnr = atoi(val);
+		if (diffsnr < 1)
+			sc->diffsnr = 1;
+		else if (diffsnr > 40)
+			sc->diffsnr = 40;
+		else
+			sc->diffsnr = diffsnr;
+	}
+
 	return 0;
 }
 
@@ -1482,6 +1527,8 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 		struct uci_section *s = uci_to_section(e);
 		if (!strcmp(s->type, "controller")) {
 			cntlr_config_get_base(cfg, s);
+		} else if (!strcmp(s->type, "sta_steering")) {
+			cntlr_config_get_steer_params(cfg, s);
 		} else if (!strcmp(s->type, "ap")) {
 			cntlr_config_get_credentials(cfg, s);
 		} else if (!strcmp(s->type, "node")) {

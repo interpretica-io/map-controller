@@ -1780,6 +1780,11 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			(struct tlv_assoc_sta_link_metrics *)tv_data;
 		struct netif_radio *r;
 		struct radio_policy *rp;
+		struct steer_control_config *scc;
+
+		scc = get_steer_control_config(c);
+		if (!scc)
+			return -1;
 
 		s = cntlr_find_sta(c, p->macaddr);
 		if (!s)
@@ -1812,7 +1817,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		if (s->type == IEEE1905 &&
 				s->de_sta->rcpi < rp->report_rcpi_threshold) {
 
-			if (!c->cfg.enable_bsta_steer) {
+			if (!scc->enable_bsta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any " \
 				    "metrics as 'enable_bsta_steer' is not set!\n",
 				    __func__, __LINE__, rp->rcpi_threshold);
@@ -1820,7 +1825,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			}
 
 			/* Get bcn metrics for bsta */
-			if (c->cfg.use_bcn_metrics) {
+			if (scc->use_bcn_metrics) {
 				dbg("|%s:%d| request bcn metrics from bsta\n",
 				    __func__, __LINE__);
 				cntlr_mark_old_bcn_metrics(c, s);
@@ -1831,7 +1836,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		} else if (s->type == NON_IEEE1905 &&
 				s->de_sta->rcpi < rp->report_rcpi_threshold) {
 
-			if (!c->cfg.enable_sta_steer) {
+			if (!scc->enable_sta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any " \
 				    "metrics as 'enable_sta_steer' is not set!\n",
 				    __func__, __LINE__, rp->rcpi_threshold);
@@ -1839,7 +1844,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			}
 
 			/* Get bcn metrics */
-			if (c->cfg.use_bcn_metrics) {
+			if (scc->use_bcn_metrics) {
 				int num_req = 0;
 
 				/* FIXME: consider dynamic timer value */
@@ -1859,7 +1864,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			}
 
 			/* Get usta metrics for each agent in mesh */
-			if (c->cfg.use_usta_metrics) {
+			if (scc->use_usta_metrics) {
 				struct node *no = NULL;
 
 				dbg("|%s:%d| request usta metrics from sta\n",
@@ -1949,8 +1954,13 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 	struct una_sta_metrics *best = NULL, *u = NULL;
 	struct node *n = s->fh->agent;
 	struct netif_iface *best_fh;
+	struct steer_control_config *scc;
 
-	if (!c->cfg.use_usta_metrics) {
+	scc  = get_steer_control_config(c);
+	if (!scc)
+		return;
+
+	if (!scc->use_usta_metrics) {
 		dbg("%s %d Will not use unassociated STA metrics \
 		    data to steer\n", __func__, __LINE__);
 		return;
@@ -1992,8 +2002,8 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 
 		struct cmdu_buff *cmdu;
 
-		if ((s->type == IEEE1905 && !c->cfg.enable_bsta_steer) ||
-		    (s->type == NON_IEEE1905 && !c->cfg.enable_sta_steer)) {
+		if ((s->type == IEEE1905 && !scc->enable_bsta_steer) ||
+		    (s->type == NON_IEEE1905 && !scc->enable_sta_steer)) {
 			trace("|%s:%d| better bssid found, but will not steer "MACFMT",\
 			       because the 'enable_(b)sta_steer' is not set!\n",
 			       __func__, __LINE__, MAC2STR(s->de_sta->macaddr));

@@ -309,7 +309,7 @@ struct controller {
 	void *subscriber;
 	bool subscribed;
 
-	struct list_head sclist;	/* steer-control module list */
+	struct list_head sclist;	/* steer_control module list */
 	struct steer_control *sctrl;	/* active steer-control module */
 
 	struct wifi_data_element dlem; /* wifi data elements */
@@ -364,6 +364,7 @@ struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac);
 void cntlr_update_sta_steer_counters(struct controller *c, uint8_t *sta_mac,
 		uint8_t *src_bssid, uint8_t *dst_bssid,
 		enum steer_method method, enum steer_trigger trigger);
+struct steer_control_config *get_steer_control_config(struct controller *c);
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr);
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
 struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid);

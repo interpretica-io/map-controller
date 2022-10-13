@@ -118,6 +118,13 @@ struct radio_policy {
 
 struct steer_control_config {
 	char name[64];
+	bool plugin_enabled;
+	bool enable_sta_steer;
+	bool enable_bsta_steer;
+	bool use_bcn_metrics;
+	bool use_usta_metrics;
+	bool bandsteer;
+	unsigned int diffsnr;
 	struct list_head list;
 };
 
@@ -128,15 +135,9 @@ struct controller_config {
 	bool has_registrar_2g;
 	int debug_level;
 	int resend_num;
-	bool enable_sta_steer;
-	bool enable_bsta_steer;
-	bool use_bcn_metrics;
 #define BCN_METRICS_MAX_NUM 10
 	int bcn_metrics_max_num;  /* max num of metrics stored per STA */
-	bool use_usta_metrics;
 	bool initial_channel_scan;
-	bool bandsteer;
-	unsigned int diffsnr;
 	int num_bss;
 	int num_apolicy;
 	int acs_timeout;
@@ -147,7 +148,7 @@ struct controller_config {
 	struct list_head nodelist;
 	struct list_head aplist;
 	struct list_head radiolist;
-	struct list_head sclist;		/* steer-control list */
+	struct list_head scclist;		/* list of steer_control_config */
 };
 
 struct controller;

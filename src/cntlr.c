@@ -462,7 +462,22 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 	return 0;
 }
 
-static void cntlr_configure_steer(struct controller *c, struct sta *s)
+/* returns steer_control_config for current steer_control */
+struct steer_control_config *get_steer_control_config(struct controller *c)
+{
+	struct steer_control_config *e = NULL;
+	struct steer_control *sc = cntlr_get_steer_control(c);
+
+	list_for_each_entry(e, &c->cfg.scclist, list) {
+		if (!strncmp(e->name, sc->name, 63))
+			return e;
+	}
+
+	return NULL;
+}
+
+static void cntlr_configure_steer(struct controller *c, struct sta *s,
+			struct steer_control_config *e)
 {
 	struct netif_radio *r;
 	struct radio_policy *rp = NULL;
@@ -470,6 +485,9 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s)
 
 	r = find_radio_by_bssid(c, s->bssid);
 	if (!r)
+		return;
+
+	if (!e)
 		return;
 
 	/* Ensure band is set in interface data struct */
@@ -488,13 +506,13 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s)
 	scfg.rcpi_hysteresis = 5; /* TODO: unused */
 
 	/* diffsnr */
-	if (c->cfg.diffsnr > 0)
-		scfg.rcpi_diffsnr = c->cfg.diffsnr;
+	if (e->diffsnr > 0)
+		scfg.rcpi_diffsnr = e->diffsnr;
 	else
 		scfg.rcpi_diffsnr = DEFAULT_RCPI_DIFFSNR;
 
 	/* bandsteer */
-	scfg.bandsteer = c->cfg.bandsteer;
+	scfg.bandsteer = e->bandsteer;
 
 	cntlr_configure_steer_module(c, &scfg);
 }
@@ -550,6 +568,7 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 	struct controller *c = n->cntlr;
 	struct netif_iface *bss = NULL;
 	struct wifi_sta_meas_report *b = NULL, *tmp;
+	struct steer_control_config *scc;
 
 	dbg("%s: STA " MACFMT" connected to " MACFMT " in Node " MACFMT"\n",
 	    __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(n->alid));
@@ -567,8 +586,12 @@ static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
 		}
 	}
 
-	if (c->cfg.enable_sta_steer) {
-		cntlr_configure_steer(c, s);
+	scc = get_steer_control_config(c);
+	if (!scc)
+		return;
+
+	if (scc->enable_sta_steer) {
+		cntlr_configure_steer(c, s, scc);
 		cntlr_try_steer_sta(c, s);
 	}
 

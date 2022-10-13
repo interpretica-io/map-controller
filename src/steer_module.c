@@ -132,6 +132,11 @@ static struct steer_control *cntlr_lookup_steer_module(struct controller *c,
 	return NULL;
 }
 
+struct steer_control *cntlr_get_steer_control(struct controller *c)
+{
+	return c->sctrl;
+}
+
 void cntlr_assign_steer_module(struct controller *c, const char *name)
 {
 	if (!name || name[0] == '\0') {
@@ -145,15 +150,24 @@ void cntlr_assign_steer_module(struct controller *c, const char *name)
 
 void cntlr_load_steer_modules(struct controller *c)
 {
-	struct steer_control_config *e;
+	struct steer_control_config *e = NULL;
 
-
-	list_for_each_entry(e, &c->cfg.sclist, list) {
+	list_for_each_entry(e, &c->cfg.scclist, list) {
 		struct steer_control *sc = NULL;
 		int ret = 0;
 
-		if (cntlr_lookup_steer_module(c, e->name))
+
+		if (cntlr_lookup_steer_module(c, e->name)) {
+			/* already loaded */
+			dbg("Steer module '%s', already loaded\n", e->name);
 			continue;
+		}
+
+		if (!e->plugin_enabled) {
+			/* plugin disabled in config */
+			dbg("Steer module '%s', disabled in cfg\n", e->name);
+			continue;
+		}
 
 		info("Loading steer module '%s'\n", e->name);
 		ret = cntlr_load_steer_module(c, e->name, &sc);
