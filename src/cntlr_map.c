@@ -838,7 +838,6 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	struct node *n;
 	struct cmdu_buff *cmdu;
 	struct tlv *tv[4][16] = {0};
-	bool agent_found;
 	struct tlv_ap_radio_basic_cap *ap_caps;
 	uint8_t wildcard[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 	struct node_policy *np;
@@ -848,15 +847,19 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 		return -1;
 	}
 
-	list_for_each_entry(n, &c->nodelist, list) {
-		if (!memcmp(rx_cmdu->origin, n->alid, 6)) {
-			agent_found = true;
-			break;
-		}
+	n = find_node_by_mac(c, rx_cmdu->origin);
+	if (!n) {
+		dbg("|%s:%d| agent:"MACFMT" was not found, exit wsc\n",
+		    __func__, __LINE__, MAC2STR(rx_cmdu->origin));
+		return -1;
 	}
 
-	if (!agent_found)
+	if (!n->np) {
+		warn("|%s:%d| agent:"MACFMT" was not found, "\
+		     "but it does not contain a node policy, exit wsc\n",
+		     __func__, __LINE__, MAC2STR(rx_cmdu->origin));
 		return -1;
+	}
 
 	ap_caps = (struct tlv_ap_radio_basic_cap *) tv[0][0]->data;
 

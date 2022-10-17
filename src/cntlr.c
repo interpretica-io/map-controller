@@ -1836,8 +1836,15 @@ void run_controller(void)
 		struct node_policy *np;
 
 		list_for_each_entry(np, &c->cfg.nodelist, list) {
+			struct node *n;
+
 			np->is_policy_diff = false;
-			alloc_node_init(c, np->agent_id);
+			n = alloc_node_init(c, np->agent_id);
+			if (!n)
+				goto out_exit;
+
+			n->np = np;
+
 		}
 	}
 
