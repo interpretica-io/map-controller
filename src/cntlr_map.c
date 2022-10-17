@@ -565,7 +565,7 @@ struct node *cntlr_add_agent(struct controller *c, uint8_t *hwaddr)
 {
 	struct node *n;
 	char mac_str[18] = {0};
-	bool reload = false;
+	int ret;
 
 	if (!hwaddr_ntoa(hwaddr, mac_str))
 		return NULL;
@@ -576,8 +576,11 @@ struct node *cntlr_add_agent(struct controller *c, uint8_t *hwaddr)
 		return NULL;
 	}
 
-	reload = !cntlr_config_add_agent(&c->cfg, mac_str);
-	cntlr_resync_config(c, reload);
+	ret = cntlr_config_add_agent(&c->cfg, mac_str);
+	if (!ret) {
+		dbg("|%s:%d| resync config\n", __func__, __LINE__);
+		cntlr_resync_config(c, true);
+	}
 
 #ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 	if (!hwaddr_equal(c->almac, hwaddr))
