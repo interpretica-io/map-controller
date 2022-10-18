@@ -145,9 +145,6 @@ struct steer_control rcpi = {
 	.steer = rcpi_steer,
 };
 
-#define DEFAULT_RCPI_THRESHOLD 86
-#define DEFAULT_RCPI_HYSTERESIS 5
-#define DEFAULT_RCPI_DIFFSNR 8
 static int rcpi_steer_init(void **priv)
 {
 	struct rcpi_steer_control *p;

@@ -479,9 +479,21 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s)
 	if (!rp)
 		return;
 
-	scfg.rcpi_threshold = rp->rcpi_threshold;
+	/* RCPI threshold */
+	if (rp->rcpi_threshold > 0)
+		scfg.rcpi_threshold = rp->rcpi_threshold;
+	else
+		scfg.rcpi_threshold = DEFAULT_RCPI_THRESHOLD;
+
 	scfg.rcpi_hysteresis = 5; /* TODO: unused */
-	scfg.rcpi_diffsnr = c->cfg.diffsnr;
+
+	/* diffsnr */
+	if (c->cfg.diffsnr > 0)
+		scfg.rcpi_diffsnr = c->cfg.diffsnr;
+	else
+		scfg.rcpi_diffsnr = DEFAULT_RCPI_DIFFSNR;
+
+	/* bandsteer */
 	scfg.bandsteer = c->cfg.bandsteer;
 
 	cntlr_configure_steer_module(c, &scfg);
