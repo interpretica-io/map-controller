@@ -561,6 +561,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_ENABLE_STA_STEER,
 		CNTLR_ENABLE_BSTA_STEER,
 		CNTLR_USE_BCN_METRICS,
+		CNTLR_BCN_METRICS_MAX_NUM,
 		CNTLR_USE_USTA_METRICS,
 		CNTLR_INITIAL_CHANNEL_SCAN,
 		CNTLR_STEER_MODULE,
@@ -581,6 +582,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "enable_sta_steer", .type = UCI_TYPE_STRING },
 		{ .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
 		{ .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
+		{ .name = "bcn_metrics_max_num", .type = UCI_TYPE_STRING },
 		{ .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
 		{ .name = "initial_channel_scan", .type = UCI_TYPE_STRING },
 		{ .name = "steer_module", .type = UCI_TYPE_LIST },
@@ -641,6 +643,13 @@ static int cntlr_config_get_base(struct controller_config *c,
 
 		c->use_bcn_metrics = atoi(val) == 1 ? true : false;
 	}
+
+	if (tb[CNTLR_BCN_METRICS_MAX_NUM]) {
+		const char *val = tb[CNTLR_BCN_METRICS_MAX_NUM]->v.string;
+
+		c->bcn_metrics_max_num = atoi(val);
+	} else
+		c->bcn_metrics_max_num = BCN_METRICS_MAX_NUM;
 
 	if (tb[CNTLR_USE_USTA_METRICS]) {
 		const char *val = tb[CNTLR_USE_USTA_METRICS]->v.string;

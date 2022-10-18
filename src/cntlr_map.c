@@ -2009,7 +2009,6 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 	return ret;
 }
 
-#define MAX_NUM_MEAS_REPORT 10 /* maximum number of stored results per sta */
 int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	struct controller *c = (struct controller *) cntlr;
@@ -2085,7 +2084,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			continue;
 
 		/* Keep only MAX_NUM_MEAS_REPORT results per STA */
-		if (s->de_sta->num_meas_reports >= MAX_NUM_MEAS_REPORT) {
+		if (s->de_sta->num_meas_reports >= c->cfg.bcn_metrics_max_num) {
 			struct wifi_sta_meas_report *rep = NULL;
 
 			dbg("%s %d removing oldest bcn measurement from the list\n",

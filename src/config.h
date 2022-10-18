@@ -131,6 +131,8 @@ struct controller_config {
 	bool enable_sta_steer;
 	bool enable_bsta_steer;
 	bool use_bcn_metrics;
+#define BCN_METRICS_MAX_NUM 10
+	int bcn_metrics_max_num;  /* max num of metrics stored per STA */
 	bool use_usta_metrics;
 	bool initial_channel_scan;
 	bool bandsteer;
