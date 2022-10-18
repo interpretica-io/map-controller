@@ -15,6 +15,10 @@
 #include <json-c/json.h>
 #include <libubox/list.h>
 
+#ifndef BIT
+#define BIT(x)  (1 << (x))
+#endif
+
 #define _S(v)	#v
 #define S(v)	_S(v)
 

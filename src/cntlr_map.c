@@ -38,7 +38,7 @@
 #include <cntlrsync.h>
 #endif
 #include <1905_tlvs.h>
-#include <map2.h>
+#include <easymesh.h>
 #include <map_module.h>
 
 #include "utils/utils.h"
@@ -122,7 +122,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 	trace("%s: --->\n", __func__);
 
 	struct controller *c = (struct controller *) cntlr;
-	struct tlv *tv[11][16] = {0};
+	struct tlv *tv[12][16] = {0};
 	struct node *n;
 #ifdef EASYMESH_VENDOR_EXT
 	int num = 0;
@@ -260,6 +260,98 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 		num++;
 	}
 #endif /*EASYMESH_VENDOR_EXT*/
+
+#if (EASYMESH_VERSION > 2)
+	if (tv[11][0]) {
+		struct tlv_bss_configuration_report *tlv;
+		uint8_t *tv_data;
+		int i, offset = 0;
+
+		tlv = (struct tlv_bss_configuration_report *)tv[11][0]->data;
+		if (!tlv)
+			return -1;
+
+		tv_data = (uint8_t *)tlv;
+
+		offset += 1; /* num_radio */
+
+		dbg("\tradios_nr: %d\n", tlv->num_radio);
+		for (i = 0; i < tlv->num_radio; i++) {
+			uint8_t num_bss = 0;
+			struct netif_radio *r = NULL;
+			struct netif_iface *p = NULL;
+			int j;
+			uint8_t *radio_macaddr = &tv_data[offset];
+
+			dbg("\t\tradio_id: " MACFMT "\n", MAC2STR(radio_macaddr));
+			r = cntlr_node_add_radio(c, n, &tv_data[offset]);
+			if (!r)
+				return -1; /* FIXME: continue + proper offset shift */
+
+			offset += 6; /* macaddr */
+
+			/* disable all prior stored fh/bh interfaces */
+			list_for_each_entry(p, &r->iflist, list) {
+				if (!p->bss->is_fbss && !p->bss->is_bbss)
+					/* it is a bsta */
+					continue;
+				p->bss->is_fbss = false;
+				p->bss->is_bbss = false;
+			}
+			memcpy(&num_bss, &tv_data[offset], 1);
+
+			offset += 1; /* num_bss */
+
+			dbg("\t\tbss_nr: %d\n", num_bss);
+			for (j = 0; j < num_bss; j++) {
+				uint8_t ssidlen = 0, len;
+				struct netif_iface *fh;
+				uint8_t report = 0;
+
+				dbg("\t\t\tbssid: " MACFMT "\n",
+					MAC2STR(&tv_data[offset]));
+
+				fh = cntlr_radio_add_interface(c, r, &tv_data[offset]);
+				if (!fh)
+					return -1; /* FIXME: continue + proper offset shift */
+
+				offset += 6; /* bssid macaddr */
+
+				/*Here we need to mask bitwise to get the report*/
+				memcpy(&report, &tv_data[offset], 1);
+				dbg("\t\t\treport: 0x%02x\n", report);
+				dbg("\t\t\treport: %d\n", report);
+				fh->bss->is_bbss = (report & BSS_CONFIG_BBSS) ? 1 : 0 ;
+				fh->bss->is_fbss = (report & BSS_CONFIG_FBSS) ? 1 : 0 ;
+				fh->bss->r1_disallowed = (report & BSS_CONFIG_R1_DISALLOWED) ? 1 : 0 ;
+				fh->bss->r2_disallowed = (report & BSS_CONFIG_R2_DISALLOWED) ? 1 : 0 ;
+				fh->bss->multi_bssid = (report & BSS_CONFIG_MBSSID) ? 1 : 0 ;
+				fh->bss->transmitted_bssid = (report & BSS_CONFIG_TX_MBSSID) ? 1 : 0 ;
+				offset += 1; /*report*/
+
+				offset += 1; /* reserved byte*/
+
+				memcpy(&ssidlen, &tv_data[offset], 1);
+				dbg("\t\t\tssid_len: %d\n",
+					ssidlen);
+				offset += 1; /* ssidlen */
+
+				memset(fh->bss->ssid, 0, sizeof(fh->bss->ssid));
+				len = (ssidlen > sizeof(fh->bss->ssid) - 1
+					? sizeof(fh->bss->ssid) - 1 : ssidlen);
+				memcpy(fh->bss->ssid, &tv_data[offset], len);
+				dbg("\t\t\tssid: %.*s\n",
+					ssidlen,
+					&tlv[offset]);
+
+				offset += ssidlen; /* ssid */
+
+				/* Update measurement time */
+				time(&fh->bss->tsp);
+			}
+		}
+	}
+#endif
 
 	if (tv[8][0]) {
 		struct tlv_assoc_client *tlv;

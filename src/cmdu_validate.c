@@ -1,5 +1,5 @@
 
-#include <map2.h>
+#include <easymesh.h>
 #include <1905_tlvs.h>
 #include <cmdu.h>
 #include <i1905_wsc.h>
@@ -836,14 +836,21 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 		[10] = { .type = TLV_TYPE_VENDOR_SPECIFIC,
 				 .present = TLV_PRESENT_OPTIONAL_MORE,
 				 .minlen = 3, /* tlv_vendor_bbss:oui+num_radios */
-		}
+		},
+#endif
+#if (EASYMESH_VERSION > 2)
+		[11] = { .type = MAP_TLV_BSS_CONFIGURATION_REPORT,
+				.present = TLV_PRESENT_ONE,
+				.minlen = 1, /* tlv_bss_configuration_report:num_radios */
+		},
 #endif
 	};
 
 	trace("parsing topology response |" MACFMT "|CMDU: topology response\n",
 			MAC2STR(cmdu->origin));
 
-	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 11);
+	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, ARRAY_SIZE(a_policy));
+
 	if (ret) {
 		dbg("%s: parse_tlv failed\n", __func__);
 		return false;
@@ -1034,6 +1041,88 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 		num++;
 	}
 #endif /*EASYMESH_VENDOR_EXT*/
+
+#if (EASYMESH_VERSION > 2)
+	/* MAP_TLV_BSS_CONFIGURATION_REPORT */
+	dbg("Inside %s MAP_TLV_BSS_CONFIGURATION_REPORT\n", __func__);
+	if (tv[11][0]) {
+		struct tlv_bss_configuration_report *tlv;
+		uint8_t *tv_data;
+		uint16_t tlv_len = 0;
+		int i, offset = 0;
+
+		tlv_len = tlv_length(tv[11][0]);
+		if (!tlv_len)
+			return false;
+
+		tlv = (struct tlv_bss_configuration_report *)tv[11][0]->data;
+		if (!tlv)
+			return false;
+
+		tv_data = (uint8_t *)tlv;
+
+		/* num_radio (1 byte) */
+		if (offset + 1 > tlv_len)
+			return false;
+
+		offset += 1;
+
+		for (i = 0; i < tlv->num_radio; i++) {
+			uint8_t num_bss = 0;
+			int j;
+
+			/* macaddr (6 bytes) */
+			if (offset + 6 > tlv_len)
+				return false;
+
+			offset += 6;
+
+			/* num_bss (1 byte) */
+			if (offset + 1 > tlv_len)
+				return false;
+
+			memcpy(&num_bss, &tv_data[offset], 1);
+
+			offset += 1;
+
+			for (j = 0; j < num_bss; j++) {
+				uint8_t ssidlen = 0;
+
+				/* macaddr (6 bytes) */
+				if (offset + 6 > tlv_len)
+					return false;
+
+				offset += 6;
+
+				/* report (1 bytes) */
+				if (offset + 1 > tlv_len)
+					return false;
+
+				offset += 1;
+
+				/* reserved (1 bytes) */
+				if (offset + 1 > tlv_len)
+					return false;
+
+				offset += 1;
+
+				/* ssidlen (1 byte) */
+				if (offset + 1 > tlv_len)
+					return false;
+
+				memcpy(&ssidlen, &tv_data[offset], 1);
+
+				offset += 1;
+
+				/* ssid (ssidlen bytes) */
+				if (offset + ssidlen > tlv_len)
+					return false;
+
+				offset += ssidlen;
+			}
+		}
+	}
+#endif
 	return true;
 }
 

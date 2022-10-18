@@ -35,7 +35,7 @@
 #include <timer_impl.h>
 #include <cmdu.h>
 #include <1905_tlvs.h>
-#include <map2.h>
+#include <easymesh.h>
 #include <map_module.h>
 
 #include "utils/utils.h"

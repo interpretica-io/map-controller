@@ -21,7 +21,7 @@
 #include <timer_impl.h>
 #include <cmdu.h>
 #include <1905_tlvs.h>
-#include <map2.h>
+#include <easymesh.h>
 #include <map_module.h>
 
 
@@ -52,7 +52,7 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 	trace("%s: --->\n", __func__);
 
 	/* TODO: TODO: debug base TLVs */
-	struct tlv *tv[11][16] = {0};
+	struct tlv *tv[12][16] = {0};
 
 	if (!validate_topology_response(cmdu, tv)) {
 		dbg("cmdu validation: [TOPOLOGY_RESPONSE] failed\n");
