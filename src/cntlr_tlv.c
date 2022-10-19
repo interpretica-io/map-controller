@@ -1572,4 +1572,25 @@ int cntlr_gen_bss_config_response_tlv(struct controller *c, struct cmdu_buff *cm
 
 	return 0;
 }
+
+int cntlr_gen_dpp_cce_indication_tlv(struct controller *c,
+		struct cmdu_buff *frm, bool cce_advertise)
+{
+	struct tlv *t;
+	struct tlv_dpp_cce *data;
+
+	t = cmdu_reserve_tlv(frm, 10);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_DPP_CCE_INDICATION;
+	t->len = sizeof(*data);
+	data = (struct tlv_dpp_cce *)t->data;
+
+	data->enable = cce_advertise;
+	if (cmdu_put_tlv(frm, t))
+		return -1;
+
+	return 0;
+}
 #endif /* EASYMESH_VERSION > 2 */

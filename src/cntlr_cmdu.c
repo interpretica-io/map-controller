@@ -1071,4 +1071,33 @@ out:
 	cmdu_free(resp_cmdu);
 	return NULL;
 }
+
+struct cmdu_buff *cntlr_gen_dpp_cce_indication(struct controller *c,
+		uint8_t *agent, bool cce_advertise)
+{
+	int ret;
+	uint16_t mid = 0;
+	struct cmdu_buff *frm;
+
+	frm = cmdu_alloc_simple(CMDU_DPP_CCE_INDICATION, &mid);
+	if (!frm) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+	ret = cntlr_gen_dpp_cce_indication_tlv(c, frm, cce_advertise);
+	if (ret)
+		goto error;
+
+
+	memcpy(frm->origin, agent, 6);
+	cmdu_put_eom(frm);
+
+	return frm;
+
+error:
+	trace("%s: cmdu gen error\n", __func__);
+	cmdu_free(frm);
+	return NULL;
+}
+
 #endif /* EASYMESH_VERSION > 2 */

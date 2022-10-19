@@ -1649,6 +1649,7 @@ static struct netif_radio *cntlr_radio_to_bssid(struct controller *c, const char
 	return NULL;
 }
 #endif
+
 static int higher_layer_data(struct ubus_context *ctx, struct ubus_object *obj,
 		      struct ubus_request_data *req, const char *method,
 		      struct blob_attr *msg)
@@ -1763,6 +1764,62 @@ static int dyn_cntlr_sync_config(struct ubus_context *ctx, struct ubus_object *o
 }
 #endif
 
+#if (EASYMESH_VERSION > 2)
+enum {
+	DPP_CCE_AGENT,
+	DPP_CCE_ADVERISE_FLAG,
+	__DPP_CCE_MAX,
+};
+
+static const struct blobmsg_policy dpp_cce_params[__DPP_CCE_MAX] = {
+	[DPP_CCE_AGENT] = { .name = "agent", .type = BLOBMSG_TYPE_STRING },
+	[DPP_CCE_ADVERISE_FLAG] = { .name = "cce_advertise", .type = BLOBMSG_TYPE_BOOL },
+};
+
+static int cntlr_dpp_cce_indication(struct ubus_context *ctx, struct ubus_object *obj,
+		struct ubus_request_data *req, const char *method,
+		struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct cmdu_buff *cmdu;
+	struct blob_attr *tb[__DPP_CCE_MAX];
+	uint8_t agent[6] = {0};
+	bool cce_advertise = false;
+	int len;
+
+	blobmsg_parse(dpp_cce_params, __DPP_CCE_MAX, tb, blob_data(msg), blob_len(msg));
+	if (!tb[DPP_CCE_AGENT]) {
+		dbg("%s: provide agent in '11:22:33...' format\n", __func__);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (!tb[DPP_CCE_ADVERISE_FLAG]) {
+		dbg("%s: provide cce_advertise 'true' or 'false'\n", __func__);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	len = blobmsg_data_len(tb[DPP_CCE_AGENT]);
+	if (len < 17) {
+		dbg("%s: wrong ADDR length %d!\n", __func__, len);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (hwaddr_aton(blobmsg_data(tb[DPP_CCE_AGENT]), agent) == NULL) {
+		dbg("%s: wrong ADDR!\n", __func__, len);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	cce_advertise = blobmsg_get_bool(tb[DPP_CCE_ADVERISE_FLAG]);
+	cmdu = cntlr_gen_dpp_cce_indication(c, agent, cce_advertise);
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return UBUS_STATUS_OK;
+}
+#endif
 
 #if 0
 static int cntlr_config_ap(struct ubus_context *ctx, struct ubus_object *obj,
@@ -3317,6 +3374,11 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 
 #ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 		UBUS_METHOD("sync", dyn_cntlr_sync_config, cntlr_sync_config_policy),
+#endif
+
+#if (EASYMESH_VERSION > 2)
+		UBUS_METHOD("dpp_cce_indication", cntlr_dpp_cce_indication,
+				dpp_cce_params),
 #endif
 		/*
 		UBUS_METHOD("teardown_ap", cntlr_teardown_ap,

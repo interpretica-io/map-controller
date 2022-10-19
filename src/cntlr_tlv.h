@@ -120,6 +120,8 @@ int cntlr_gen_tlv_higher_layer_data(struct controller *c, struct cmdu_buff *frm,
 #if (EASYMESH_VERSION > 2)
 int cntlr_gen_bss_config_response_tlv(struct controller *c,
 				      struct cmdu_buff *cmdu);
+int cntlr_gen_dpp_cce_indication_tlv(struct controller *c, struct cmdu_buff *frm,
+				     bool cce_advertise);
 #endif /* EASYMESH_VERSION > 2 */
 
 #endif /* CNTLR_TLV_GEN_H */
