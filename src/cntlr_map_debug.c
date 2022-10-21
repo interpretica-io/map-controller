@@ -31,6 +31,7 @@
 #include "cntlr_map_debug.h"
 #include "cmdu_validate.h"
 #include "cntlr.h"
+#include "tlv_debug.h"
 
 int debug_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
 {
@@ -248,28 +249,8 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	/* Parse AP Radio Basic Capabilities TLV */
 	while (tv[1][index] && (index < 16)) {
 		uint8_t *tv_data = (uint8_t *)tv[1][index++]->data;
-		struct tlv_ap_radio_basic_cap *p =
-			(struct tlv_ap_radio_basic_cap *)tv_data;
 
-		offset = sizeof(*p);
-		trace("\nTLV type: MAP_TLV_AP_RADIO_BASIC_CAPABILITIES\n");
-		trace("\tradio:" MACFMT "\n", MAC2STR(p->radio));
-		trace("\tmax_bssnum: %d\n", p->max_bssnum);
-		trace("\tnum_opclass: %d\n", p->num_opclass);
-
-		for (i = 0; i < p->num_opclass; i++) {
-			struct ap_radio_basic_cap_opclass *op =
-				(struct ap_radio_basic_cap_opclass *)&tv_data[offset];
-			trace("\tclassid: %d\n", op->classid);
-			trace("\t\tmax_txpower: %d\n", op->max_txpower);
-			trace("\t\tnum_nonop_channel: %d\n", op->num_nonop_channel);
-
-			for (j = 0; j < op->num_nonop_channel; j++)
-				trace("\t\tnonop_channel: %d\n", op->nonop_channel[j]);
-
-			offset += sizeof(*op) + op->num_nonop_channel;
-		}
-		trace("\n");
+		trace_tlv_ap_radio_basic_cap((struct tlv_ap_radio_basic_cap *)tv_data);
 	}
 
 	index = 0;
@@ -369,11 +350,7 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	if (tv[7][0]) {
 		struct tlv_profile2_ap_cap *p =
 			(struct tlv_profile2_ap_cap *)tv[7][0]->data;
-		trace("\nTLV type: MAP_TLV_PROFILE2_AP_CAPABILITY\n");
-		trace("\treserved: %d\n", p->reserved);
-		trace("\tunit: %d\n", p->unit);
-		trace("\tmax_vids: %d\n", p->max_vids);
-		trace("\n");
+		trace_tlv_profile2_ap_cap(p);
 	}
 
 	/* Parse Metric Collection Interval TLV */
@@ -1382,3 +1359,89 @@ int debug_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu)
 	trace("%s: --->\n", __func__);
 	return 0;
 }
+
+#if (EASYMESH_VERSION > 2)
+int debug_bss_configuration_request(void *cntlr, struct cmdu_buff *cmdu)
+{
+	trace("%s: --->\n", __func__);
+
+	const int easymesh_rev = 4;
+	const int max_num_of_tlvs = 16;
+	struct tlv *tlvs[BSS_CFG_REQ_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+	const struct tlv *tlv;
+	int i;
+
+	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_REQ_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		return false;
+	}
+
+	/* One Multi-AP Profile TLV */
+	tlv = tlvs[BSS_CFG_REQ_MULTIAP_PROFILE_IDX][0];
+	trace_tlv_map_profile((struct tlv_map_profile *)tlv->data);
+
+	/* One SupportedService TLV */
+	tlv = tlvs[BSS_CFG_REQ_SUPPORTED_SERVICE_IDX][0];
+	trace_tlv_supported_service((struct tlv_supported_service *)tlv->data);
+
+	/* One AKM Suite Capabilities TLV */
+	tlv = tlvs[BSS_CFG_REQ_AKM_SUITE_CAPS_IDX][0];
+	trace_tlv_akm_suite_caps((struct tlv_akm_suite_caps *)tlv->data);
+
+	/* One or more AP Radio Basic Capabilities TLV */
+	i = 0;
+	while ((i < max_num_of_tlvs) && tlvs[BSS_CFG_REQ_AP_RADIO_BASIC_CAPS_IDX][i]) {
+
+		tlv = tlvs[BSS_CFG_REQ_AP_RADIO_BASIC_CAPS_IDX][i++];
+		trace_tlv_ap_radio_basic_cap((struct tlv_ap_radio_basic_cap *)tlv->data);
+	}
+
+	/* Zero or more Backhaul STA Radio Capabilities TLV */
+	i = 0;
+	while ((i < max_num_of_tlvs) && tlvs[BSS_CFG_REQ_BACKHAUL_STA_RADIO_CAPS_IDX][i]) {
+
+		tlv = tlvs[BSS_CFG_REQ_BACKHAUL_STA_RADIO_CAPS_IDX][i++];
+		trace_tlv_bsta_radio_cap((struct tlv_bsta_radio_cap  *)tlv->data);
+	}
+
+	/* One Profile-2 AP Capability TLV */
+	tlv = tlvs[BSS_CFG_REQ_PROFILE2_AP_CAP_IDX][0];
+	trace_tlv_profile2_ap_cap((struct tlv_profile2_ap_cap *)tlv->data);
+
+	/* One or more AP Radio Advanced Capabilities TLV */
+	i = 0;
+	while ((i < max_num_of_tlvs) && tlvs[BSS_CFG_REQ_AP_RADIO_ADVANCED_CAPS_IDX][i]) {
+
+		tlv = tlvs[BSS_CFG_REQ_AP_RADIO_ADVANCED_CAPS_IDX][i++];
+		trace_tlv_ap_radio_adv_cap((struct tlv_ap_radio_adv_cap  *)tlv->data);
+	}
+
+	/* One BSS Configuration Request TLV */
+	tlv = tlvs[BSS_CFG_REQ_CONFIG_REQUEST_IDX][0];
+	trace_tlv_bss_configuration(tlv);
+
+	return 0;
+}
+
+int debug_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu)
+{
+	trace("%s: --->\n", __func__);
+
+	const int easymesh_rev = 4;
+	struct tlv *tlvs[BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+
+	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		return false;
+	}
+
+	/* One BSS Configuration Report TLV */
+	trace_tlv_bss_configuration_report(
+		(struct tlv_bss_configuration_report *)
+			tlvs[BSS_CFG_RESULT_BSS_CONFIG_REPORT_IDX][0]->data);
+
+	return 0;
+}
+#endif /* EASYMESH_VERSION > 2 */

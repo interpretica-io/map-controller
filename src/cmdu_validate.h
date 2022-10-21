@@ -7,10 +7,48 @@ bool validate_1905_ack(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
 bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
 bool validate_ap_metrics_response(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
 bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][16],
-		struct tlv *tv_scan[], int *num);
+				  struct tlv *tv_scan[], int *num);
 bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][16]);
 bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
 bool validate_ap_autoconfig_search(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
 bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
 
-#endif	// CMDU_VALIDATE
+#if (EASYMESH_VERSION > 2)
+/**
+ * @enum enum bss_configuration_request_tlvs_order
+ * @brief specifies order of output TLVs and max. number of different TLVs
+ *		for validate_bss_configuration_request function.
+ */
+enum bss_configuration_request_tlvs_order {
+	BSS_CFG_REQ_MULTIAP_PROFILE_IDX, // 0
+	BSS_CFG_REQ_SUPPORTED_SERVICE_IDX,
+	BSS_CFG_REQ_AKM_SUITE_CAPS_IDX,
+	BSS_CFG_REQ_AP_RADIO_BASIC_CAPS_IDX,
+	BSS_CFG_REQ_BACKHAUL_STA_RADIO_CAPS_IDX,
+	BSS_CFG_REQ_PROFILE2_AP_CAP_IDX,
+	BSS_CFG_REQ_AP_RADIO_ADVANCED_CAPS_IDX,
+	BSS_CFG_REQ_CONFIG_REQUEST_IDX,
+
+	BSS_CFG_REQ_MAX_NUMBER_OF_TLV_TYPES
+};
+
+bool validate_bss_configuration_request(struct cmdu_buff *cmdu,
+					struct tlv *tlvs[][16]);
+
+/**
+ * @enum enum bss_configuration_result_tlvs_order
+ * @brief specifies order of output TLVs and max. number of different TLVs
+ *		for validate_bss_configuration_result function.
+ */
+enum bss_configuration_result_tlvs_order {
+	BSS_CFG_RESULT_BSS_CONFIG_REPORT_IDX, // 0
+
+	BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES
+};
+
+bool validate_bss_configuration_result(struct cmdu_buff *cmdu,
+				       struct tlv *tlvs[][16]);
+
+#endif /* EASYMESH_VERSION> 2 */
+
+#endif /* CMDU_VALIDATE */

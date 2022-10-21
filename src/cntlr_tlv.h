@@ -116,4 +116,10 @@ int cntlr_gen_tlv_error_code(struct controller *c,
 	struct cmdu_buff *frm, uint8_t *macaddr, uint8_t reason_code);
 int cntlr_gen_tlv_higher_layer_data(struct controller *c, struct cmdu_buff *frm,
 		uint8_t proto, uint8_t *data, int len);
-#endif
+
+#if (EASYMESH_VERSION > 2)
+int cntlr_gen_bss_config_response_tlv(struct controller *c,
+				      struct cmdu_buff *cmdu);
+#endif /* EASYMESH_VERSION > 2 */
+
+#endif /* CNTLR_TLV_GEN_H */

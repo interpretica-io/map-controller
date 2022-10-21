@@ -91,4 +91,9 @@ int cntlr_send_client_steer_request(struct controller *c,
 			uint8_t *agent_mac, uint8_t *bssid,
 			uint32_t steer_timeout, uint32_t sta_nr, uint8_t stas[][6],
 			uint32_t bssid_nr, uint8_t target_bssid[][6], uint32_t request_mode);
+
+#if (EASYMESH_VERSION > 2)
+struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu);
 #endif
+
+#endif /* CNTLR_CMDU_GEN_H */

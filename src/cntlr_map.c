@@ -491,6 +491,10 @@ static inline uint16_t c_cmdu_expect_response(uint16_t req_type)
 			return CMDU_BACKHAUL_STA_CAPABILITY_REPORT;
 		case CMDU_FAILED_CONNECTION:
 			return CMDU_TYPE_NONE;
+#if (EASYMESH_VERSION > 2)
+		case CMDU_BSS_CONFIG_RESPONSE:
+			return CMDU_BSS_CONFIG_RESULT;
+#endif
 		default:
 			break;
 	}
@@ -809,7 +813,6 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 			} else {
 				char data[128] = {0};
 
-				/* cppcheck-suppress wrongPrintfScanfArgNum */
 				snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(rx_cmdu->origin));
 				cntlr_notify_event(c, "map.controller", data);
 			}
@@ -914,7 +917,6 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 	} else {
 		char data[128] = {0};
 
-		/* cppcheck-suppress wrongPrintfScanfArgNum */
 		snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(rx_cmdu->origin));
 		cntlr_notify_event(c, "map.controller", data);
 	}
@@ -2862,6 +2864,79 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
+#if (EASYMESH_VERSION > 2)
+int handle_bss_configuration_request(void *cntlr, struct cmdu_buff *request_cmdu)
+{
+	trace("%s: --->\n", __func__);
+
+	int res;
+	struct cmdu_buff *response_cmdu;
+	struct controller *controller = (struct controller *)cntlr;
+	struct tlv *tlv;
+	struct tlv *tlvs[BSS_CFG_REQ_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+
+	if (!validate_bss_configuration_request(request_cmdu, tlvs)) {
+		dbg("cmdu validation: [BSS_CONFIGURATION_REQUEST] failed\n");
+		return -1;
+	}
+
+	// todo: process tlvs and send response
+	/* One Multi-AP Profile TLV */
+	tlv = tlvs[BSS_CFG_REQ_MULTIAP_PROFILE_IDX][0];
+	(void) tlv;
+	(void) controller;
+
+	/* One SupportedService TLV */
+	/* One AKM Suite Capabilities TLV */
+	/* One or more AP Radio Basic Capabilities TLV */
+	/* Zero or more Backhaul STA Radio Capabilities TLV */
+	/* One Profile-2 AP Capability TLV */
+	/* One or more AP Radio Advanced Capabilities TLV */
+	/* One BSS Configuration Request TLV */
+
+
+	response_cmdu = cntrl_gen_bss_configuration_response(controller, request_cmdu);
+
+	if (!response_cmdu)
+		return -1;
+
+	res = send_cmdu(controller, response_cmdu);
+	if (res == 0xffff) {
+		res = -1;
+		dbg("%s: agent_send_cmdu failed.\n", __func__);
+	} else {
+		res = 0;
+		dbg("%s: bss configuration response sent.\n", __func__);
+	}
+
+	cmdu_free(response_cmdu);
+
+	return res;
+}
+
+int handle_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu)
+{
+	trace("%s: --->\n", __func__);
+
+	struct controller *controller = (struct controller *)cntlr;
+	struct tlv *tlv;
+
+	struct tlv *tlvs[BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+
+	if (!validate_bss_configuration_result(cmdu, tlvs)) {
+		dbg("cmdu validation: [BSS_CONFIGURATION_RESULT] failed\n");
+		return -1;
+	}
+
+	// todo: process tlvs
+	/* One BSS Configuration Report TLV */
+	tlv = tlvs[BSS_CFG_RESULT_BSS_CONFIG_REPORT_IDX][0];
+	(void) tlv;
+	(void) controller;
+
+	return 0;
+}
+#endif /* EASYMESH_VERSION > 2 */
 
 int handle_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu)
 {
@@ -2983,6 +3058,16 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 		.handle = handle_backhaul_sta_caps_report,
 		.debug = debug_backhaul_sta_caps_report
 	},
+#if (EASYMESH_VERSION > 2)
+	[0x2c] = {
+		.handle = handle_bss_configuration_request,
+		.debug = debug_bss_configuration_request
+	},
+	[0x2e] = {
+		.handle = handle_bss_configuration_result,
+		.debug = debug_bss_configuration_result
+	},
+#endif
 	[0x33] = {
 		.handle = handle_failed_connection_msg,
 		.debug = debug_failed_connection_msg

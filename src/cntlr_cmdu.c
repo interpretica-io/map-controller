@@ -1017,3 +1017,58 @@ error:
 	cmdu_free(frm);
 	return NULL;
 }
+
+#if (EASYMESH_VERSION > 2)
+struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu)
+{
+	struct cmdu_buff *resp_cmdu;
+	struct node *node;
+	uint16_t mid = 0;
+
+	resp_cmdu = cmdu_alloc_simple(CMDU_BSS_CONFIG_RESPONSE, &mid);
+	if (!resp_cmdu) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	/* One or more BSS Configuration Response TLV */
+	if (cntlr_gen_bss_config_response_tlv(c, resp_cmdu)) {
+		dbg("%s: cntlr_gen_bss_config_response_tlv failed.\n", __func__);
+		goto out;
+	}
+
+	node = find_node_by_mac(c, request_cmdu->origin);
+	if (!node) {
+		dbg("|%s:%d| agent:"MACFMT" was not found\n",
+		    __func__, __LINE__, MAC2STR(request_cmdu->origin));
+	}
+
+	if (node && !node->np) {
+		warn("|%s:%d| agent:"MACFMT" was found "\
+		     "but it does not contain a node policy\n",
+		     __func__, __LINE__, MAC2STR(request_cmdu->origin));
+	}
+
+	if (node && node->np && c->cfg.enable_ts) {
+		/* Zero or one Default 802.1Q Settings TLV */
+		if (cntlr_gen_8021q_settings(c, resp_cmdu, node->np)) {
+			dbg("%s: cntlr_gen_8021q_settings failed.\n", __func__);
+			goto out;
+		}
+
+		/* Zero or one Traffic Separation Policy TLV */
+		if (cntlr_gen_traffic_sep_policy(c, resp_cmdu, BAND_5 /* todo: */)) {
+			dbg("%s: cntlr_gen_traffic_sep_policy failed.\n", __func__);
+			goto out;
+		}
+	}
+
+	cmdu_put_eom(resp_cmdu);
+	memcpy(resp_cmdu->origin, request_cmdu->origin, 6);
+	return resp_cmdu;
+
+out:
+	cmdu_free(resp_cmdu);
+	return NULL;
+}
+#endif /* EASYMESH_VERSION > 2 */

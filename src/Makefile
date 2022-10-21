@@ -18,7 +18,8 @@ OBJS = \
 	cntlr_map_debug.o \
 	cmdu_validate.o \
 	config.o \
-	main.o
+	main.o \
+	tlv_debug.o
 
 OBJS += steer_module.o
 

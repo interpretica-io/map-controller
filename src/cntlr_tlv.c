@@ -1523,3 +1523,53 @@ int cntlr_gen_tlv_higher_layer_data(struct controller *c, struct cmdu_buff *frm,
 
 	return 0;
 }
+
+#if (EASYMESH_VERSION > 2)
+int cntlr_gen_bss_config_response_tlv(struct controller *c, struct cmdu_buff *cmdu)
+{
+	struct tlv *tlv;
+	int data_len;
+
+	// todo:
+	/* One or more JSON encoded DPP Configuration Object attributes */
+	const char *data =
+	"{\
+		\"wi-fi_tech\": \"infra\",\
+		\"discovery\": {\
+			\"ssid\": \"mywifi\"\
+		},\
+		\"cred\": {\
+			\"akm\": \"dpp\",\
+			\"signedConnector\": \"eyJ0eXAiOiJkcHBDb24iLCJraWQiOiJrTWNlZ0RCUG1OWlZha0FzQlpPek9vQ3N2UWprcl9uRUFwOXVGLUVEbVZFIiwi\",\
+			\"csign\": {\
+				\"kty\": \"EC\",\
+				\"crv\": \"P-256\",\
+				\"x\": \"MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4\",\
+				\"y\": \"4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM\",\
+				\"kid\": \"kMcegDBPmNZVakAsBZOzOoCsvQjkr_nEAp9uF-EDmVE\"\
+			},\
+			\"ppKey\": {\
+				\"kty\": \"EC\",\
+				\"crv\": \"P-256\",\
+				\"x\": \"XX_ZuJR9nMDSb54C_okhGiJ7OjCZOlWOU9m8zAxgUrU\",\
+				\"y\": \"Fekm5hyGii80amM_REV5sTOG3-sl1H6MDpZ8TSKnb7c\"\
+			}\
+		}\
+	}";
+
+	data_len = strlen(data);
+
+	tlv = cmdu_reserve_tlv(cmdu, data_len);
+	if (!tlv)
+		return -1;
+	tlv->type = MAP_TLV_BSS_CONFIGURATION_RESPONSE;
+	tlv->len = data_len;
+
+	memcpy(tlv->data, data, data_len);
+
+	if (cmdu_put_tlv(cmdu, tlv))
+		return -1;
+
+	return 0;
+}
+#endif /* EASYMESH_VERSION > 2 */

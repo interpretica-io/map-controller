@@ -13,6 +13,7 @@
 #include <libubus.h>
 #include <uci.h>
 #include <easy/easy.h>
+#include <json-c/json.h>
 
 #include <easymesh.h>
 #include <1905_tlvs.h>
@@ -496,6 +497,171 @@ bool validate_1905_ack(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 
 	return true;
 }
+
+#if (EASYMESH_VERSION > 2)
+static int check_bss_configuration_report_tlv(struct tlv *t)
+{
+	const struct tlv_bss_configuration_report *tlv;
+	const uint8_t *const tlv_data = t->data;
+	const uint16_t tlv_len = tlv_length(t);
+	int i, offset = 0;
+
+	if (!tlv_len)
+		return -1;
+
+	if (!tlv_data)
+		return -1;
+
+	tlv = (struct tlv_bss_configuration_report *)t->data;
+
+	/* num_radio (1 byte) */
+	offset += 1;
+	if (offset > tlv_len)
+		return -1;
+
+	for (i = 0; i < tlv->num_radio; i++) {
+		uint8_t num_bss = 0;
+		int j;
+
+		/* RUID/macaddr (6 bytes) */
+		offset += 6;
+		if (offset > tlv_len)
+			return -1;
+
+		/* num_bss (1 byte) */
+		offset += 1;
+		if (offset > tlv_len)
+			return -1;
+
+		num_bss = tlv_data[offset - sizeof(num_bss)];
+
+		for (j = 0; j < num_bss; j++) {
+			uint8_t ssid_len = 0;
+
+			/* BSSID/macaddr (6 bytes) */
+			offset += 6;
+			if (offset > tlv_len)
+				return -1;
+
+			/* report flags (1 byte) */
+			offset += 1;
+			if (offset > tlv_len)
+				return -1;
+
+			/* reserved flags (1 bytes) */
+			offset += 1;
+			if (offset > tlv_len)
+				return -1;
+
+			/* ssidlen (1 byte) */
+			offset += 1;
+			if (offset > tlv_len)
+				return -1;
+
+			ssid_len = tlv_data[offset - sizeof(ssid_len)];
+
+			/* ssid (ssidlen bytes) */
+			offset += ssid_len;
+			if (offset > tlv_len)
+				return -1;
+		}
+	}
+
+	return 0;
+}
+
+static int check_akm_suite_caps_tlv(struct tlv *t)
+{
+	const uint16_t tlv_len = tlv_length(t);
+	uint16_t offset;
+
+	const struct bbss_akm_suite *bbss;
+	const struct fbss_akm_suite *fbss;
+
+	if (!tlv_len)
+		return -1;
+
+	if (!t->data)
+		return -1;
+
+	bbss = (const struct bbss_akm_suite *)t->data;
+
+	offset = sizeof(bbss->num);
+	if (offset > tlv_len)
+		return -1;
+
+	offset += bbss->num * sizeof(bbss->suite[0]);
+	if (offset > tlv_len)
+		return -1;
+
+	fbss = (const struct fbss_akm_suite *)(t->data + offset);
+
+	offset += sizeof(fbss->num);
+	if (offset > tlv_len)
+		return -1;
+
+	offset += fbss->num * sizeof(fbss->suite[0]);
+	if (offset > tlv_len)
+		return -1;
+
+	return 0;
+}
+
+static int check_backhaul_sta_radio_caps_tlv(struct tlv *t)
+{
+	const uint16_t tlv_len = tlv_length(t);
+	uint16_t offset;
+	const struct tlv_bsta_radio_cap *bsta_radio_cap =
+		(const struct tlv_bsta_radio_cap *)t->data;
+
+	if (!tlv_len)
+		return -1;
+
+	if (!t->data)
+		return -1;
+
+	offset = sizeof(*bsta_radio_cap);
+
+	if (offset > tlv_len)
+		return -1;
+
+	if (bsta_radio_cap->macaddr_included & BSTA_MACADDRESS_INCLUDED) {
+		offset += sizeof(macaddr_t);
+		if (offset > tlv_len)
+			return -1;
+	}
+
+	return 0;
+}
+
+static int check_bss_config_request_tlv(struct tlv *t)
+{
+	const uint16_t tlv_len = tlv_length(t);
+	json_tokener *tok;
+	json_object *jsobj;
+	int result;
+
+	if (!tlv_len)
+		return -1;
+
+	if (!t->data)
+		return -1;
+
+	/* Check whether TLV is valid JSON object */
+	tok = json_tokener_new();
+	if (!tok)
+		return -1;
+
+	result = 0;
+	jsobj = json_tokener_parse_ex(tok, (const char *)t->data, tlv_len);
+	if (!jsobj || !json_object_is_type(jsobj, json_type_object))
+		result = -1;
+
+	json_tokener_free(tok);
+
+	return result;
+}
+#endif /* EASYMESH_VERSION > 2 */
 
 bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 {
@@ -1003,84 +1169,10 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 #if (EASYMESH_VERSION > 2)
 	/* MAP_TLV_BSS_CONFIGURATION_REPORT */
 	dbg("Inside %s MAP_TLV_BSS_CONFIGURATION_REPORT\n", __func__);
-	if (tv[11][0]) {
-		struct tlv_bss_configuration_report *tlv;
-		uint8_t *tv_data;
-		uint16_t tlv_len = 0;
-		int i, offset = 0;
-
-		tlv_len = tlv_length(tv[11][0]);
-		if (!tlv_len)
-			return false;
-
-		tlv = (struct tlv_bss_configuration_report *)tv[11][0]->data;
-		if (!tlv)
-			return false;
-
-		tv_data = (uint8_t *)tlv;
-
-		/* num_radio (1 byte) */
-		if (offset + 1 > tlv_len)
-			return false;
-
-		offset += 1;
-
-		for (i = 0; i < tlv->num_radio; i++) {
-			uint8_t num_bss = 0;
-			int j;
-
-			/* macaddr (6 bytes) */
-			if (offset + 6 > tlv_len)
-				return false;
-
-			offset += 6;
-
-			/* num_bss (1 byte) */
-			if (offset + 1 > tlv_len)
-				return false;
-
-			memcpy(&num_bss, &tv_data[offset], 1);
-
-			offset += 1;
-
-			for (j = 0; j < num_bss; j++) {
-				uint8_t ssidlen = 0;
-
-				/* macaddr (6 bytes) */
-				if (offset + 6 > tlv_len)
-					return false;
-
-				offset += 6;
-
-				/* report (1 bytes) */
-				if (offset + 1 > tlv_len)
-					return false;
-
-				offset += 1;
-
-				/* reserved (1 bytes) */
-				if (offset + 1 > tlv_len)
-					return false;
-
-				offset += 1;
-
-				/* ssidlen (1 byte) */
-				if (offset + 1 > tlv_len)
-					return false;
-
-				memcpy(&ssidlen, &tv_data[offset], 1);
-
-				offset += 1;
-
-				/* ssid (ssidlen bytes) */
-				if (offset + ssidlen > tlv_len)
-					return false;
-
-				offset += ssidlen;
-			}
-		}
-	}
+	if (check_bss_configuration_report_tlv(tv[11][0]))
+		return false;
 #endif
+
 	return true;
 }
 
@@ -1290,3 +1382,95 @@ bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][16
 
 	return true;
 }
+
+#if (EASYMESH_VERSION > 2)
+bool validate_bss_configuration_request(struct cmdu_buff *cmdu, struct tlv *tlvs[][16])
+{
+	const int easymesh_rev = 4;
+	const int max_num_of_tlvs = 16;
+	int i;
+
+	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_REQ_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		return false;
+	}
+
+	if (check_map_profile_tlv(tlvs[BSS_CFG_REQ_MULTIAP_PROFILE_IDX][0])) {
+		dbg("%s: check_map_profile_tlv failed.\n", __func__);
+		return false;
+	}
+
+	if (check_supported_service_tlv(tlvs[BSS_CFG_REQ_SUPPORTED_SERVICE_IDX][0])) {
+		dbg("%s: check_supported_service_tlv failed.\n", __func__);
+		return false;
+	}
+
+	if (check_akm_suite_caps_tlv(tlvs[BSS_CFG_REQ_AKM_SUITE_CAPS_IDX][0])) {
+		dbg("%s: check_akm_suite_caps_tlv failed.\n", __func__);
+		return false;
+	}
+
+	i = 0;
+	while ((i < max_num_of_tlvs) && tlvs[BSS_CFG_REQ_AP_RADIO_BASIC_CAPS_IDX][i]) {
+		if (check_ap_radio_basic_cap_tlv(tlvs[BSS_CFG_REQ_AP_RADIO_BASIC_CAPS_IDX][i])) {
+			dbg("%s: check_ap_radio_basic_cap_tlv failed.\n", __func__);
+			return false;
+		}
+
+		++i;
+	}
+
+	i = 0;
+	while ((i < max_num_of_tlvs) && tlvs[BSS_CFG_REQ_BACKHAUL_STA_RADIO_CAPS_IDX][i]) {
+		if (check_backhaul_sta_radio_caps_tlv(tlvs[BSS_CFG_REQ_BACKHAUL_STA_RADIO_CAPS_IDX][i])) {
+			dbg("%s: check_backhaul_sta_radio_caps_tlv failed.\n", __func__);
+			return false;
+		}
+
+		++i;
+	}
+
+	if (check_profile2_ap_cap_tlv(tlvs[BSS_CFG_REQ_PROFILE2_AP_CAP_IDX][0])) {
+		dbg("%s: check_profile2_ap_cap_tlv failed.\n", __func__);
+		return false;
+	}
+
+	i = 0;
+	while ((i < max_num_of_tlvs) && tlvs[BSS_CFG_REQ_AP_RADIO_ADVANCED_CAPS_IDX][i]) {
+		if (check_ap_radio_adv_cap_tlv(tlvs[BSS_CFG_REQ_AP_RADIO_ADVANCED_CAPS_IDX][i])) {
+			dbg("%s: check_ap_radio_adv_cap_tlv failed.\n", __func__);
+			return false;
+		}
+
+		++i;
+	}
+
+	if (check_bss_config_request_tlv(tlvs[BSS_CFG_REQ_CONFIG_REQUEST_IDX][0])) {
+		dbg("%s: check_bss_config_request_tlv failed.\n", __func__);
+		return false;
+	}
+
+	return true;
+}
+
+bool validate_bss_configuration_result(struct cmdu_buff *cmdu,
+				       struct tlv *tlvs[][16])
+{
+	const int easymesh_rev = 4;
+
+	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		return false;
+	}
+
+	if (check_bss_configuration_report_tlv(tlvs[BSS_CFG_RESULT_BSS_CONFIG_REPORT_IDX][0])) {
+		dbg("%s: check_bss_configuration_report_tlv failed.\n", __func__);
+		return false;
+	}
+
+	return true;
+}
+
+#endif /* EASYMESH_VERSION > 2 */

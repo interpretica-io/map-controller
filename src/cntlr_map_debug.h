@@ -37,4 +37,10 @@ int debug_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu);
 int debug_tunneled_message(void *cntlr, struct cmdu_buff *cmdu);
 int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu);
 int debug_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu);
-#endif
+
+#if (EASYMESH_VERSION > 2)
+int debug_bss_configuration_request(void *cntlr, struct cmdu_buff *cmdu);
+int debug_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu);
+#endif /* EASYMESH_VERSION > 2 */
+
+#endif /* CNTLR_MAP_DEBUG_H */
