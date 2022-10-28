@@ -499,6 +499,12 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 	if (ret)
 		goto out;
 
+#if (EASYMESH_VERSION > 2)
+	ret = cntlr_gen_dpp_chirp(c, frm);
+	if (ret)
+		goto out;
+#endif
+
 	memcpy(frm->origin, origin, 6);
 	cmdu_put_eom(frm);
 	return frm;
@@ -534,6 +540,20 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 	ret = cntlr_gen_map_profile(c, resp, MULTIAP_PROFILE_2);
 	if (ret)
 		goto out;
+
+#if (EASYMESH_VERSION > 2)
+	ret = cntlr_gen_device_1905_layer_security_cap(c, resp);
+	if (ret)
+		goto out;
+
+	ret = cntlr_gen_dpp_chirp(c, resp);
+	if (ret)
+		goto out;
+
+	ret = cntlr_gen_cntlr_capability(c, resp);
+	if (ret)
+		goto out;
+#endif
 
 	cmdu_put_eom(resp);
 	memcpy(resp->origin, dest, 6);

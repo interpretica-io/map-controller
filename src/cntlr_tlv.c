@@ -1593,4 +1593,91 @@ int cntlr_gen_dpp_cce_indication_tlv(struct controller *c,
 
 	return 0;
 }
+
+/* TODO: fill the following fields
+ * DPP flag,
+ * Enrollee MAC & hash
+ */
+int cntlr_gen_dpp_chirp(struct controller *c, struct cmdu_buff *frm)
+{
+	struct tlv *t;
+	int offset = 0;
+	uint8_t flag = 0x00;
+	bool specify_enrollee;
+
+	/* dummy values */
+	uint8_t enrollee[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+	int hashlen = 1;
+	uint8_t hash[1] = { 0xff };
+
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_DPP_CHIRP_VALUE;
+	t->data[offset++] = flag;
+	specify_enrollee = (flag & DPP_CHIRP_ENROLLEE_MAC_PRESENT) ? true : false;
+	if (specify_enrollee) {
+		memcpy(&t->data[offset], enrollee, 6);
+		offset += 6;
+	}
+
+	t->data[offset++] = hashlen;
+	memcpy(&t->data[offset], hash, hashlen);
+	offset += hashlen;
+
+	t->len = offset;
+	if (cmdu_put_tlv(frm, t))
+		return -1;
+
+	return 0;
+}
+
+int cntlr_gen_device_1905_layer_security_cap(struct controller *c,
+		struct cmdu_buff *frm)
+{
+	struct tlv *t;
+	struct tlv_1905_security_cap *data;
+
+	t = cmdu_reserve_tlv(frm, 10);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_1905_SECURITY_CAPS;
+	data = (struct tlv_1905_security_cap *)t->data;
+
+	t->len = sizeof(*data);
+	/* TODO: need to do the mapping */
+	data->protocol = SECURITY_PROTOCOL_DPP;
+	data->mic = SECURITY_MIC_HMAC_SHA256;
+	data->enc = SECURITY_ENC_AES_SIV;
+
+	if (cmdu_put_tlv(frm, t))
+		return -1;
+
+	return 0;
+}
+
+int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm)
+{
+	struct tlv *t;
+	struct tlv_controller_cap *data;
+
+	t = cmdu_reserve_tlv(frm, 128);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_CONTROLLER_CAPS;
+	data = (struct tlv_controller_cap *)t->data;
+
+	/* TODO: fill proper values */
+	data->flag = 0x00;
+
+	t->len = sizeof(*data);
+	if (cmdu_put_tlv(frm, t))
+		return -1;
+
+	return 0;
+}
+
 #endif /* EASYMESH_VERSION > 2 */
