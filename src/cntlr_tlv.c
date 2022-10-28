@@ -597,6 +597,11 @@ int cntlr_gen_metric_report_policy(struct controller *c, struct node_policy *a,
 		if (rp->include_sta_metric)
 			include_flag |= INCLUDE_STA_LINK_METRICS;
 
+#if (EASYMESH_VERSION > 2)
+		if (rp->include_wifi6_sta_status)
+			include_flag |= INCLUDE_STA_STATUS_REPORT;
+#endif
+
 		t->data[offset++] = include_flag;
 	}
 
