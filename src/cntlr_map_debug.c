@@ -224,16 +224,14 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	int i, j;
 	int index = 0;
 	int offset = 0;
-	struct tlv *tv[9][16];
+	struct tlv *tv[13][16];
 	int ret;
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 9, 2);
-	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
-		return false;
-	}
-
+#ifdef EASYMESH_VERSION
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 13, EASYMESH_VERSION);
+#else
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 13, 2);
+#endif
 	if (!tv[0][0] || !tv[1][0] || !tv[8][0])
 		return false;
 
@@ -361,6 +359,73 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 		trace("\tinterval: %d\n", p->interval);
 		trace("\n");
 	}
+
+#if (EASYMESH_VERSION > 2)
+	/* Device 1905 Layer Security Capability TLV */
+	if (tv[10][0]) {
+		struct tlv_1905_security_cap *p =
+			(struct tlv_1905_security_cap *)tv[10][0]->data;
+
+		trace("\nTLV type: MAP_TLV_1905_SECURITY_CAPS\n");
+		trace("\tOnborading Protocol: %02x\n", p->protocol);
+		trace("\tMIC Algorithm: %02x\n", p->mic);
+		trace("\tEncryption Algorithm: %02x\n", p->enc);
+	}
+
+	/* Device Inventory TLV */
+	if (tv[11][0]) {
+		int i, offset = 0;
+		uint8_t *p = (uint8_t *)tv[11][0]->data;
+		int lsn, lsv, lee, num_radios;
+
+		trace("\nTLV type: MAP_TLV_DEVICE_INVENTORY\n");
+		lsn = p[offset++];
+		trace("\tSerial Number len: %d\n", lsn);
+		if (lsn > 0) {
+			char buf[65] = {0};
+
+			memcpy(buf, &p[offset], lsn);
+			trace("\tSerial Number: %s\n", buf);
+			offset += lsn;
+		}
+
+		lsv = p[offset++];
+		trace("\tSoftware Version len: %d\n", lsv);
+		if (lsv > 0) {
+			char buf[65] = {0};
+
+			memcpy(buf, &p[offset], lsv);
+			trace("\tSoftware Version: %s\n", buf);
+			offset += lsv;
+		}
+
+		lee = p[offset++];
+		trace("\tExecution Env len: %d\n", lee);
+		if (lee > 0) {
+			char buf[65] = {0};
+
+			memcpy(buf, &p[offset], lee);
+			trace("\tExecution Env: %s\n", buf);
+			offset += lee;
+		}
+
+		num_radios = p[offset++];
+		trace("\tnum radio: %d\n", num_radios);
+		for (i = 0; i < num_radios; i++) {
+			struct device_inventory_radio *ir =
+				(struct device_inventory_radio *)&p[offset];
+
+			trace("\n\t\tmacaddr: " MACFMT "\n", MAC2STR(ir->ruid));
+			trace("\t\tvendor id len: %d\n", ir->lcv);
+			if (ir->lcv > 0) {
+				char buf[65] = {0};
+
+				memcpy(buf, ir->cv, ir->lcv);
+				trace("\t\t vendor: %s\n", buf);
+			}
+		}
+	}
+#endif
 
 	return 0;
 }
