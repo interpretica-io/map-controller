@@ -1286,7 +1286,7 @@ static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *o
 			bssid_nr);
 
 		/* Client Steering Request TLV */
-		ret = cntlr_gen_steer_request(c, cmdu,
+		ret = cntlr_gen_tlv_steer_request(c, cmdu,
 				MAP_TLV_STEERING_REQUEST, bss_id,
 				steer_timeout, sta_nr, sta_id, bssid_nr,
 				target_bbsid, request_mode);
@@ -1302,7 +1302,7 @@ static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *o
 					sta_multi_present != -1)) {
 
 		/* Client Steering Request TLV 17.2.57 */
-		ret = cntlr_gen_steer_request(c, cmdu,
+		ret = cntlr_gen_tlv_steer_request(c, cmdu,
 				MAP_TLV_PROFILE2_STEERING_REQ, bss_id,
 				steer_timeout, sta_multi_nr, sta_multi_id,
 				bssid_multi_nr, target_bbsid_multi, request_mode);

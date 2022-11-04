@@ -683,7 +683,7 @@ int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 	return 0;
 }
 
-int cntlr_gen_steer_request(struct controller *c,
+int cntlr_gen_tlv_steer_request(struct controller *c,
 		struct cmdu_buff *frm, uint8_t tlv_type,
 		uint8_t *bssid, uint32_t steer_timeout,
 		uint32_t sta_nr, uint8_t sta_id[][6],

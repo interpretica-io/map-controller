@@ -1987,6 +1987,7 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 			&& memcmp(best_fh->bss->bssid, s->bssid, 6)) {
 
 		struct cmdu_buff *cmdu;
+		int ret = 0;
 
 		if ((s->type == IEEE1905 && !scc->enable_bsta_steer) ||
 		    (s->type == NON_IEEE1905 && !scc->enable_sta_steer)) {
@@ -2002,19 +2003,22 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		    MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid),
 		    MAC2STR(best_fh->bss->bssid));
 
-		if (s->type == IEEE1905)
+		if (s->type == IEEE1905) {
 			cmdu = cntlr_gen_backhaul_steer_request(c, s->agent->alid,
 					s->de_sta->macaddr, best_fh->bss->bssid, 0, 0);
-		else
-			cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
+			if (cmdu) {
+				send_cmdu(c, cmdu);
+				cmdu_free(cmdu);
+			}
+		}
+		else {
+			ret = cntlr_send_client_steer_request(c, s->fh->agent->alid,
 					s->bssid, 0,
 					1, (uint8_t (*)[6])s->de_sta->macaddr,
 					1, (uint8_t (*)[6])best_fh->bss->bssid,
 					STEER_MODE_BTM_REQ); /* mandate */
-
-		if (cmdu) {
-			send_cmdu(c, cmdu);
-			cmdu_free(cmdu);
+			if (ret)
+				warn("%s: Failed to send cmdu for steering sta!\n", __func__);
 		}
 	}
 }

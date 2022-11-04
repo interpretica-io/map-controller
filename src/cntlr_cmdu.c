@@ -945,13 +945,14 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 
 	frm = cmdu_alloc_simple(CMDU_CLIENT_STEERING_REQUEST, &mid);
 	if (!frm) {
+		warn("%s: Failed to generate cmdu for steering sta!\n", __func__);
 		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
 	dbg("%s %d sta_id " MACFMT "\n", __func__, __LINE__, MAC2STR(stas[0]));
 
-	ret = cntlr_gen_steer_request(c, frm,
+	ret = cntlr_gen_tlv_steer_request(c, frm,
 			MAP_TLV_STEERING_REQUEST, bssid,
 			steer_timeout, sta_nr, stas, bssid_nr,
 			target_bssid, request_mode);
@@ -965,6 +966,27 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 error:
 	cmdu_free(frm);
 	return NULL;
+}
+
+int cntlr_send_client_steer_request(struct controller *c,
+			uint8_t *agent_mac, uint8_t *bssid,
+			uint32_t steer_timeout, uint32_t sta_nr, uint8_t stas[][6],
+			uint32_t bssid_nr, uint8_t target_bssid[][6], uint32_t request_mode)
+{
+	struct cmdu_buff *cmdu_data = NULL;
+
+	trace("%s:--->\n", __func__);
+
+	cmdu_data = cntlr_gen_client_steer_request(c, agent_mac, bssid, steer_timeout,
+					sta_nr, stas, bssid_nr, target_bssid, request_mode);
+
+	if (!cmdu_data)
+		return -1;
+
+	send_cmdu(c, cmdu_data);
+	cmdu_free(cmdu_data);
+
+	return 0;
 }
 
 struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c, uint8_t *origin, uint8_t *bssid)

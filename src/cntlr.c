@@ -434,7 +434,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 			   struct wifi_sta_meas_report *to, uint32_t mode,
 			   uint32_t reason)
 {
-	struct cmdu_buff *cmdu;
+	int ret = 0;
 
 	trace("%s:--->\n", __func__);
 
@@ -462,17 +462,15 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 		break;
 	case STEER_MODE_BTM_REQ:
 	case STEER_MODE_OPPORTUNITY:
-		cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
+		ret = cntlr_send_client_steer_request(c, s->fh->agent->alid,
 					s->bssid, 0,
 					1, (uint8_t (*)[6])s->de_sta->macaddr,
 					1, (uint8_t (*)[6])to->bssid,
 					mode);
-		if (!cmdu) {
-			warn("%s: Failed to generate cmdu for steering sta!\n", __func__);
-			return -1;
+		if (ret) {
+			warn("%s: Failed to send cmdu for steering sta!\n", __func__);
+			return ret;
 		}
-		send_cmdu(c, cmdu);
-		cmdu_free(cmdu);
 		break;
 	case STEER_MODE_UNDEFINED:
 	default:
