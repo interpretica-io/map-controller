@@ -430,6 +430,31 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 	mapsta->num_steer_hist += 1;
 }
 
+#if 0
+static int invoke_disconnect_sta(struct node *n, struct netif_iface *p,
+		uint8_t *sta_mac)
+{
+	/* TODO implement */
+	return 0;
+}
+#endif
+
+static int invoke_disconnect_sta_by_bssid(struct controller *c, unsigned char *bssid,
+						uint8_t *sta_mac)
+{
+	/* TODO implement */
+
+	/* The intention of this function is to force disconnect of the STA with given MAC
+	 * address by means other than BTM steering. I.e. find out the way to inform agent
+	 * on the necessity to deatuthenticate / disassociate the STA connected to one of
+	 * its BSSes immediately. This is because association control only disallows new
+	 * STAs from connecting to given BSS, but - according to spec - is not meant to
+	 * cause disconnection of already connected STA from that BSS (error scenario).
+	 */
+
+	return 0;
+}
+
 static int cntlr_steer_sta(struct controller *c, struct sta *s,
 			   struct wifi_sta_meas_report *to, uint32_t mode,
 			   uint32_t reason)
@@ -458,7 +483,20 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 
 	switch (mode) {
 	case STEER_MODE_ASSOC_CTL:
-		/* TODO: assoc control STA here */
+		/* Client assoc control */
+		invoke_disconnect_sta_by_bssid(c, s->bssid, s->de_sta->macaddr);
+		ret = cntlr_send_client_assoc_ctrl_request(c, s->fh->agent->alid,
+					s->bssid, 0, 10, /* block bssid for 10 sec */
+					1, s->de_sta->macaddr);
+
+		/* TODO: update failed_steer_attempts - e.g. in some timer */
+		/* TODO: handle Error Code TLV of ACK msg (0x01) as failure */
+
+		if (ret) {
+			warn("%s: Failed to send cmdu for assoc control!\n", __func__);
+			//s->de_sta->mapsta.stats.failed_steer_attempts++;
+			return ret;
+		}
 		break;
 	case STEER_MODE_BTM_REQ:
 	case STEER_MODE_OPPORTUNITY:
@@ -695,19 +733,6 @@ static void forall_node_get_sta_metrics(struct controller *c)
 		cmdu_free(cmdu);
 	}
 }
-
-int invoke_disconnect_sta(struct node *n, struct netif_iface *p,
-		unsigned char *hwaddr)
-{
-	return 0;
-}
-
-int invoke_disconnect_sta_by_bssid(struct controller *c, unsigned char *bssid,
-						unsigned char *hwaddr)
-{
-	return 0;
-}
-
 
 struct wifi_bss_element *cntlr_wifi_bss(struct controller *c,
 					      uint8_t *hwaddr)
