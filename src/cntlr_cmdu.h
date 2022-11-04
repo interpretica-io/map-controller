@@ -62,6 +62,10 @@ struct cmdu_buff* cntlr_gen_cac_term(struct controller *c, uint8_t *agent,
 		int num_data, struct cac_data *data);
 struct cmdu_buff *cntlr_gen_bk_caps_query(struct controller *c,
 		uint8_t *origin);
+struct cmdu_buff *cntlr_gen_client_assoc_ctrl_request(struct controller *c,
+		uint8_t *agent_mac, uint8_t *bssid,
+		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
+		uint8_t sta_nr, uint8_t *stalist);
 struct cmdu_buff *cntlr_gen_higher_layer_data(struct controller *c,
 		uint8_t *addr, uint8_t proto, uint8_t *data, int len);
 struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
@@ -75,6 +79,10 @@ int cntrl_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *
 				 uint8_t channel, uint8_t opclass, uint8_t pref);
 int cntlr_send_channel_scan_request(struct controller *c, uint8_t *agent_mac,
 		struct scan_req_data *data);
+int cntlr_send_client_assoc_ctrl_request(struct controller *c,
+		uint8_t *agent_mac, uint8_t *bssid,
+		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
+		uint8_t sta_nr, uint8_t *stalist);
 int cntlr_send_cac_req(struct controller *c, uint8_t *agent,
 		       int num_data, struct cac_data *data);
 int cntlr_send_cac_term(struct controller *c, uint8_t *agent,

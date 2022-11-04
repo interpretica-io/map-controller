@@ -1341,19 +1341,12 @@ static int client_assoc_cntlr(struct ubus_context *ctx, struct ubus_object *obj,
 	uint32_t assoc_timeout_present = -1;
 	uint32_t l = 0;
 	struct blob_attr *cur;
-	int rem = 0, ret;
+	int rem = 0, ret = 0;
+	uint8_t agent_mac[6] = {0};
 	uint8_t bss_mac[6] = {0};
 	uint8_t assoc_cntl_mode = 0, sta_nr = 0;
 	uint16_t assoc_timeout = 0;
-	uint16_t mid = 0;
 	uint8_t *stalist = NULL;
-	struct cmdu_buff *cmdu;
-
-	cmdu = cmdu_alloc_simple(CMDU_CLIENT_ASSOC_CONTROL_REQUEST, &mid);
-	if (!cmdu) {
-		dbg("%s: -ENOMEM\n", __func__);
-		return UBUS_STATUS_UNKNOWN_ERROR;
-	}
 
 	blobmsg_parse(client_assoc_cntrl_policy_config_params,
 			__CLIENT_POLICY_ASSOC_CONTROL_MAX, tb,
@@ -1362,15 +1355,15 @@ static int client_assoc_cntlr(struct ubus_context *ctx, struct ubus_object *obj,
 	if (tb[CLIENT_POLICY_ASSOC_CONTROL_AGENT]) {
 		strncpy(agent, blobmsg_data(tb[CLIENT_POLICY_ASSOC_CONTROL_AGENT]),
 			sizeof(agent) - 1);
-		if (!hwaddr_aton(agent, cmdu->origin))
-			goto error;
+		if (!hwaddr_aton(agent, agent_mac))
+			return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
 	if (tb[CLIENT_POLICY_ASSOC_CONTROL_BSSID]) {
 		strncpy(bss_id, blobmsg_data(tb[CLIENT_POLICY_ASSOC_CONTROL_BSSID]),
 			sizeof(bss_id) - 1);
 		if (!hwaddr_aton(bss_id, bss_mac))
-			goto error;
+			return UBUS_STATUS_INVALID_ARGUMENT;
 
 		bssid_present = 1;
 	}
@@ -1394,7 +1387,7 @@ static int client_assoc_cntlr(struct ubus_context *ctx, struct ubus_object *obj,
 		if (sta_nr > 0) {
 			stalist = calloc(sta_nr, 6 * sizeof(uint8_t));
 			if (!stalist)
-				goto error;
+				return UBUS_STATUS_UNKNOWN_ERROR;
 		}
 
 		l = 0;
@@ -1417,29 +1410,20 @@ static int client_assoc_cntlr(struct ubus_context *ctx, struct ubus_object *obj,
 		goto error;
 	}
 
-	trace("values  are assoc_mode %d assoc_timeout %d sta_cnt %d\n",
-			assoc_cntl_mode, assoc_timeout, sta_nr);
-	/* Client ASSOC CONTROL TLV REQUEST 17.2.31 */
-	ret = cntlr_gen_client_assoc_ctrl_request(c, cmdu, bss_mac,
+	trace("|%s:%d| assoc_mode %d assoc_timeout %d sta_cnt %d\n",
+		  __func__, __LINE__, assoc_cntl_mode, assoc_timeout, sta_nr);
+
+	ret = cntlr_send_client_assoc_ctrl_request(c, agent_mac, bss_mac,
 			assoc_cntl_mode, assoc_timeout, sta_nr, stalist);
-	if (ret)
-		goto error;
 
-	if (stalist)
-		free(stalist);
-
-	cmdu_put_eom(cmdu);
-	send_cmdu(c, cmdu);
-	cmdu_free(cmdu);
-
-	return 0;
 error:
 	if (stalist)
 		free(stalist);
 
-	cmdu_free(cmdu);
+	if (ret)
+		return UBUS_STATUS_UNKNOWN_ERROR;
 
-	return UBUS_STATUS_UNKNOWN_ERROR;
+	return UBUS_STATUS_OK;
 }
 
 static int cntlr_ap_metric_query(struct ubus_context *ctx,

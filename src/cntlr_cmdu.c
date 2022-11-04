@@ -856,6 +856,58 @@ int cntlr_send_cac_term(struct controller *c, uint8_t *agent,
 	return 0;
 }
 
+struct cmdu_buff *cntlr_gen_client_assoc_ctrl_request(struct controller *c,
+		uint8_t *agent_mac, uint8_t *bssid,
+		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
+		uint8_t sta_nr, uint8_t *stalist)
+{
+	struct cmdu_buff *frm;
+	uint16_t mid = 0;
+	int ret = 0;
+
+	frm = cmdu_alloc_simple(CMDU_CLIENT_ASSOC_CONTROL_REQUEST, &mid);
+	if (!frm) {
+		trace("%s |%d|: cmdu alloc error\n", __func__, __LINE__);
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	/* Client ASSOC CONTROL TLV REQUEST 17.2.31 */
+	ret = cntlr_gen_tlv_assoc_ctrl_request(c, frm, bssid,
+			assoc_cntl_mode, assoc_timeout, sta_nr, stalist);
+
+	if (ret)
+		goto error;
+
+	memcpy(frm->origin, agent_mac, 6);
+	cmdu_put_eom(frm);
+	return frm;
+
+error:
+	cmdu_free(frm);
+	return NULL;
+}
+
+int cntlr_send_client_assoc_ctrl_request(struct controller *c,
+		uint8_t *agent_mac, uint8_t *bssid,
+		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
+		uint8_t sta_nr, uint8_t *stalist)
+{
+	struct cmdu_buff *cmdu_data = NULL;
+
+	cmdu_data = cntlr_gen_client_assoc_ctrl_request(c, agent_mac,
+					bssid, assoc_cntl_mode, assoc_timeout,
+					sta_nr, stalist);
+
+	if (!cmdu_data)
+		return -1;
+
+	send_cmdu(c, cmdu_data);
+	cmdu_free(cmdu_data);
+
+	return 0;
+}
+
 struct cmdu_buff *cntlr_gen_higher_layer_data(struct controller *c, uint8_t *addr,
 					      uint8_t proto, uint8_t *data,
 					      int len)

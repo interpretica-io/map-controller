@@ -765,7 +765,7 @@ int cntlr_gen_steer_request(struct controller *c,
 	return 0;
 }
 
-int cntlr_gen_client_assoc_ctrl_request(struct controller *c,
+int cntlr_gen_tlv_assoc_ctrl_request(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *bssid,
 		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
 		uint8_t sta_nr, uint8_t *stalist)
