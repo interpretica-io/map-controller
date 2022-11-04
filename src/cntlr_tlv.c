@@ -706,12 +706,12 @@ int cntlr_gen_steer_request(struct controller *c,
 	/* here we need to know if this is for
 	 * STA mandate or STA opportunity
 	 */
-	if (request_mode == 1) {
+	if (request_mode == STEER_MODE_BTM_REQ) {
 		mode |= STEER_REQUEST_MODE;
 		t->data[offset++] = mode;	/* request mode */
 		BUF_PUT_BE16(t->data[offset], 0x0000);	/* opportunity window */
 		offset += 2;
-	} else if (request_mode == 0) {
+	} else if (request_mode == STEER_MODE_OPPORTUNITY) {
 		t->data[offset++] = mode;	/* request mode */
 		BUF_PUT_BE16(t->data[offset++], steer_timeout);	/* opportunity window */
 		offset += 2;

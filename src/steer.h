@@ -24,6 +24,7 @@ extern "C" {
 #define DEFAULT_RCPI_THRESHOLD 86
 #define DEFAULT_RCPI_HYSTERESIS 5
 #define DEFAULT_RCPI_DIFFSNR 8
+#define DEFAULT_MAX_BTM_ATTEMPT 3
 
 enum steer_verdict {
 	STEER_VERDICT_UNDECIDED,
@@ -41,14 +42,23 @@ enum steer_reason {
 	STEER_REASON_OTHER,
 };
 
+enum steer_mode {
+	STEER_MODE_UNDEFINED,
+	STEER_MODE_BTM_REQ,
+	STEER_MODE_ASSOC_CTL,
+	STEER_MODE_OPPORTUNITY,
+};
+
 typedef enum steer_verdict steer_verdict_t;
 typedef enum steer_reason steer_reason_t;
+typedef enum steer_mode steer_mode_t;
 
 struct steer_config {
 	uint8_t rcpi_threshold;
 	uint8_t rcpi_hysteresis;
 	uint8_t rcpi_diffsnr;
 	uint8_t ch_utilization;
+	uint8_t max_btm_attempt;
 	bool bandsteer;
 };
 

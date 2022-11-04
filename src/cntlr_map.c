@@ -2010,7 +2010,7 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 					s->bssid, 0,
 					1, (uint8_t (*)[6])s->de_sta->macaddr,
 					1, (uint8_t (*)[6])best_fh->bss->bssid,
-					1);
+					STEER_MODE_BTM_REQ); /* mandate */
 
 		if (cmdu) {
 			send_cmdu(c, cmdu);

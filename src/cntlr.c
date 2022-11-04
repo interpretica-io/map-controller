@@ -365,7 +365,7 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 				     uint8_t *sta_mac,
 				     uint8_t *src_bssid,
 				     uint8_t *dst_bssid,
-				     enum steer_method method,
+				     uint32_t mode,
 				     enum steer_trigger trigger)
 {
 	trace("%s:--->\n", __func__);
@@ -403,7 +403,20 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 		memcpy(a->dst_bssid, dst_bssid, 6);
 
 	a->trigger = trigger;
-	a->method = method;
+	switch (mode) {
+	case STEER_MODE_ASSOC_CTL:
+		a->method = STEER_METHOD_ASSOC_CTL;
+		break;
+	case STEER_MODE_BTM_REQ:
+		a->method = STEER_METHOD_BTM_REQ;
+		break;
+	case STEER_MODE_OPPORTUNITY:
+		a->method = STEER_METHOD_ASYNC_BTM;
+		break;
+	default:
+		a->method = STEER_METHOD_UNKNOWN;
+		break;
+	}
 	a->duration = 0;
 
 	/* Update SteeringSummaryStats - per STA & per Network */
@@ -426,7 +439,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 	trace("%s:--->\n", __func__);
 
 	if (!to || hwaddr_is_zero(to->bssid)) {
-		dbg("%s: steer verdict = ok, but target AP = NULL!\n", __func__);
+		dbg("%s: steer verdict = OK, but target AP = NULL!\n", __func__);
 		return 0;
 	}
 
@@ -441,23 +454,34 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 	dbg("%s: Try to steer " MACFMT " from " MACFMT " to " MACFMT "\n",
 	     __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(to->bssid));
 
-	UNUSED(mode);	//TODO
 	UNUSED(reason);
 
-	cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
+	switch (mode) {
+	case STEER_MODE_ASSOC_CTL:
+		/* TODO: assoc control STA here */
+		break;
+	case STEER_MODE_BTM_REQ:
+	case STEER_MODE_OPPORTUNITY:
+		cmdu = cntlr_gen_client_steer_request(c, s->fh->agent->alid,
 					s->bssid, 0,
 					1, (uint8_t (*)[6])s->de_sta->macaddr,
 					1, (uint8_t (*)[6])to->bssid,
-					1); /* mandate */
-	if (!cmdu) {
-		warn("%s: Failed to generate cmdu for steering sta!\n", __func__);
-		return -1;
+					mode);
+		if (!cmdu) {
+			warn("%s: Failed to generate cmdu for steering sta!\n", __func__);
+			return -1;
+		}
+		send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
+		break;
+	case STEER_MODE_UNDEFINED:
+	default:
+		dbg("%s: steer mode is undefined\n", __func__);
+		return 0;
 	}
 
 	cntlr_update_sta_steer_counters(c, s->de_sta->macaddr, s->bssid, to->bssid,
-					STEER_METHOD_BTM_REQ, STEER_TRIGGER_LINK_QUALITY);
-	send_cmdu(c, cmdu);
-	cmdu_free(cmdu);
+				mode, STEER_TRIGGER_LINK_QUALITY);
 
 	return 0;
 }
@@ -514,6 +538,10 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s,
 	/* bandsteer */
 	scfg.bandsteer = e->bandsteer;
 
+	/* maximum number of btm tries before assoc control */
+	/* TODO: use c->cfg */
+	scfg.max_btm_attempt = DEFAULT_MAX_BTM_ATTEMPT;
+
 	cntlr_configure_steer_module(c, &scfg);
 }
 
@@ -542,7 +570,6 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 			    __func__, STEER_ATTEMPT_MIN_INTV / 1000);
 			return;
 		}
-
 		cntlr_steer_sta(c, s, candidate.best, candidate.mode, candidate.reason);
 		break;
 	case STEER_VERDICT_NOK:

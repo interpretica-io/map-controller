@@ -270,9 +270,10 @@ enum steer_trigger {
 };
 
 enum steer_method {
-	STEER_METHOD_ASSOC_CTL,
+	STEER_METHOD_UNKNOWN,
+	STEER_METHOD_ASYNC_BTM,
 	STEER_METHOD_BTM_REQ,
-	STEER_METHOD_ASYNC_BTM
+	STEER_METHOD_ASSOC_CTL
 };
 
 struct wifi_apsta_steer_history {

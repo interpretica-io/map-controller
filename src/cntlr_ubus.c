@@ -681,8 +681,9 @@ const char *steer_method2str(enum steer_method type)
 		return "btm";
 	case STEER_METHOD_ASYNC_BTM:
 		return "async_btm";
+	default:
+		return "unknown";
 	}
-	return "unknown";
 }
 
 const char *steer_trigger2str(enum steer_trigger type)
@@ -1135,7 +1136,7 @@ static void cntlr_update_sta_steering_stats(struct controller *c, uint8_t *bssid
 							sta_id[i],
 							bssid,
 							target_bbsid[i],
-							STEER_METHOD_BTM_REQ,
+							STEER_MODE_BTM_REQ,
 							STEER_TRIGGER_UNKNOWN);
 		}
 	/* Multiple STAs and single BSSID - one attempt per STA */
@@ -1145,7 +1146,7 @@ static void cntlr_update_sta_steering_stats(struct controller *c, uint8_t *bssid
 							sta_id[i],
 							bssid,
 							target_bbsid[0],
-							STEER_METHOD_BTM_REQ,
+							STEER_MODE_BTM_REQ,
 							STEER_TRIGGER_UNKNOWN);
 		}
 	}
@@ -1159,7 +1160,7 @@ static void cntlr_update_sta_steering_stats(struct controller *c, uint8_t *bssid
 								s->de_sta->macaddr,
 								bssid,
 								target_bbsid[0],
-								STEER_METHOD_BTM_REQ,
+								STEER_MODE_BTM_REQ,
 								STEER_TRIGGER_UNKNOWN);
 			}
 		}
@@ -1171,7 +1172,7 @@ static void cntlr_update_sta_steering_stats(struct controller *c, uint8_t *bssid
 							sta_id[i],
 							bssid,
 							NULL,
-							STEER_METHOD_BTM_REQ,
+							STEER_MODE_BTM_REQ,
 							STEER_TRIGGER_UNKNOWN);
 		}
 	}
@@ -1240,7 +1241,8 @@ static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *o
 		steer_timeout = (int) blobmsg_get_u32(tb[STEERING_POLICY_STEER_TIMEOUT]);
 
 	if (tb[STEERING_POLICY_REQUEST_MODE]) {
-		request_mode = blobmsg_get_bool(tb[STEERING_POLICY_REQUEST_MODE]);
+		request_mode = blobmsg_get_bool(tb[STEERING_POLICY_REQUEST_MODE]) ?
+			STEER_MODE_BTM_REQ : STEER_MODE_OPPORTUNITY;
 		request_mode_present = 1;
 	}
 
@@ -1279,7 +1281,7 @@ static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *o
 	dbg("bssid presne t %d req mode pres %d\n", bssid_present, request_mode_present);
 
 	if (bssid_present == 1 && request_mode_present == 1) {
-		trace("values  are requestmode %d timeout %d sta_cnt %d bssid_nr %d\n",
+		trace("values are: requestmode %d timeout %d sta_cnt %d bssid_nr %d\n",
 			request_mode, timeout, sta_nr,
 			bssid_nr);
 

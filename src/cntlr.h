@@ -28,6 +28,7 @@
 
 #include "wifi_dataelements.h"
 #include "config.h"
+#include "steer.h"
 
 #ifndef EASYMESH_VENDOR_EXT_OUI
 #define EASYMESH_VENDOR_EXT_OUI         (uint8_t *)"\x00\x11\x22"
@@ -363,7 +364,7 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac);
 void cntlr_update_sta_steer_counters(struct controller *c, uint8_t *sta_mac,
 		uint8_t *src_bssid, uint8_t *dst_bssid,
-		enum steer_method method, enum steer_trigger trigger);
+		uint32_t mode, enum steer_trigger trigger);
 struct steer_control_config *get_steer_control_config(struct controller *c);
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr);
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);

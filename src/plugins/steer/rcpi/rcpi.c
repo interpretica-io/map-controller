@@ -23,6 +23,7 @@ struct rcpi_steer_control {
 	uint8_t low;
 	uint8_t hysteresis;
 	uint8_t rcpi_threshold;
+	uint8_t max_btm_attempt;
 	bool bandsteer;
 	void *self;
 };
@@ -45,12 +46,14 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 {
 	struct rcpi_steer_control *sctrl = (struct rcpi_steer_control *)priv;
 	struct wifi_sta_meas_report *b;
-	uint8_t current_bss_rcpi = s->s->de_sta->rcpi;
+	struct wifi_sta_element *selem = s->s->de_sta;
+	uint8_t current_bss_rcpi = selem->rcpi;
 
 	trace("%s: --------->\n", __func__);
 
 	s->verdict = STEER_VERDICT_UNDECIDED;
 	s->reason = STEER_REASON_UNDEFINED;
+	s->mode = STEER_MODE_UNDEFINED;
 
 	if (current_bss_rcpi >= sctrl->rcpi_threshold) {
 		/* RCPI stil above threshold level */
@@ -133,6 +136,13 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	s->reason = STEER_REASON_LOW_RCPI;
 	s->verdict = STEER_VERDICT_OK;
 
+	if (selem->mapsta.stats.failed_steer_attempts < sctrl->max_btm_attempt)
+		s->mode = STEER_MODE_BTM_REQ;
+	else
+		s->mode = STEER_MODE_ASSOC_CTL;
+
+	/* TODO: return STEER_VERDICT_EXCLUDE for more than X assoc cntlrs */
+
 	return 0;
 }
 
@@ -160,6 +170,7 @@ static int rcpi_steer_init(void **priv)
 	p->rcpi_threshold = DEFAULT_RCPI_THRESHOLD;
 	p->hysteresis = DEFAULT_RCPI_HYSTERESIS;
 	p->diffsnr = DEFAULT_RCPI_DIFFSNR;
+	p->max_btm_attempt = DEFAULT_MAX_BTM_ATTEMPT;
 
 	dbg("%s: ========================>\n", __func__);
 	return 0;
@@ -176,6 +187,7 @@ static int rcpi_steer_config(void *priv, struct steer_config *cfg)
 	p->hysteresis = cfg->rcpi_hysteresis;
 	p->diffsnr = cfg->rcpi_diffsnr;
 	p->bandsteer = cfg->bandsteer;
+	p->max_btm_attempt = cfg->max_btm_attempt;
 
 	dbg("%s: <========================\n", __func__);
 
