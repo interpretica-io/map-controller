@@ -1347,6 +1347,7 @@ static int client_assoc_cntlr(struct ubus_context *ctx, struct ubus_object *obj,
 	uint8_t assoc_cntl_mode = 0, sta_nr = 0;
 	uint16_t assoc_timeout = 0;
 	uint8_t *stalist = NULL;
+	uint16_t mid = 0;
 
 	blobmsg_parse(client_assoc_cntrl_policy_config_params,
 			__CLIENT_POLICY_ASSOC_CONTROL_MAX, tb,
@@ -1414,7 +1415,7 @@ static int client_assoc_cntlr(struct ubus_context *ctx, struct ubus_object *obj,
 		  __func__, __LINE__, assoc_cntl_mode, assoc_timeout, sta_nr);
 
 	ret = cntlr_send_client_assoc_ctrl_request(c, agent_mac, bss_mac,
-			assoc_cntl_mode, assoc_timeout, sta_nr, stalist);
+			assoc_cntl_mode, assoc_timeout, sta_nr, stalist, &mid);
 
 error:
 	if (stalist)

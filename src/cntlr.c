@@ -460,6 +460,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 			   uint32_t reason)
 {
 	int ret = 0;
+	uint16_t mid;
 
 	trace("%s:--->\n", __func__);
 
@@ -483,20 +484,19 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 
 	switch (mode) {
 	case STEER_MODE_ASSOC_CTL:
-		/* Client assoc control */
+		/* Issue client assoc control */
 		invoke_disconnect_sta_by_bssid(c, s->bssid, s->de_sta->macaddr);
 		ret = cntlr_send_client_assoc_ctrl_request(c, s->fh->agent->alid,
 					s->bssid, 0, 10, /* block bssid for 10 sec */
-					1, s->de_sta->macaddr);
-
-		/* TODO: update failed_steer_attempts - e.g. in some timer */
-		/* TODO: handle Error Code TLV of ACK msg (0x01) as failure */
-
+					1, s->de_sta->macaddr, &mid);
 		if (ret) {
 			warn("%s: Failed to send cmdu for assoc control!\n", __func__);
 			//s->de_sta->mapsta.stats.failed_steer_attempts++;
 			return ret;
 		}
+		/* Keep mid & check assoc control succesful in ACK msg */
+		s->de_sta->mapsta.stats.latest_assoc_cntrl_mid = mid;
+		dbg("%s: cmdu->cdata->hdr.mid %u\n", __func__, mid);
 		break;
 	case STEER_MODE_BTM_REQ:
 	case STEER_MODE_OPPORTUNITY:

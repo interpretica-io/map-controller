@@ -891,7 +891,7 @@ error:
 int cntlr_send_client_assoc_ctrl_request(struct controller *c,
 		uint8_t *agent_mac, uint8_t *bssid,
 		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
-		uint8_t sta_nr, uint8_t *stalist)
+		uint8_t sta_nr, uint8_t *stalist, uint16_t *mid)
 {
 	struct cmdu_buff *cmdu_data = NULL;
 
@@ -901,6 +901,8 @@ int cntlr_send_client_assoc_ctrl_request(struct controller *c,
 
 	if (!cmdu_data)
 		return -1;
+
+	*mid = cmdu_get_mid(cmdu_data);
 
 	send_cmdu(c, cmdu_data);
 	cmdu_free(cmdu_data);

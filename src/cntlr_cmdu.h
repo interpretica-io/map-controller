@@ -82,7 +82,7 @@ int cntlr_send_channel_scan_request(struct controller *c, uint8_t *agent_mac,
 int cntlr_send_client_assoc_ctrl_request(struct controller *c,
 		uint8_t *agent_mac, uint8_t *bssid,
 		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
-		uint8_t sta_nr, uint8_t *stalist);
+		uint8_t sta_nr, uint8_t *stalist, uint16_t *mid);
 int cntlr_send_cac_req(struct controller *c, uint8_t *agent,
 		       int num_data, struct cac_data *data);
 int cntlr_send_cac_term(struct controller *c, uint8_t *agent,

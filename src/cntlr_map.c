@@ -980,9 +980,44 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	return 0;
 }
 
+#define REASON_STA_ASSOC_BSS 0x01
 int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
+
+	struct controller *c = (struct controller *) cntlr;
+	struct tlv *tv[1][16] = {0};
+	int idx;
+
+	trace("parsing 1905 ack |" MACFMT "|\n", MAC2STR(cmdu->origin));
+
+	if (!validate_1905_ack(cmdu, tv)) {
+		dbg("cmdu validation: [CMDU_1905_ACK] failed\n");
+		return -1;
+	}
+
+	idx = 0;
+	while (tv[0][idx]) {
+		struct tlv_error_code *data;
+		struct tlv *t = (struct tlv *)tv[0][idx++];
+		uint16_t mid = cmdu_get_mid(cmdu);
+		struct sta *s;
+
+
+		data = (struct tlv_error_code *)t->data;
+
+		if (data->reason == REASON_STA_ASSOC_BSS) {
+			s = cntlr_find_sta(c, data->macaddr);
+			if (!s)
+				continue;
+
+			dbg("%s: cmdu->cdata->hdr.mid %u\n", __func__, mid);
+
+			if (s->de_sta->mapsta.stats.latest_assoc_cntrl_mid == mid)
+				s->de_sta->mapsta.stats.failed_steer_attempts++;
+
+		}
+	}
 
 	return 0;
 }

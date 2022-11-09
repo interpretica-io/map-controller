@@ -260,6 +260,7 @@ struct wifi_steer_summary {
 
 	/* Private fields */
 	int failed_steer_attempts;
+	int latest_assoc_cntrl_mid;
 };
 
 enum steer_trigger {
