@@ -62,6 +62,12 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		return 0;
 	}
 
+	if (selem->mapsta.stats.failed_steer_attempts > sctrl->max_btm_attempt) {
+		/* skip further checks for sticky candidates */
+		s->verdict = STEER_VERDICT_EXCLUDE;
+		return 0;
+	}
+
 	if (list_empty(s->meas_reportlist)) {
 		dbg("%s: report list is empty\n", __func__);
 		s->verdict = STEER_VERDICT_NOK;
@@ -135,13 +141,10 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 
 	s->reason = STEER_REASON_LOW_RCPI;
 	s->verdict = STEER_VERDICT_OK;
-
 	if (selem->mapsta.stats.failed_steer_attempts < sctrl->max_btm_attempt)
 		s->mode = STEER_MODE_BTM_REQ;
-	else
+	else if (selem->mapsta.stats.failed_steer_attempts == sctrl->max_btm_attempt)
 		s->mode = STEER_MODE_ASSOC_CTL;
-
-	/* TODO: return STEER_VERDICT_EXCLUDE for more than X assoc cntlrs */
 
 	return 0;
 }

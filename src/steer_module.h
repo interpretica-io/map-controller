@@ -21,7 +21,8 @@ extern "C" {
 
 #include "steer.h"
 
-#define STEER_ATTEMPT_MIN_INTV		30000 /* ms */
+#define STEER_ATTEMPT_MIN_ITV		(30 * 1000) 		/* 30 secs */
+#define STEER_ATTEMPT_STICKY_ITV	(10 * 60 * 1000)	/* 10 minutes */
 
 struct steer_control *cntlr_get_steer_control(struct controller *c);
 

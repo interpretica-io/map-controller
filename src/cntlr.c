@@ -409,21 +409,19 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 		break;
 	case STEER_MODE_BTM_REQ:
 		a->method = STEER_METHOD_BTM_REQ;
+		/* Update SteeringSummaryStats - per STA & per Network */
+		s->de_sta->mapsta.stats.btm_attempt_cnt++;
+		c->dlem.network.steer_summary.btm_attempt_cnt++;
 		break;
 	case STEER_MODE_OPPORTUNITY:
 		a->method = STEER_METHOD_ASYNC_BTM;
+		/*TODO: add counter for opportunity (incl blacklis count) */
 		break;
 	default:
 		a->method = STEER_METHOD_UNKNOWN;
 		break;
 	}
 	a->duration = 0;
-
-	/* Update SteeringSummaryStats - per STA & per Network */
-	s->de_sta->mapsta.stats.btm_attempt_cnt++;
-	c->dlem.network.steer_summary.btm_attempt_cnt++;
-
-	/*TODO: add counter for opportunity (incl blacklis count) */
 
 	/* Record tsp for most recent steer attempt */
 	timestamp_update(&s->de_sta->mapsta.stats.last_tsp);
@@ -601,9 +599,9 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 
 	switch (candidate.verdict) {
 	case STEER_VERDICT_OK:
-		if (!timestamp_expired(&s->de_sta->mapsta.stats.last_tsp, STEER_ATTEMPT_MIN_INTV)) {
+		if (!timestamp_expired(&s->de_sta->mapsta.stats.last_tsp, STEER_ATTEMPT_MIN_ITV)) {
 			dbg("%s: last steer attempt < %us ago; skip steering\n",
-			    __func__, STEER_ATTEMPT_MIN_INTV / 1000);
+			    __func__, STEER_ATTEMPT_MIN_ITV / 1000);
 			return;
 		}
 		cntlr_steer_sta(c, s, candidate.best, candidate.mode, candidate.reason);
@@ -614,7 +612,15 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 		/* TODO: check next steer-control ? */
 		break;
 	case STEER_VERDICT_EXCLUDE:
-		/* TODO: exclude this STA from subsequent steer attempts */
+		/* STA excluded from subsequent steer attempts */
+		dbg("%s: sticky STA excluded from steering, elapsed %us of %us\n", __func__,
+			    timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_tsp),
+			    STEER_ATTEMPT_STICKY_ITV / 1000);
+		if (timestamp_expired(&s->de_sta->mapsta.stats.last_tsp, STEER_ATTEMPT_STICKY_ITV))
+			/* time up, allow steering again */
+			s->de_sta->mapsta.stats.failed_steer_attempts = 0;
+
+		/* TODO: consider update of BTM steering disallowed STA list in agent */
 		break;
 	default:
 		break;
