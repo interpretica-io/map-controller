@@ -1,5 +1,5 @@
 EXECS = mapcontroller
-CFLAGS+=-I. -Iutils -D_GNU_SOURCE -DEASYMESH_VERSION=4
+CFLAGS+=-I. -Iutils -D_GNU_SOURCE
 CFLAGS+= -g -Wall -Werror
 
 OBJS = \
