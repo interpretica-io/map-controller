@@ -26,13 +26,13 @@
 #include <uci.h>
 
 #include <easy/easy.h>
-#include <timer_impl.h>
 #include <cmdu.h>
 #include <i1905_wsc.h>
 #include <1905_tlvs.h>
 #include <easymesh.h>
 #include <map_module.h>
 
+#include "timer.h"
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "config.h"
@@ -663,8 +663,8 @@ static int cntlr_timers(struct ubus_context *ctx, struct ubus_object *obj,
 
 	blob_buf_init(&bb, 0);
 	t = blobmsg_open_table(&bb, "channel_planning");
-	blobmsg_add_u32(&bb, "channel_plan", uloop_timeout_remaining(&c->acs));
-	blobmsg_add_u32(&bb, "allow_bgdfs", uloop_timeout_remaining(&c->dfs_cleanup));
+	blobmsg_add_u32(&bb, "channel_plan", timer_remaining_ms(&c->acs));
+	blobmsg_add_u32(&bb, "allow_bgdfs", timer_remaining_ms(&c->dfs_cleanup));
 	blobmsg_close_table(&bb, t);
 	ubus_send_reply(ctx, req, bb.head);
 	blob_buf_free(&bb);

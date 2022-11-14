@@ -31,7 +31,6 @@
 #include <easy/easy.h>
 #include <easy/utils.h>
 
-#include <timer_impl.h>
 #include <cmdu.h>
 #include <i1905_wsc.h>
 #ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
@@ -41,6 +40,7 @@
 #include <easymesh.h>
 #include <map_module.h>
 
+#include "timer.h"
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "utils/liblist.h"
@@ -1855,7 +1855,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 					num_req = cntlr_request_bcn_metrics_sta(c, s);
 					if (num_req > 0) {
 						timestamp_update(&s->last_bcn_metrics_query);
-						uloop_timeout_set(&s->bcn_metrics_timer, num_req * 3 * 1000);
+						timer_set(&s->bcn_metrics_timer, num_req * 3 * 1000);
 					}
 				} else {
 					dbg("|%s:%d| skip requesting bcn metrics - up to date\n",
@@ -2984,7 +2984,7 @@ bool is_cmdu_for_us(void *module, uint16_t type)
 			 type != CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH)) {
 		trace("Controller is initializing, waitfor ACS response or "\
 				"start timer (%ds) to finish\n",
-				uloop_timeout_remaining(&c->start_timer));
+				timer_remaining_ms(&c->start_timer));
 		return false;
 	}
 

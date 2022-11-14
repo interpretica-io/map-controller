@@ -120,7 +120,7 @@ struct sta {
 
 	enum device_type type;
 	struct node *agent; /* the agent representing an IEEE1905 device, only applicable for backhaul stations */
-	struct uloop_timeout bcn_metrics_timer;
+	atimer_t bcn_metrics_timer;
 	struct timespec last_bcn_metrics_query;
 
 	struct list_head list;
@@ -233,8 +233,8 @@ struct watchnode {
 	struct timeval tv;
 #define WATCHNODE_SCAN_RETRY_MAX   5
 	unsigned int scan_retry;
-	struct uloop_timeout scan_timer;
-	struct uloop_timeout scanres_timer;
+	atimer_t scan_timer;
+	atimer_t scanres_timer;
 	struct controller *cntlr;
 	struct list_head list;
 };
@@ -249,7 +249,7 @@ struct node {
 	bool scan_supported;               /** whether scanning supported */
 	struct controller *cntlr;
 #define MAX_UOBJECTS	8
-	struct uloop_timeout refresh_timer;
+	atimer_t refresh_timer;
 	struct ubus_event_handler evh;
 	//struct agent_policy *ap;
 	struct node_policy *np;
@@ -279,9 +279,9 @@ struct controller {
 	struct ubus_object obj;
 	struct ubus_context *ubus_ctx;
 	struct ubus_event_handler evh;
-	struct uloop_timeout heartbeat;
-	struct uloop_timeout acs;
-	struct uloop_timeout dfs_cleanup;
+	atimer_t heartbeat;
+	atimer_t acs;
+	atimer_t dfs_cleanup;
 	int num_nodes;
 	int num_tx_links;
 	int num_rx_links;
@@ -289,11 +289,11 @@ struct controller {
 	struct list_head stalist; /* list of sta */
 	struct list_head bcnreqlist;
 	struct list_head linklist;
-	struct uloop_timeout radar_timer;
-	struct uloop_timeout discovery_timer;
-	struct uloop_timeout start_timer;
-	struct uloop_timeout signal_handler;
-	struct uloop_timeout query_nodes;
+	atimer_t radar_timer;
+	atimer_t discovery_timer;
+	atimer_t start_timer;
+	atimer_t signal_handler;
+	atimer_t query_nodes;
 	struct hlist_head *as_table; /** active sta hash table */
 	struct controller_config cfg;
 	struct cmdu_ackq cmdu_ack_q;

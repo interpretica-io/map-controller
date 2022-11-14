@@ -20,7 +20,6 @@
 
 #include <easy/easy.h>
 
-#include <timer_impl.h>
 #include <cmdu.h>
 #include <1905_tlvs.h>
 #include <i1905_wsc.h>
@@ -28,6 +27,7 @@
 #include <map_module.h>
 #include <uci.h>
 
+#include "timer.h"
 #include "utils/debug.h"
 #include "utils/utils.h"
 #include "cntlr.h"
@@ -559,7 +559,7 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 
 }
 
-static void cntlr_bcn_metrics_parse(struct uloop_timeout *t)
+static void cntlr_bcn_metrics_parse(atimer_t *t)
 {
 	trace("%s:--->\n", __func__);
 
@@ -642,7 +642,7 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 
 	INIT_LIST_HEAD(&s->unassoclist);
 	list_add(&s->list, &c->stalist);
-	s->bcn_metrics_timer.cb = cntlr_bcn_metrics_parse;
+	timer_init(&s->bcn_metrics_timer, cntlr_bcn_metrics_parse);
 
 	s->de_sta = cntlr_wifi_sta(c, macaddr);
 	if (!s->de_sta) {
@@ -1253,13 +1253,13 @@ out:
 
 void free_watchnode_cleanup(struct controller *c, struct watchnode *wn)
 {
-	uloop_timeout_cancel(&wn->scan_timer);
-	uloop_timeout_cancel(&wn->scanres_timer);
+	timer_del(&wn->scan_timer);
+	timer_del(&wn->scanres_timer);
 	list_del(&wn->list);
 	free(wn);
 }
 
-static void cntlr_radar_exit(struct uloop_timeout *t)
+static void cntlr_radar_exit(atimer_t *t)
 {
 	/*TODO: before change channel due to radar, save old chandef.
 	 * Restore that chandef upon exit from radar nop.
@@ -1354,7 +1354,7 @@ static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 		free(tlv);
 }
 
-static void cntlr_query_nodes(struct uloop_timeout *t)
+static void cntlr_query_nodes(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, query_nodes);
 	struct node *n;
@@ -1381,7 +1381,7 @@ static void cntlr_query_nodes(struct uloop_timeout *t)
 		}
 	}
 
-	uloop_timeout_set(&c->query_nodes, 60 * 1000);
+	timer_set(&c->query_nodes, 60 * 1000);
 }
 
 bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
@@ -1515,7 +1515,7 @@ bool cntlr_resync_config(struct controller *c, bool reload)
 	return !!diff;
 }
 
-static void cntlr_signal_periodic_run(struct uloop_timeout *t)
+static void cntlr_signal_periodic_run(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, signal_handler);
 	sigset_t waiting_mask;
@@ -1529,7 +1529,7 @@ static void cntlr_signal_periodic_run(struct uloop_timeout *t)
 		cntlr_resync_config(c, true);
 	}
 
-	uloop_timeout_set(&c->signal_handler, 1 * 1000);
+	timer_set(&c->signal_handler, 1 * 1000);
 }
 
 
@@ -1608,7 +1608,7 @@ error:
 		free(bsslist);
 }
 
-static void cntlr_periodic_run(struct uloop_timeout *t)
+static void cntlr_periodic_run(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, heartbeat);
 
@@ -1627,10 +1627,10 @@ static void cntlr_periodic_run(struct uloop_timeout *t)
 	/* Call AP metrics query and 1905 link metrics query for data collection */
 	combined_link_metric_periodic_collection(c);
 
-	uloop_timeout_set(&c->heartbeat, 10 * 1000);
+	timer_set(&c->heartbeat, 10 * 1000);
 }
 
-static void cntlr_acs_run(struct uloop_timeout *t)
+static void cntlr_acs_run(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, acs);
 	bool skip_dfs = false;
@@ -1640,10 +1640,10 @@ static void cntlr_acs_run(struct uloop_timeout *t)
 	cntlr_acs_recalc(c, skip_dfs);
 
 	if (c->cfg.acs_timeout)
-		uloop_timeout_set(&c->acs, c->cfg.acs_timeout * 1000);
+		timer_set(&c->acs, c->cfg.acs_timeout * 1000);
 }
 
-static void cntlr_dfs_cleanup_run(struct uloop_timeout *t)
+static void cntlr_dfs_cleanup_run(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, dfs_cleanup);
 
@@ -1652,10 +1652,10 @@ static void cntlr_dfs_cleanup_run(struct uloop_timeout *t)
 	cntlr_dfs_cleanup(c);
 
 	if (c->cfg.dfs_cleanup_timeout)
-		uloop_timeout_set(&c->dfs_cleanup, c->cfg.dfs_cleanup_timeout * 1000);
+		timer_set(&c->dfs_cleanup, c->cfg.dfs_cleanup_timeout * 1000);
 }
 
-static void cntlr_start(struct uloop_timeout *t)
+static void cntlr_start(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, start_timer);
 
@@ -1665,7 +1665,7 @@ static void cntlr_start(struct uloop_timeout *t)
 	}
 }
 
-static void cntlr_discovery(struct uloop_timeout *t)
+static void cntlr_discovery(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, discovery_timer);
 	struct cmdu_buff *cmdu;
@@ -1684,7 +1684,7 @@ static void cntlr_discovery(struct uloop_timeout *t)
 	c->mid_5g = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
-	uloop_timeout_set(t, 180 * 1000);
+	timer_set(t, 180 * 1000);
 }
 
 int cntlr_map_sub_cb(void *bus, void *priv, void *data)
@@ -1934,25 +1934,25 @@ void run_controller(void)
 	//cntlr_register_events(c);
 
 	c->state = CNTLR_INIT;
-	c->discovery_timer.cb = cntlr_discovery;
-	c->start_timer.cb = cntlr_start;
-	c->heartbeat.cb = cntlr_periodic_run;
-	c->radar_timer.cb = cntlr_radar_exit;
-	c->signal_handler.cb = cntlr_signal_periodic_run;
-	c->query_nodes.cb = cntlr_query_nodes;
-	c->acs.cb = cntlr_acs_run;
-	c->dfs_cleanup.cb = cntlr_dfs_cleanup_run;
+	timer_init(&c->discovery_timer, cntlr_discovery);
+	timer_init(&c->start_timer, cntlr_start);
+	timer_init(&c->heartbeat, cntlr_periodic_run);
+	timer_init(&c->radar_timer, cntlr_radar_exit);
+	timer_init(&c->signal_handler, cntlr_signal_periodic_run);
+	timer_init(&c->query_nodes, cntlr_query_nodes);
+	timer_init(&c->acs, cntlr_acs_run);
+	timer_init(&c->dfs_cleanup, cntlr_dfs_cleanup_run);
 
-	uloop_timeout_set(&c->heartbeat, 5 * 1000);
-	uloop_timeout_set(&c->discovery_timer, 0);
-	uloop_timeout_set(&c->start_timer, waitext ? 5 * 1000 : 0);
-	uloop_timeout_set(&c->signal_handler, 5 * 1000);
-	uloop_timeout_set(&c->query_nodes, 60 * 1000);
+	timer_set(&c->heartbeat, 5 * 1000);
+	timer_set(&c->discovery_timer, 0);
+	timer_set(&c->start_timer, waitext ? 5 * 1000 : 0);
+	timer_set(&c->signal_handler, 5 * 1000);
+	timer_set(&c->query_nodes, 60 * 1000);
 
 	if (c->cfg.acs_timeout)
-		uloop_timeout_set(&c->acs, c->cfg.acs_timeout * 1000);
+		timer_set(&c->acs, c->cfg.acs_timeout * 1000);
 	if (c->cfg.dfs_cleanup_timeout)
-		uloop_timeout_set(&c->dfs_cleanup, c->cfg.dfs_cleanup_timeout * 1000);
+		timer_set(&c->dfs_cleanup, c->cfg.dfs_cleanup_timeout * 1000);
 
 	c->evh.cb = cntlr_event_handler;
 	ubus_register_event_handler(ctx, &c->evh, "ubus.object.*");

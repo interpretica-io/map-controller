@@ -3,6 +3,7 @@ CFLAGS+=-I. -Iutils -D_GNU_SOURCE -DEASYMESH_VERSION=4
 CFLAGS+= -g -Wall -Werror
 
 OBJS = \
+	timer.o \
 	utils/debug.o \
 	utils/liblist.o \
 	utils/utils.o \
