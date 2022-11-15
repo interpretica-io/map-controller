@@ -186,16 +186,13 @@ int debug_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *cmdu)
 int debug_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
 {
 	int idx;
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = MAP_TLV_ERROR_CODE,
-				.present = TLV_PRESENT_MORE },
-	};
 	struct tlv *tv[1][16] = {0};
 	int ret;
 
-	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 1);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -227,49 +224,12 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	int index = 0;
 	int offset = 0;
 	struct tlv *tv[9][16];
-	struct tlv_policy d_policy[] = {
-		[0] = {
-			.type = MAP_TLV_AP_CAPABILITY,
-			.present = TLV_PRESENT_ONE
-		},
-		[1] = {
-			.type = MAP_TLV_AP_RADIO_BASIC_CAPABILITIES,
-			.present = TLV_PRESENT_MORE
-		},
-		[2] = {
-			.type = MAP_TLV_AP_HT_CAPABILITIES,
-			.present = TLV_PRESENT_MORE
-		},
-		[3] = {
-			.type = MAP_TLV_AP_VHT_CAPABILITIES,
-			.present = TLV_PRESENT_MORE
-		},
-		[4] = {
-			.type = MAP_TLV_AP_HE_CAPABILITIES,
-			.present = TLV_PRESENT_MORE
-		},
-		[5] = {
-			.type = MAP_TLV_CHANNEL_SCAN_CAPABILITY,
-			.present = TLV_PRESENT_ONE
-		},
-		[6] = {
-			.type = MAP_TLV_CAC_CAPABILITY,
-			.present = TLV_PRESENT_ONE
-		},
-		[7] = {
-			.type = MAP_TLV_PROFILE2_AP_CAPABILITY,
-			.present = TLV_PRESENT_ONE
-		},
-		[8] = {
-			.type = MAP_TLV_METRIC_COLLECTION_INTERVAL,
-			.present = TLV_PRESENT_ONE
-		}
-	};
 	int ret;
 
-	ret = cmdu_parse_tlvs(cmdu, tv, d_policy, 9);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 9, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return false;
 	}
 
@@ -434,21 +394,16 @@ int debug_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 	int idx, offset = 0;
 	int i, j;
 	struct tlv *tv[4][16] = { 0 };
-	struct tlv_policy pref_policy[] = {
-		[0] = { .type = MAP_TLV_CHANNEL_PREFERENCE, .present = TLV_PRESENT_MORE },
-		[1] = { .type = MAP_TLV_RADIO_OPERATION_RESTRICTION, .present = TLV_PRESENT_MORE },
-		[2] = { .type = MAP_TLV_CAC_COMPLETION_REPORT, .present = TLV_PRESENT_MORE },
-		[3] = { .type = MAP_TLV_CAC_STATUS_REPORT, .present = TLV_PRESENT_ONE },
-	};
 	int ret;
 
 	trace("%s: --->\n", __func__);
 	trace("parsing channel pref of |:" MACFMT "|\n",
 			MAC2STR(cmdu->origin));
 
-	ret = cmdu_parse_tlvs(cmdu, tv, pref_policy, 4);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 4, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -586,14 +541,12 @@ int debug_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	int idx;
 	struct tlv *tv[1][16];
-	struct tlv_policy channel_policy[] = {
-		[0] = { .type = MAP_TLV_CHANNEL_SELECTION_RESPONSE, .present = TLV_PRESENT_MORE }
-	};
 	int ret;
 
-	ret = cmdu_parse_tlvs(cmdu, tv, channel_policy, 1);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -617,14 +570,12 @@ int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 
 	int idx;
 	struct tlv *tv[1][16];
-	struct tlv_policy op_policy[] = {
-		[0] = { .type = MAP_TLV_OPERATING_CHANNEL_REPORT, .present = TLV_PRESENT_MORE }
-	};
 	int ret;
 
-	ret = cmdu_parse_tlvs(cmdu, tv, op_policy, 1);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -655,16 +606,12 @@ int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	struct tlv *tv[3][16];
-	struct tlv_policy sta_policy[] = {
-		[0] = { .type = MAP_TLV_CLIENT_INFO, .present = TLV_PRESENT_ONE },
-		[1] = { .type = MAP_TLV_CLIENT_CAPABILITY_REPORT, .present = TLV_PRESENT_ONE },
-		[2] = { .type = MAP_TLV_ERROR_CODE, .present = TLV_PRESENT_ONE },
-	};
 	int ret;
 
-	ret = cmdu_parse_tlvs(cmdu, tv, sta_policy, 3);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -718,23 +665,16 @@ int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	int i;
 	int offset, idx = 0;
 	struct tlv *tv[6][16] = { 0 };
-	struct tlv_policy metric_policy[] = {
-		[0] = { .type = MAP_TLV_AP_METRICS, .present = TLV_PRESENT_MORE },
-		[1] = { .type = MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS, .present = TLV_PRESENT_MORE },
-		[2] = { .type = MAP_TLV_ASSOCIATED_STA_LINK_METRICS, .present = TLV_PRESENT_MORE },
-		[3] = { .type = MAP_TLV_AP_EXTENDED_METRICS, .present = TLV_PRESENT_MORE },
-		[4] = { .type = MAP_TLV_RADIO_METRICS, .present = TLV_PRESENT_MORE },
-		[5] = { .type = MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, .present = TLV_PRESENT_MORE }
-	};
 	int ret;
 
 	trace("%s: --->\n", __func__);
 	trace("parsing ap metric response |" MACFMT "\n",
 			MAC2STR(cmdu->origin));
 
-	ret = cmdu_parse_tlvs(cmdu, tv, metric_policy, 6);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 6, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -884,19 +824,15 @@ int debug_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	int i;
 	int offset = 0;
 	struct tlv *tv[3][16] = { 0 };
-	struct tlv_policy sta_policy[] = {
-		[0] = { .type = MAP_TLV_ASSOCIATED_STA_LINK_METRICS, .present = TLV_PRESENT_MORE },
-		[1] = { .type = MAP_TLV_ERROR_CODE, .present = TLV_PRESENT_MORE },
-		[2] = { .type = MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, .present = TLV_PRESENT_MORE }
-	};
 	int ret;
 
 	trace("%s: --->\n", __func__);
 	trace("parsing sta link metric response |" MACFMT "\n",
 			MAC2STR(cmdu->origin));
-	ret = cmdu_parse_tlvs(cmdu, tv, sta_policy, 3);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -967,16 +903,14 @@ int debug_unassoc_sta_link_metrics_response(void *cntlr,
 	int i;
 	int offset = 0;
 	struct tlv *tv[1][16];
-	struct tlv_policy sta_policy[] = {
-		[0] = { .type = MAP_TLV_UNASSOCIATED_STA_LINK_METRICS_RESPONSE, .present = TLV_PRESENT_ONE },
-	};
 	int ret;
 
 	trace("parsing unassociated sta link metric response |" \
 		   MACFMT "\n", MAC2STR(cmdu->origin));
-	ret = cmdu_parse_tlvs(cmdu, tv, sta_policy, 1);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -1008,9 +942,6 @@ int debug_unassoc_sta_link_metrics_response(void *cntlr,
 
 int debug_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = MAP_TLV_BEACON_METRICS_RESPONSE, .present = TLV_PRESENT_ONE },
-	};
 	struct tlv *tv[1][16] = {0};
 	int ret = 0;
 
@@ -1018,9 +949,14 @@ int debug_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	dbg("parsing beacon metrics response |" \
 		   MACFMT "\n", MAC2STR(cmdu->origin));
 
-	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 1);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	if (ret) {
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		return -1;
+	}
 
-	if (!ret && tv[0][0]) {
+	if (tv[0][0]) {
 		uint8_t *tv_data = (uint8_t *)tv[0][0]->data;
 		struct tlv_beacon_metrics_resp *resp =
 			(struct tlv_beacon_metrics_resp *) tv_data;
@@ -1059,14 +995,12 @@ int debug_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 			MAC2STR(cmdu->origin));
 
 	struct tlv *tv[1][16];
-	struct tlv_policy steer_policy[] = {
-		[0] = { .type = MAP_TLV_STEERING_BTM_REPORT, .present = TLV_PRESENT_ONE }
-	};
 	int ret;
 
-	ret = cmdu_parse_tlvs(cmdu, tv, steer_policy, 1);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -1278,16 +1212,12 @@ int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu)
 	trace("%s: --->\n", __func__);
 
 	struct tlv *tv[3][16];
-	struct tlv_policy disassoc_policy[] = {
-		[0] = { .type = MAP_TLV_STA_MAC_ADDRESS, .present = TLV_PRESENT_ONE },
-		[1] = { .type = MAP_TLV_REASON_CODE, .present = TLV_PRESENT_ONE },
-		[2] = { .type = MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS, .present = TLV_PRESENT_ONE }
-	};
 	int ret;
 
-	ret = cmdu_parse_tlvs(cmdu, tv, disassoc_policy, 3);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -1329,16 +1259,13 @@ int debug_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu)
 	int i, num_bss;
 	int offset = 0;
 	struct tlv *tv[1][16];
-	struct tlv_policy assoc_policy[] = {
-		[0] = { .type = MAP_TLV_ASSOCIATION_STATUS_NOTIF, .present = TLV_PRESENT_ONE }
-	};
 	int ret;
 
 	trace("%s: ---> origin: " MACFMT "\n", __func__, MAC2STR(cmdu->origin));
-	ret = cmdu_parse_tlvs(cmdu, tv, assoc_policy, 1);
-
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -1360,20 +1287,16 @@ int debug_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu)
 int debug_tunneled_message(void *cntlr, struct cmdu_buff *cmdu)
 {
 	struct tlv *tv[3][16] = { 0 };
-	struct tlv_policy tunnel_policy[] = {
-		[0] = { .type = MAP_TLV_SOURCE_INFO, .present = TLV_PRESENT_ONE },
-		[1] = { .type = MAP_TLV_TUNNELED_MSG_TYPE, .present = TLV_PRESENT_ONE },
-		[2] = { .type = MAP_TLV_TUNNELED, .present = TLV_PRESENT_ONE }
-	};
 	int ret;
 
 	trace("%s: --->\n", __func__);
 	trace("parsing tunnel message |" MACFMT "\n",
 			MAC2STR(cmdu->origin));
 
-	ret = cmdu_parse_tlvs(cmdu, tv, tunnel_policy, 3);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -1420,15 +1343,13 @@ int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	trace("%s: --->\n", __func__);
 	uint8_t *tv_data;
 	struct tlv *tv[1][16];
-	struct tlv_policy d_policy[] = {
-		[0] = { .type = MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY, .present = TLV_PRESENT_NUM }
-	};
 	int num = 0;
 	int ret;
 
-	ret = cmdu_parse_tlvs(cmdu, tv, d_policy, 1);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 

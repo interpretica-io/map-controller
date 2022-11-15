@@ -852,18 +852,18 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 		return -1;
 	}
 
-	if (!tv[1][0]) {
+	if (!tv[2][0]) {
 		dbg("|%s:%d| discard AP-Autoconfig response due to missing"\
 		    "supported service tlv\n", __func__, __LINE__);
 		return -1;
 	}
 
 	/* find if supported services containts controller */
-	if (tv[1][0]->data[0] > 0) {
+	if (tv[2][0]->data[0] > 0) {
 		int i;
 
-		for (i = 0; i < tv[1][0]->data[0]; i++) {
-			if (tv[1][0]->data[(i+1)] ==
+		for (i = 0; i < tv[2][0]->data[0]; i++) {
+			if (tv[2][0]->data[(i+1)] ==
 					SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
 				has_cntlr = true;
 				break;
@@ -1205,13 +1205,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	int idx, offset = 0;
 	int i, j;
-	struct tlv_policy pref_policy[] = {
-		[0] = { .type = MAP_TLV_CHANNEL_PREFERENCE, .present = TLV_PRESENT_MORE },
-		[1] = { .type = MAP_TLV_RADIO_OPERATION_RESTRICTION, .present = TLV_PRESENT_MORE },
-		[2] = { .type = MAP_TLV_CAC_COMPLETION_REPORT, .present = TLV_PRESENT_MORE },
-		[3] = { .type = MAP_TLV_CAC_STATUS_REPORT, .present = TLV_PRESENT_ONE },
-	};
-	struct tlv *tv[ARRAY_SIZE(pref_policy)][16] = { 0 };
+	struct tlv *tv[4][16] = { 0 };
 	struct netif_radio *r;
 	struct node *node;
 	int ret;
@@ -1221,9 +1215,10 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 	if (!node)
 		return -1;
 
-	ret = cmdu_parse_tlvs(cmdu, tv, pref_policy, 4);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 4, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -1281,9 +1276,6 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	int idx = 0;
 	struct tlv *tv[1][16];
-	struct tlv_policy op_policy[] = {
-		[0] = { .type = MAP_TLV_OPERATING_CHANNEL_REPORT, .present = TLV_PRESENT_MORE }
-	};
 	struct controller *c = (struct controller *) cntlr;
 	struct node *n;
 	int ret;
@@ -1294,9 +1286,10 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 	if (!n)
 		return -1;
 
-	ret = cmdu_parse_tlvs(cmdu, tv, op_policy, 1);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -1682,10 +1675,6 @@ static int update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmet
 int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu)
 {
 	trace("%s: --->\n", __func__);
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_TRANSMITTER_LINK_METRIC, .present = TLV_PRESENT_MORE},
-		[1] = { .type = TLV_TYPE_RECEIVER_LINK_METRIC, .present = TLV_PRESENT_MORE},
-	};
 	struct tlv *tv[2][16];
 	int num = 0;
 	int ret;
@@ -1698,9 +1687,10 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu)
 	c->num_rx_links = 0;
 
 	/* Parsing 1905 Link Metrics TLV */
-	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 2, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -1752,19 +1742,15 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[3][16] = { 0 };
 	struct node *n;
-	struct tlv_policy sta_policy[] = {
-		[0] = { .type = MAP_TLV_ASSOCIATED_STA_LINK_METRICS, .present = TLV_PRESENT_MORE },
-		[1] = { .type = MAP_TLV_ERROR_CODE, .present = TLV_PRESENT_OPTIONAL_ONE },
-		[2] = { .type = MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, .present = TLV_PRESENT_MORE }
-	};
 	int ret;
 
 	trace("%s: --->\n", __func__);
 	dbg("parsing sta link metric response |" MACFMT "\n",
 			MAC2STR(cmdu->origin));
-	ret = cmdu_parse_tlvs(cmdu, tv, sta_policy, 3);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
@@ -2037,9 +2023,6 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 		struct cmdu_buff *cmdu)
 {
 	struct controller *c = (struct controller *) cntlr;
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = MAP_TLV_UNASSOCIATED_STA_LINK_METRICS_RESPONSE, .present = TLV_PRESENT_ONE },
-	};
 	struct tlv *tv[1][16] = {0};
 	int i = 0;
 	int ret = 0;
@@ -2053,13 +2036,14 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 	 * Link Metrics Response message, then it shall respond
 	 * within one second with a 1905 Ack message.
 	 */
-	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0); //TODO: Only ack if cmdu is well-formed
 
-	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 1);
-
-	if (ret || !tv[0][0])
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	if (ret) {
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return -1;
-
+	}
 
 	if (tv[0][0]) {
 		int offset = 0;
@@ -2114,9 +2098,6 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 {
 	struct controller *c = (struct controller *) cntlr;
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = MAP_TLV_BEACON_METRICS_RESPONSE, .present = TLV_PRESENT_ONE },
-	};
 	struct tlv_beacon_metrics_resp *resp;
 	struct tlv *tv[1][16] = {0};
 	uint8_t *ppos;
@@ -2133,12 +2114,14 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	/* If a Multi-AP Controller receives a Beacon Metrics Response message,
 	 * then it shall respond within one second with a 1905 Ack message.
 	 */
-	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0); //TODO: only ack if cmdu is well-formed in followng check
 
-	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 1);
-
-	if (ret || !tv[0][0])
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	if (ret) {
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return -1;
+	}
 
 	resp = (struct tlv_beacon_metrics_resp *) tv[0][0]->data;
 
@@ -2282,9 +2265,6 @@ static struct wifi_apsta_steer_history *sta_lookup_steer_attempt(
 int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	struct controller *c = (struct controller *) cntlr;
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = MAP_TLV_STEERING_BTM_REPORT, .present = TLV_PRESENT_ONE },
-	};
 	struct tlv_steer_btm_report *resp;
 	struct tlv *tv[1][16] = {0};
 	struct sta *s;
@@ -2299,12 +2279,14 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 	/* If a Multi-AP Controller receives a Client Steering BTM Report message,
 	 * then it shall respond within one second with a 1905 Ack message.
 	 */
-	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);  //TODO: send ack if cmdu is okay in followng check
 
-	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 1);
-
-	if (ret || !tv[0][0])
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	if (ret) {
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return -1;
+	}
 
 	resp = (struct tlv_steer_btm_report *) tv[0][0]->data;
 
@@ -2784,17 +2766,15 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 {
 	uint8_t *tv_data;
 	struct tlv *tv[1][16];
-	struct tlv_policy d_policy[] = {
-		[0] = { .type = MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY, .present = TLV_PRESENT_NUM }
-	};
 	int num = 0;
 	struct node *n;
 	struct controller *c = (struct controller *) cntlr;
 	int ret;
 
-	ret = cmdu_parse_tlvs(cmdu, tv, d_policy, 1);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return ret;
 	}
 
