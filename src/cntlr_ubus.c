@@ -1945,12 +1945,13 @@ static int cntlr_bk_steer(struct ubus_context *ctx, struct ubus_object *obj,
 	uint8_t agent[6] = {0}, target_bssid[6] = {0}, bkhaul[6] = {0};
 	struct cmdu_buff *cmdu;
 	uint8_t op_class = 0, channel = 0;
+	struct sta *s;
 
 	blobmsg_parse(bk_steer_policy_params, __BK_STEER_POLICY_MAX, tb,
 			blob_data(msg), blob_len(msg));
 
 	if (!tb[BK_STEER_POLICY_BSSID] || !tb[BK_STEER_POLICY_STA_MAC]) {
-		trace("BSSID and MAC required\n");
+		trace("BSSID and bSTA MAC required\n");
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
@@ -1964,13 +1965,17 @@ static int cntlr_bk_steer(struct ubus_context *ctx, struct ubus_object *obj,
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
-
 	if (tb[BK_STEER_POLICY_AGENT]) {
 		strncpy(agent_str, blobmsg_data(tb[BK_STEER_POLICY_AGENT]),
 				sizeof(agent_str) - 1);
 		trace("Received agent %s\n", agent_str);
 		if (!hwaddr_aton(agent_str, agent))
 			return UBUS_STATUS_INVALID_ARGUMENT;
+	} else {
+		s = cntlr_find_sta(c, bkhaul);
+		if (!s)
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		memcpy(agent, s->fh->agent->alid, 6);
 	}
 
 	if (tb[BK_STEER_POLICY_CHANNEL])
