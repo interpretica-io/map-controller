@@ -2071,18 +2071,18 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 	if (!cntlr || !cmdu)
 		return -1;
 
-	/* If a Multi-AP Controller receives an Unassociated STA
-	 * Link Metrics Response message, then it shall respond
-	 * within one second with a 1905 Ack message.
-	 */
-	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0); //TODO: Only ack if cmdu is well-formed
-
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
 		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
 		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return -1;
 	}
+
+	/* If a Multi-AP Controller receives an Unassociated STA
+	 * Link Metrics Response message, then it shall respond
+	 * within one second with a 1905 Ack message.
+	 */
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
 
 	if (tv[0][0]) {
 		int offset = 0;
@@ -2150,17 +2150,17 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	if (!cntlr || !cmdu)
 		return -1;
 
-	/* If a Multi-AP Controller receives a Beacon Metrics Response message,
-	 * then it shall respond within one second with a 1905 Ack message.
-	 */
-	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0); //TODO: only ack if cmdu is well-formed in followng check
-
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
 		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
 		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return -1;
 	}
+
+	/* If a Multi-AP Controller receives a Beacon Metrics Response message,
+	 * then it shall respond within one second with a 1905 Ack message.
+	 */
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
 
 	resp = (struct tlv_beacon_metrics_resp *) tv[0][0]->data;
 
@@ -2315,17 +2315,17 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 	if (!cntlr || !cmdu)
 		return -1;
 
-	/* If a Multi-AP Controller receives a Client Steering BTM Report message,
-	 * then it shall respond within one second with a 1905 Ack message.
-	 */
-	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);  //TODO: send ack if cmdu is okay in followng check
-
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
 		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
 		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return -1;
 	}
+
+	/* If a Multi-AP Controller receives a Client Steering BTM Report message,
+	 * then it shall respond within one second with a 1905 Ack message.
+	 */
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
 
 	resp = (struct tlv_steer_btm_report *) tv[0][0]->data;
 
