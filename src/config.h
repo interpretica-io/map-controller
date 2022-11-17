@@ -46,9 +46,7 @@ struct iface_credential {
 	uint8_t multi_ap;
 	enum wifi_bsstype mode;
 	uint8_t disallow_bsta;
-#ifdef EASYMESH_VENDOR_EXT
 	bool enabled;
-#endif /*EASYMESH_VENDOR_EXT*/
 	struct list_head list;
 #define VEN_IES_MAX 16
 	uint8_t num_ven_ies;
