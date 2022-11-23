@@ -220,7 +220,11 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	memcpy(cred.ssid, (char *)iface_cred->ssid, strlen((char *)iface_cred->ssid));
 	cred.ssidlen = strlen((char *)iface_cred->ssid);
 	cred.auth_type = wifi_sec_to_auth_types(iface_cred->sec);
-	cred.enc_type = WPS_ENCR_AES; /* TODO: ? */
+	if (cred.auth_type == WPS_AUTH_OPEN)
+		cred.enc_type = WPS_ENCR_NONE;
+	else /* by default use encryption type AES */
+		cred.enc_type = WPS_ENCR_AES; /* TODO: TKIP? */
+
 	memcpy(cred.key, (char *)iface_cred->key, strlen((char *)iface_cred->key));
 	cred.keylen = strlen((char *)iface_cred->key);
 
