@@ -1260,7 +1260,9 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 		RADIO_RPT_HYS_MARGIN,
 		RADIO_INC_STA_STATS,
 		RADIO_INC_STA_METRIC,
+#if (EASYMESH_VERSION > 2)
 		RADIO_INC_WIFI6_STA_STATUS,
+#endif
 		NUM_POLICIES,
 	};
 	const struct uci_parse_option opts[] = {
@@ -1275,7 +1277,9 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 		{ .name = "report_rcpi_hysteresis_margin", .type = UCI_TYPE_STRING },
 		{ .name = "include_sta_stats", .type = UCI_TYPE_STRING },
 		{ .name = "include_sta_metric", .type = UCI_TYPE_STRING },
+#if (EASYMESH_VERSION > 2)
 		{ .name = "include_wifi6_sta_status", .type = UCI_TYPE_STRING },
+#endif
 	};
 	struct uci_option *tb[NUM_POLICIES];
 	struct radio_policy *a;
@@ -1349,11 +1353,13 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 					true : false;
 	}
 
+#if (EASYMESH_VERSION > 2)
 	if (tb[RADIO_INC_WIFI6_STA_STATUS]) {
 		a->include_wifi6_sta_status =
 			atoi(tb[RADIO_INC_WIFI6_STA_STATUS]->v.string) == 1 ?
 					true : false;
 	}
+#endif
 
 	return 0;
 }
