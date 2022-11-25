@@ -1339,6 +1339,7 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 	data = (struct tlv_channel_scan_request *) t->data;
 	if (req_data->is_fresh_scan)
 		data->mode |= SCAN_REQUEST_FRESH_SCAN;
+
 	data->num_radio = req_data->num_radio;
 	offset = sizeof(*data);
 
@@ -1349,7 +1350,16 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 		radio_data = (struct channel_scan_request_radio *)&t->data[offset];
 		memcpy(radio_data->radio, req_data->radios[i].radio_mac, 6); /* radio id */
 
-		radio_data->num_opclass = req_data->radios[i].num_opclass;
+		if (req_data->is_fresh_scan)
+			radio_data->num_opclass = req_data->radios[i].num_opclass;
+		else
+			/* If a Multi-AP Controller sends a Channel Scan Request
+			 * to a Multi-AP Agent with the Perform Fresh Scan bit set
+			 * to zero, it shall set the Number of Operating Classes
+			 * field for each radio listed to zero.
+			 */
+			radio_data->num_opclass = 0;
+
 		if (radio_data->num_opclass > SCAN_REQ_MAX_NUM_OPCLASS)
 			return -1;
 		offset += sizeof(*radio_data);
