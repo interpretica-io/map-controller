@@ -471,7 +471,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 		s->de_sta->mapsta.stats.no_candidate_cnt++;
 		c->dlem.network.steer_summary.no_candidate_cnt++;
 		dbg("%s: " MACFMT " connected to best AP! No steer needed.\n",
-		    __func__);
+		    __func__, MAC2STR(s->de_sta->macaddr));
 		return 0;
 	}
 

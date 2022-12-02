@@ -111,7 +111,7 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 
 				trace("\t\t\tssid: %.*s\n",
 					ssidlen,
-					&tlv[offset]);
+					&pos[offset]);
 				offset += ssidlen;
 			}
 		}
@@ -725,13 +725,13 @@ int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 
 		trace("MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS:\n");
 		trace("\tsta: " MACFMT "\n", MAC2STR(p->macaddr));
-		trace("\tbytes_sent: %lu\n", BUF_GET_BE32(p->tx_bytes));
-		trace("\tbytes_received: %lu", BUF_GET_BE32(p->rx_bytes));
-		trace("\tpackets_sent: %lu\n", BUF_GET_BE32(p->tx_packets));
-		trace("\tpackets_received: %lu\n", BUF_GET_BE32(p->rx_packets));
-		trace("\ttx_packets_err: %lu\n", BUF_GET_BE32(p->tx_err_packets));
-		trace("\trx_packets_err: %lu\n", BUF_GET_BE32(p->rx_err_packets));
-		trace("\tretransmission_cnt: %lu\n", BUF_GET_BE32(p->rtx_packets));
+		trace("\tbytes_sent: %u\n", BUF_GET_BE32(p->tx_bytes));
+		trace("\tbytes_received: %u", BUF_GET_BE32(p->rx_bytes));
+		trace("\tpackets_sent: %u\n", BUF_GET_BE32(p->tx_packets));
+		trace("\tpackets_received: %u\n", BUF_GET_BE32(p->rx_packets));
+		trace("\ttx_packets_err: %u\n", BUF_GET_BE32(p->tx_err_packets));
+		trace("\trx_packets_err: %u\n", BUF_GET_BE32(p->rx_err_packets));
+		trace("\tretransmission_cnt: %u\n", BUF_GET_BE32(p->rtx_packets));
 	}
 
 	idx = 0;
@@ -749,11 +749,11 @@ int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				(struct assoc_sta_link_metrics_bss *)&tv_data[offset];
 
 			trace("\t\tbssid: " MACFMT "\n", MAC2STR(b->bssid));
-			trace("\t\ttime_delta: %lu\n",
+			trace("\t\ttime_delta: %u\n",
 					BUF_GET_BE32(b->time_delta));
-			trace("\t\tdl_thput: %lu\n",
+			trace("\t\tdl_thput: %u\n",
 					BUF_GET_BE32(b->dl_thput));
-			trace("\t\tul_thput: %lu\n",
+			trace("\t\tul_thput: %u\n",
 					BUF_GET_BE32(b->ul_thput));
 			trace("\t\tul_rcpi: %d\n", b->ul_rcpi);
 			offset += sizeof(*b);
@@ -767,12 +767,12 @@ int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 
 		trace("MAP_TLV_AP_EXTENDED_METRICS:\n");
 		trace("\tbssid: " MACFMT "\n", MAC2STR(p->bssid));
-		trace("\ttx_bytes_ucast: %lu\n", BUF_GET_BE32(p->tx_bytes_ucast));
-		trace("\trx_bytes_ucast: %lu\n", BUF_GET_BE32(p->rx_bytes_ucast));
-		trace("\ttx_bytes_mcast: %lu\n", BUF_GET_BE32(p->tx_bytes_mcast));
-		trace("\trx_bytes_mcast: %lu\n", BUF_GET_BE32(p->rx_bytes_mcast));
-		trace("\ttx_bytes_bcast: %lu\n", BUF_GET_BE32(p->tx_bytes_bcast));
-		trace("\trx_bytes_bcast: %lu\n", BUF_GET_BE32(p->rx_bytes_bcast));
+		trace("\ttx_bytes_ucast: %u\n", BUF_GET_BE32(p->tx_bytes_ucast));
+		trace("\trx_bytes_ucast: %u\n", BUF_GET_BE32(p->rx_bytes_ucast));
+		trace("\ttx_bytes_mcast: %u\n", BUF_GET_BE32(p->tx_bytes_mcast));
+		trace("\trx_bytes_mcast: %u\n", BUF_GET_BE32(p->rx_bytes_mcast));
+		trace("\ttx_bytes_bcast: %u\n", BUF_GET_BE32(p->tx_bytes_bcast));
+		trace("\trx_bytes_bcast: %u\n", BUF_GET_BE32(p->rx_bytes_bcast));
 	}
 
 	idx = 0;
@@ -803,10 +803,10 @@ int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				(struct sta_ext_link_metric_bss *)&tv_data[offset];
 
 			trace("\t\tbssid: " MACFMT "\n", MAC2STR(b->bssid));
-			trace("\t\tdl_rate: %lu\n", BUF_GET_BE32(b->dl_rate));
-			trace("\t\tul_rate: %lu\n", BUF_GET_BE32(b->ul_rate));
-			trace("\t\trx_util: %lu\n", BUF_GET_BE32(b->rx_util));
-			trace("\t\ttx_util: %lu\n", BUF_GET_BE32(b->tx_util));
+			trace("\t\tdl_rate: %u\n", BUF_GET_BE32(b->dl_rate));
+			trace("\t\tul_rate: %u\n", BUF_GET_BE32(b->ul_rate));
+			trace("\t\trx_util: %u\n", BUF_GET_BE32(b->rx_util));
+			trace("\t\ttx_util: %u\n", BUF_GET_BE32(b->tx_util));
 			offset += sizeof(*b);
 		}
 	}
@@ -850,11 +850,11 @@ int debug_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				(struct assoc_sta_link_metrics_bss *)&tv_data[offset];
 
 			trace("\t\tbssid: " MACFMT "\n", MAC2STR(b->bssid));
-			trace("\t\ttime_delta: %lu\n",
+			trace("\t\ttime_delta: %u\n",
 					BUF_GET_BE32(b->time_delta));
-			trace("\t\tdl_thput: %lu\n",
+			trace("\t\tdl_thput: %u\n",
 					BUF_GET_BE32(b->dl_thput));
-			trace("\t\tul_thput: %lu\n",
+			trace("\t\tul_thput: %u\n",
 					BUF_GET_BE32(b->ul_thput));
 			trace("\t\tul_rcpi: %d\n", b->ul_rcpi);
 			offset += sizeof(*b);
@@ -884,10 +884,10 @@ int debug_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 				(struct sta_ext_link_metric_bss *)&tv_data[offset];
 
 			trace("\t\tbssid: " MACFMT "\n", MAC2STR(b->bssid));
-			trace("\t\tdl_rate: %lu\n", BUF_GET_BE32(b->dl_rate));
-			trace("\t\tul_rate: %lu\n", BUF_GET_BE32(b->ul_rate));
-			trace("\t\trx_util: %lu\n", BUF_GET_BE32(b->rx_util));
-			trace("\t\ttx_util: %lu\n", BUF_GET_BE32(b->tx_util));
+			trace("\t\tdl_rate: %u\n", BUF_GET_BE32(b->dl_rate));
+			trace("\t\tul_rate: %u\n", BUF_GET_BE32(b->ul_rate));
+			trace("\t\trx_util: %u\n", BUF_GET_BE32(b->rx_util));
+			trace("\t\ttx_util: %u\n", BUF_GET_BE32(b->tx_util));
 			offset += sizeof(*b);
 		}
 	}
@@ -930,7 +930,7 @@ int debug_unassoc_sta_link_metrics_response(void *cntlr,
 
 			trace("\t\tmacaddr: " MACFMT "\n", MAC2STR(b->macaddr));
 			trace("\t\tchannel: %d\n", b->channel);
-			trace("\t\ttime_delta: %lu\n",
+			trace("\t\ttime_delta: %u\n",
 					BUF_GET_BE32(b->time_delta));
 			trace("\t\tul_rcpi: %d\n", b->ul_rcpi);
 			offset += sizeof(*b);
@@ -1014,7 +1014,7 @@ int debug_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 
 		if (p->status == 0x00)
 			trace("\ttarget_bbsid: " MACFMT "\n",
-					MAC2STR(p->target_bssid));
+					MAC2STR((uint8_t*)p->target_bssid));
 	}
 
 	return 0;

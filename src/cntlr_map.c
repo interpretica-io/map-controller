@@ -342,7 +342,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 				memcpy(fh->bss->ssid, &tv_data[offset], len);
 				dbg("\t\t\tssid: %.*s\n",
 					ssidlen,
-					&tlv[offset]);
+					&tv_data[offset]);
 
 				offset += ssidlen; /* ssid */
 
@@ -1502,7 +1502,7 @@ static int cntlr_request_usta_metrics(struct controller *c,
 
 	if (n->ap_cap & UNASSOC_STA_REPORTING_OFFCHAN)
 		/* TODO: off channel measurements */
-		dbg("%s: Offchannel Unassoc STA metric not supported");
+		dbg("%s: Offchannel Unassoc STA metric not supported", __func__);
 
 	if (n->ap_cap & UNASSOC_STA_REPORTING_ONCHAN) {
 
@@ -2121,7 +2121,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 
 			trace("\t\tu->agent.alid: " MACFMT "\n", MAC2STR(u->agent->alid));
 			trace("\t\tu->channel: %d\n", u->channel);
-			trace("\t\tu->time_delta: %lu\n",BUF_GET_BE32(u->time_delta));
+			trace("\t\tu->time_delta: %u\n",BUF_GET_BE32(u->time_delta));
 			trace("\t\tu->ul_rcpi: %d\n", u->ul_rcpi);
 
 			offset += sizeof(*b);
@@ -2472,7 +2472,7 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 		free(cfg.data);
 
-		dbg("dyn-cntlr-sync-config response size = %zu\n", sync_config_respsize);
+		dbg("dyn-cntlr-sync-config response size = %u\n", sync_config_respsize);
 
 		/* ret = build_sync_config_response(c->sync_config_req,
 						 c->sync_config_reqsize,
