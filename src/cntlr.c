@@ -1957,11 +1957,11 @@ void run_controller(void)
 
 	ubus_add_uloop(ctx);
 
+	cntlr_config_defaults(c, &c->cfg);
+
 	ret = cntlr_get_ieee1905_almac(c, c->almac);
 	if (ret)
 		goto out_exit;
-
-	cntlr_config_defaults(c, &c->cfg);
 
 	cntlr_resync_config(c, false);
 
