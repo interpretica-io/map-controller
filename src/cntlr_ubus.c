@@ -1805,7 +1805,7 @@ static int cntlr_dpp_cce_indication(struct ubus_context *ctx, struct ubus_object
 	}
 
 	if (hwaddr_aton(blobmsg_data(tb[DPP_CCE_AGENT]), agent) == NULL) {
-		dbg("%s: wrong ADDR!\n", __func__, len);
+		dbg("%s: wrong ADDR!\n", __func__);
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
