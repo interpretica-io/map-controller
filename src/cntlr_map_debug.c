@@ -232,8 +232,12 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 #else
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 13, 2);
 #endif
-	if (!tv[0][0] || !tv[1][0] || !tv[8][0])
-		return false;
+	if (ret) {
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		return ret;
+	}
+
 
 	/* AP Capability TLV */
 	if (tv[0][0]) {
