@@ -110,7 +110,9 @@ struct radio_policy {
 	uint8_t report_rcpi_hysteresis_margin;/* 0, or > 0 - hysteresis margin */
 	bool include_sta_stats;               /* sta stats in AP metric response */
 	bool include_sta_metric;              /* sta metric in AP metric response */
+#if (EASYMESH_VERSION > 2)
 	bool include_wifi6_sta_status;        /* wifi-6 sta status report in AP metric responce */
+#endif
 
 	struct list_head list;                /* link to next policy */
 };
