@@ -451,7 +451,7 @@ static char *cntrl_status_reason(uint8_t reason)
 }
 
 static void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *opclass,
-				const char *name, int bw_higher)
+				const char *name, int limit_bw)
 {
 	char age[64];
 	void *a, *aa, *t, *tt;
@@ -464,7 +464,9 @@ static void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opcl
 
 	a = blobmsg_open_array(bb, name);
 	for (j = 0; j < opclass->entry_num; j++) {
-		if (opclass->entry[j].bandwidth < bw_higher)
+		if (limit_bw && opclass->entry[j].bandwidth != limit_bw)
+			continue;
+		if (limit_bw && !wifi_opclass_id_supported(opclass, opclass->entry[j].id))
 			continue;
 		t = blobmsg_open_table(bb, "");
 		blobmsg_add_u32(bb, "opclass", opclass->entry[j].id);
@@ -528,9 +530,9 @@ static void add_array_meas_reportlist(struct blob_buf *bb,
 	blobmsg_close_array(bb, t);
 }
 
-static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
-			struct ubus_request_data *req, const char *method,
-			struct blob_attr *msg)
+static int _cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
+			 struct ubus_request_data *req, const char *method,
+			 struct blob_attr *msg, bool full)
 {
 	struct controller *c = container_of(obj, struct controller, obj);
 	//struct hlist_head *stalist = c->as_table;
@@ -568,11 +570,16 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			blobmsg_add_string(&bb, "macaddr", macaddrstr);
 
 			/* Show current/prefered opclasses */
-			cntlr_status_add_opclass(&bb, &p->radio_el->cur_opclass, "cur_opclass", 20);
+			cntlr_status_add_opclass(&bb, &p->radio_el->cur_opclass, "cur_opclass", 0);
 
 			/* Limit opclass output if possible */
 			if (p->radio_el->cur_opclass.entry_num)
 				limit_bw = p->radio_el->cur_opclass.entry[0].bandwidth;
+			else
+				limit_bw = 0;
+
+			if (full)
+				limit_bw = 0;
 
 			cntlr_status_add_opclass(&bb, &p->radio_el->opclass, "opclass", limit_bw);
 
@@ -651,6 +658,20 @@ static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 	ubus_send_reply(ctx, req, bb.head);
 	blob_buf_free(&bb);
 	return UBUS_STATUS_OK;
+}
+
+static int cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	return _cntlr_status(ctx, obj, req, method, msg, false);
+}
+
+static int cntlr_status_full(struct ubus_context *ctx, struct ubus_object *obj,
+			     struct ubus_request_data *req, const char *method,
+			     struct blob_attr *msg)
+{
+	return _cntlr_status(ctx, obj, req, method, msg, true);
 }
 
 static int cntlr_timers(struct ubus_context *ctx, struct ubus_object *obj,
@@ -3320,6 +3341,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 	struct ubus_method *obj_methods;
 	struct ubus_method m[] = {
 		UBUS_METHOD_NOARG("status", cntlr_status),
+		UBUS_METHOD_NOARG("status_full", cntlr_status_full),
 		UBUS_METHOD_NOARG("timers", cntlr_timers),
 		UBUS_METHOD("steer_summary", cntlr_steer_summary,
 				steer_summary_params),

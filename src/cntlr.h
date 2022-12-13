@@ -390,6 +390,7 @@ int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t opclas
 void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio);
 void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio);
 bool cntlr_node_opclass_expired(struct node *node);
+void cntlr_radio_opclass_set_pref(struct wifi_radio_element *radio, uint8_t id, uint8_t preference);
 
 int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent);
 

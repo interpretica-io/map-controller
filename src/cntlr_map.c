@@ -1277,19 +1277,25 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 			uint8_t channel;
 
 			opclass = t->data[offset++];
-			num_channel = t->data[offset++];
+			num_channel = t->data[offset++];		/* k */
 			preference = t->data[offset + num_channel];
 
-			for (j = 0; j < num_channel; j++) {
-				channel = t->data[offset++];
-				if (cntlr_radio_opclass_add(r->radio_el, opclass, channel, preference))
-					warn("opclass_add %u %u %u failed\n", opclass, channel, preference);
+			if (num_channel == 0) {
+				/* k == 0 */
+				cntlr_radio_opclass_set_pref(r->radio_el, opclass, preference);
+			} else {
+				for (j = 0; j < num_channel; j++) {
+					channel = t->data[offset++];
+					if (cntlr_radio_opclass_add(r->radio_el, opclass, channel, preference))
+						warn("opclass_add %u %u %u failed\n", opclass, channel, preference);
+				}
 			}
 
 			/* last preference - simple move offset */
 			offset++;
 
 		}
+
 		cntlr_radio_opclass_dump(r->radio_el);
 	}
 

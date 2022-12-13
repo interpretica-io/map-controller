@@ -11,6 +11,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "wifi_opclass.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -81,39 +82,6 @@ struct ip_address {
 	} addr;
 };
 #endif
-
-enum wifi_radio_opclass_dfs {
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NONE,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_USABLE,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_AVAILABLE,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NOP,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_CAC,
-};
-
-struct wifi_radio_opclass_channel {
-	uint8_t channel;
-	uint8_t preference;
-
-	enum wifi_radio_opclass_dfs dfs;
-	uint32_t cac_time;
-	uint32_t nop_time;
-};
-
-struct wifi_radio_opclass_entry {
-	uint8_t id;
-	int bandwidth;
-	int max_txpower;
-
-	int channel_num;
-	struct wifi_radio_opclass_channel channel[64];
-};
-
-struct wifi_radio_opclass {
-	struct timespec entry_time;
-
-	int entry_num;
-	struct wifi_radio_opclass_entry entry[64];
-};
 
 struct wifi_sta_meas_report {
 	struct list_head list;
@@ -494,7 +462,7 @@ struct wifi_radio_element {
 	struct wifi_caps_element caps;
 
 	struct wifi_radio_opclass opclass;		/* E-4 table reported by device */
-	struct wifi_radio_opclass cur_opclass;	/* current opclass reported by device */
+	struct wifi_radio_opclass cur_opclass;		/* current opclass reported by device */
 
 	struct list_head bsslist;		/* list of wifi_bss_element */
 	struct list_head unassoc_stalist;	/* list of wifi_unassoc_sta_element */

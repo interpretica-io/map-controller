@@ -8,6 +8,7 @@ OBJS = \
 	utils/liblist.o \
 	utils/utils.o \
 	utils/alloctrace.o \
+	wifi_opclass.o \
 	allsta.o \
 	cntlr_ubus.o \
 	cntlr.o \
