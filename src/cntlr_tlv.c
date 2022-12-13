@@ -127,12 +127,11 @@ int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm)
 	return 0;
 }
 
-int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
-		uint8_t band)
+int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 {
-	struct tlv *t = NULL;
-	struct tlv_traffic_sep_policy *data;
-	int ret, i = 0;
+	struct tlv *t;
+	struct tlv_traffic_sep_policy *ts;
+	int ret;
 	struct iface_credential *cred = NULL;
 	uint8_t *ptr;
 
@@ -143,18 +142,39 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
 	t->type = MAP_TLV_TRAFFIC_SEPARATION_POLICY;
 	t->len = 1;
 
-	data = (struct tlv_traffic_sep_policy *) t->data;
-	data->num_ssid = 0;
-	ptr = (uint8_t *) data + 1;
+	ts = (struct tlv_traffic_sep_policy *) t->data;
+	ts->num_ssid = 0;
+	ptr = (uint8_t *) ts + 1;
 
 	list_for_each_entry(cred, &c->cfg.aplist, list) {
 		uint8_t len;
+		int i;
+		bool found = false;
 
-		if (cred->band != band)
+		len = strlen((char *)cred->ssid);
+
+		/**
+		 * Don't add duplicate SSIDs.
+		 * Having one SSID mapping to multiple VLAN IDs is not supported.
+		 */
+		for (i = 0; i < ts->num_ssid; i++) {
+			struct ssid_info *info = &ts->ssid[i].info;
+
+			if (len != info->len)
+				continue;
+
+			if (memcmp(cred->ssid, info->ssid, len))
+				continue;
+
+			found = true;
+			break;
+		}
+
+		/* skip duplicate */
+		if (found)
 			continue;
 
 		t->len++; /* len */
-		len = strlen((char *)cred->ssid);
 		*ptr = len;
 		ptr++;
 
@@ -166,8 +186,7 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
 		buf_put_be16(ptr, cred->vlanid);
 		ptr += 2;
 
-		data->num_ssid++;
-		i++;
+		ts->num_ssid++;
 	}
 
 	ret = cmdu_put_tlv(frm, t);

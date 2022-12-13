@@ -26,8 +26,7 @@ struct tlv_vendor_bbss {
 
 uint8_t *extract_tlv_by_type(struct cmdu_buff *cmdu, uint8_t tlv_type);
 int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm);
-int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm,
-		uint8_t band);
+int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm);
 int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 		struct iface_credential *iface_cred, uint8_t *msg, uint16_t msglen,
 		uint8_t band, uint16_t auth);

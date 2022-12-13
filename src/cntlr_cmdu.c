@@ -329,7 +329,7 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 			goto out;
 
 		/* Traffic Seperation Policy TLV */
-		ret = cntlr_gen_traffic_sep_policy(c, frm, BAND_5);
+		ret = cntlr_gen_traffic_sep_policy(c, frm);
 		if (ret)
 			goto out;
 	}
@@ -609,7 +609,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		if (ret)
 			goto out;
 
-		ret = cntlr_gen_traffic_sep_policy(c, resp, e_band);
+		ret = cntlr_gen_traffic_sep_policy(c, resp);
 		if (ret)
 			goto out;
 	}
@@ -1066,7 +1066,7 @@ struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, str
 		}
 
 		/* Zero or one Traffic Separation Policy TLV */
-		if (cntlr_gen_traffic_sep_policy(c, resp_cmdu, BAND_5 /* todo: */)) {
+		if (cntlr_gen_traffic_sep_policy(c, resp_cmdu)) {
 			dbg("%s: cntlr_gen_traffic_sep_policy failed.\n", __func__);
 			goto out;
 		}
