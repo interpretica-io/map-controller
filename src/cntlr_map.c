@@ -686,6 +686,84 @@ struct node *cntlr_add_agent(struct controller *c, uint8_t *hwaddr)
 	return n;
 }
 
+int handle_supported_service(struct controller *c, uint8_t *almac, struct tlv *t)
+{
+	struct tlv_supported_service *ss;
+	int i;
+
+	if (!t)
+		return -1;
+
+	ss = (struct tlv_supported_service *) t->data;
+
+	/* if supports agent, add to config */
+	for (i = 0; i <= ss->num_services; i++) {
+		if (ss->services[i] == SUPPORTED_SERVICE_MULTIAP_AGENT) {
+			if (c->state == CNTLR_INIT) {
+				dbg("|%s:%d| Discard ap-autoconfig search from"\
+						" agent during INIT phase\n",
+						__func__, __LINE__);
+				return -1;
+			}
+
+			cntlr_add_agent(c, almac);
+		} else if (ss->services[i] == SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
+			if (!memcmp(almac, c->almac, 6)) {
+				trace("%s: Discard ap-autoconfig search"\
+						" from self\n", __func__);
+				return -1;
+			}
+
+			if (c->state == CNTLR_INIT) {
+				uint32_t uci_obj;
+				int res;
+
+				trace("Disable and exit\n");
+				set_value_by_string("mapcontroller",
+						"controller",
+						"enabled", "0",
+						UCI_TYPE_STRING);
+
+				res = ubus_lookup_id(c->ubus_ctx, "uci", &uci_obj);
+				if (!res) {
+					struct blob_buf bb = {0};
+
+					/* trigger commit in order to reload mapcontroller
+					* and not cause crash reports by procd
+					*/
+
+					blob_buf_init(&bb, 0);
+					blobmsg_add_string(&bb, "config",
+							"mapcontroller");
+					res = ubus_invoke(c->ubus_ctx, uci_obj,
+							"commit", bb.head,
+							NULL, NULL,
+							2 * 1000);
+					if (res)
+						err("Failed to get 'commit' (ret = %d), exit anyway\n",
+								res);
+					blob_buf_free(&bb);
+				}
+
+				exit(0); /* TODO: exiting! */
+			} else {
+				char data[128] = {0};
+
+				snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(almac));
+				cntlr_notify_event(c, "map.controller", data);
+			}
+		} else {
+			dbg("|%s:%d| Invalid Supported Service value, return\n",
+					__func__, __LINE__);
+			return -1;
+		}
+
+		break; /* TODO: why do we need to break? */
+	}
+
+	return 0;
+}
+
 int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 {
 	trace("%s: --->\n", __func__);
@@ -695,20 +773,13 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 	struct cmdu_buff *cmdu;
 	uint8_t aladdr_origin[6] = {0};
 	struct tlv *tv[6][16] = {0};
-	int ret = 0, i;
+	int ret = 0;
 	char freq_band[8] = {0};
 
 	if (!validate_ap_autoconfig_search(rx_cmdu, tv)) {
 		dbg("cmdu validation: [AP_AUTOCONFIG_SEARCH] failed\n");
 		return -1;
 	}
-
-	if (!tv[3][0]) {
-		dbg("|%s:%d| Discard ap-autoconfig search due to missing "\
-		    "support service TLV\n", __func__, __LINE__);
-		return -1;
-	}
-
 
 	memcpy(aladdr_origin, tv[0][0]->data, 6);
 	if (hwaddr_is_zero(aladdr_origin)) {
@@ -759,71 +830,9 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 		return -1;
 	}
 
-	/* if supports agent, add to config */
-	for (i = 1; i <= tv[3][0]->data[0]; i++) {
-		if (tv[3][0]->data[i] ==
-				SUPPORTED_SERVICE_MULTIAP_AGENT) {
-			if (c->state == CNTLR_INIT) {
-				dbg("|%s:%d| Discard ap-autoconfig search from"\
-						" agent during INIT phase\n",
-						__func__, __LINE__);
-				return -1;
-			}
-			cntlr_add_agent(c, aladdr_origin);
-		} else if (tv[3][0]->data[i] ==
-				SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
-			if (!memcmp(aladdr_origin, c->almac, 6)) {
-				trace("%s: Discard ap-autoconfig search"\
-						" from self\n", __func__);
-				return -1;
-			}
-
-			if (c->state == CNTLR_INIT) {
-				uint32_t uci_obj;
-				int res;
-
-				trace("Disable and exit\n");
-				set_value_by_string("mapcontroller",
-						"controller",
-						"enabled", "0",
-						UCI_TYPE_STRING);
-
-				res = ubus_lookup_id(c->ubus_ctx, "uci", &uci_obj);
-				if (!res) {
-					struct blob_buf bb = {0};
-
-					/* trigger commit in order to reload mapcontroller
-					 * and not cause crash reports by procd
-					 */
-
-					blob_buf_init(&bb, 0);
-					blobmsg_add_string(&bb, "config",
-							"mapcontroller");
-					res = ubus_invoke(c->ubus_ctx, uci_obj,
-							"commit", bb.head,
-							NULL, NULL,
-							2 * 1000);
-					if (res)
-						err("Failed to get 'commit' (ret = %d), exit anyway\n",
-								res);
-					blob_buf_free(&bb);
-				}
-
-				exit(0); /* TODO: exiting! */
-			} else {
-				char data[128] = {0};
-
-				snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(rx_cmdu->origin));
-				cntlr_notify_event(c, "map.controller", data);
-			}
-		} else {
-			dbg("|%s:%d| Invalid Supported Service value, return\n",
-					__func__, __LINE__);
-			return -1;
-		}
-
-		break;
-	}
+	/* SupportedService TLV */
+	if (tv[3][0])
+		handle_supported_service(c, aladdr_origin, tv[3][0]);
 
 	trace("%s: sending autoconfig response for band = %d\n",
 			__func__, freq->band);
@@ -855,14 +864,8 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 		return -1;
 	}
 
-	if (!tv[2][0]) {
-		dbg("|%s:%d| discard AP-Autoconfig response due to missing"\
-		    "supported service tlv\n", __func__, __LINE__);
-		return -1;
-	}
-
 	/* find if supported services containts controller */
-	if (tv[2][0]->data[0] > 0) {
+	if (tv[2][0]) {
 		int i;
 
 		for (i = 0; i < tv[2][0]->data[0]; i++) {
@@ -873,6 +876,7 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 			}
 		}
 	}
+
 	/* if does not support controller - return */
 	if (!has_cntlr) {
 		dbg("autoconfig response does not support controller!\n");
@@ -929,7 +933,6 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	trace("%s: --->\n", __func__);
 
 	struct controller *c = (struct controller *) cntlr;
-	struct node *n;
 	struct cmdu_buff *cmdu;
 	struct tlv *tv[4][16] = {0};
 	struct tlv_ap_radio_basic_cap *ap_caps;
@@ -941,25 +944,11 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 		return -1;
 	}
 
-	n = find_node_by_mac(c, rx_cmdu->origin);
-	if (!n) {
-		dbg("|%s:%d| agent:"MACFMT" was not found, exit wsc\n",
-		    __func__, __LINE__, MAC2STR(rx_cmdu->origin));
-		return -1;
-	}
-
-	if (!n->np) {
-		warn("|%s:%d| agent:"MACFMT" was not found, "\
-		     "but it does not contain a node policy, exit wsc\n",
-		     __func__, __LINE__, MAC2STR(rx_cmdu->origin));
-		return -1;
-	}
-
 	ap_caps = (struct tlv_ap_radio_basic_cap *) tv[0][0]->data;
 
 	trace("%s: prepare autoconfig wsc response\n", __func__);
-	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, n->np, rx_cmdu,
-			ap_caps->radio, tv[3][0], cmdu_get_mid(rx_cmdu));
+	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, rx_cmdu, ap_caps->radio,
+					   tv[3][0], cmdu_get_mid(rx_cmdu));
 	if (!cmdu)
 		return -1;
 
@@ -968,8 +957,12 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 	cmdu_free(cmdu);
 
 	np = agent_find_policy(c, rx_cmdu->origin);
-	if (!np)
+	if (!np) {
+		dbg("|%s:%d| missing node policy for node almac:" MACFMT \
+		    "not sending policy config request\n", __func__, __LINE__,
+		    MAC2STR(rx_cmdu->origin));
 		return -1;
+	}
 
 	trace("%s: sending policy config request\n", __func__);
 	cmdu = cntlr_gen_policy_config_req(cntlr, rx_cmdu->origin, np, 1,

@@ -324,7 +324,7 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 // #ifdef PROFILE2
 	if (c->cfg.enable_ts) {
 		/* Default 802.1Q setting TLV */
-		ret = cntlr_gen_8021q_settings(c, frm, found);
+		ret = cntlr_gen_8021q_settings(c, frm);
 		if (ret)
 			goto out;
 
@@ -564,8 +564,7 @@ out:
 }
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
-		struct node_policy *np, struct cmdu_buff *rx_cmdu,
-		uint8_t *radio_id, struct tlv *wsc,
+		struct cmdu_buff *rx_cmdu, uint8_t *radio_id, struct tlv *wsc,
 		uint16_t mid)
 {
 	struct iface_credential *cred;
@@ -606,7 +605,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	e_auth = buf_get_be16((uint8_t *) &e_auth);
 
 	if (c->cfg.enable_ts) {
-		ret = cntlr_gen_8021q_settings(c, resp, np);
+		ret = cntlr_gen_8021q_settings(c, resp);
 		if (ret)
 			goto out;
 
@@ -636,8 +635,11 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	if (e_band == BAND_6)
 		strcpy(band, "6");
 
-	cntlr_config_add_agent_radio(&c->cfg, alidstr, macstr, band);
-	cntlr_resync_config(c, true);
+	/* only add radio sections for discovered agents */
+	if (agent_find_policy(c, rx_cmdu->origin)) {
+		cntlr_config_add_agent_radio(&c->cfg, alidstr, macstr, band);
+		cntlr_resync_config(c, true);
+	}
 
 	memcpy(resp->origin, rx_cmdu->origin, 6);
 	cmdu_put_eom(resp);
@@ -1042,7 +1044,6 @@ error:
 struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu)
 {
 	struct cmdu_buff *resp_cmdu;
-	struct node *node;
 	uint16_t mid = 0;
 
 	resp_cmdu = cmdu_alloc_simple(CMDU_BSS_CONFIG_RESPONSE, &mid);
@@ -1057,21 +1058,9 @@ struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, str
 		goto out;
 	}
 
-	node = find_node_by_mac(c, request_cmdu->origin);
-	if (!node) {
-		dbg("|%s:%d| agent:"MACFMT" was not found\n",
-		    __func__, __LINE__, MAC2STR(request_cmdu->origin));
-	}
-
-	if (node && !node->np) {
-		warn("|%s:%d| agent:"MACFMT" was found "\
-		     "but it does not contain a node policy\n",
-		     __func__, __LINE__, MAC2STR(request_cmdu->origin));
-	}
-
-	if (node && node->np && c->cfg.enable_ts) {
+	if (c->cfg.enable_ts) {
 		/* Zero or one Default 802.1Q Settings TLV */
-		if (cntlr_gen_8021q_settings(c, resp_cmdu, node->np)) {
+		if (cntlr_gen_8021q_settings(c, resp_cmdu)) {
 			dbg("%s: cntlr_gen_8021q_settings failed.\n", __func__);
 			goto out;
 		}

@@ -101,8 +101,7 @@ uint8_t *extract_tlv_by_type(struct cmdu_buff *cmdu, uint8_t tlv_type)
 //
 }
 
-int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
-		struct node_policy *np)
+int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm)
 {
 	struct tlv *t;
 	struct tlv_default_8021q_settings *data;
@@ -117,7 +116,7 @@ int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm,
 
 	data = (struct tlv_default_8021q_settings *) t->data;
 	BUF_PUT_BE16(data->pvid, c->cfg.primary_vid);
-	data->pcp = (np->pcp << 5) & PCP_MASK;
+	data->pcp = (c->cfg.default_pcp << 5) & PCP_MASK;
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
