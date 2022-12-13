@@ -41,8 +41,8 @@ int cntlr_acs_radio_channel_recalc(struct wifi_radio_element *radio, struct acs_
 {
 	struct acs_params acs_params[64] = {};
 	int acs_params_num = 0;
-	struct wifi_opclass_entry *entry;
-	struct wifi_opclass *opclass;
+	struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass *opclass;
 	int chan, pref, reas;
 	int pref_best = 0;
 	int pref_cur = 0;
@@ -245,7 +245,7 @@ void cntlr_acs_recalc(struct controller *c, bool skip_dfs)
 	}
 }
 
-static bool cntlr_dfs_get_usable(struct wifi_opclass_entry *entry, struct cac_data *cac_data)
+static bool cntlr_dfs_get_usable(struct wifi_radio_opclass_entry *entry, struct cac_data *cac_data)
 {
 	uint8_t reas;
 	int i;
@@ -281,9 +281,9 @@ static bool cntrlr_radio_is_ap_iface(struct netif_radio *radio)
 
 static bool cntlr_dfs_get_cac_data(struct wifi_radio_element *radio, struct cac_data *cac_data)
 {
-	struct wifi_opclass_entry *entry;
-	struct wifi_opclass *cur_opclass;
-	struct wifi_opclass *opclass;
+	struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass *cur_opclass;
+	struct wifi_radio_opclass *opclass;
 	int i;
 
 	/* TODO check dfs_region early - skip non EU */

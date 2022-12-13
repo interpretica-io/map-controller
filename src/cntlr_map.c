@@ -73,11 +73,11 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-static void _cntlr_update_steer_params(struct controller *c, struct wifi_opclass *op)
+static void _cntlr_update_steer_params(struct controller *c, struct wifi_radio_opclass *op)
 {
 	int i, j, k;
 	bool found;
-	struct wifi_opclass_entry *oe;
+	struct wifi_radio_opclass_entry *oe;
 	struct steering *sp;
 
 	for (i = 0; i < op->entry_num; i++) {

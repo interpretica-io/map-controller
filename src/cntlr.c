@@ -898,7 +898,7 @@ enum wifi_freqband get_band_from_opclass(int opclass)
 uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel)
 {
 	int i, j;
-	struct wifi_opclass_entry *entry;
+	struct wifi_radio_opclass_entry *entry;
 
 	if (radio == NULL)
 		return -1;
@@ -918,10 +918,10 @@ uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel
 	return 0; /* Not found */
 }
 
-static struct wifi_opclass_entry *cntlr_radio_opclass_find_entry(struct wifi_opclass *opclass,
+static struct wifi_radio_opclass_entry *cntlr_radio_opclass_find_entry(struct wifi_radio_opclass *opclass,
 			uint8_t id)
 {
-	struct wifi_opclass_entry *entry;
+	struct wifi_radio_opclass_entry *entry;
 	int i;
 
 	for (i = 0; i < opclass->entry_num; i++) {
@@ -935,9 +935,9 @@ static struct wifi_opclass_entry *cntlr_radio_opclass_find_entry(struct wifi_opc
 	return NULL;
 }
 
-static struct wifi_opclass_entry *cntlr_radio_opclass_new_entry(struct wifi_opclass *opclass)
+static struct wifi_radio_opclass_entry *cntlr_radio_opclass_new_entry(struct wifi_radio_opclass *opclass)
 {
-	struct wifi_opclass_entry *entry;
+	struct wifi_radio_opclass_entry *entry;
 
 	if (opclass->entry_num >= ARRAY_SIZE(opclass->entry))
 		return NULL;
@@ -949,7 +949,7 @@ static struct wifi_opclass_entry *cntlr_radio_opclass_new_entry(struct wifi_opcl
 	return entry;
 }
 
-static int cntlr_radio_opclass_add_channel(struct wifi_opclass_entry *entry,
+static int cntlr_radio_opclass_add_channel(struct wifi_radio_opclass_entry *entry,
 				uint8_t channel, uint8_t preference)
 {
 	int i;
@@ -973,15 +973,15 @@ static int cntlr_radio_opclass_add_channel(struct wifi_opclass_entry *entry,
 	return 0;
 }
 
-static void _cntlr_radio_opclass_reset(struct wifi_opclass *opclass)
+static void _cntlr_radio_opclass_reset(struct wifi_radio_opclass *opclass)
 {
 	opclass->entry_num = 0;
 	memset(opclass->entry, 0, sizeof(opclass->entry));
 }
 
-static void _cntlr_radio_opclass_dump(struct wifi_opclass *opclass)
+static void _cntlr_radio_opclass_dump(struct wifi_radio_opclass *opclass)
 {
-	struct wifi_opclass_entry *entry;
+	struct wifi_radio_opclass_entry *entry;
 	int i, j;
 
 	dbg(">>> opclass num: %d\n", opclass->entry_num);
@@ -1006,7 +1006,7 @@ void cntlr_radio_opclass_reset(struct wifi_radio_element *radio)
 int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
 			    uint8_t channel, uint8_t preference)
 {
-	struct wifi_opclass_entry *entry;
+	struct wifi_radio_opclass_entry *entry;
 
 	entry = cntlr_radio_opclass_find_entry(&radio->opclass, classid);
 	if (!entry)
@@ -1032,7 +1032,7 @@ void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio)
 int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
 				uint8_t channel, uint8_t txpower)
 {
-	struct wifi_opclass_entry *entry;
+	struct wifi_radio_opclass_entry *entry;
 
 	entry = cntlr_radio_opclass_find_entry(&radio->cur_opclass, classid);
 	if (!entry)
