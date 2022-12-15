@@ -421,14 +421,6 @@ static int check_assoc_sta_ext_link_metrics_tlv(struct tlv *tlv)
 	return 0;
 }
 
-/* Check Error Code TLV */
-static int check_error_code_tlv(struct tlv *t)
-{
-	/* reason (1) + macaddr (6 bytes) */
-	return check_serialized_tlv(t,
-		sizeof(struct tlv_error_code));
-}
-
 bool validate_1905_ack(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 {
 	int num = 0;
@@ -438,23 +430,21 @@ bool validate_1905_ack(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
 		    ieee1905_error, ieee1905_strerror(ieee1905_error));
-	return false;
-	}
-	if (!tv[0][0]) {
-		dbg("|%s:%d| No MAP_TLV_ERROR_CODE received!!\n", __func__, __LINE__);
-		return false;
-	}
-	if (tv[0][0]->type != MAP_TLV_ERROR_CODE) {
-		dbg("Wrong received TLV type!\n");
 		return false;
 	}
 
 	/* Parse Error Code TLVs */
 	while (tv[0][num]) {
-		if (check_error_code_tlv(tv[0][num]))
+		if (tv[0][num]->type != MAP_TLV_ERROR_CODE) {
+			dbg("Wrong TLV type, expected ERROR CODE!\n");
 			return false;
+		}
 		num++;
 	}
+
+	if (!num)
+		dbg("|%s:%d| Received ACK without any ERROR CODE.\n",
+		    __func__, __LINE__);
 
 	return true;
 }
