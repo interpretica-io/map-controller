@@ -244,6 +244,7 @@ struct wifi_multiap_sta {
 #define MAX_STEER_HISTORY 10
 	uint8_t num_steer_hist;
 	struct wifi_apsta_steer_history steer_history[MAX_STEER_HISTORY];
+	int pending_btm_resp_num;
 };
 
 struct wifi_sta_element {

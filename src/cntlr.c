@@ -457,6 +457,25 @@ static int invoke_disconnect_sta_by_bssid(struct controller *c, unsigned char *b
 	return 0;
 }
 
+static void cntlr_btm_req_timer_cb(atimer_t *t)
+{
+	trace("%s:--->\n", __func__);
+
+	struct sta *s = container_of(t, struct sta, btm_req_timer);
+	struct node *n = s->fh->agent;
+	struct controller *c = n->cntlr;
+
+	if (s->de_sta->mapsta.pending_btm_resp_num > 0) {
+		s->de_sta->mapsta.stats.failed_steer_attempts +=
+				s->de_sta->mapsta.pending_btm_resp_num;
+		s->de_sta->mapsta.stats.btm_failure_cnt +=
+				s->de_sta->mapsta.pending_btm_resp_num;
+		c->dlem.network.steer_summary.btm_failure_cnt +=
+				s->de_sta->mapsta.pending_btm_resp_num;
+		s->de_sta->mapsta.pending_btm_resp_num = 0;
+	}
+}
+
 static int cntlr_steer_sta(struct controller *c, struct sta *s,
 			   struct wifi_sta_meas_report *to, uint32_t mode,
 			   uint32_t reason)
@@ -511,6 +530,11 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 			warn("%s: Failed to send cmdu for steering sta!\n", __func__);
 			return ret;
 		}
+
+		/* Expect btm-resp from STA forwarded to cntlr */
+		s->de_sta->mapsta.pending_btm_resp_num++;
+		timer_set(&s->btm_req_timer, BTM_RESP_EXP_TIMEOUT * 1000);
+
 		break;
 	case STEER_MODE_UNDEFINED:
 	default:
@@ -697,6 +721,7 @@ struct wifi_sta_element *cntlr_wifi_sta(struct controller *c,
 	INIT_LIST_HEAD(&wse->meas_reportlist);
 	wse->num_meas_reports = 0;
 	memcpy(wse->macaddr, macaddr, 6);
+	wse->mapsta.pending_btm_resp_num = 0;
 
 	return wse;
 }
@@ -716,6 +741,7 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 	INIT_LIST_HEAD(&s->unassoclist);
 	list_add(&s->list, &c->stalist);
 	timer_init(&s->bcn_metrics_timer, cntlr_bcn_metrics_parse);
+	timer_init(&s->btm_req_timer, cntlr_btm_req_timer_cb);
 
 	s->de_sta = cntlr_wifi_sta(c, macaddr);
 	if (!s->de_sta) {

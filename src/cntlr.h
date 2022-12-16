@@ -124,6 +124,9 @@ struct sta {
 	atimer_t bcn_metrics_timer;
 	struct timespec last_bcn_metrics_query;
 
+#define BTM_RESP_EXP_TIMEOUT 5
+	atimer_t btm_req_timer;
+
 	struct list_head list;
 };
 

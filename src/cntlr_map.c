@@ -1017,6 +1017,9 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
 
 		data = (struct tlv_error_code *)t->data;
 
+		/* Update failed steer attempts in case one tries to
+		 * assoc control STA that has been associated.
+		 */
 		if (data->reason == REASON_STA_ASSOC_BSS) {
 			s = cntlr_find_sta(c, data->macaddr);
 			if (!s)
@@ -2356,10 +2359,12 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 				resp->status ? NULL : resp->target_bssid[0]);
 
 	if (!attempt)
-		dbg("|%s:%d| could not find an attempt matching this btm report\n",
+		warn("|%s:%d| could not find an attempt matching this btm report\n",
 		    __func__, __LINE__);
+	else
+		s->de_sta->mapsta.pending_btm_resp_num--;
 
-	if (resp->status) {
+	if (resp->status != 0x00) { /* error code */
 		s->de_sta->mapsta.stats.failed_steer_attempts++;
 		/* Update Steering Summary Stats */
 		s->de_sta->mapsta.stats.btm_failure_cnt++;
