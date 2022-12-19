@@ -78,6 +78,7 @@ static int cntlr_unload_steer_module(struct steer_control *sc)
 
 	ret = plugin_unload(sc->handle);
 	list_del(&sc->list);
+	free(sc);
 
 	return !ret ? 0 : -1;
 }

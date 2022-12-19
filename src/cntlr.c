@@ -1943,6 +1943,7 @@ void run_controller(void)
 	uloop_run();
 
 out_exit:
+	cntlr_unload_steer_modules(c);
 	map_unsubscribe(ctx, c->subscriber);
 	cntlr_clean_nodelist(c);
 	ubus_unregister_event_handler(ctx, &c->evh);
