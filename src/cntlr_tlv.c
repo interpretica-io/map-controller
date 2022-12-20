@@ -69,6 +69,8 @@ uint16_t wifi_sec_to_auth_types(enum wifi_security_type sec)
 			auth_type = WPS_AUTH_SAE;
 		} else if (sec == WIFI_SECURITY_WPA3PSK_T) {
 			auth_type = WPS_AUTH_WPA3_T;
+		} else if ((sec & WIFI_SECURITY_WPA3PSK) && (sec & WIFI_SECURITY_WPA3PSK_T)) {
+			auth_type = WPS_AUTH_WPA3_T;
 		} else if (sec == WIFI_SECURITY_WPA2PSK) {
 			auth_type = WPS_AUTH_WPA2PSK;
 		} else if (sec == WIFI_SECURITY_WPAPSK) {
