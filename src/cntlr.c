@@ -585,7 +585,7 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s,
 
 	/* RCPI threshold */
 	if (rp->rcpi_threshold > 0)
-		scfg.rcpi_threshold = rp->rcpi_threshold;
+		scfg.rcpi_threshold = rp->rcpi_threshold; /* band dependent */
 	else {
 		switch (rp->band) {
 			case BAND_5:
@@ -711,6 +711,7 @@ static void cntlr_bcn_metrics_parse(atimer_t *t)
 		return;
 
 	if (scc->enable_sta_steer) {
+		/* configure individually for each STA */
 		cntlr_configure_steer(c, s, scc);
 		cntlr_try_steer_sta(c, s);
 	}

@@ -30,6 +30,19 @@ config sta_steering
 		# if 1 then steering from 5g/6g to 2.4g is alowed
         option diffsnr '8'
 		# minimal RSSI diff (dest RSSI - src RSSI) for the BTM to kick in (default 8dB)
+		option rcpi_threshold_2g '70'
+		# global default rcpi threshold to trigger steering on 2GHZ band
+		option rcpi_threshold_5g '86'
+		# global default rcpi threshold to trigger steering on 5GHZ band
+		option rcpi_threshold_6g '86'
+		# global default rcpi threshold to trigger steering on 6GHZ band
+		option report_rcpi_threshold_2g '80'
+		# global default rcpi threshold to start reporing on 2GHZ band
+		option report_rcpi_threshold_5g '96'
+		# global default rcpi threshold to start reporing on 5GHZ band
+		option report_rcpi_threshold_6g '96'
+		# global default rcpi threshold to start reporing on 6GHZ band
+
 ...
 ```
 
@@ -49,6 +62,7 @@ config radio 'radio_44d4376af4cf'            
 ```
 
 This will be synchronized to mapagents in the mesh – radio sections in /etc/config/mapagent for each agent will be updated accordingly.
+Please note, that the rcpi_threshold & report_rcpi_threshold - if set - will override the global values set earlier in sta_steering section.
 
 **/etc/config/mapagent**
 

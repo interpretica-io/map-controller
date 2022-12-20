@@ -130,6 +130,12 @@ struct steer_control_config {
 	bool use_usta_metrics;
 	bool bandsteer;
 	unsigned int diffsnr;
+	uint8_t rcpi_threshold_2g;            /* 0 - 220 */
+	uint8_t rcpi_threshold_5g;            /* 0 - 220 */
+	uint8_t rcpi_threshold_6g;            /* 0 - 220 */
+	uint8_t report_rcpi_threshold_2g;     /* 0, or 1 - 220 */
+	uint8_t report_rcpi_threshold_5g;     /* 0, or 1 - 220 */
+	uint8_t report_rcpi_threshold_6g;     /* 0, or 1 - 220 */
 	struct list_head list;
 };
 

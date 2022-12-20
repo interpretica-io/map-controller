@@ -785,6 +785,12 @@ static int cntlr_config_get_steer_params(struct controller_config *cc,
 		STEER_USTA_METRICS,
 		STEER_BANDSTEER,
 		STEER_DIFFSNR,
+		STEER_RCPI_TH_2G,
+		STEER_RCPI_TH_5G,
+		STEER_RCPI_TH_6G,
+		STEER_RPT_RCPI_TH_2G,
+		STEER_RPT_RCPI_TH_5G,
+		STEER_RPT_RCPI_TH_6G,
 		NUM_STEER_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
@@ -796,6 +802,12 @@ static int cntlr_config_get_steer_params(struct controller_config *cc,
 		[STEER_USTA_METRICS] = { .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
 		[STEER_BANDSTEER] = { .name = "bandsteer", .type = UCI_TYPE_STRING },
 		[STEER_DIFFSNR] = { .name = "diffsnr", .type = UCI_TYPE_STRING },
+		[STEER_RCPI_TH_2G] = { .name = "rcpi_threshold_2g", .type = UCI_TYPE_STRING },
+		[STEER_RCPI_TH_5G] = { .name = "rcpi_threshold_5g", .type = UCI_TYPE_STRING },
+		[STEER_RCPI_TH_6G] = { .name = "rcpi_threshold_6g", .type = UCI_TYPE_STRING },
+		[STEER_RPT_RCPI_TH_2G] = { .name = "report_rcpi_threshold_2g", .type = UCI_TYPE_STRING },
+		[STEER_RPT_RCPI_TH_5G] = { .name = "report_rcpi_threshold_5g", .type = UCI_TYPE_STRING },
+		[STEER_RPT_RCPI_TH_6G] = { .name = "report_rcpi_threshold_6g", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_STEER_ATTRS];
 	struct steer_control_config *sc;
@@ -873,6 +885,67 @@ static int cntlr_config_get_steer_params(struct controller_config *cc,
 			sc->diffsnr = 40;
 		else
 			sc->diffsnr = diffsnr;
+	}
+
+	sc->rcpi_threshold_2g = CONFIG_DEFAULT_RCPI_TH_2G;
+	sc->rcpi_threshold_5g = CONFIG_DEFAULT_RCPI_TH_5G;
+	sc->rcpi_threshold_6g = CONFIG_DEFAULT_RCPI_TH_6G;
+	sc->report_rcpi_threshold_2g = CONFIG_DEFAULT_RCPI_TH_2G + 10;
+	sc->report_rcpi_threshold_5g = CONFIG_DEFAULT_RCPI_TH_5G + 10;
+	sc->report_rcpi_threshold_6g = CONFIG_DEFAULT_RCPI_TH_6G + 10;
+
+	if (tb[STEER_RCPI_TH_2G]) {
+		const char *val = tb[STEER_RCPI_TH_2G]->v.string;
+		int rcpi;
+
+		rcpi = atoi(val);
+		if (rcpi > 0 && rcpi <= 220)
+			sc->rcpi_threshold_2g = rcpi;
+	}
+
+	if (tb[STEER_RCPI_TH_5G]) {
+		const char *val = tb[STEER_RCPI_TH_5G]->v.string;
+		int rcpi;
+
+		rcpi = atoi(val);
+		if (rcpi > 0 && rcpi <= 220)
+			sc->rcpi_threshold_5g = rcpi;
+	}
+
+	if (tb[STEER_RCPI_TH_6G]) {
+		const char *val = tb[STEER_RCPI_TH_6G]->v.string;
+		int rcpi;
+
+		rcpi = atoi(val);
+		if (rcpi > 0 && rcpi <= 220)
+			sc->rcpi_threshold_6g = rcpi;
+	}
+
+	if (tb[STEER_RPT_RCPI_TH_2G]) {
+		const char *val = tb[STEER_RPT_RCPI_TH_2G]->v.string;
+		int rcpi;
+
+		rcpi = atoi(val);
+		if (rcpi > 0 && rcpi <= 220)
+			sc->report_rcpi_threshold_2g = rcpi;
+	}
+
+	if (tb[STEER_RPT_RCPI_TH_5G]) {
+		const char *val = tb[STEER_RPT_RCPI_TH_5G]->v.string;
+		int rcpi;
+
+		rcpi = atoi(val);
+		if (rcpi > 0 && rcpi <= 220)
+			sc->report_rcpi_threshold_5g = rcpi;
+	}
+
+	if (tb[STEER_RPT_RCPI_TH_6G]) {
+		const char *val = tb[STEER_RPT_RCPI_TH_6G]->v.string;
+		int rcpi;
+
+		rcpi = atoi(val);
+		if (rcpi > 0 && rcpi <= 220)
+			sc->report_rcpi_threshold_6g = rcpi;
 	}
 
 	return 0;
@@ -1255,7 +1328,7 @@ static int cntlr_config_get_agent_node(struct controller_config *c,
 	return 0;
 }
 
-static int cntlr_config_get_agent_radio(struct controller_config *c,
+static int cntlr_config_get_agent_radio(struct controller_config *cc,
 						struct uci_section *s)
 {
 	enum {
@@ -1297,29 +1370,60 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
 
 	if (tb[RADIO_AGENT] && tb[RADIO_MAC] && tb[RADIO_BAND]) {
+		struct controller *c = container_of(cc, struct controller, cfg);
+		struct steer_control_config *scc;
+
 		a = calloc(1, sizeof(*a));
 		if (!a)
 			return -1;
 
 		hwaddr_aton(tb[RADIO_AGENT]->v.string, a->agent_id);
 		hwaddr_aton(tb[RADIO_MAC]->v.string, a->macaddr);
-		if (atoi(tb[RADIO_BAND]->v.string) == 5) {
+		if (atoi(tb[RADIO_BAND]->v.string) == 5)
 			a->band = BAND_5;
-			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_5G;
-		} else if (atoi(tb[RADIO_BAND]->v.string) == 2) {
+		else if (atoi(tb[RADIO_BAND]->v.string) == 2)
 			a->band = BAND_2;
-			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_2G;
-		} else if (atoi(tb[RADIO_BAND]->v.string) == 6) {
+		else if (atoi(tb[RADIO_BAND]->v.string) == 6)
 			a->band = BAND_6;
-			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_6G;
-		} else
+		else
 			a->band = BAND_UNKNOWN;
 
-		a->report_rcpi_threshold = a->rcpi_threshold + 10;
+		if (c)
+			scc = get_steer_control_config(c);
+
+		switch (a->band) {
+		case BAND_5:
+			if (scc) {
+				a->rcpi_threshold = scc->rcpi_threshold_5g;
+				a->report_rcpi_threshold = scc->report_rcpi_threshold_5g;
+			} else
+				a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_5G;
+			break;
+		case BAND_6:
+			if (scc) {
+				a->rcpi_threshold = scc->rcpi_threshold_6g;
+				a->report_rcpi_threshold = scc->report_rcpi_threshold_6g;
+			} else
+				a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_6G;
+			break;
+		case BAND_2:
+		case BAND_UNKNOWN:
+		default:
+			if (scc) {
+				a->rcpi_threshold = scc->rcpi_threshold_2g;
+				a->report_rcpi_threshold = scc->report_rcpi_threshold_2g;
+			} else
+				a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_2G;
+			break;
+		}
+
+		if (!scc)
+			a->report_rcpi_threshold = a->rcpi_threshold + 10;
+
 		a->include_sta_stats = true;
 		a->include_sta_metric = true;
 
-		list_add(&a->list, &c->radiolist);
+		list_add(&a->list, &cc->radiolist);
 	} else {
 		warn("|%s:%d| invalid radio config! Must hold agent_id, macaddr and band", __func__, __LINE__);
 		return -1;
@@ -1332,11 +1436,13 @@ static int cntlr_config_get_agent_radio(struct controller_config *c,
 		a->util_threshold = atoi(tb[RADIO_UTIL_TH]->v.string);
 
 	if (tb[RADIO_RCPI_TH]) {
+		/* override default value from steer section in config */
 		a->rcpi_threshold = atoi(tb[RADIO_RCPI_TH]->v.string);
 		a->report_rcpi_threshold = a->rcpi_threshold + 10;
 	}
 
 	if (tb[RADIO_RPT_RCPI_TH]) {
+		/* override default value from steer section in config */
 		a->report_rcpi_threshold =
 				atoi(tb[RADIO_RPT_RCPI_TH]->v.string);
 	}
