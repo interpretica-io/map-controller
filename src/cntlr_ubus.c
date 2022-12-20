@@ -558,6 +558,7 @@ static int _cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 		hwaddr_ntoa(n->alid, hwaddrstr);
 		t = blobmsg_open_table(&bb, "");
 		blobmsg_add_string(&bb, "ieee1905id", hwaddrstr);
+		blobmsg_add_u32(&bb, "profile", n->map_profile);
 
 
 		b = blobmsg_open_array(&bb, "radios");
@@ -3515,11 +3516,16 @@ static void ieee1905_buildcmdu_lm_cb(struct ubus_request *req, int type,
 	strtob(tlv_str, b_len, tlv);
 
 	if (msg_type == CMDU_TYPE_LINK_METRIC_RESPONSE) {
+		struct node *n;
+
 		cmdu = cmdu_alloc_custom(msg_type, &mid, NULL, c->almac, tlv, b_len);
 		if (!cmdu)
 			goto out;
+		n = cntlr_find_node(c, c->almac);
+		if (!n)
+			goto out;
 
-		handle_link_metrics_response(c, cmdu);
+		handle_link_metrics_response(c, cmdu, n);
 		cmdu_free(cmdu);
 	}
 

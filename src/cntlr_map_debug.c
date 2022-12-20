@@ -33,6 +33,7 @@
 #include "cntlr_map_debug.h"
 #include "cmdu_validate.h"
 #include "tlv_debug.h"
+#include "cntlr_map.h"
 
 int debug_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				struct node *n)
@@ -57,7 +58,7 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	/* TODO: TODO: debug base TLVs */
 	struct tlv *tv[12][16] = {0};
 
-	if (!validate_topology_response(cmdu, tv)) {
+	if (!validate_topology_response(cmdu, tv, n->map_profile)) {
 		dbg("cmdu validation: [TOPOLOGY_RESPONSE] failed\n");
 		return -1;
 	}
@@ -192,7 +193,7 @@ int debug_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	struct tlv *tv[1][16] = {0};
 	int ret;
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -203,12 +204,10 @@ int debug_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	trace("parsing 1905 ack |" MACFMT "|\n", MAC2STR(cmdu->origin));
 
 	idx = 0;
-	dbg("%s %d\n", __func__, __LINE__);
+
 	while (tv[0][idx]) {
 		struct tlv_error_code *data;
-		dbg("%s %d\n", __func__, __LINE__);
 		struct tlv *t = (struct tlv *)tv[0][idx++];
-dbg("%s %d\n", __func__, __LINE__);
 		data = (struct tlv_error_code *)t->data;
 
 		trace("\nTLV type: MAP_TLV_ERROR_CODE\n");
@@ -229,11 +228,8 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	struct tlv *tv[13][16];
 	int ret;
 
-#ifdef EASYMESH_VERSION
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 13, EASYMESH_VERSION);
-#else
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 13, 2);
-#endif
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 13, n->map_profile);
+
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -448,7 +444,7 @@ int debug_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node *
 	trace("parsing channel pref of |:" MACFMT "|\n",
 			MAC2STR(cmdu->origin));
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 4, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 4, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -591,7 +587,7 @@ int debug_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	struct tlv *tv[1][16];
 	int ret;
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -617,10 +613,15 @@ int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node *
 		MAC2STR(cmdu->origin));
 
 	int idx;
-	struct tlv *tv[1][16];
 	int ret;
+	struct tlv *tv[2][16];
+	/*
+	 * [0] MAP_TLV_OPERATING_CHANNEL_REPORT
+	 * todo:
+	 * [1] MAP_TLV_SPATIAL_REUSE_REPORT
+	 */
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 2, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -656,7 +657,7 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	struct tlv *tv[3][16];
 	int ret;
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -712,14 +713,14 @@ int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *
 {
 	int i;
 	int offset, idx = 0;
-	struct tlv *tv[6][16] = { 0 };
+	struct tlv *tv[7][16] = { 0 };
 	int ret;
 
 	trace("%s: --->\n", __func__);
 	trace("parsing ap metric response |" MACFMT "\n",
 			MAC2STR(cmdu->origin));
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 6, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 7, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -877,7 +878,7 @@ int debug_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct 
 	trace("%s: --->\n", __func__);
 	trace("parsing sta link metric response |" MACFMT "\n",
 			MAC2STR(cmdu->origin));
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -955,7 +956,7 @@ int debug_unassoc_sta_link_metrics_response(void *cntlr,
 
 	trace("parsing unassociated sta link metric response |" \
 		   MACFMT "\n", MAC2STR(cmdu->origin));
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -997,7 +998,7 @@ int debug_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct no
 	dbg("parsing beacon metrics response |" \
 		   MACFMT "\n", MAC2STR(cmdu->origin));
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -1045,7 +1046,7 @@ int debug_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	struct tlv *tv[1][16];
 	int ret;
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -1167,7 +1168,7 @@ int debug_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu, struct node *
 	struct tlv_timestamp *p = NULL;
 
 
-	if (!validate_channel_scan_report(cmdu, tv_tsp, tv_scan, &num)) {
+	if (!validate_channel_scan_report(cmdu, tv_tsp, tv_scan, &num, n->map_profile)) {
 		dbg("cmdu validation: [CHANNEL_SCAN_REPORT] failed\n");
 		return -1;
 	}
@@ -1262,7 +1263,7 @@ int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	struct tlv *tv[3][16];
 	int ret;
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -1310,7 +1311,7 @@ int debug_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu, struct 
 	int ret;
 
 	trace("%s: ---> origin: " MACFMT "\n", __func__, MAC2STR(cmdu->origin));
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -1341,7 +1342,7 @@ int debug_tunneled_message(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	trace("parsing tunnel message |" MACFMT "\n",
 			MAC2STR(cmdu->origin));
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -1394,7 +1395,7 @@ int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct n
 	int num = 0;
 	int ret;
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, n->map_profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -1436,7 +1437,7 @@ int debug_bss_configuration_request(void *cntlr, struct cmdu_buff *cmdu, struct 
 {
 	trace("%s: --->\n", __func__);
 
-	const int easymesh_rev = 4;
+	int easymesh_rev = n->map_profile;
 	const int max_num_of_tlvs = 16;
 	struct tlv *tlvs[BSS_CFG_REQ_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
 	const struct tlv *tlv;
@@ -1498,8 +1499,8 @@ int debug_bss_configuration_request(void *cntlr, struct cmdu_buff *cmdu, struct 
 int debug_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
+	int easymesh_rev = n->map_profile;
 
-	const int easymesh_rev = 4;
 	struct tlv *tlvs[BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
 
 	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {

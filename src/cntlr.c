@@ -1041,7 +1041,7 @@ static enum wifi_band cntlr_radio_opclass_get_band(struct opclass *opclass)
 }
 #endif
 
-struct node *cntlr_alloc_node(struct controller *c, uint8_t *hwaddr)
+struct node *cntlr_alloc_node(struct controller *c, uint8_t *almac)
 {
 	struct node *n;
 	struct cmdu_buff *cmdu;
@@ -1056,14 +1056,15 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *hwaddr)
 	n->depth = -1;
 	n->scan_supported = true;
 	n->np = NULL; //c->cfg.apolicy;
-	memcpy(n->alid, hwaddr, 6);
+	memcpy(n->alid, almac, 6);
+	n->map_profile = MULTIAP_PROFILE_1;
 
 	//INIT_LIST_HEAD(&n->stalist);
 	INIT_LIST_HEAD(&n->radiolist);
 	list_add(&n->list, &c->nodelist);
 	c->num_nodes++;
 
-	dbg("%s %d --------------------------- " MACFMT "\n", __func__, __LINE__, MAC2STR(hwaddr));
+	dbg("%s %d --------- " MACFMT "\n", __func__, __LINE__, MAC2STR(almac));
 
 	cmdu = cntlr_gen_bk_caps_query(c, n->alid);
 	if (!cmdu)
@@ -1889,7 +1890,8 @@ void run_controller(void)
 	if (!c)
 		return;
 
-	cntlr_dbg("Starting wifi_cntlr... (&cntlr = %p)\n", c);
+	cntlr_dbg("Starting wifi_cntlr... (&cntlr = %p), build %s %s, cntlr's supported EMP %d\n", c,
+			__DATE__, __TIME__, EASYMESH_VERSION);
 
 	uloop_init();
 	ctx = ubus_connect(ubus_socket);
@@ -1978,6 +1980,7 @@ void run_controller(void)
 
 	/* The counters in MultiAPSteeringSummaryStats are all reset on reboot. */
 	memset(&c->dlem.network.steer_summary, 0, sizeof(struct wifi_steer_summary));
+	cntlr_dbg("current wifi_cntlr profile %d\n", c->cfg.map_profile);
 
 	uloop_run();
 

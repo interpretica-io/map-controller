@@ -36,6 +36,7 @@
 #include "config.h"
 #include "cntlr.h"
 #include "config.h"
+#include "easymesh.h"
 
 #define list_copy(a, b, type)                                           \
 	({                                                              \
@@ -575,6 +576,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_PRIMARY_VID,
 		CNTLR_DEFAULT_PCP,
 		CNTLR_ENABLE_TS,
+		CNTLR_PROFILE,
 		NUM_CNTLR_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
@@ -589,10 +591,21 @@ static int cntlr_config_get_base(struct controller_config *c,
 		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
 		{ .name = "default_pcp", .type = UCI_TYPE_STRING },
 		{ .name = "enable_ts", .type = UCI_TYPE_STRING },
+		{ .name = "enable_ts", .type = UCI_TYPE_STRING },
+		{ .name = "profile", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
 	uci_parse_section(s, opts, NUM_CNTLR_ATTRS, tb);
+
+	if (tb[CNTLR_PROFILE]) {
+		c->map_profile = atoi(tb[CNTLR_PROFILE]->v.string);
+		if (c->map_profile < MULTIAP_PROFILE_1)
+			c->map_profile = MULTIAP_PROFILE_1;
+		else if (c->map_profile > EASYMESH_VERSION)
+			c->map_profile = EASYMESH_VERSION;
+	} else
+		c->map_profile = EASYMESH_VERSION;
 
 	if (tb[CNTLR_ENABLED]) {
 		const char *val = tb[CNTLR_ENABLED]->v.string;

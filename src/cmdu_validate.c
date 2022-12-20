@@ -24,6 +24,7 @@
 #include "cntlr_cmdu.h"
 #include "cntlr_tlv.h"
 #include "cmdu_validate.h"
+#include "cntlr_map.h"
 
 static int check_serialized_tlv(struct tlv *t, uint16_t len)
 {
@@ -438,15 +439,15 @@ static int check_assoc_sta_ext_link_metrics_tlv(struct tlv *tlv)
 	return 0;
 }
 
-bool validate_1905_ack(struct cmdu_buff *cmdu, struct tlv *tv[][16])
+bool validate_1905_ack(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
 {
 	int num = 0;
 	int ret;
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, profile);
 	if (ret) {
-		dbg("%s: map_map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+		dbg("%s: map_cmdu_parse_tlvs( ..,profile=%d) failed, err = (%d) '%s'\n", __func__,
+				profile, map_error, map_strerror(map_error));
 		return false;
 	}
 
@@ -622,14 +623,14 @@ static int check_bss_config_request_tlv(struct tlv *t)
 }
 #endif /* EASYMESH_VERSION > 2 */
 
-bool validate_topology_notification(struct cmdu_buff *cmdu, struct tlv *tv[][16])
+bool validate_topology_notification(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
 {
 	int ret;
 
 	trace("%s |" MACFMT "|CMDU: ap autoconfig search\n",
 		  __func__, MAC2STR(cmdu->origin));
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 2, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 2, profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -639,19 +640,25 @@ bool validate_topology_notification(struct cmdu_buff *cmdu, struct tlv *tv[][16]
 	return true;
 }
 
-bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16])
+bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
 {
 	int ret = 0;
 	int idx;
 
-	trace("%s |" MACFMT "|CMDU: ap caps report\n",
-		  __func__, MAC2STR(cmdu->origin));
+	trace("%s |" MACFMT "|CMDU: ap caps report, profile %d\n",
+		  __func__, MAC2STR(cmdu->origin), profile);
 
 	/* Parsing AP Caps Report TLV */
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 9, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 13, profile);
 	if (ret) {
-		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		dbg("%s: map_cmdu_parse_tlvs( ,profile=%d) failed,  err = (%d) '%s'\n", __func__, profile,
 		    map_error, map_strerror(map_error));
+		if (map_error == CMDU_STATUS_ERR_TLV_NUM_LESS) {
+			for (idx = 0, ret = 0; idx < 13; idx++)
+				if (!tv[idx][0])
+					ret |= 1 << idx;
+			dbg("%s:%d missing tlvs %04x\n", __func__, __LINE__, ret);
+		}
 		return false;
 	}
 
@@ -687,27 +694,29 @@ bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 		idx++;
 	}
 
-	/* Channel Scan Capabilities TLV */
-	if (check_channel_scan_cap_tlv(tv[5][0]))
-		return false;
+	// Not found in profile 1
+	if (profile > MULTIAP_PROFILE_1) {
+		/* Parse Channel Scan Capabilities TLV */
+		if (check_channel_scan_cap_tlv(tv[5][0]))
+			return false;
 
-	/* CAC Capabilities TLV */
-	if (check_cac_cap_tlv(tv[6][0]))
-		return false;
-
+		/* Parse CAC Capabilities TLV */
+		if (check_cac_cap_tlv(tv[6][0]))
+			return false;
+	}
 	return true;
 }
 
-bool validate_ap_metrics_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
+bool validate_ap_metrics_response(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
 {
 	int ret = 0;
 	int idx;
 
-	trace("%s |" MACFMT "|CMDU: ap metrics response\n",
-		  __func__, MAC2STR(cmdu->origin));
+	trace("%s |" MACFMT "|CMDU: ap metrics response, profile %d\n",
+		  __func__, MAC2STR(cmdu->origin), profile);
 
 	/* Parsing AP Metrics TLV */
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 6, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 7, profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -771,7 +780,7 @@ bool validate_ap_metrics_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 }
 
 bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][16],
-		struct tlv *tv_scan[], int *num)
+		struct tlv *tv_scan[], int *num, uint8_t profile)
 {
 	int i, j;
 	int ret = 0;
@@ -783,10 +792,10 @@ bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][1
 		}
 	};
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv_tsp, 2, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv_tsp, 2, profile);
 	if (ret) {
-		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+		dbg("%s: cmdu_parse_tlvs( profile=%d) failed, err = (%d) '%s'\n", __func__, profile,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return false;
 	}
 
@@ -904,71 +913,103 @@ bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][1
 	return true;
 }
 
-bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
+
+#ifdef EASYMESH_VENDOR_EXT
+static int validate_topology_response_vext(struct tlv *tv[16])
+{
+	int num = 0;
+
+	while (num < 16 && tv[num]) {
+		uint16_t tlv_len = 0;
+		struct tlv_vendor_bbss *tlv;
+		int i, offset = 0;
+		uint8_t oui2[3];  /* TODO: use the same vendor oui-type */
+
+		tlv_len = tlv_length(tv[num]);
+		if (!tlv_len)
+			return -1;
+
+		tlv = (struct tlv_vendor_bbss *)tv[num]->data;
+		if (!tlv)
+			return -1;
+
+		/* oui (3 bytes) */
+		if (offset + 3 > tlv_len)
+			return -1;
+
+		memcpy(oui2, EASYMESH_VENDOR_EXT_OUI, 3);
+		oui2[2]++;
+		if (memcmp(tlv->oui, oui2, 3)) {
+			num++;
+			continue;
+		}
+
+		offset += 3;
+
+		/* num_radios (1 byte) */
+		if (offset + 1 > tlv_len)
+			return -1;
+
+		offset += 1;
+
+		for (i = 0; i < tlv->num_radios; i++) {
+			uint8_t num_bss = 0;
+
+			/* macaddr (6 bytes) */
+			if (offset + 6 > tlv_len)
+				return -1;
+
+			offset += 6;
+
+			/* num_bss (1 byte) */
+			if (offset + 1 > tlv_len)
+				return -1;
+
+			memcpy(&num_bss, &tv[num]->data[offset], 1);
+
+			offset += 1;
+
+			/* bss macaddrs (num_bss * 6 bytes) */
+			if (offset + (num_bss * 6) > tlv_len)
+				return -1;
+
+			offset += num_bss * 6;
+		}
+
+		num++;
+	}
+
+	return 0;
+}
+
+#endif
+
+bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
 {
 	trace("%s: --->\n", __func__);
 
 	int ret = 0;
+
 #ifdef EASYMESH_VENDOR_EXT
-	int num = 0;
-#endif
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_DEVICE_INFORMATION_TYPE,
-				.present = TLV_PRESENT_ONE,
-		},
-		[1] = { .type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES,
-				.present = TLV_PRESENT_OPTIONAL_MORE,
-		},
-		[2] = { .type = TLV_TYPE_NON_1905_NEIGHBOR_DEVICE_LIST,
-				.present = TLV_PRESENT_OPTIONAL_MORE,
-		},
-		[3] = { .type = TLV_TYPE_NEIGHBOR_DEVICE_LIST,
-				.present = TLV_PRESENT_OPTIONAL_MORE,
-		},
-		[4] = { .type = TLV_TYPE_POWER_OFF_INTERFACE,
-				.present = TLV_PRESENT_OPTIONAL_MORE,
-		},
-		[5] = { .type = TLV_TYPE_L2_NEIGHBOR_DEVICE,
-				.present = TLV_PRESENT_OPTIONAL_MORE,
-		},
-		[6] = { .type = MAP_TLV_SUPPORTED_SERVICE,
-				.present = TLV_PRESENT_OPTIONAL_ONE,
-				.minlen = 1, /* num_services(==0) */
-		},
-		[7] = { .type = MAP_TLV_AP_OPERATIONAL_BSS,
-				.present = TLV_PRESENT_ONE,
-				.minlen = 1, /* tlv_ap_oper_bss:num_radio */
-		},
-		[8] = { .type = MAP_TLV_ASSOCIATED_CLIENTS,
-				.present = TLV_PRESENT_OPTIONAL_ONE,
-				.minlen = 1, /* tlv_assoc_client:num_bss */
-		},
-		[9] = { .type = MAP_TLV_MULTIAP_PROFILE,
-				.present = TLV_PRESENT_ONE,
-				.minlen = 1, /* tlv_map_profile:profile */
-				.maxlen = 1,
-		},
-#ifdef EASYMESH_VENDOR_EXT
-		[10] = { .type = TLV_TYPE_VENDOR_SPECIFIC,
-				 .present = TLV_PRESENT_OPTIONAL_MORE,
-				 .minlen = 3, /* tlv_vendor_bbss:oui+num_radios */
-		},
-#endif
-#if (EASYMESH_VERSION > 2)
-		[11] = { .type = MAP_TLV_BSS_CONFIGURATION_REPORT,
-				.present = TLV_PRESENT_ONE,
-				.minlen = 1, /* tlv_bss_configuration_report:num_radios */
-		},
-#endif
+	struct tlv_policy vendor_ext_policy[] = {
+			{ .type = TLV_TYPE_VENDOR_SPECIFIC,
+					.present = TLV_PRESENT_OPTIONAL_MORE,
+					.minlen = 3, /* tlv_vendor_bbss:oui+num_radios */
+			},
 	};
+#endif
 
-	trace("parsing topology response |" MACFMT "|CMDU: topology response\n",
-			MAC2STR(cmdu->origin));
+	trace("parsing topology response |" MACFMT "|CMDU: topology response (profile %d)\n",
+			MAC2STR(cmdu->origin), profile);
 
-	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, ARRAY_SIZE(a_policy));
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 11, profile); // last one tv set is reserved for optional vendor_ext tlv
+#ifdef EASYMESH_VENDOR_EXT
+	if (!ret)
+		ret = cmdu_parse_tlvs(cmdu, &tv[11], vendor_ext_policy, 1) << 1;
+#endif
 	if (ret) {
-		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+		dbg("%s: map_cmdu_parse_tlvs( profile=%d) failed, err = (%d) '%s', %d\n", __func__, profile,
+				map_error, map_strerror(map_error), ret);
 		return false;
 	}
 
@@ -1097,72 +1138,17 @@ bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 
 #ifdef EASYMESH_VENDOR_EXT
 	/* TLV_TYPE_VENDOR_SPECIFIC */
-	while (tv[10][num]) {
-		uint16_t tlv_len = 0;
-		struct tlv_vendor_bbss *tlv;
-		int i, offset = 0;
-		uint8_t oui2[3];  /* TODO: use the same vendor oui-type */
-
-		tlv_len = tlv_length(tv[10][num]);
-		if (!tlv_len)
-			return false;
-
-		tlv = (struct tlv_vendor_bbss *)tv[10][num]->data;
-		if (!tlv)
-			return false;
-
-		/* oui (3 bytes) */
-		if (offset + 3 > tlv_len)
-			return false;
-
-		memcpy(oui2, EASYMESH_VENDOR_EXT_OUI, 3);
-		oui2[2]++;
-		if (memcmp(tlv->oui, oui2, 3)) {
-			num++;
-			continue;
-		}
-
-		offset += 3;
-
-		/* num_radios (1 byte) */
-		if (offset + 1 > tlv_len)
-			return false;
-
-		offset += 1;
-
-		for (i = 0; i < tlv->num_radios; i++) {
-			uint8_t num_bss = 0;
-
-			/* macaddr (6 bytes) */
-			if (offset + 6 > tlv_len)
-				return false;
-
-			offset += 6;
-
-			/* num_bss (1 byte) */
-			if (offset + 1 > tlv_len)
-				return false;
-
-			memcpy(&num_bss, &tv[10][num]->data[offset], 1);
-
-			offset += 1;
-
-			/* bss macaddrs (num_bss * 6 bytes) */
-			if (offset + (num_bss * 6) > tlv_len)
-				return false;
-
-			offset += num_bss * 6;
-		}
-
-		num++;
-	}
+	if (validate_topology_response_vext(tv[11]))
+		return false;
 #endif /*EASYMESH_VENDOR_EXT*/
 
 #if (EASYMESH_VERSION > 2)
 	/* MAP_TLV_BSS_CONFIGURATION_REPORT */
-	dbg("Inside %s MAP_TLV_BSS_CONFIGURATION_REPORT\n", __func__);
-	if (check_bss_configuration_report_tlv(tv[11][0]))
-		return false;
+	if (profile > MULTIAP_PROFILE_2) {
+		dbg("Inside %s MAP_TLV_BSS_CONFIGURATION_REPORT\n", __func__);
+		if (check_bss_configuration_report_tlv(tv[10][0]))
+			return false;
+	}
 #endif
 
 	return true;
@@ -1233,7 +1219,7 @@ static int check_wsc_tlv(struct tlv *t)
 	return validate_wsc_m1(tv_data, tlv_len);
 }
 
-bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16])
+bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = MAP_TLV_AP_RADIO_BASIC_CAPABILITIES,
@@ -1296,18 +1282,19 @@ bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16])
  * 3: SupportedService TLV
  * 4: SearchedService TLV
  * 5: MultiAP Profile TLV
+ * 6: MAP_TLV_DPP_CHIRP_VALUE
  **/
-bool validate_ap_autoconfig_search(struct cmdu_buff *cmdu, struct tlv *tv[][16])
+bool validate_ap_autoconfig_search(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
 {
 	int ret;
 
-	trace("%s |" MACFMT "|CMDU: ap autoconfig search\n",
-		  __func__, MAC2STR(cmdu->origin));
+	trace("%s |" MACFMT "|CMDU: ap autoconfig search, profile %d\n",
+		  __func__, MAC2STR(cmdu->origin), profile);
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 6, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 7, profile);
 	if (ret) {
-		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+		dbg("%s: map_cmdu_parse_tlvs( .., profile=%d) failed,  err = (%d) '%s'\n", __func__,
+		    profile, map_error, map_strerror(map_error));
 		return false;
 	}
 
@@ -1324,15 +1311,18 @@ bool validate_ap_autoconfig_search(struct cmdu_buff *cmdu, struct tlv *tv[][16])
  * 1: SupportedFreqBand TLV
  * 2: SupportedService TLV
  * 3: MultiAP Profile TLV
+ * 4: MAP_TLV_1905_SECURITY_CAPS
+ * 5: MAP_TLV_DPP_CHIRP_VALUE\
+ * 6: MAP_TLV_CONTROLLER_CAPS
  **/
-bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][16])
+bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
 {
 	int ret;
 
-	trace("%s |" MACFMT "|CMDU: ap autoconfig response\n",
-		  __func__, MAC2STR(cmdu->origin));
+	trace("%s |" MACFMT "|CMDU: ap autoconfig response, profile %d\n",
+		  __func__, MAC2STR(cmdu->origin), profile);
 
-	ret = map_cmdu_parse_tlvs(cmdu, tv, 4, 2);
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 7, profile);
 	if (ret) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
@@ -1346,15 +1336,15 @@ bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][16
 }
 
 #if (EASYMESH_VERSION > 2)
-bool validate_bss_configuration_request(struct cmdu_buff *cmdu, struct tlv *tlvs[][16])
+bool validate_bss_configuration_request(struct cmdu_buff *cmdu, struct tlv *tlvs[][16], uint8_t profile)
 {
-	const int easymesh_rev = 4;
 	const int max_num_of_tlvs = 16;
 	int i;
 
-	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_REQ_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {
-		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+
+	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_REQ_MAX_NUMBER_OF_TLV_TYPES, profile)) {
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return false;
 	}
 
@@ -1417,13 +1407,12 @@ bool validate_bss_configuration_request(struct cmdu_buff *cmdu, struct tlv *tlvs
 }
 
 bool validate_bss_configuration_result(struct cmdu_buff *cmdu,
-				       struct tlv *tlvs[][16])
+				       struct tlv *tlvs[][16], uint8_t profile)
 {
-	const int easymesh_rev = 4;
 
-	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {
-		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES, profile)) {
+		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    ieee1905_error, ieee1905_strerror(ieee1905_error));
 		return false;
 	}
 

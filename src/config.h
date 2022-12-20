@@ -155,6 +155,7 @@ struct controller_config {
 	int dfs_cleanup_timeout;
 	unsigned int primary_vid;
 	unsigned int default_pcp;
+	int map_profile;
 	bool enable_ts;
 	struct list_head nodelist;
 	struct list_head aplist;

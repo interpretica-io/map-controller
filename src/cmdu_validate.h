@@ -3,16 +3,16 @@
 #ifndef CMDU_VALIDATE
 #define CMDU_VALIDATE
 
-bool validate_1905_ack(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
-bool validate_topology_notification(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
-bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
-bool validate_ap_metrics_response(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
+bool validate_topology_notification(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile);
+bool validate_1905_ack(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile);
+bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile);
+bool validate_ap_metrics_response(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile);
 bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][16],
-				  struct tlv *tv_scan[], int *num);
-bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][16]);
-bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
-bool validate_ap_autoconfig_search(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
-bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][16]);
+				  struct tlv *tv_scan[], int *num, uint8_t profile);
+bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][16], uint8_t profile);
+bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile);
+bool validate_ap_autoconfig_search(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile);
+bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile);
 
 #if (EASYMESH_VERSION > 2)
 /**
@@ -34,7 +34,7 @@ enum bss_configuration_request_tlvs_order {
 };
 
 bool validate_bss_configuration_request(struct cmdu_buff *cmdu,
-					struct tlv *tlvs[][16]);
+					struct tlv *tlvs[][16], uint8_t profile);
 
 /**
  * @enum enum bss_configuration_result_tlvs_order
@@ -48,7 +48,8 @@ enum bss_configuration_result_tlvs_order {
 };
 
 bool validate_bss_configuration_result(struct cmdu_buff *cmdu,
-				       struct tlv *tlvs[][16]);
+				       struct tlv *tlvs[][16],
+				       uint8_t profile);
 
 #endif /* EASYMESH_VERSION> 2 */
 
