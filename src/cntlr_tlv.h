@@ -124,6 +124,7 @@ int cntlr_gen_dpp_chirp(struct controller *c, struct cmdu_buff *frm);
 int cntlr_gen_device_1905_layer_security_cap(struct controller *c,
 		struct cmdu_buff *frm);
 int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm);
+int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm);
 #endif /* EASYMESH_VERSION > 2 */
 
 #endif /* CNTLR_TLV_GEN_H */

@@ -1709,4 +1709,54 @@ int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm)
 	return 0;
 }
 
+int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm)
+{
+	int ret;
+	struct tlv *t;
+	struct tlv_agent_list *tlv_data;
+	struct node *n;
+	int i;
+
+	dbg("%s: --->\n", __func__);
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	tlv_data = (struct tlv_agent_list *)t->data;
+	tlv_data->num_agent = c->num_nodes;
+
+	dbg("num_agent = %d\n", tlv_data->num_agent);
+
+	t->type = MAP_TLV_AGENT_LIST;
+	/* t->len = 1 + num_agents * (6 + 1 + 1) bytes */
+	t->len = sizeof(tlv_data->num_agent) +
+		 tlv_data->num_agent * sizeof(tlv_data->agent[0]);
+
+	i = 0;
+	list_for_each_entry(n, &c->nodelist, list) {
+		dbg("\tagent[%d]:\n", i);
+
+		/* node aladdr */
+		memcpy(tlv_data->agent[i].aladdr, n->alid, 6);
+		dbg("\t\tagent_id: " MACFMT "\n", MAC2STR(tlv_data->agent[i].aladdr));
+
+		/* map profile */
+		tlv_data->agent[i].profile = n->map_profile;
+		dbg("\t\tprofile: %d\n", tlv_data->agent[i].profile);
+
+		/* TODO: Here we need to fill the security */
+		tlv_data->agent[i].security = 0xFF;
+		dbg("\t\tsecurity: %d\n", tlv_data->agent[i].security);
+
+		++i;
+	}
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
 #endif /* EASYMESH_VERSION > 2 */

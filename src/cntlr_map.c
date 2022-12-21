@@ -202,6 +202,19 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 			}
 		}
 	}
+
+	/* map profile info stored for each node */
+	if (tv[9][0]) {
+		struct tlv_map_profile *tlv;
+
+		tlv = (struct tlv_map_profile *)tv[9][0]->data;
+		if (!tlv)
+			return -1;
+
+		n->map_profile = tlv->profile;
+		dbg("\t agent profile %d\n", tlv->profile);
+	}
+
 #ifdef EASYMESH_VENDOR_EXT
 	/* vendor tlv containing backhaul interfaces only */
 	while (tv[10][num]) {
@@ -2932,6 +2945,9 @@ int handle_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu)
 	tlv = tlvs[BSS_CFG_RESULT_BSS_CONFIG_REPORT_IDX][0];
 	(void) tlv;
 	(void) controller;
+
+	if (send_agent_list_to_all_nodes(controller) != 0)
+		dbg("send_agent_list_to_all_nodes failed.\n");
 
 	return 0;
 }

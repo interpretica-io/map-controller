@@ -255,6 +255,7 @@ struct node {
 	//struct agent_policy *ap;
 	struct node_policy *np;
 	uint8_t ap_cap;
+	uint8_t map_profile;		   /** profile info of agent node */
 	struct list_head radiolist;        /** list of netif_radio */
 	struct list_head stalist;
 	struct list_head list;

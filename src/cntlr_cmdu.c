@@ -1109,4 +1109,55 @@ error:
 	return NULL;
 }
 
+struct cmdu_buff *cntlr_gen_agent_list(struct controller *c)
+{
+	int ret;
+	uint16_t mid = 0;
+	struct cmdu_buff *cmdu;
+
+	cmdu = cmdu_alloc_simple(CMDU_AGENT_LIST, &mid);
+	if (!cmdu) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	/* 1905 AgentList TLV */
+	ret = cntlr_gen_agent_list_tlv(c, cmdu);
+	if (ret)
+		goto out;
+
+	cmdu_put_eom(cmdu);
+	return cmdu;
+out:
+	cmdu_free(cmdu);
+	return NULL;
+}
+
+int send_agent_list_to_all_nodes(struct controller *c)
+{
+	struct cmdu_buff *cmdu;
+	struct node *node;
+	int ret;
+
+	dbg("%s: --->\n", __func__);
+
+	cmdu = cntlr_gen_agent_list(c);
+
+	if (!cmdu) {
+		dbg("cntlr_gen_agent_list failed.\n");
+		return -1;
+	}
+
+	ret = 0;
+	list_for_each_entry(node, &c->nodelist, list) {
+		memcpy(cmdu->origin, node->alid, 6);
+		if (send_cmdu(c, cmdu) == 0xffff)
+			ret = -1;
+	}
+
+	cmdu_free(cmdu);
+
+	return ret;
+}
+
 #endif /* EASYMESH_VERSION > 2 */

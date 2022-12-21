@@ -95,6 +95,8 @@ int cntlr_send_client_steer_request(struct controller *c,
 struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu);
 struct cmdu_buff *cntlr_gen_dpp_cce_indication(struct controller *c,
 		uint8_t *agent, bool cce_advertise);
-#endif
+struct cmdu_buff *cntlr_gen_agent_list(struct controller *c);
+int send_agent_list_to_all_nodes(struct controller *c);
+#endif /* EASYMESH_VERSION > 2 */
 
 #endif /* CNTLR_CMDU_GEN_H */
