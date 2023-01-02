@@ -111,7 +111,7 @@ struct radio_policy {
 	bool include_sta_stats;               /* sta stats in AP metric response */
 	bool include_sta_metric;              /* sta metric in AP metric response */
 #if (EASYMESH_VERSION > 2)
-	bool include_wifi6_sta_status;        /* wifi-6 sta status report in AP metric responce */
+	bool include_wifi6_sta_status;        /* wifi6 sta status report in AP metric responce */
 #endif
 
 	struct list_head list;                /* link to next policy */

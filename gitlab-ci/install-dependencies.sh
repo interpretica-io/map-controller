@@ -19,7 +19,7 @@ function exec_cmd()
 exec_cmd apt update
 exec_cmd apt install -y iproute2
 
-# libwifi-6.so + libeasy.so
+# libeasy.so
 cd /opt/dev
 rm -fr easy-soc-libs
 mkdir -p /usr/include/easy
@@ -28,20 +28,6 @@ cd easy-soc-libs/libeasy
 exec_cmd make CFLAGS+="-I/usr/include/libnl3"
 exec_cmd cp -a libeasy*.so* /usr/lib
 exec_cmd cp -a easy.h event.h utils.h if_utils.h debug.h hlist.h /usr/include/easy/
-cd ../libwifi
-exec_cmd make WIFI_TYPE="TEST"
-exec_cmd cp wifi.h /usr/include/
-exec_cmd cp -a libwifi-6*.so* /usr/lib
-
-# wifimngr
-cd /opt/dev
-rm -fr wifimngr
-exec_cmd git clone -b devel https://dev.iopsys.eu/iopsys/wifimngr.git
-cd wifimngr
-#exec_cmd ./gitlab-ci/install-dependencies.sh
-exec_cmd ./gitlab-ci/setup.sh
-exec_cmd make
-exec_cmd cp wifimngr /usr/sbin/
 
 # ieee1905 + map.so
 cd /opt/dev
@@ -71,13 +57,6 @@ exec_cmd cp -a extensions/map/easymesh.h /usr/include/
 
 ldconfig
 
-## mapagent
-#cd /opt/dev
-#rm -fr map-agent
-#exec_cmd git clone -b devel https://dev.iopsys.eu/iopsys/map-agent.git
-#cd map-agent/src
-#exec_cmd make
-#exec_cmd cp mapagent /usr/sbin/
 #
 ## tap.sh library
 #cd /opt/dev
