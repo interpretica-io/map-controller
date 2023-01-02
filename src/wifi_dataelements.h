@@ -83,6 +83,42 @@ struct ip_address {
 };
 #endif
 
+enum wifi_radio_opclass_dfs {
+	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NONE,
+	WIFI_RADIO_OPCLASS_CHANNEL_DFS_USABLE,
+	WIFI_RADIO_OPCLASS_CHANNEL_DFS_AVAILABLE,
+	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NOP,
+	WIFI_RADIO_OPCLASS_CHANNEL_DFS_CAC,
+};
+
+struct wifi_radio_opclass_channel {
+	uint8_t channel;
+	/* preference and reason */
+	uint8_t preference;
+
+	enum wifi_radio_opclass_dfs dfs;
+	uint32_t cac_time;
+	uint32_t nop_time;
+
+	uint8_t ctrl_channels[32];
+};
+
+struct wifi_radio_opclass_entry {
+	uint8_t id;
+	int bandwidth;
+	int max_txpower;
+
+	int channel_num;
+	struct wifi_radio_opclass_channel channel[64];
+};
+
+struct wifi_radio_opclass {
+	struct timespec entry_time;
+
+	int entry_num;
+	struct wifi_radio_opclass_entry entry[64];
+};
+
 struct wifi_sta_meas_report {
 	struct list_head list;
 
@@ -238,6 +274,7 @@ enum steer_trigger {
 	STEER_TRIGGER_BK_UTIL
 };
 
+//FIXME: why enums are different?
 enum steer_method {
 	STEER_METHOD_UNKNOWN,
 	STEER_METHOD_ASYNC_BTM,
@@ -267,6 +304,7 @@ struct wifi_multiap_sta {
 
 struct wifi_sta_element {
 	struct list_head list;
+	int invalidate;
 	time_t tsp;
 	uint8_t macaddr[6];
 	//wifi6caps
@@ -305,10 +343,29 @@ struct wifi_multiap_steering {
 	uint64_t btm_query_resp_cnt;
 };
 
+enum wifi_sta_event_pending {
+	WIFI_STA_EV_NONE,
+	WIFI_STA_EV_ASSOC    = 1 << 0,
+	WIFI_STA_EV_DISASSOC = 1 << 1,
+	WIFI_STA_EV_FAIL     = 1 << 2,
+};
+
+struct wifi_sta_events {
+	uint32_t pending;	/* bitmap of WIFI_STA_EV_* */
+	uint32_t num_assoc;
+	uint32_t num_disassoc;
+	uint32_t num_fail;
+	struct list_head assoclist;
+	struct list_head disassoclist;
+	struct list_head failconnlist;
+};
+
+
 enum counter_unit { COUNTER_UNIT_KB = 1, COUNTER_UNIT_MB = 2 };
 
 struct wifi_bss_element {
 	struct list_head list;
+	int invalidate;
 	time_t tsp;
 	uint8_t bssid[6];
 	char ssid[33];
@@ -412,6 +469,7 @@ struct wifi_scanres_opclass_element {
 
 struct wifi_scanres_element {
 	struct list_head list;
+	struct timeval tv;
 	timestamp_t tsp;
 	uint32_t num_opclass_scanned;
 	struct list_head opclass_scanlist;	/* list of wifi_scanres_opclass_element */
@@ -430,6 +488,7 @@ struct wifi_unassoc_sta_element {
 
 struct wifi_radio_element {
 	struct list_head list;
+	int invalidate;
 	uint8_t macaddr[6];
 	bool enabled;
 	struct wifi_radio_element_report {
@@ -461,8 +520,8 @@ struct wifi_radio_element {
 
 	struct wifi_caps_element caps;
 
-	struct wifi_radio_opclass opclass;		/* E-4 table reported by device */
-	struct wifi_radio_opclass cur_opclass;		/* current opclass reported by device */
+	struct wifi_radio_opclass opclass;	/* E-4 table reported by device */
+	struct wifi_radio_opclass cur_opclass;	/* current opclass reported by device */
 
 	struct list_head bsslist;		/* list of wifi_bss_element */
 	struct list_head unassoc_stalist;	/* list of wifi_unassoc_sta_element */
@@ -512,11 +571,6 @@ struct wifi_backhaul_stats {
 	uint32_t ul_rate;             /* latest data rate in Kbps: bsta -> ap */
 };
 
-/* TODO: fill in or remove from wifi_network_device */
-struct wifi_network_tspolicy {
-	bool foo;
-};
-
 enum network_link_type {
 	LINK_TYPE_NONE = 0,
 	LINK_TYPE_WIFI = 1,
@@ -555,8 +609,10 @@ struct wifi_multi_ap_device {
 };
 
 struct wifi_network_device {
+	void *priv;		/* application private opaque context data */
+	bool invalid;
 	uint8_t macaddr[6];        /* unique device-id: eui-48 address */
-	uint8_t map_caps[2];       /* multi-ap caps */
+	uint8_t multiap_caps;      /* from ap-capability tlv */
 	uint32_t collect_int;      /* data collection interval in msecs */
 	struct wifi_network_device_report {
 		uint8_t ap_metrics_int;      /* 0 = disable; 1-255 in seconds */
@@ -568,6 +624,8 @@ struct wifi_network_device {
 	uint32_t map_profile;		/* MAP-Profile; 1, 2, 3 etc. */
 	uint32_t num_radios;
 	struct list_head radiolist;	/* list of wifi_radio_element */
+
+	struct wifi_sta_events ev;
 
 	time_t last_contacttime;
 	char manufacturer[65];
@@ -599,13 +657,13 @@ struct wifi_network_device {
 	bool ts_allowed;
 	bool sp_allowed;
 
-	struct wifi_network_tspolicy tspolicy;
-
 	uint32_t num_anticipated_channels;
 	//anticipated_chanlist
 	//anticipated_chanlist.usage
 	uint8_t has_easymesh_controller;	// 0, 1 or 2
 	uint8_t has_easymesh_agent;		// 0, 1 or 2
+
+	struct list_head list;
 };
 
 /* ssids in the multiap network */
@@ -622,6 +680,7 @@ struct wifi_network_ssid {
 };
 
 struct wifi_network {
+	void *priv;		/* application private opaque context data */
 	timestamp_t tsp;
 	char id[16];               /* network id: guid */
 	uint8_t cntlr_id[6];       /* controller id: macaddress */
@@ -633,7 +692,7 @@ struct wifi_network {
 	macaddr_t *disallow_mscslist;
 	uint32_t num_devices;
 	struct wifi_steer_summary steer_summary;
-	struct wifi_network_device device[];
+	struct list_head devicelist;	/* list of wifi_network_device */
 };
 
 struct wifi_data_element {
@@ -655,15 +714,6 @@ struct wifi_disassoc_events {
 	uint8_t bssid[6];
 	uint16_t reason_code;
 	struct wifi_sta_element sta_data;
-};
-
-struct wifi_sta_events {
-	uint32_t old_assoc_events;
-	uint32_t old_disassoc_events;
-	uint32_t num_assoc_events;
-	uint32_t num_disassoc_events;
-	struct list_head assoc_eventlist;	/* list of wifi_assoc_events */
-	struct list_head disassoc_eventlist;	/* list of wifi_disassoc_events */
 };
 
 struct wifi_channel_data {

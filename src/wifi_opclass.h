@@ -1,42 +1,6 @@
 #ifndef _WIFI_RADIO_OPCLASS_H_
 #define _WIFI_RADIO_OPCLASS_H_
 
-enum wifi_radio_opclass_dfs {
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NONE,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_USABLE,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_AVAILABLE,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NOP,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_CAC,
-};
-
-struct wifi_radio_opclass_channel {
-	uint8_t channel;
-	/* preference and reason */
-	uint8_t preference;
-
-	enum wifi_radio_opclass_dfs dfs;
-	uint32_t cac_time;
-	uint32_t nop_time;
-
-	uint8_t ctrl_channels[32];
-};
-
-struct wifi_radio_opclass_entry {
-	uint8_t id;
-	int bandwidth;
-	int max_txpower;
-
-	int channel_num;
-	struct wifi_radio_opclass_channel channel[64];
-};
-
-struct wifi_radio_opclass {
-	struct timespec entry_time;
-
-	int entry_num;
-	struct wifi_radio_opclass_entry entry[64];
-};
-
 const struct wifi_radio_opclass *wifi_opclass_e4(struct wifi_radio_opclass *dst);
 
 struct wifi_radio_opclass_entry *wifi_opclass_find_entry(struct wifi_radio_opclass *opclass, uint8_t id);
