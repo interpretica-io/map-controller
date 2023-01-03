@@ -400,7 +400,7 @@
                     "type": "boolean",
                     "required": "no",
                     "default": false,
-                    "description": "Inclusion policy of Associated Wi-Fi 6 STA Status Report TLV."
+                    "description": "Inclusion policy of Associated Wi-Fi 6 STA Status Report TLV in the AP metrics response."
                 }
             ]
         }
