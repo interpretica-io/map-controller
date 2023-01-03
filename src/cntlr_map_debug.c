@@ -192,8 +192,8 @@ int debug_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -233,8 +233,8 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 13, 2);
 #endif
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -448,8 +448,8 @@ int debug_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 4, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -591,8 +591,8 @@ int debug_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -620,8 +620,8 @@ int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -656,8 +656,8 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -719,8 +719,8 @@ int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 6, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -877,8 +877,8 @@ int debug_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 			MAC2STR(cmdu->origin));
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -955,8 +955,8 @@ int debug_unassoc_sta_link_metrics_response(void *cntlr,
 		   MACFMT "\n", MAC2STR(cmdu->origin));
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -997,8 +997,8 @@ int debug_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -1045,8 +1045,8 @@ int debug_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -1262,8 +1262,8 @@ int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu)
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -1310,8 +1310,8 @@ int debug_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu)
 	trace("%s: ---> origin: " MACFMT "\n", __func__, MAC2STR(cmdu->origin));
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -1341,8 +1341,8 @@ int debug_tunneled_message(void *cntlr, struct cmdu_buff *cmdu)
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -1394,8 +1394,8 @@ int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return ret;
 	}
 
@@ -1441,8 +1441,8 @@ int debug_bss_configuration_request(void *cntlr, struct cmdu_buff *cmdu)
 	int i;
 
 	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_REQ_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return false;
 	}
 
@@ -1501,8 +1501,8 @@ int debug_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu)
 	struct tlv *tlvs[BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
 
 	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {
-		dbg("%s: cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
-		    ieee1905_error, ieee1905_strerror(ieee1905_error));
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
 		return false;
 	}
 
