@@ -128,7 +128,12 @@ void trace_tlv_profile2_ap_cap(const struct tlv_profile2_ap_cap *profile2_ap_cap
 
 	trace("\nTLV type: MAP_TLV_PROFILE2_AP_CAPABILITY\n");
 	trace("\treserved: 0x%X\n", profile2_ap_cap->reserved);
+#if (EASYMESH_VERSION > 2)
+	trace("\tmax_prio_rules: %d\n", profile2_ap_cap->max_prio_rules);
+	trace("\tcaps: 0x%X\n", profile2_ap_cap->caps);
+#else
 	trace("\tunit: 0x%X\n", profile2_ap_cap->unit);
+#endif /* EASYMESH_VERSION */
 	trace("\tmax_vids: %d\n", profile2_ap_cap->max_vids);
 
 	trace("\n");
