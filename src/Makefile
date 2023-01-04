@@ -26,7 +26,7 @@ OBJS += steer_module.o
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -rdynamic -ldl
-LIBS += -leasy
+LIBS += -leasy -lwifiutils
 LIBS += -lieee1905 -lmaputil
 
 plugin_subdirs ?= $(wildcard plugins/*/*)

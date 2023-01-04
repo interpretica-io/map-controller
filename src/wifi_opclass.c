@@ -2,11 +2,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/time.h>
 
 #include <easy/easy.h>
 #include "utils/utils.h"
 #include "easymesh.h"
 #include "utils/debug.h"
+#include "wifi_dataelements.h"
 #include "wifi_opclass.h"
 
 static const struct wifi_radio_opclass e4 = {
