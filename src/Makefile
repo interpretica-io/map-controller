@@ -10,6 +10,7 @@ OBJS = \
 	utils/alloctrace.o \
 	wifi_opclass.o \
 	allsta.o \
+	allmac.o \
 	cntlr_ubus.o \
 	cntlr.o \
 	cntlr_map.o \

@@ -29,6 +29,7 @@
 #include "wifi_dataelements.h"
 #include "config.h"
 #include "steer.h"
+#include "allmac.h"
 
 #ifndef EASYMESH_VENDOR_EXT_OUI
 #define EASYMESH_VENDOR_EXT_OUI         (uint8_t *)"\x00\x11\x22"
@@ -312,6 +313,7 @@ struct controller {
 	atimer_t start_timer;
 	atimer_t signal_handler;
 	atimer_t query_nodes;
+	struct allmac_htable mac_table; /* mac addr hash table */
 	struct hlist_head *as_table; /** active sta hash table */
 	struct controller_config cfg;
 	struct cmdu_ackq cmdu_ack_q;

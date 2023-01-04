@@ -35,6 +35,7 @@
 #include "utils/utils.h"
 #include "cntlr.h"
 #include "allsta.h"
+#include "allmac.h"
 #include "cntlr_ubus.h"
 #include "cntlr_map.h"
 #include "cntlr_cmdu.h"
@@ -817,6 +818,8 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 		return NULL;
 	}
 
+	allmac_insert(&c->mac_table, macaddr, MAC_ENTRY_BSTA, (void *)s);
+
 	cntlr_init_sta_steer_counters(s);
 
 	return s;
@@ -882,6 +885,8 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 	list_add(&n->list, &r->iflist);
 	n->agent = r->agent;
 
+	allmac_insert(&c->mac_table, hwaddr, MAC_ENTRY_FBSS, (void *)n);
+
 	return n;
 }
 
@@ -921,6 +926,8 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 		return NULL;
 	}
 	memcpy(r->radio_el->macaddr, radio, 6);
+
+	allmac_insert(&c->mac_table, radio, MAC_ENTRY_RADIO, (void *)r);
 
 	return r;
 }
@@ -1064,7 +1071,10 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almac)
 	list_add(&n->list, &c->nodelist);
 	c->num_nodes++;
 
+	allmac_insert(&c->mac_table, almac, MAC_ENTRY_ALID, (void *)n);
+
 	dbg("%s %d --------- " MACFMT "\n", __func__, __LINE__, MAC2STR(almac));
+
 
 	cmdu = cntlr_gen_bk_caps_query(c, n->alid);
 	if (!cmdu)
@@ -1176,6 +1186,11 @@ static void node_clean_radiolist(struct node *n)
 		radio_clean_iflist(r);
 		free(r);
 	}
+}
+
+static void cntlr_clean_mac_hashtable(struct controller *c)
+{
+	allmac_clean_table(&c->mac_table);
 }
 
 static void cntlr_clean_nodelist(struct controller *c)
@@ -1910,6 +1925,7 @@ void run_controller(void)
 	c->num_nodes = 0;
 	INIT_LIST_HEAD(&c->linklist);
 	as_init_table(&c->as_table);
+	allmac_init_table(&c->mac_table);
 
 	cmdu_ackq_init(&c->cmdu_ack_q);
 	c->cmdu_ack_q.timeout_cb = cntlr_ackq_timeout_cb;
@@ -1990,6 +2006,7 @@ void run_controller(void)
 out_exit:
 	cntlr_unload_steer_modules(c);
 	map_unsubscribe(ctx, c->subscriber);
+	cntlr_clean_mac_hashtable(c);
 	cntlr_clean_stalist(c);
 	cntlr_clean_bcnreqlist(c);
 	cntlr_clean_linklist(c);
