@@ -296,6 +296,7 @@ struct controller {
 	unsigned char almac[6];
 	void *comm;
 	struct ubus_object obj;
+	struct ubus_object obj_dbg; /* ubus debug object */
 	struct ubus_context *ubus_ctx;
 	struct ubus_event_handler evh;
 	atimer_t heartbeat;

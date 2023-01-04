@@ -12,6 +12,7 @@ OBJS = \
 	allsta.o \
 	allmac.o \
 	cntlr_ubus.o \
+	cntlr_ubus_dbg.o \
 	cntlr.o \
 	cntlr_map.o \
 	cntlr_tlv.o \

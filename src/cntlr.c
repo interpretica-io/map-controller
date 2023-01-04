@@ -37,6 +37,7 @@
 #include "allsta.h"
 #include "allmac.h"
 #include "cntlr_ubus.h"
+#include "cntlr_ubus_dbg.h"
 #include "cntlr_map.h"
 #include "cntlr_cmdu.h"
 #include "steer_module.h"
@@ -1685,6 +1686,7 @@ static void cntlr_start(atimer_t *t)
 	if (c->state == CNTLR_INIT) {
 		c->state = CNTLR_START;
 		cntlr_publish_object(c, "map.controller");
+		cntlr_publish_dbg_object(c, "map.controller.dbg");
 	}
 }
 
@@ -2013,6 +2015,7 @@ out_exit:
 	cntlr_clean_nodelist(c);
 	ubus_unregister_event_handler(ctx, &c->evh);
 	cntlr_remove_object(c);
+	cntlr_remove_dbg_object(c);
 	cmdu_ackq_free(&c->cmdu_ack_q);
 	cntlr_config_clean(&c->cfg);
 	uloop_done();
