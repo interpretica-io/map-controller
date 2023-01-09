@@ -89,6 +89,26 @@ static int check_ap_radio_basic_cap_tlv(struct tlv *t)
 	return 0;
 }
 
+/* Check AP HT Capabilities TLV */
+static int check_ap_ht_cap_tlv(struct tlv *t)
+{
+	/* Confirms proper TLV struct defintion & prevents TLV data lost */
+	if (tlv_length(t) != sizeof(struct tlv_ap_ht_cap))
+		return -1;
+
+	return 0;
+}
+
+/* Check AP VHT Capabilities TLV */
+static int check_ap_vht_cap_tlv(struct tlv *t)
+{
+	/* Confirms proper TLV struct defintion & prevents TLV data lost */
+	if (tlv_length(t) != sizeof(struct tlv_ap_vht_cap))
+		return -1;
+
+	return 0;
+}
+
 /* Check AP HE Capabilities TLV */
 static int check_ap_he_cap_tlv(struct tlv *t)
 {
@@ -618,27 +638,43 @@ bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 		return false;
 	}
 
+	/* AP Radio Basic Capabilities TLV */
 	idx = 0;
-	while (tv[1][idx]) {
-		/* Parse AP Radio Basic Capabilities TLV */
+	while (tv[1][idx] && (idx < 16)) {
 		if (check_ap_radio_basic_cap_tlv(tv[1][idx]))
 			return false;
 		idx++;
 	}
 
+	/* AP HT Capabilities TLV */
 	idx = 0;
-	while (tv[4][idx]) {
-		/* Parse AP HE Capabilities TLV */
+	while (tv[2][idx] && (idx < 16)) {
+		if (check_ap_ht_cap_tlv(tv[2][idx]))
+			return false;
+		idx++;
+	}
+
+	idx = 0;
+	/* AP VHT Capabilities TLV */
+	while (tv[3][idx] && (idx < 16)) {
+		if (check_ap_vht_cap_tlv(tv[3][idx]))
+			return false;
+		idx++;
+	}
+
+	/* AP HE Capabilities TLV */
+	idx = 0;
+	while (tv[4][idx] && (idx < 16)) {
 		if (check_ap_he_cap_tlv(tv[4][idx]))
 			return false;
 		idx++;
 	}
 
-	/* Parse Channel Scan Capabilities TLV */
+	/* Channel Scan Capabilities TLV */
 	if (check_channel_scan_cap_tlv(tv[5][0]))
 		return false;
 
-	/* Parse CAC Capabilities TLV */
+	/* CAC Capabilities TLV */
 	if (check_cac_cap_tlv(tv[6][0]))
 		return false;
 

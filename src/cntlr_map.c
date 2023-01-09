@@ -1243,6 +1243,66 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 #endif
 	}
 
+
+	index = 0;
+	/* AP HT Capabilities TLV */
+	while (tv[2][index] && (index < 16)) {
+		struct netif_radio *r;
+		uint8_t *tv_data = (uint8_t *)tv[2][index++]->data;
+		struct tlv_ap_ht_cap *ht_caps =
+			(struct tlv_ap_ht_cap *)tv_data;
+
+		r = find_radio_by_node(c, n, ht_caps->radio);
+		if (!r)
+			continue;
+
+		r->radio_el->caps.ht = ht_caps->cap;
+	}
+
+	index = 0;
+	/* AP VHT Capabilities TLV */
+	while (tv[3][index] && (index < 16)) {
+		struct netif_radio *r;
+		uint8_t *tv_data = (uint8_t *)tv[3][index++]->data;
+		struct tlv_ap_vht_cap *vht_caps =
+			(struct tlv_ap_vht_cap *)tv_data;
+
+		r = find_radio_by_node(c, n, vht_caps->radio);
+		if (!r)
+			continue;
+
+		/* TODO: update when caps.vht is defined as separate fields */
+		memcpy(r->radio_el->caps.vht, tv_data + sizeof(vht_caps->radio),
+		       sizeof(r->radio_el->caps.vht));
+	}
+
+	offset = 0;
+	index = 0;
+	/* AP HE Capabilities TLV */
+	while (tv[4][index] && (index < 16)) {
+		struct netif_radio *r;
+		uint8_t *tv_data = (uint8_t *)tv[4][index++]->data;
+		struct tlv_ap_he_cap *he_caps =
+			(struct tlv_ap_he_cap *)tv_data;
+
+		r = find_radio_by_node(c, n, he_caps->radio);
+		if (!r)
+			continue;
+
+		offset += sizeof(he_caps->radio);
+
+		/* TODO: update when caps.he is defined as separate fields */
+		r->radio_el->caps.he[0] = he_caps->hemcs.len;
+
+		offset += sizeof(he_caps->hemcs.len);
+
+		memcpy(&(r->radio_el->caps.he[1]), tv_data + offset, he_caps->hemcs.len);
+
+		offset += he_caps->hemcs.len;
+
+		memcpy(&(r->radio_el->caps.he[1 + he_caps->hemcs.len]), tv_data + offset, 2);
+	}
+
 	/* Channel scan capabilities TLV */
 	if (tv[5][0])
 		cntlr_parse_radio_scan_caps(c, n, tv[5][0]);
