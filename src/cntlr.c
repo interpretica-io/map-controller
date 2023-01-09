@@ -788,7 +788,7 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 	return n;
 }
 
-struct wifi_radio_element *cntlr_wifi_radio(struct controller *c)
+static struct wifi_radio_element *cntlr_create_wifi_radio(struct controller *c)
 {
 	struct wifi_radio_element *radio_el = NULL;
 
@@ -818,7 +818,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	INIT_LIST_HEAD(&r->iflist);
 	list_add(&r->list, &n->radiolist);
 	r->agent = n;
-	r->radio_el = cntlr_wifi_radio(c);
+	r->radio_el = cntlr_create_wifi_radio(c);
 	if (!r->radio_el) {
 		free(r);
 		return NULL;
