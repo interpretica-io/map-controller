@@ -11,57 +11,15 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "wifi_opclass.h"
+#include <sys/time.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#ifndef WIFI_H		/* deprecate eventually this section */
-enum wifi_freqband {
-	BAND_2       = 1 << 0,        /**< 0x1 for 2.4Ghz band. */
-	BAND_5       = 1 << 1,        /**< 0x2 for 5Ghz band. */
-	BAND_DUAL    = 3,             /**< 0x3 for both 2.4 and 5Ghz bands */
-	BAND_60      = 1 << 2,        /**< 0x4 for 60Ghz */
-	BAND_6       = 1 << 3,        /**< 0x8 for 6Ghz */
-	BAND_UNKNOWN = 1 << 4,        /**< 0x10 (and above) for unknown band */
-	__WIFI_FREQBAND_MAX
-};
+#define WIFI_DATAELEMENTS_VER_1_0	"1.0"
+#define WIFI_DATAELEMENTS_VER_2_0	"2.0"
 
-/** enum wifi_bw - bandwidth */
-enum wifi_bw {
-	BW20,             /**< bandwidth = 20 Mhz */
-	BW40,             /**< bandwidth = 40 Mhz */
-	BW80,             /**< bandwidth = 80 Mhz */
-	BW160,            /**< bandwidth = 160 Mhz */
-	BW_AUTO,          /**< bandwidth = ? */
-	BW8080 = 7,       /**< bandwidth = 80+80 Mhz */
-	BW_UNKNOWN,       /**< Unknown or Undefined */
-};
-
-/** enum wifi_chan_ext - extension channel */
-enum wifi_chan_ext {
-	EXTCH_NONE,     /**< no extension channel */
-	EXTCH_ABOVE,    /**< extension channel above primary */
-	EXTCH_BELOW,    /**< extension channel below primary */
-	EXTCH_AUTO,     /**< extension channel auto */
-};
-
-enum wifi_security_type {
-	WIFI_SECURITY_NONE              = 1 << 0,
-	WIFI_SECURITY_WEP64             = 1 << 1,
-	WIFI_SECURITY_WEP128            = 1 << 2,
-	WIFI_SECURITY_WPAPSK            = 1 << 3,
-	WIFI_SECURITY_WPA2PSK           = 1 << 4,
-	WIFI_SECURITY_FT_WPA2PSK        = 1 << 5,
-	WIFI_SECURITY_WPA3PSK           = 1 << 6,
-	WIFI_SECURITY_WPA3PSK_T         = 1 << 7,
-	WIFI_SECURITY_FT_WPA3PSK        = 1 << 8,
-	WIFI_SECURITY_WPA               = 1 << 9,
-	WIFI_SECURITY_WPA2              = 1 << 10,
-	WIFI_SECURITY_WPA3              = 1 << 11,
-};
-#endif
 
 typedef char timestamp_t[32];
 typedef uint8_t guid_t[16];
@@ -72,16 +30,6 @@ enum wifi_bsstype {
 	AP_WIFI_BBSS,
 	AP_WIFI_COMBINED,
 };
-
-#ifndef EASY_IF_UTILS_H
-struct ip_address {
-	int family;	/* AF_INET or AF_INET6 */
-	union {
-		struct in_addr ip4;
-		struct in6_addr ip6;
-	} addr;
-};
-#endif
 
 enum wifi_radio_opclass_dfs {
 	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NONE,
@@ -108,15 +56,15 @@ struct wifi_radio_opclass_entry {
 	int bandwidth;
 	int max_txpower;
 
-	int channel_num;
+	int num_channel;
 	struct wifi_radio_opclass_channel channel[64];
 };
 
 struct wifi_radio_opclass {
 	struct timespec entry_time;
 
-	int entry_num;
-	struct wifi_radio_opclass_entry entry[64];
+	int num_opclass;
+	struct wifi_radio_opclass_entry opclass[64];
 };
 
 struct wifi_sta_meas_report {
@@ -228,6 +176,7 @@ struct wifi_opclass_supported_element {
 	uint8_t *exclude_chanlist;      /* list of non-operable channels */
 	uint32_t num_channels;
 	uint8_t *chanlist;
+	struct list_head list;
 };
 
 struct wifi_opclass_current_element {
@@ -264,7 +213,7 @@ struct wifi_steer_summary {
 
 	/* Private fields */
 	int failed_steer_attempts;
-	int latest_assoc_cntrl_mid;
+//	int latest_assoc_cntrl_mid;
 };
 
 enum steer_trigger {
@@ -411,8 +360,6 @@ struct wifi_radio_capabilities {
 	uint8_t he;
 	uint8_t he_ap;
 	uint8_t he_bsta;
-	uint32_t num_supp_opclass;
-	struct list_head supp_opclasslist;	/* list of wifi_opclass_supported_element */
 	struct wifi_akm_suite akm_fbss;
 	struct wifi_akm_suite akm_bbss;
 };
@@ -512,6 +459,7 @@ struct wifi_radio_element {
 	uint8_t rx_streams;
 	char country_code[4];
 
+	uint8_t max_bssnum;
 	uint32_t num_bss;
 	uint32_t num_unassoc_sta;
 	uint32_t num_scanresult;
@@ -520,8 +468,8 @@ struct wifi_radio_element {
 
 	struct wifi_caps_element caps;
 
-	struct wifi_radio_opclass opclass;	/* E-4 table reported by device */
-	struct wifi_radio_opclass cur_opclass;	/* current opclass reported by device */
+	struct wifi_radio_opclass supp_opclass;	/* supported opclasses reported by device */
+	struct wifi_radio_opclass cur_opclass;	/* current opclasses reported by device */
 
 	struct list_head bsslist;		/* list of wifi_bss_element */
 	struct list_head unassoc_stalist;	/* list of wifi_unassoc_sta_element */
@@ -701,19 +649,22 @@ struct wifi_data_element {
 	struct wifi_network network;
 };
 
-struct wifi_assoc_events {
+struct wifi_assoc_event {
 	timestamp_t tsp;
 	uint8_t macaddr[6];
 	uint8_t bssid[6];
 	uint16_t status_code;
 	struct wifi_caps_element caps;
+	struct list_head list;
 };
 
-struct wifi_disassoc_events {
+struct wifi_disassoc_event {
 	timestamp_t tsp;
+	uint8_t macaddr[6];
 	uint8_t bssid[6];
 	uint16_t reason_code;
-	struct wifi_sta_element sta_data;
+	struct wifi_sta_element sta;
+	struct list_head list;
 };
 
 struct wifi_channel_data {
