@@ -2378,6 +2378,8 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 		/* Update Steering Summary Stats */
 		s->de_sta->mapsta.stats.btm_success_cnt++;
 		c->dlem.network.steer_summary.btm_success_cnt++;
+		/* Record tsp for most recent steer success */
+		timestamp_update(&s->de_sta->mapsta.stats.last_steer_tsp);
 
 		if (attempt)
 			attempt->duration = timestamp_elapsed_sec(&attempt->time);

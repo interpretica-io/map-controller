@@ -200,11 +200,14 @@ struct wifi_steer_summary {
 	uint64_t btm_failure_cnt;
 	uint64_t btm_query_resp_cnt;
 
-	/* Reperesents time Associated Device was last attempted to be
+	/* Time Associated Device was last attempted to be steered
 	 * Note: Calculate delta from now (secs) for reporting.
 	 * Note: field not used for per Network statistics.
 	 */
-	struct timespec last_tsp;
+	struct timespec last_attempt_tsp;
+
+	/* Private: Time Associated Device was last steered */
+	struct timespec last_steer_tsp;
 
 	/* Private fields */
 	int failed_steer_attempts;

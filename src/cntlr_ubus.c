@@ -858,10 +858,10 @@ static int cntlr_steer_summary(struct ubus_context *ctx, struct ubus_object *obj
 					s->de_sta->mapsta.stats.btm_failure_cnt);
 			blobmsg_add_u64(&bb, "btm_query_resp",
 					s->de_sta->mapsta.stats.btm_query_resp_cnt);
-
-			if (!hwaddr_is_zero(macaddr))
-				blobmsg_add_u32(&bb, "time_since_steer",
-						timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_tsp));
+			blobmsg_add_u32(&bb, "time_since_steer_attempt",
+					timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_attempt_tsp));
+			blobmsg_add_u32(&bb, "time_since_steer",
+					timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_steer_tsp));
 		}
 	} else {
 		/* The summary of statistics per Wi-Fi network. */
