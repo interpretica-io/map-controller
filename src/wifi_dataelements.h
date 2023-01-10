@@ -32,37 +32,32 @@ enum wifi_bsstype {
 };
 
 enum wifi_radio_opclass_dfs {
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NONE,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_USABLE,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_AVAILABLE,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NOP,
-	WIFI_RADIO_OPCLASS_CHANNEL_DFS_CAC,
+	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NONE,        /**< CAC not required */
+	WIFI_RADIO_OPCLASS_CHANNEL_DFS_USABLE,      /**< CAC required but not done yet */
+	WIFI_RADIO_OPCLASS_CHANNEL_DFS_AVAILABLE,   /**< CAC required and done; channel is available */
+	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NOP,         /**< channel unavailable; in NOP state after radar hit */
+	WIFI_RADIO_OPCLASS_CHANNEL_DFS_CAC,         /**< Pre-ISM CAC ongoing */
 };
 
 struct wifi_radio_opclass_channel {
 	uint8_t channel;
-	/* preference and reason */
-	uint8_t preference;
-
-	enum wifi_radio_opclass_dfs dfs;
-	uint32_t cac_time;
-	uint32_t nop_time;
-
+	uint8_t preference;               /**< preference value */
+	enum wifi_radio_opclass_dfs dfs;  /**< DFS channel state */
+	uint32_t cac_time;                /**< CAC time needed */
+	uint32_t nop_time;                /**< remaining nop time */
 	uint8_t ctrl_channels[32];
 };
 
 struct wifi_radio_opclass_entry {
-	uint8_t id;
+	uint8_t id;                       /**< opclass id */
 	int bandwidth;
-	int max_txpower;
-
+	int max_txpower;                  /**< max allowed Tx power in dBm */
 	int num_channel;
-	struct wifi_radio_opclass_channel channel[64];
+	struct wifi_radio_opclass_channel channel[64];  /**< channel list */
 };
 
 struct wifi_radio_opclass {
 	struct timespec entry_time;
-
 	int num_opclass;
 	struct wifi_radio_opclass_entry opclass[64];
 };
@@ -354,16 +349,6 @@ struct wifi_bss_element {
 	uint8_t ch_util;
 };
 
-struct wifi_radio_capabilities {
-	uint8_t ht;
-	uint8_t vht;
-	uint8_t he;
-	uint8_t he_ap;
-	uint8_t he_bsta;
-	struct wifi_akm_suite akm_fbss;
-	struct wifi_akm_suite akm_bbss;
-};
-
 struct wifi_radio_scan_capabilities {
 	bool boot_only;
 	uint8_t impact;
@@ -482,7 +467,8 @@ struct wifi_radio_element {
 	struct wifi_radio_scan_capabilities scan_caps;
 	struct wifi_radio_cac_capabilities cac_caps;
 
-	struct wifi_radio_capabilities radio_caps;
+	struct list_head fbss_akmlist;		/* fBSS AKM list */
+	struct list_head bbss_akmlist;		/* bBSS AKM list */
 };
 
 struct wifi_default_8021q {
