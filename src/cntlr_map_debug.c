@@ -16,6 +16,7 @@
 #define _GNU_SOURCE
 #endif
 #include <easy/easy.h>
+#include <wifidefs.h>
 
 
 #include <timer_impl.h>

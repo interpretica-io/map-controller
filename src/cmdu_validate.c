@@ -1,22 +1,19 @@
 
-#include <easymesh.h>
-#include <1905_tlvs.h>
-#include <cmdu.h>
-#include <i1905_wsc.h>
-
 #include <libubox/blobmsg.h>
 #include <libubox/blobmsg_json.h>
 #include <libubox/uloop.h>
 #include <libubox/ustream.h>
 #include <libubox/utils.h>
-
+#include <json-c/json.h>
 #include <libubus.h>
 #include <uci.h>
+
 #include <easy/easy.h>
-#include <json-c/json.h>
+#include <wifidefs.h>
 
 #include <easymesh.h>
 #include <1905_tlvs.h>
+#include <i1905_wsc.h>
 #include <cmdu.h>
 #include <map_module.h>
 
@@ -532,9 +529,6 @@ static int check_akm_suite_caps_tlv(struct tlv *t)
 	if (!tlv_len)
 		return -1;
 
-	if (!t->data)
-		return -1;
-
 	bbss = (const struct bbss_akm_suite *)t->data;
 
 	offset = sizeof(bbss->num);
@@ -568,9 +562,6 @@ static int check_backhaul_sta_radio_caps_tlv(struct tlv *t)
 	if (!tlv_len)
 		return -1;
 
-	if (!t->data)
-		return -1;
-
 	offset = sizeof(*bsta_radio_cap);
 
 	if (offset > tlv_len)
@@ -593,9 +584,6 @@ static int check_bss_config_request_tlv(struct tlv *t)
 	int result;
 
 	if (!tlv_len)
-		return -1;
-
-	if (!t->data)
 		return -1;
 
 	/* Check whether TLV is valid JSON object */
@@ -1141,7 +1129,7 @@ static int validate_wsc_m1(uint8_t *m1, uint16_t m1_size)
 	data = m1;
 	m1_end = m1 + m1_size;
 
-	while (abs(data - m1) < m1_size - 4) {
+	while ((data - m1) < m1_size - 4) {
 		uint16_t attr_type;
 		uint16_t attr_len;
 

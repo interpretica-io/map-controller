@@ -37,8 +37,8 @@ struct agent {
 };
 
 struct iface_credential {
-	enum wifi_freqband band;
-	enum wifi_security_type sec;
+	enum wifi_band band;
+	enum wifi_security sec;
 	uint8_t key[65];
 	uint8_t bssid[6];
 	uint8_t ssid[33];
@@ -101,7 +101,7 @@ struct node_policy {
 struct radio_policy {
 	uint8_t macaddr[6];
 	uint8_t agent_id[6];
-	enum wifi_freqband band;              /* frequency band */
+	enum wifi_band band;                  /* frequency band */
 	enum agent_steer_policy policy;       /* 0, 1, 2 - see MultiAP specs */
 	uint8_t util_threshold;               /* utilization as in BSS load IE */
 	uint8_t rcpi_threshold;               /* 0 - 220 */

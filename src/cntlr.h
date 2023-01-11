@@ -138,7 +138,7 @@ enum media_type {
 struct netif_iface {
 	char ifname[16];
 
-	enum wifi_freqband band;
+	enum wifi_band band;
 	enum media_type med_type;	/* TODO unused */
 	uint32_t bssid_info;		/* TODO unused */
 	uint8_t reg;				/* TODO unused */
@@ -379,7 +379,7 @@ void free_bcn_metrics(struct controller *c, struct sta *s);
 void cntlr_mark_old_bcn_metrics(struct controller *c, struct sta *s);
 void free_usta_metrics(struct controller *c, struct sta *s);
 
-enum wifi_freqband get_band_from_opclass(int opclass);
+enum wifi_band get_band_from_opclass(int opclass);
 uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel);
 int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
 			    uint8_t channel, uint8_t preference);

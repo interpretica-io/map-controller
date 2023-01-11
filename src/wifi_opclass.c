@@ -5,19 +5,21 @@
 #include <sys/time.h>
 
 #include <easy/easy.h>
+#include <easymesh.h>
+#include <wifidefs.h>
+
 #include "utils/utils.h"
-#include "easymesh.h"
 #include "utils/debug.h"
 #include "wifi_dataelements.h"
 #include "wifi_opclass.h"
 
 static const struct wifi_radio_opclass e4 = {
-	.entry_num = 20,
-	.entry = {
+	.num_opclass = 20,
+	.opclass = {
 		{
 			.id = 81,
 			.bandwidth = 20,
-			.channel_num = 13,
+			.num_channel = 13,
 			.channel = {
 				{ .channel = 1, .ctrl_channels = {1}},
 				{ .channel = 2, .ctrl_channels = {2}},
@@ -37,7 +39,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 82,
 			.bandwidth = 20,
-			.channel_num = 1,
+			.num_channel = 1,
 			.channel = {
 				{ .channel = 14, .ctrl_channels = {14}},
 			}
@@ -45,7 +47,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 83,
 			.bandwidth = 40,
-			.channel_num = 9,
+			.num_channel = 9,
 			.channel = {
 				{ .channel = 1, .ctrl_channels = {1}},
 				{ .channel = 2, .ctrl_channels = {2}},
@@ -61,7 +63,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 84,
 			.bandwidth = 40,
-			.channel_num = 9,
+			.num_channel = 9,
 			.channel = {
 				{ .channel = 5, .ctrl_channels = {5}},
 				{ .channel = 6, .ctrl_channels = {6}},
@@ -77,7 +79,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 115,
 			.bandwidth = 20,
-			.channel_num = 4,
+			.num_channel = 4,
 			.channel = {
 				{ .channel = 36, .ctrl_channels = {36}},
 				{ .channel = 40, .ctrl_channels = {40}},
@@ -88,7 +90,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 116,
 			.bandwidth = 40,
-			.channel_num = 2,
+			.num_channel = 2,
 			.channel = {
 				{ .channel = 36, .ctrl_channels = {36}},
 				{ .channel = 44, .ctrl_channels = {44}},
@@ -97,7 +99,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 117,
 			.bandwidth = 40,
-			.channel_num = 2,
+			.num_channel = 2,
 			.channel = {
 				{ .channel = 40, .ctrl_channels = {40}},
 				{ .channel = 48, .ctrl_channels = {48}},
@@ -106,7 +108,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 118,
 			.bandwidth = 20,
-			.channel_num = 4,
+			.num_channel = 4,
 			.channel = {
 				{ .channel = 52, .ctrl_channels = {52}},
 				{ .channel = 56, .ctrl_channels = {56}},
@@ -117,7 +119,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 119,
 			.bandwidth = 40,
-			.channel_num = 2,
+			.num_channel = 2,
 			.channel = {
 				{ .channel = 52, .ctrl_channels = {52}},
 				{ .channel = 60, .ctrl_channels = {60}},
@@ -126,7 +128,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 120,
 			.bandwidth = 40,
-			.channel_num = 2,
+			.num_channel = 2,
 			.channel = {
 				{ .channel = 56, .ctrl_channels = {56}},
 				{ .channel = 64, .ctrl_channels = {64}},
@@ -135,7 +137,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 121,
 			.bandwidth = 20,
-			.channel_num = 12,
+			.num_channel = 12,
 			.channel = {
 				{ .channel = 100, .ctrl_channels = {100}},
 				{ .channel = 104, .ctrl_channels = {104}},
@@ -154,7 +156,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 122,
 			.bandwidth = 40,
-			.channel_num = 6,
+			.num_channel = 6,
 			.channel = {
 				{ .channel = 100, .ctrl_channels = {100}},
 				{ .channel = 108, .ctrl_channels = {108}},
@@ -167,7 +169,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 123,
 			.bandwidth = 40,
-			.channel_num = 6,
+			.num_channel = 6,
 			.channel = {
 				{ .channel = 104, .ctrl_channels = {104}},
 				{ .channel = 112, .ctrl_channels = {112}},
@@ -180,7 +182,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 124,
 			.bandwidth = 40,
-			.channel_num = 4,
+			.num_channel = 4,
 			.channel = {
 				{ .channel = 149, .ctrl_channels = {149}},
 				{ .channel = 153, .ctrl_channels = {153}},
@@ -191,7 +193,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 125,
 			.bandwidth = 20,
-			.channel_num = 6,
+			.num_channel = 6,
 			.channel = {
 				{ .channel = 149, .ctrl_channels = {149}},
 				{ .channel = 153, .ctrl_channels = {153}},
@@ -204,7 +206,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 126,
 			.bandwidth = 40,
-			.channel_num = 2,
+			.num_channel = 2,
 			.channel = {
 				{ .channel = 149, .ctrl_channels = {149}},
 				{ .channel = 157, .ctrl_channels = {157}},
@@ -213,7 +215,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 127,
 			.bandwidth = 40,
-			.channel_num = 2,
+			.num_channel = 2,
 			.channel = {
 				{ .channel = 153, .ctrl_channels = {153}},
 				{ .channel = 161, .ctrl_channels = {161}},
@@ -222,7 +224,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 128,
 			.bandwidth = 80,
-			.channel_num = 6,
+			.num_channel = 6,
 			.channel = {
 				{ .channel = 42, .ctrl_channels = {36, 40, 44, 48}},
 				{ .channel = 58, .ctrl_channels = {52, 56, 60, 64}},
@@ -235,7 +237,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 129,
 			.bandwidth = 160,
-			.channel_num = 2,
+			.num_channel = 2,
 			.channel = {
 				{ .channel = 50, .ctrl_channels = {36, 40, 44, 48, 52, 56, 60, 64}},
 				{ .channel = 114, .ctrl_channels = {100, 104, 108, 112, 116, 120, 124, 128}},
@@ -244,7 +246,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 130,
 			.bandwidth = 80,
-			.channel_num = 6,
+			.num_channel = 6,
 			.channel = {
 				{ .channel = 42, .ctrl_channels = {36, 40, 44, 48}},
 				{ .channel = 58, .ctrl_channels = {52, 56, 60, 64}},
@@ -270,8 +272,8 @@ struct wifi_radio_opclass_entry *wifi_opclass_find_entry(struct wifi_radio_opcla
 	struct wifi_radio_opclass_entry *entry;
 	int i;
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 		if (entry->id != id)
 			continue;
 
@@ -285,11 +287,11 @@ struct wifi_radio_opclass_entry *wifi_opclass_new_entry(struct wifi_radio_opclas
 {
 	struct wifi_radio_opclass_entry *entry;
 
-	if (opclass->entry_num >= ARRAY_SIZE(opclass->entry))
+	if (opclass->num_opclass >= ARRAY_SIZE(opclass->opclass))
 		return NULL;
 
-	entry = &opclass->entry[opclass->entry_num];
-	opclass->entry_num++;
+	entry = &opclass->opclass[opclass->num_opclass];
+	opclass->num_opclass++;
 	timestamp_update(&opclass->entry_time);
 
 	return entry;
@@ -300,7 +302,7 @@ struct wifi_radio_opclass_channel *wifi_opclass_find_channel(struct wifi_radio_o
 	struct wifi_radio_opclass_channel *channel;
 	int i;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		channel = &entry->channel[i];
 		if (channel->channel != chan)
 			continue;
@@ -316,7 +318,7 @@ struct wifi_radio_opclass_channel *wifi_opclass_find_ctrl_channel(struct wifi_ra
 	struct wifi_radio_opclass_channel *channel;
 	int i, j;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		channel = &entry->channel[i];
 
 		if (channel->channel == chan)
@@ -338,11 +340,11 @@ struct wifi_radio_opclass_channel *wifi_opclass_new_channel(struct wifi_radio_op
 {
 	struct wifi_radio_opclass_channel *channel;
 
-	if (entry->channel_num >= ARRAY_SIZE(entry->channel))
+	if (entry->num_channel >= ARRAY_SIZE(entry->channel))
 		return NULL;
 
-	channel = &entry->channel[entry->channel_num];
-	entry->channel_num++;
+	channel = &entry->channel[entry->num_channel];
+	entry->num_channel++;
 
 	return channel;
 }
@@ -377,7 +379,7 @@ int wifi_opclass_add_entry(struct wifi_radio_opclass *opclass, struct wifi_radio
 	entry->bandwidth = new->bandwidth;
 	entry->max_txpower = new->max_txpower;
 
-	for (i = 0; i < new->channel_num; i++)
+	for (i = 0; i < new->num_channel; i++)
 		ret |= wifi_opclass_add_channel(entry, &new->channel[i]);
 
 	return ret;
@@ -393,8 +395,8 @@ bool wifi_opclass_expired(struct wifi_radio_opclass *opclass, uint32_t seconds)
 
 void wifi_opclass_reset(struct wifi_radio_opclass *opclass)
 {
-	opclass->entry_num = 0;
-	memset(opclass->entry, 0, sizeof(opclass->entry));
+	opclass->num_opclass = 0;
+	memset(opclass->opclass, 0, sizeof(opclass->opclass));
 }
 
 void wifi_opclass_dump(struct wifi_radio_opclass *opclass)
@@ -402,11 +404,11 @@ void wifi_opclass_dump(struct wifi_radio_opclass *opclass)
 	struct wifi_radio_opclass_entry *entry;
 	int i, j;
 
-	dbg(">>> opclass num: %d\n", opclass->entry_num);
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	dbg(">>> opclass num: %d\n", opclass->num_opclass);
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 		dbg("opclass: %u\n", entry->id);
-		for (j = 0; j < entry->channel_num; j++) {
+		for (j = 0; j < entry->num_channel; j++) {
 			dbg("\tchan %u pref %u reason %u\n",
 			    entry->channel[j].channel,
 			    (entry->channel[j].preference & CHANNEL_PREF_MASK) >> 4,
@@ -421,13 +423,13 @@ uint8_t wifi_opclass_get_id(struct wifi_radio_opclass *opclass, uint8_t channel,
 	struct wifi_radio_opclass_entry *entry;
 	int i, j;
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 
 		if (entry->bandwidth != bandwidth)
 			continue;
 
-		for (j = 0; j < entry->channel_num; j++) {
+		for (j = 0; j < entry->num_channel; j++) {
 			if (entry->channel[j].channel == channel)
 				return entry->id;
 		}
@@ -446,7 +448,7 @@ bool wifi_opclass_supported(struct wifi_radio_opclass *opclass, uint8_t id)
 	if (!entry)
 		return false;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		pref = (entry->channel[i].preference & CHANNEL_PREF_MASK) >> 4;
 		if (pref)
 			return true;
@@ -461,10 +463,10 @@ void wifi_opclass_set_preferences(struct wifi_radio_opclass *opclass, uint8_t pr
 	struct wifi_radio_opclass_channel *channel;
 	int i, j;
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 
-		for (j = 0; j < entry->channel_num; j++) {
+		for (j = 0; j < entry->num_channel; j++) {
 			channel = &entry->channel[j];
 			channel->preference = preference;
 		}
@@ -490,13 +492,13 @@ _wifi_opclass_get_higest_preference(struct wifi_radio_opclass *opclass,
 	*bandwidth = 0;
 	best = NULL;
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 
 		if (req_bandwidth && entry->bandwidth != req_bandwidth)
 			continue;
 
-		for (j = 0; j < entry->channel_num; j++) {
+		for (j = 0; j < entry->num_channel; j++) {
 			chan = &entry->channel[j];
 			pref = (chan->preference & CHANNEL_PREF_MASK) >> 4;
 
@@ -531,13 +533,13 @@ static uint8_t wifi_get_best_ctrl_channel(struct wifi_radio_opclass *opclass, co
 	uint8_t pref;
 	int i, j, k;
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 
 		if (entry->bandwidth != 20)
 			continue;
 
-		for (j = 0; j < entry->channel_num; j++) {
+		for (j = 0; j < entry->num_channel; j++) {
 			chan = &entry->channel[j];
 			pref = (chan->preference & CHANNEL_PREF_MASK) >> 4;
 
@@ -594,7 +596,7 @@ bool wifi_opclass_id_supported(struct wifi_radio_opclass *opclass, uint8_t id)
 	if (!entry)
 		return false;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		channel = &entry->channel[i];
 		pref = (channel->preference & CHANNEL_PREF_MASK) >> 4;
 
@@ -616,13 +618,13 @@ bool wifi_opclass_id_same_preference(struct wifi_radio_opclass *opclass, uint8_t
 	if (!entry)
 		return false;
 
-	if (!entry->channel_num)
+	if (!entry->num_channel)
 		return false;
 
 	channel = &entry->channel[0];
 	pref = (channel->preference & CHANNEL_PREF_MASK) >> 4;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		channel = &entry->channel[i];
 		if (pref != ((channel->preference & CHANNEL_PREF_MASK) >> 4))
 			return false;
@@ -650,8 +652,8 @@ uint8_t wifi_opclass_num_supported(struct wifi_radio_opclass *opclass)
 	int opclass_num = 0;
 	int i;
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 
 		if (wifi_opclass_id_supported(opclass, entry->id))
 			opclass_num++;
@@ -669,15 +671,15 @@ wifi_opclass_find_opclass_channel(struct wifi_radio_opclass *opclass,
 	struct wifi_radio_opclass_channel *channel;
 	int i, j, k;
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 
 		/* First check bandwidth */
 		if (entry->bandwidth != bandwidth)
 			continue;
 
 		/* Next check control channel */
-		for (j = 0; j < entry->channel_num; j++) {
+		for (j = 0; j < entry->num_channel; j++) {
 			channel = &entry->channel[j];
 
 			for (k = 0; k < ARRAY_SIZE(channel->ctrl_channels); k++) {
@@ -733,7 +735,7 @@ bool wifi_opclass_id_all_channels_supported(struct wifi_radio_opclass *opclass, 
 	if (!entry)
 		return false;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		pref = (entry->channel[i].preference & CHANNEL_PREF_MASK) >> 4;
 
 		if (!pref)
@@ -754,7 +756,7 @@ int wifi_opclass_id_num_channels_supported(struct wifi_radio_opclass *opclass, u
 	if (!entry)
 		return false;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		pref = (entry->channel[i].preference & CHANNEL_PREF_MASK) >> 4;
 
 		if (!pref)
@@ -797,7 +799,7 @@ int wifi_opclass_id_num_channels_unsupported(struct wifi_radio_opclass *opclass,
 	if (!entry)
 		return false;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		pref = (entry->channel[i].preference & CHANNEL_PREF_MASK) >> 4;
 
 		if (pref)
@@ -817,7 +819,7 @@ void wifi_opclass_id_set_preferences(struct wifi_radio_opclass *opclass, uint8_t
 	if (WARN_ON(!entry))
 		return;
 
-	for (i = 0; i < entry->channel_num; i++)
+	for (i = 0; i < entry->num_channel; i++)
 		entry->channel[i].preference = preference;
 }
 
@@ -845,12 +847,12 @@ int wifi_opclass_get_supported_ctrl_channels(struct wifi_radio_opclass *opclass,
 	if (WARN_ON(!entry))
 		return -1;
 
-	if (WARN_ON(entry->channel_num > *num_channels))
+	if (WARN_ON(entry->num_channel > *num_channels))
 		return -1;
 
 	*num_channels = 0;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		if (!wifi_opclass_id_channel_supported(
 				opclass,
 				id,
@@ -911,10 +913,10 @@ bool wifi_opclass_dfs_supported(struct wifi_radio_opclass *opclass)
         struct wifi_radio_opclass_channel *chan;
 	int i, j;
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 
-		for (j = 0; j < entry->channel_num; j++) {
+		for (j = 0; j < entry->num_channel; j++) {
 			chan = &entry->channel[j];
 
 			if (!wifi_opclass_is_channel_supported(chan))
@@ -938,7 +940,7 @@ bool wifi_opclass_id_dfs_supported(struct wifi_radio_opclass *opclass, uint8_t i
 	if (WARN_ON(!entry))
 		return false;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		chan = &entry->channel[i];
 
 		if (!wifi_opclass_is_channel_supported(chan))
@@ -957,8 +959,8 @@ uint8_t wifi_opclass_dfs_num(struct wifi_radio_opclass *opclass)
 	uint8_t num = 0;
 	int i;
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 
 		if (wifi_opclass_id_dfs_supported(opclass, entry->id))
 			num++;
@@ -978,7 +980,7 @@ uint8_t wifi_opclass_id_dfs_num(struct wifi_radio_opclass *opclass, uint8_t id)
 	if (WARN_ON(!entry))
 		return 0;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		chan = &entry->channel[i];
 
 		if (!wifi_opclass_is_channel_supported(chan))
@@ -999,15 +1001,15 @@ uint8_t wifi_opclass_find_id_from_channel(struct wifi_radio_opclass *opclass,
 	struct wifi_radio_opclass_channel *channel;
 	int i, j, k;
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 
 		/* First check bandwidth */
 		if (entry->bandwidth != bandwidth)
 			continue;
 
 		/* Next check control channel */
-		for (j = 0; j < entry->channel_num; j++) {
+		for (j = 0; j < entry->num_channel; j++) {
 			channel = &entry->channel[j];
 
 			for (k = 0; k < ARRAY_SIZE(channel->ctrl_channels); k++) {
@@ -1030,15 +1032,15 @@ void wifi_opclass_mark_unsupported(struct wifi_radio_opclass *out, struct wifi_r
 	struct wifi_radio_opclass_channel *channel;
 	int i, j;
 
-	for (i = 0; i < out->entry_num; i++) {
-		entry = &out->entry[i];
+	for (i = 0; i < out->num_opclass; i++) {
+		entry = &out->opclass[i];
 
 		if (!wifi_opclass_id_supported(in, entry->id)) {
 			wifi_opclass_id_set_preferences(out, entry->id, 0x00);
 			continue;
 		}
 
-		for (j = 0; j < entry->channel_num; j++) {
+		for (j = 0; j < entry->num_channel; j++) {
 			channel = &entry->channel[j];
 
 			if (!wifi_opclass_id_channel_supported(in, entry->id, channel->channel))

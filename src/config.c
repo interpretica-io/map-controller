@@ -27,6 +27,8 @@
 #include <libubus.h>
 
 #include <easy/easy.h>
+#include <wifidefs.h>
+
 #include <bufutil.h>
 
 #include "utils/debug.h"

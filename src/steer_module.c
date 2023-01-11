@@ -25,6 +25,7 @@
 #include <libubus.h>
 
 #include <easy/easy.h>
+#include <wifidefs.h>
 
 #include <timer_impl.h>
 #include <cmdu.h>

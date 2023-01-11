@@ -27,6 +27,9 @@
 #include <map_module.h>
 #include <uci.h>
 
+#include <wifidefs.h>
+#include <wifi_dataelements.h>
+
 #include "timer.h"
 #include "utils/debug.h"
 #include "utils/utils.h"
@@ -494,7 +497,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 			return ret;
 		}
 		/* Keep mid & check assoc control succesful in ACK msg */
-		s->de_sta->mapsta.stats.latest_assoc_cntrl_mid = mid;
+		//s->de_sta->mapsta.stats.latest_assoc_cntrl_mid = mid;
 		dbg("%s: cmdu->cdata->hdr.mid %u\n", __func__, mid);
 		break;
 	case STEER_MODE_BTM_REQ:
@@ -550,7 +553,7 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s,
 		return;
 
 	/* Ensure band is set in interface data struct */
-	s->fh->band = get_band_from_opclass(r->radio_el->cur_opclass.entry[0].id);
+	s->fh->band = get_band_from_opclass(r->radio_el->cur_opclass.opclass[0].id);
 
 	rp = agent_find_radio_policy(c, r->radio_el->macaddr);
 	if (!rp)
@@ -778,7 +781,7 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 		return NULL;
 	}
 
-	n->band = get_band_from_opclass(r->radio_el->cur_opclass.entry[0].id);
+	n->band = get_band_from_opclass(r->radio_el->cur_opclass.opclass[0].id);
 	n->bss->is_fbss = true;
 	n->bss->is_bbss = false;
 	n->bss->enabled = true;
@@ -862,7 +865,7 @@ static int get_bw_from_opclass(int op_class)
 	}
 }
 
-enum wifi_freqband get_band_from_opclass(int opclass)
+enum wifi_band get_band_from_opclass(int opclass)
 {
 	/* TODO move to libwifi */
 
@@ -898,13 +901,13 @@ enum wifi_freqband get_band_from_opclass(int opclass)
 
 uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel)
 {
-	return wifi_opclass_get_id(&radio->opclass, channel, 20);
+	return wifi_opclass_get_id(&radio->supp_opclass, channel, 20);
 }
 
 void cntlr_radio_opclass_reset(struct wifi_radio_element *radio)
 {
-	wifi_opclass_e4(&radio->opclass);
-	wifi_opclass_set_preferences(&radio->opclass, 15 << 4);
+	wifi_opclass_e4(&radio->supp_opclass);
+	wifi_opclass_set_preferences(&radio->supp_opclass, 15 << 4);
 }
 
 int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
@@ -913,9 +916,9 @@ int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
 	struct wifi_radio_opclass_entry *entry;
 	struct wifi_radio_opclass_channel chan = {};
 
-	entry = wifi_opclass_find_entry(&radio->opclass, classid);
+	entry = wifi_opclass_find_entry(&radio->supp_opclass, classid);
 	if (!entry)
-		entry = wifi_opclass_new_entry(&radio->opclass);
+		entry = wifi_opclass_new_entry(&radio->supp_opclass);
 	if (!entry)
 		return -1;
 
@@ -925,13 +928,13 @@ int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
 	chan.channel = channel;
 	chan.preference = preference;
 
-	timestamp_update(&radio->opclass.entry_time);
+	timestamp_update(&radio->supp_opclass.entry_time);
 	return wifi_opclass_add_channel(entry, &chan);
 }
 
 void cntlr_radio_opclass_dump(struct wifi_radio_element *radio)
 {
-	wifi_opclass_dump(&radio->opclass);
+	wifi_opclass_dump(&radio->supp_opclass);
 }
 
 void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio)
@@ -964,7 +967,7 @@ int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t classi
 
 void cntlr_radio_opclass_set_pref(struct wifi_radio_element *radio, uint8_t id, uint8_t preference)
 {
-	wifi_opclass_id_set_preferences(&radio->opclass, id, preference);
+	wifi_opclass_id_set_preferences(&radio->supp_opclass, id, preference);
 }
 
 void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio)
@@ -974,7 +977,7 @@ void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio)
 
 static bool cntlr_radio_opclass_expired(struct wifi_radio_element *radio)
 {
-	return wifi_opclass_expired(&radio->opclass, 120);
+	return wifi_opclass_expired(&radio->supp_opclass, 120);
 }
 
 bool cntlr_node_opclass_expired(struct node *node)
@@ -990,10 +993,10 @@ bool cntlr_node_opclass_expired(struct node *node)
 }
 
 #if 0
-static enum wifi_freqband cntlr_radio_opclass_get_band(struct opclass *opclass)
+static enum wifi_band cntlr_radio_opclass_get_band(struct opclass *opclass)
 {
-	enum wifi_freqband band;
-	enum wifi_freqband ret = 0;
+	enum wifi_band band;
+	enum wifi_band ret = 0;
 	int i;
 
 	for (i = 0; i < opclass->opclass_entry_num; i++) {

@@ -24,6 +24,9 @@
 #include <easymesh.h>
 #include <map_module.h>
 
+#include <wifidefs.h>
+#include <wifi_dataelements.h>
+
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "config.h"
@@ -49,14 +52,14 @@ int cntlr_acs_radio_channel_recalc(struct wifi_radio_element *radio, struct acs_
 	int prefered[64] = {0};
 	int i, j, r;
 
-	opclass = &radio->opclass;
+	opclass = &radio->supp_opclass;
 
 	dbg("acs radio channel recalc " MACFMT " opclass %d bw %d skip_dfs %d\n",
 	    MAC2STR(radio->macaddr),
 	    params->opclass, params->bw, params->skip_dfs);
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 
 		/* First check if opclass set */
 		if (params->opclass && params->opclass != entry->id)
@@ -66,7 +69,7 @@ int cntlr_acs_radio_channel_recalc(struct wifi_radio_element *radio, struct acs_
 		if (params->bw && params->bw != entry->bandwidth)
 			continue;
 
-		for (j = 0; j < entry->channel_num; j++) {
+		for (j = 0; j < entry->num_channel; j++) {
 			chan = entry->channel[j].channel;
 			pref = (entry->channel[j].preference & CHANNEL_PREF_MASK) >> 4;
 			reas = entry->channel[j].preference & CHANNEL_PREF_REASON;
@@ -180,13 +183,13 @@ static int cntlr_get_current_acs_params(struct wifi_radio_element *radio, struct
 {
 	memset(params, 0, sizeof(*params));
 
-	if (!radio->cur_opclass.entry_num)
+	if (!radio->cur_opclass.num_opclass)
 		return -1;
 
-	params->opclass = radio->cur_opclass.entry[0].id;
-	params->bw = radio->cur_opclass.entry[0].bandwidth;
+	params->opclass = radio->cur_opclass.opclass[0].id;
+	params->bw = radio->cur_opclass.opclass[0].bandwidth;
 
-	params->best_channel = radio->cur_opclass.entry[0].channel[0].channel;
+	params->best_channel = radio->cur_opclass.opclass[0].channel[0].channel;
 	params->best_bw = params->bw;
 	params->best_opclass = params->opclass;
 
@@ -250,7 +253,7 @@ static bool cntlr_dfs_get_usable(struct wifi_radio_opclass_entry *entry, struct 
 	uint8_t reas;
 	int i;
 
-	for (i = 0; i < entry->channel_num; i++) {
+	for (i = 0; i < entry->num_channel; i++) {
 		reas = entry->channel[i].preference & CHANNEL_PREF_REASON;
 
 		/* Usable - we can run CAC */
@@ -288,20 +291,20 @@ static bool cntlr_dfs_get_cac_data(struct wifi_radio_element *radio, struct cac_
 
 	/* TODO check dfs_region early - skip non EU */
 
-	opclass = &radio->opclass;
+	opclass = &radio->supp_opclass;
 	cur_opclass = &radio->cur_opclass;
 
-	for (i = 0; i < opclass->entry_num; i++) {
-		entry = &opclass->entry[i];
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
 
-		if (entry->bandwidth != cur_opclass->entry[0].bandwidth)
+		if (entry->bandwidth != cur_opclass->opclass[0].bandwidth)
 			continue;
 
 		if (!cntlr_dfs_get_usable(entry, cac_data))
 			continue;
 
 		/* TODO check chan/bw - not only control channel */
-		if (cac_data->channel == cur_opclass->entry[0].channel[0].channel)
+		if (cac_data->channel == cur_opclass->opclass[0].channel[0].channel)
 			continue;
 
 		/* TODO define this in ieee1905 */

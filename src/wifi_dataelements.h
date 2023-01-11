@@ -356,13 +356,6 @@ struct wifi_radio_scan_capabilities {
 	struct wifi_radio_opclass opclass;
 };
 
-enum wifi_cac_method {
-	CAC_METHOD_CONTINUOUS,
-	CAC_METHOD_CONTINUOUS_DEDICATED,
-	CAC_METHOD_MIMO_REDUCED,
-	CAC_METHOD_TIMESLICED,
-};
-
 struct wifi_radio_cac_capabilities {
 	enum wifi_cac_method method;
 	uint32_t num_seconds;

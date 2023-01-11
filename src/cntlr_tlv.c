@@ -27,7 +27,6 @@
 #include <libubus.h>
 
 #include <easy/easy.h>
-
 #include <i1905_wsc.h>
 
 #include <timer_impl.h>
@@ -35,6 +34,9 @@
 #include <1905_tlvs.h>
 #include <easymesh.h>
 #include <map_module.h>
+
+#include <wifidefs.h>
+#include <wifi_dataelements.h>
 
 #include <uci.h>
 
@@ -49,9 +51,9 @@
 
 /**
  * TODO: move to appropriate utils file
- * Convert wifi_security_type format to WSC format
+ * Convert wifi_security format to WSC format
  */
-uint16_t wifi_sec_to_auth_types(enum wifi_security_type sec)
+uint16_t wifi_sec_to_auth_types(enum wifi_security sec)
 {
 	uint16_t auth_type = 0;
 

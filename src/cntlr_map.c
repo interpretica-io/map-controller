@@ -40,6 +40,9 @@
 #include <easymesh.h>
 #include <map_module.h>
 
+#include <wifidefs.h>
+#include <wifi_dataelements.h>
+
 #include "timer.h"
 #include "utils/utils.h"
 #include "utils/debug.h"
@@ -59,6 +62,7 @@
 #ifndef IEEE80211_FREQUENCY_BAND_6_GHZ
 #define IEEE80211_FREQUENCY_BAND_6_GHZ	(0x04)
 #endif
+
 
 typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_buff *cmdu);
 
@@ -80,9 +84,9 @@ static void _cntlr_update_steer_params(struct controller *c, struct wifi_radio_o
 	struct wifi_radio_opclass_entry *oe;
 	struct steering *sp;
 
-	for (i = 0; i < op->entry_num; i++) {
-		oe = &op->entry[i];
-		for (j = 0; j < oe->channel_num; j++) {
+	for (i = 0; i < op->num_opclass; i++) {
+		oe = &op->opclass[i];
+		for (j = 0; j < oe->num_channel; j++) {
 			sp = &c->steer_params;
 			found = false;
 			for (k = 0; k < sp->channels_num; k++) {
@@ -109,9 +113,8 @@ static void cntlr_update_steer_params(struct controller *c, struct sta *s)
     list_for_each_entry(n, &c->nodelist, list) {
         list_for_each_entry(r, &n->radiolist, list) {
             list_for_each_entry(p, &r->iflist, list) {
-				if (p->bss->ssid && s->fh && s->fh->bss->ssid
-				    && !memcmp(p->bss->ssid, s->fh->bss->ssid, 33))
-					_cntlr_update_steer_params(c, &r->radio_el->cur_opclass);
+		if (s->fh && !memcmp(p->bss->ssid, s->fh->bss->ssid, 33))
+			_cntlr_update_steer_params(c, &r->radio_el->cur_opclass);
             }
         }
     }
@@ -1021,8 +1024,8 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
 
 			dbg("%s: cmdu->cdata->hdr.mid %u\n", __func__, mid);
 
-			if (s->de_sta->mapsta.stats.latest_assoc_cntrl_mid == mid)
-				s->de_sta->mapsta.stats.failed_steer_attempts++;
+			//if (s->de_sta->mapsta.stats.latest_assoc_cntrl_mid == mid)
+			//	s->de_sta->mapsta.stats.failed_steer_attempts++;
 
 		}
 	}
@@ -1034,11 +1037,11 @@ static void cntlr_scan_caps_opclass_dump(struct wifi_radio_scan_capabilities *sc
 {
 	int i, j;
 
-	dbg(">>> scan caps: opclass num: %d\n", scan_caps->opclass.entry_num);
-	for (i = 0; i < scan_caps->opclass.entry_num; i++) {
-		dbg("opclass: %u\n", scan_caps->opclass.entry[i].id);
-		for (j = 0; j < scan_caps->opclass.entry[i].channel_num; j++) {
-			dbg("\tchan %u\n", scan_caps->opclass.entry[i].channel[j].channel);
+	dbg(">>> scan caps: opclass num: %d\n", scan_caps->opclass.num_opclass);
+	for (i = 0; i < scan_caps->opclass.num_opclass; i++) {
+		dbg("opclass: %u\n", scan_caps->opclass.opclass[i].id);
+		for (j = 0; j < scan_caps->opclass.opclass[i].num_channel; j++) {
+			dbg("\tchan %u\n", scan_caps->opclass.opclass[i].channel[j].channel);
 		}
 	}
 	dbg("<<<\n");
@@ -1078,18 +1081,18 @@ static void cntlr_initial_channel_scan_from_caps(struct controller *c, struct no
 					6);
 
 			/* limitation of bottom layers - only one opclass can be scanned */
-			if (r->radio_el->scan_caps.opclass.entry_num > 1)
+			if (r->radio_el->scan_caps.opclass.num_opclass > 1)
 				warn("%s: only first opclass from the caps will get scanned\n", __func__);
 			srd.radios[srd.num_radio].num_opclass = 1;
 			srd.radios[srd.num_radio].opclasses[0].classid =
-				r->radio_el->scan_caps.opclass.entry[0].id;
+				r->radio_el->scan_caps.opclass.opclass[0].id;
 
 			srd.radios[srd.num_radio].opclasses[0].num_channel =
-				r->radio_el->scan_caps.opclass.entry[0].channel_num;
+				r->radio_el->scan_caps.opclass.opclass[0].num_channel;
 
-			for (j = 0; j < r->radio_el->scan_caps.opclass.entry[0].channel_num; j++) {
+			for (j = 0; j < r->radio_el->scan_caps.opclass.opclass[0].num_channel; j++) {
 				srd.radios[srd.num_radio].opclasses[0].channels[j] =
-					r->radio_el->scan_caps.opclass.entry[0].channel[j].channel;
+					r->radio_el->scan_caps.opclass.opclass[0].channel[j].channel;
 			}
 
 			srd.num_radio++;
@@ -1124,7 +1127,7 @@ static int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 		caps.impact = !!(csr->cap & SCAN_CAP_IMPACT);
 		caps.interval = csr->min_scan_interval;
 
-		caps.opclass.entry_num = csr->num_opclass;
+		caps.opclass.num_opclass = csr->num_opclass;
 
 		offset += sizeof(*csr); /* radio, cap, min_scan_interval, num_opclass */
 
@@ -1132,13 +1135,13 @@ static int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 			struct channel_scan_capability_opclass *opc =
 				(struct channel_scan_capability_opclass *)&tv_data[offset];
 
-			caps.opclass.entry[j].id = opc->classid;
-			caps.opclass.entry[j].channel_num = opc->num_channel;
+			caps.opclass.opclass[j].id = opc->classid;
+			caps.opclass.opclass[j].num_channel = opc->num_channel;
 
 			offset += sizeof(*opc); /* classid & num_channel */
 
 			for (k = 0; k < opc->num_channel; k++) {
-				caps.opclass.entry[j].channel[k].channel = opc->channel[k];
+				caps.opclass.opclass[j].channel[k].channel = opc->channel[k];
 			}
 
 			offset += opc->num_channel;
@@ -1526,14 +1529,14 @@ static int cntlr_request_usta_metrics(struct controller *c,
 		if (!r || !fh)
 			return -1;
 
-		for (j = 0; j < r->radio_el->cur_opclass.entry_num; j++) {
+		for (j = 0; j < r->radio_el->cur_opclass.num_opclass; j++) {
 			/* TODO: refactor to allow more than one channel */
-			metrics[0].channel = r->radio_el->cur_opclass.entry[0].channel[0].channel;
+			metrics[0].channel = r->radio_el->cur_opclass.opclass[0].channel[0].channel;
 			metrics[0].num_sta = 1;
 			memcpy(metrics[0].sta[0].macaddr, s->de_sta->macaddr, 6);
 
 			usta_cmdu = cntlr_gen_unassoc_sta_metric_query(c,
-					n->alid, r->radio_el->cur_opclass.entry[j].id, 1, metrics);
+					n->alid, r->radio_el->cur_opclass.opclass[j].id, 1, metrics);
 
 			if (usta_cmdu) {
 				send_cmdu(c, usta_cmdu);
@@ -2304,8 +2307,7 @@ static struct wifi_apsta_steer_history *sta_lookup_steer_attempt(
 	/* Target BSSID not found. Check if provided in an attempt */
 	for (i = 0; i < size; i++) {
 		if (!mapsta->steer_history[i].duration &&
-				!memcmp(mapsta->steer_history[i].src_bssid, src, 6) &&
-				!mapsta->steer_history[i].dst_bssid)
+		    !memcmp(mapsta->steer_history[i].src_bssid, src, 6))
 			return &mapsta->steer_history[i];
 	}
 
