@@ -516,7 +516,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 			return ret;
 		}
 		/* Keep mid & check assoc control succesful in ACK msg */
-		//s->de_sta->mapsta.stats.latest_assoc_cntrl_mid = mid;
+		s->latest_assoc_cntrl_mid = mid;
 		dbg("%s: cmdu->cdata->hdr.mid %u\n", __func__, mid);
 		break;
 	case STEER_MODE_BTM_REQ:

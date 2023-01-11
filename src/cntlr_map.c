@@ -1027,8 +1027,8 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
 
 			dbg("%s: cmdu->cdata->hdr.mid %u\n", __func__, mid);
 
-			//if (s->de_sta->mapsta.stats.latest_assoc_cntrl_mid == mid)
-			//	s->de_sta->mapsta.stats.failed_steer_attempts++;
+			if (s->latest_assoc_cntrl_mid == mid)
+				s->de_sta->mapsta.stats.failed_steer_attempts++;
 
 		}
 	}

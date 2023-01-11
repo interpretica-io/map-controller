@@ -123,6 +123,7 @@ struct sta {
 	struct node *agent; /* the agent representing an IEEE1905 device, only applicable for backhaul stations */
 	atimer_t bcn_metrics_timer;
 	struct timespec last_bcn_metrics_query;
+	int latest_assoc_cntrl_mid;
 
 #define BTM_RESP_EXP_TIMEOUT 5
 	atimer_t btm_req_timer;

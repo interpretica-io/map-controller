@@ -206,12 +206,10 @@ struct wifi_steer_summary {
 	 */
 	struct timespec last_attempt_tsp;
 
-	/* Private: Time Associated Device was last steered */
-	struct timespec last_steer_tsp;
-
 	/* Private fields */
+	struct timespec last_steer_tsp;
 	int failed_steer_attempts;
-//	int latest_assoc_cntrl_mid;
+	int latest_assoc_cntrl_mid;
 };
 
 enum steer_trigger {
