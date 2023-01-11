@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <signal.h>
+#define __USE_XOPEN
 #include <time.h>
 #include <unistd.h>
 #include <sys/types.h>
