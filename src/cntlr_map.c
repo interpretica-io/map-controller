@@ -3181,6 +3181,30 @@ int handle_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu,
 
 	return 0;
 }
+
+int handle_dpp_bootstraping_uri_notificiation(void *cntlr, struct cmdu_buff *cmdu,
+				    struct node *n)
+{
+	trace("%s: --->\n", __func__);
+
+	struct controller *controller = (struct controller *)cntlr;
+	struct tlv *tlv;
+	struct tlv *tlvs[DPP_BOOTSTRAP_URI_NOTIF_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+
+	if (!validate_dpp_bootstraping_uri_notification(cmdu, tlvs)) {
+		dbg("cmdu validation: [DPP_BOOTSTRAP_URI_NOTIF] failed\n");
+		return -1;
+	}
+
+	/* One DPP Bootstraping URI Notification TLV */
+	tlv = tlvs[DPP_BOOTSTRAP_URI_NOTIF_IDX][0];
+	(void) tlv;
+	(void) controller;
+
+	// TODO: process DPP Boootstraping URI Notification TLV
+
+	return 0;
+}
 #endif /* EASYMESH_VERSION > 2 */
 
 int handle_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu,
@@ -3320,6 +3344,10 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 	[0x2e] = {
 		.handle = handle_bss_configuration_result,
 		.debug = debug_bss_configuration_result
+	},
+	[0x31] = {
+		.handle = handle_dpp_bootstraping_uri_notificiation,
+		.debug = debug_dpp_bootstraping_uri_notificiation
 	},
 #endif
 	[0x33] = {

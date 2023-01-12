@@ -51,6 +51,20 @@ bool validate_bss_configuration_result(struct cmdu_buff *cmdu,
 				       struct tlv *tlvs[][16],
 				       uint8_t profile);
 
+/**
+ * @enum enum dpp_bootstraping_uri_notification_order
+ * @brief specifies order of output TLVs and max. number of different TLVs
+ *		for validate_dpp_bootstraping_uri_notification function.
+ */
+enum dpp_bootstraping_uri_notification_order {
+	DPP_BOOTSTRAP_URI_NOTIF_IDX, // 0
+
+	DPP_BOOTSTRAP_URI_NOTIF_MAX_NUMBER_OF_TLV_TYPES
+};
+
+bool validate_dpp_bootstraping_uri_notification(struct cmdu_buff *cmdu,
+				       struct tlv *tlvs[][16]);
+
 #endif /* EASYMESH_VERSION> 2 */
 
 #endif /* CMDU_VALIDATE */

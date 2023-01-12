@@ -43,6 +43,8 @@ int debug_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu, struct node
 #if (EASYMESH_VERSION > 2)
 int debug_bss_configuration_request(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
+int debug_dpp_bootstraping_uri_notificiation(void *cntlr, struct cmdu_buff *cmdu,
+	struct node *n);
 #endif /* EASYMESH_VERSION > 2 */
 
 #endif /* CNTLR_MAP_DEBUG_H */

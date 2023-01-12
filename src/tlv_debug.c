@@ -1,3 +1,4 @@
+#include <string.h>
 #include "tlv_debug.h"
 #include "utils/debug.h"
 
@@ -225,6 +226,48 @@ void trace_tlv_bss_configuration_report(
 			offset += config_report->ssidlen;
 		}
 	}
+
+	trace("\n");
+}
+
+void trace_tlv_dpp_bootstraping_uri_notification(const struct tlv *t)
+{
+	if (!t)
+		return;
+
+	const struct tlv_dpp_uri_bootstrap *dpp_uri_notif;
+	int uri_len;
+	uint8_t uri[2048] = {};
+
+	trace("\nTLV type: MAP_TLV_BSS_CONFIGURATION_REPORT\n");
+
+	dpp_uri_notif = (struct tlv_dpp_uri_bootstrap *)t->data;
+
+	/* RUID/macaddr */
+	trace("\truid:" MACFMT "\n", MAC2STR(dpp_uri_notif->ruid));
+
+	/* BSSID/macaddr */
+	trace("\t\tbssid:" MACFMT "\n", MAC2STR(dpp_uri_notif->bssid));
+
+	/* BSTA/macaddr */
+	trace("\t\tbsta:" MACFMT "\n", MAC2STR(dpp_uri_notif->bsta));
+
+	/* URI length must be calculated based on TLV length */
+	uri_len = t->len - sizeof(dpp_uri_notif);
+
+	/* URI length */
+	trace("\t\turi_len: %d\n", uri_len);
+
+	if (WARN_ON(uri_len > ARRAY_SIZE(uri) - 1)) {
+		trace("\n");
+		return;
+	}
+
+	/* null terminate URI string */
+	memcpy(uri, dpp_uri_notif->uri, uri_len);
+
+	/* URI string */
+	trace("\t\turi: %.*s\n\n", uri_len, (const char *)uri);
 
 	trace("\n");
 }

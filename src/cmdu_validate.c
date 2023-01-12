@@ -539,6 +539,51 @@ static int check_bss_configuration_report_tlv(struct tlv *t)
 	return 0;
 }
 
+static int check_dpp_bootstraping_uri_notification_tlv(struct tlv *t)
+{
+	const struct tlv_dpp_uri_bootstrap *tlv;
+	const uint8_t *const tlv_data = t->data;
+	const uint16_t tlv_len = tlv_length(t);
+	int offset = 0;
+
+	if (!tlv_len)
+		return -1;
+
+	if (!tlv_data)
+		return -1;
+
+	tlv = (struct tlv_dpp_uri_bootstrap *)t->data;
+
+	/* ruid/macaddr (6 bytes) */
+	offset += 6;
+	if (offset > tlv_len)
+		return -1;
+
+	if(hwaddr_is_zero(tlv->ruid))
+		return -1;
+
+	/* bssid/macaddr (6 bytes) */
+	offset += 6;
+	if (offset > tlv_len)
+		return -1;
+
+	if(hwaddr_is_zero(tlv->bssid))
+		return -1;
+
+	/* bsta/macaddr (6 bytes) */
+	offset += 6;
+	if (offset > tlv_len)
+		return -1;
+
+	if(hwaddr_is_zero(tlv->bsta))
+		return -1;
+
+	/* DPP uri (n bytes) */
+	// TODO: check Bootstraping Information Format
+
+	return 0;
+}
+
 static int check_akm_suite_caps_tlv(struct tlv *t)
 {
 	const uint16_t tlv_len = tlv_length(t);
@@ -1424,4 +1469,22 @@ bool validate_bss_configuration_result(struct cmdu_buff *cmdu,
 	return true;
 }
 
+bool validate_dpp_bootstraping_uri_notification(struct cmdu_buff *cmdu,
+				       struct tlv *tlvs[][16])
+{
+	const int easymesh_rev = 4;
+
+	if (map_cmdu_parse_tlvs(cmdu, tlvs, DPP_BOOTSTRAP_URI_NOTIF_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
+		return false;
+	}
+
+	if (check_dpp_bootstraping_uri_notification_tlv(tlvs[DPP_BOOTSTRAP_URI_NOTIF_IDX][0])) {
+		dbg("%s: check_dpp_bootstraping_uri_notification_tlv failed.\n", __func__);
+		return false;
+	}
+
+	return true;
+}
 #endif /* EASYMESH_VERSION > 2 */

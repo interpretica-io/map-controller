@@ -16,6 +16,7 @@ void trace_tlv_ap_radio_adv_cap(const struct tlv_ap_radio_adv_cap *t);
 #if (EASYMESH_VERSION > 2)
 void trace_tlv_bss_configuration(const struct tlv *t);
 void trace_tlv_bss_configuration_report(const struct tlv_bss_configuration_report *t);
+void trace_tlv_dpp_bootstraping_uri_notification(const struct tlv *t);
 #endif
 
 #endif /* TLV_DEBUG_H */
