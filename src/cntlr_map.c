@@ -2581,31 +2581,44 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 	attempt = sta_lookup_steer_attempt(s, resp->bssid,
 				resp->status ? NULL : resp->target_bssid[0]);
 
-	if (!attempt)
+	if (!attempt) {
 		warn("|%s:%d| could not find an attempt matching this btm report\n",
 		    __func__, __LINE__);
-	else
-		s->de_sta->mapsta.pending_btm_resp_num--;
+		return 0;
+	}
 
 	if (resp->status != 0x00) { /* error code */
-		s->de_sta->mapsta.stats.failed_steer_attempts++;
-		/* Update Steering Summary Stats */
-		s->de_sta->mapsta.stats.btm_failure_cnt++;
-		c->dlem.network.steer_summary.btm_failure_cnt++;
+		if (s->de_sta->mapsta.pending_btm_resp_num > 0) {
+			/* This is an expected btm response before btm timer
+			 * expired. Hence update Steering Stats already.
+			 */
+			s->de_sta->mapsta.stats.failed_steer_attempts++;
+			s->de_sta->mapsta.stats.btm_failure_cnt++;
+			c->dlem.network.steer_summary.btm_failure_cnt++;
+		}
+		/* else: counters already updated in cntlr_btm_req_timer_cb */
 
-		if (attempt)
-			/* 'A failed steering attempt will leave this parameter 0' */
-			attempt->duration = 0;
-	} else {
+		/* 'A failed steering attempt will leave this parameter 0' */
+		attempt->duration = 0;
+	} else { /* success */
 		s->de_sta->mapsta.stats.failed_steer_attempts = 0;
 		/* Update Steering Summary Stats */
 		s->de_sta->mapsta.stats.btm_success_cnt++;
 		c->dlem.network.steer_summary.btm_success_cnt++;
+
+		if (s->de_sta->mapsta.pending_btm_resp_num == 0) {
+			/* Received succesful btm report, after the btm timeout,
+			 * meaning that failure counter have been increased
+			 * in cntlr_btm__req_timer_cb and must be decreased.
+			 */
+			s->de_sta->mapsta.stats.btm_failure_cnt--;
+			c->dlem.network.steer_summary.btm_failure_cnt--;
+		}
+
 		/* Record tsp for most recent steer success */
 		timestamp_update(&s->de_sta->mapsta.stats.last_steer_tsp);
 
-		if (attempt)
-			attempt->duration = timestamp_elapsed_sec(&attempt->time);
+		attempt->duration = timestamp_elapsed_sec(&attempt->time);
 	}
 
 	/* Number of asynchronous BTM Queries for which a BTM
@@ -2613,6 +2626,10 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 	 */
 	s->de_sta->mapsta.stats.btm_query_resp_cnt++;
 	c->dlem.network.steer_summary.btm_query_resp_cnt++;
+
+	/* Decrease expected (pending) responses count */
+	if (s->de_sta->mapsta.pending_btm_resp_num > 0)
+		s->de_sta->mapsta.pending_btm_resp_num--;
 
 	return ret;
 }
