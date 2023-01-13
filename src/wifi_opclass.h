@@ -53,4 +53,6 @@ bool wifi_opclass_is_channel_dfs_cac(struct wifi_radio_opclass_channel *chan);
 uint32_t wifi_opclass_channel_dfs_cac_time(struct wifi_radio_opclass_channel *chan);
 uint32_t wifi_opclass_channel_dfs_nop_time(struct wifi_radio_opclass_channel *chan);
 void wifi_opclass_mark_unsupported(struct wifi_radio_opclass *out, struct wifi_radio_opclass *in);
+enum wifi_band wifi_opclass_get_band(int opclass);
+int wifi_opclass_get_bw(int op_class);
 #endif /* _WIFI_RADIO_OPCLASS_H_ */

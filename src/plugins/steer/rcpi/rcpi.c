@@ -16,8 +16,8 @@
 #include <easy/easy.h>
 #include <wifidefs.h>
 #include "wifi_dataelements.h"
+#include "wifi_opclass.h"
 
-#include "cntlr.h"	/* TODO: remove */
 #include "utils.h"
 #include "debug.h"
 #include "steer.h"
@@ -48,12 +48,11 @@ static bool is_bandsteer_allowed(void *priv)
 
 int rcpi_steer(void *priv, struct steer_sta *s)
 {
+	trace("%s: --------->\n", __func__);
+
 	struct rcpi_steer_control *sctrl = (struct rcpi_steer_control *)priv;
 	struct wifi_sta_meas_report *b;
-	struct wifi_sta_element *selem = s->s->de_sta;
-	uint8_t current_bss_rcpi = selem->rcpi;
-
-	trace("%s: --------->\n", __func__);
+	uint8_t current_bss_rcpi = s->sta->rcpi;
 
 	s->verdict = STEER_VERDICT_UNDECIDED;
 	s->reason = STEER_REASON_UNDEFINED;
@@ -66,7 +65,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		return 0;
 	}
 
-	if (selem->mapsta.stats.failed_steer_attempts > sctrl->max_btm_attempt) {
+	if (s->sta->mapsta.stats.failed_steer_attempts > sctrl->max_btm_attempt) {
 		/* skip further checks for sticky candidates */
 		s->verdict = STEER_VERDICT_EXCLUDE;
 		return 0;
@@ -81,7 +80,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	/* Set temporary best - fresh for current BSS */
 	s->best = NULL;
 	list_for_each_entry(b, s->meas_reportlist, list) {
-		if (!b->stale && !memcmp(b->bssid, s->s->bssid, 6)) {
+		if (!b->stale && !memcmp(b->bssid, s->bssid, 6)) {
 			/* Current BSS's measurement is set as tmp best */
 			current_bss_rcpi = b->rcpi;
 			s->best = b;
@@ -118,7 +117,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 
 			if(!is_bandsteer_allowed(priv)
 				/* Consider tBSS only from STA's current band */
-				&& get_band_from_opclass(b->opclass) != s->s->fh->band)
+				&& wifi_opclass_get_band(b->opclass) != s->band)
 					continue;
 
 			dbg("%s: new best bcn from "MACFMT" with rcpi %d\n",
@@ -137,7 +136,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	}
 
 	/* Best bssid is a current one - no need to steer */
-	if (!memcmp(s->best->bssid, s->s->bssid, 6)) {
+	if (!memcmp(s->best->bssid, s->bssid, 6)) {
 		dbg("%s: own BSS is best - no need to steer\n", __func__);
 		s->verdict = STEER_VERDICT_NOK;
 		return 0;
@@ -145,9 +144,9 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 
 	s->reason = STEER_REASON_LOW_RCPI;
 	s->verdict = STEER_VERDICT_OK;
-	if (selem->mapsta.stats.failed_steer_attempts < sctrl->max_btm_attempt)
+	if (s->sta->mapsta.stats.failed_steer_attempts < sctrl->max_btm_attempt)
 		s->mode = STEER_MODE_BTM_REQ;
-	else if (selem->mapsta.stats.failed_steer_attempts == sctrl->max_btm_attempt)
+	else if (s->sta->mapsta.stats.failed_steer_attempts == sctrl->max_btm_attempt)
 		s->mode = STEER_MODE_ASSOC_CTL;
 
 	return 0;

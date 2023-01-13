@@ -62,13 +62,15 @@ struct steer_config {
 };
 
 struct steer_sta {
-	struct sta *s;
+	struct wifi_sta_element *sta;
 	struct list_head *nbrlist;
 	struct list_head *meas_reportlist;
 	steer_verdict_t verdict;
 	struct wifi_sta_meas_report *best;
 	steer_reason_t reason;
 	uint32_t mode;
+	uint8_t band;
+	uint8_t bssid[6];
 };
 
 struct steer_control {

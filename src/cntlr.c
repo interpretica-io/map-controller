@@ -577,7 +577,7 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s,
 		return;
 
 	/* Ensure band is set in interface data struct */
-	s->fh->band = get_band_from_opclass(r->radio_el->cur_opclass.opclass[0].id);
+	s->fh->band = wifi_opclass_get_band(r->radio_el->cur_opclass.opclass[0].id);
 
 	rp = agent_find_radio_policy(c, r->radio_el->macaddr);
 	if (!rp)
@@ -611,12 +611,15 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 {
 	trace("%s:--->\n", __func__);
 	struct steer_sta candidate = {
-		.s = s,
+		.sta = s->de_sta,
 		.nbrlist = NULL,
 		.meas_reportlist = &s->de_sta->meas_reportlist,
 		.best = NULL,
+		.band = s->fh->band,
 	};
 	int ret;
+
+	memcpy(candidate.bssid, s->bssid, 6);
 
 	/* check if sta should be steered */
 	ret = cntlr_maybe_steer_sta(c, &candidate);
@@ -815,7 +818,7 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 		return NULL;
 	}
 
-	n->band = get_band_from_opclass(r->radio_el->cur_opclass.opclass[0].id);
+	n->band = wifi_opclass_get_band(r->radio_el->cur_opclass.opclass[0].id);
 	n->bss->is_fbss = true;
 	n->bss->is_bbss = false;
 	n->bss->enabled = true;
@@ -865,74 +868,6 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	return r;
 }
 
-static int get_bw_from_opclass(int op_class)
-{
-	/* TODO move to libwifi */
-
-	switch (op_class) {
-	case 115:
-	case 118:
-	case 121:
-	case 125:
-	case 81:
-	case 82:
-	case 124:
-		return 20;
-	case 116:
-	case 119:
-	case 122:
-	case 117:
-	case 120:
-	case 123:
-	case 83:
-	case 84:
-	case 126:
-	case 127:
-		return 40;
-	case 128:
-	case 130:
-		return 80;
-	case 129:
-		return 160;
-	default:
-		return 20;
-	}
-}
-
-enum wifi_band get_band_from_opclass(int opclass)
-{
-	/* TODO move to libwifi */
-
-	switch (opclass) {
-	case 81:
-	case 82:
-	case 83:
-	case 84:
-		return BAND_2;
-	case 115:
-	case 116:
-	case 117:
-	case 118:
-	case 119:
-	case 120:
-	case 121:
-	case 122:
-	case 123:
-	case 124:
-	case 125:
-	case 126:
-	case 127:
-	case 128:
-	case 129:
-	case 130:
-		return BAND_5;
-	case 133:
-		return BAND_6;
-	default:
-		return BAND_UNKNOWN;
-	}
-}
-
 uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel)
 {
 	return wifi_opclass_get_id(&radio->supp_opclass, channel, 20);
@@ -957,7 +892,7 @@ int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
 		return -1;
 
 	entry->id = classid;
-	entry->bandwidth = get_bw_from_opclass(classid);
+	entry->bandwidth = wifi_opclass_get_bw(classid);
 
 	chan.channel = channel;
 	chan.preference = preference;
@@ -989,7 +924,7 @@ int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t classi
 		return -1;
 
 	entry->id = classid;
-	entry->bandwidth = get_bw_from_opclass(classid);
+	entry->bandwidth = wifi_opclass_get_bw(classid);
 	entry->max_txpower = txpower;
 
 	chan.channel = channel;
