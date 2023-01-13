@@ -25,7 +25,7 @@
 #include <map_module.h>
 
 #include <wifidefs.h>
-#include <wifi_dataelements.h>
+#include "wifi_dataelements.h"
 
 #include "utils/utils.h"
 #include "utils/debug.h"

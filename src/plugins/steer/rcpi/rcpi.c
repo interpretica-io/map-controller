@@ -15,7 +15,7 @@
 
 #include <easy/easy.h>
 #include <wifidefs.h>
-#include <wifi_dataelements.h>
+#include "wifi_dataelements.h"
 
 #include "cntlr.h"	/* TODO: remove */
 #include "utils.h"
