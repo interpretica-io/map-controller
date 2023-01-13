@@ -15,7 +15,6 @@
 #include <stdint.h>
 #include <libubox/list.h>
 
-#include "cntlr.h"
 
 #ifdef __cplusplus
 extern "C" {

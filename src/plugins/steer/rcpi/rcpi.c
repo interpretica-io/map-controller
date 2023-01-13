@@ -11,9 +11,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <libubox/list.h>
 
 #include <easy/easy.h>
+#include <wifidefs.h>
+#include <wifi_dataelements.h>
 
+#include "cntlr.h"	/* TODO: remove */
 #include "utils.h"
 #include "debug.h"
 #include "steer.h"
