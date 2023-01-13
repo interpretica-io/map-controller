@@ -22,6 +22,10 @@
 #include "debug.h"
 #include "steer.h"
 
+#define DEFAULT_RCPI_THRESHOLD 86
+#define DEFAULT_RCPI_HYSTERESIS 5
+#define DEFAULT_RCPI_DIFFSNR 8
+
 struct rcpi_steer_control {
 	uint8_t diffsnr;
 	uint8_t low;

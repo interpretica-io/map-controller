@@ -15,6 +15,10 @@
 
 #include "wifi_dataelements.h"
 
+#define CONFIG_DEFAULT_RCPI_TH_6G 86
+#define CONFIG_DEFAULT_RCPI_TH_5G 86
+#define CONFIG_DEFAULT_RCPI_TH_2G 70
+
 /* defined in main.c */
 extern int verbose;
 

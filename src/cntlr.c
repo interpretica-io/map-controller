@@ -586,8 +586,20 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s,
 	/* RCPI threshold */
 	if (rp->rcpi_threshold > 0)
 		scfg.rcpi_threshold = rp->rcpi_threshold;
-	else
-		scfg.rcpi_threshold = DEFAULT_RCPI_THRESHOLD;
+	else {
+		switch (rp->band) {
+			case BAND_5:
+				scfg.rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_5G;
+				break;
+			case BAND_6:
+				scfg.rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_6G;
+				break;
+			case BAND_DUAL:
+			case BAND_2:
+			default:
+				scfg.rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_2G;
+		}
+	}
 
 	scfg.rcpi_hysteresis = 5; /* TODO: unused */
 
@@ -595,7 +607,7 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s,
 	if (e->diffsnr > 0)
 		scfg.rcpi_diffsnr = e->diffsnr;
 	else
-		scfg.rcpi_diffsnr = DEFAULT_RCPI_DIFFSNR;
+		scfg.rcpi_diffsnr = 8; /* default diffsnr */
 
 	/* bandsteer */
 	scfg.bandsteer = e->bandsteer;

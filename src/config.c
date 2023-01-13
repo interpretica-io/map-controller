@@ -37,10 +37,6 @@
 #include "cntlr.h"
 #include "config.h"
 
-#define CONFIG_DEFAULT_RCPI_TH_6G 86
-#define CONFIG_DEFAULT_RCPI_TH_5G 86
-#define CONFIG_DEFAULT_RCPI_TH_2G 70
-
 #define list_copy(a, b, type)                                           \
 	({                                                              \
 		typeof(type *) ____ptr, ____tmp;                        \

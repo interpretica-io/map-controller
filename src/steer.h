@@ -20,9 +20,6 @@
 extern "C" {
 #endif
 
-#define DEFAULT_RCPI_THRESHOLD 86
-#define DEFAULT_RCPI_HYSTERESIS 5
-#define DEFAULT_RCPI_DIFFSNR 8
 #define DEFAULT_MAX_BTM_ATTEMPT 3
 
 enum steer_verdict {
