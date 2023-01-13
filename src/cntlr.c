@@ -732,7 +732,7 @@ static void cntlr_init_sta_steer_counters(struct sta *s)
 	s->de_sta->mapsta.stats.blacklist_failure_cnt = STEER_STATS_NO_DATA;
 }
 
-struct wifi_sta_element *cntlr_wifi_sta(struct controller *c,
+struct wifi_sta_element *cntlr_wifi_alloc_sta(struct controller *c,
 		uint8_t *macaddr)
 {
 	struct wifi_sta_element *wse = NULL;
@@ -766,7 +766,7 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 	timer_init(&s->bcn_metrics_timer, cntlr_bcn_metrics_parse);
 	timer_init(&s->btm_req_timer, cntlr_btm_req_timer_cb);
 
-	s->de_sta = cntlr_wifi_sta(c, macaddr);
+	s->de_sta = cntlr_wifi_alloc_sta(c, macaddr);
 	if (!s->de_sta) {
 		free(s);
 		return NULL;
