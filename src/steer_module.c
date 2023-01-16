@@ -139,6 +139,14 @@ struct steer_control *cntlr_get_steer_control(struct controller *c)
 	return c->sctrl;
 }
 
+void cntlr_assign_steer_module_default(struct controller *c)
+{
+	c->sctrl = !list_empty(&c->sclist) ?
+			/* use first from the list for now */
+			list_first_entry(&c->sclist, struct steer_control, list) :
+			NULL;
+}
+
 void cntlr_assign_steer_module(struct controller *c, const char *name)
 {
 	if (!name || name[0] == '\0') {

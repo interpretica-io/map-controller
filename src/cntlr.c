@@ -554,6 +554,10 @@ struct steer_control_config *get_steer_control_config(struct controller *c)
 	struct steer_control_config *e = NULL;
 	struct steer_control *sc = cntlr_get_steer_control(c);
 
+	if (!sc)
+		/* steer plugin is not loaded yet */
+		return NULL;
+
 	list_for_each_entry(e, &c->cfg.scclist, list) {
 		if (!strncmp(e->name, sc->name, 63))
 			return e;
