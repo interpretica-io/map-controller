@@ -31,6 +31,9 @@ enum wifi_bsstype {
 	AP_WIFI_COMBINED,
 };
 
+#define WIFI_RADIO_OPCLASS_MOST_PREFERRED    15 << 4
+#define WIFI_RADIO_OPCLASS_NON_OPERABLE      0
+
 enum wifi_radio_opclass_dfs {
 	WIFI_RADIO_OPCLASS_CHANNEL_DFS_NONE,        /**< CAC not required */
 	WIFI_RADIO_OPCLASS_CHANNEL_DFS_USABLE,      /**< CAC required but not done yet */
@@ -448,6 +451,7 @@ struct wifi_radio_element {
 
 	struct wifi_caps_element caps;
 
+	struct wifi_radio_opclass supp_opclass; /* supported opclasses reported by device */
 	struct wifi_radio_opclass pref_opclass;	/* preferred opclasses reported by device */
 	struct wifi_radio_opclass cur_opclass;	/* current opclasses reported by device */
 

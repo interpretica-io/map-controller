@@ -55,6 +55,7 @@
 #include "cntlr_cmdu.h"
 #include "cntlr_tlv.h"
 #include "cmdu_validate.h"
+#include "wifi_opclass.h"
 
 /* Max size is 256 as per the Multi-ap r2 spec */
 #define TIMESTAMP_MAX_LEN 256
@@ -1212,38 +1213,75 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	index = 0;
 	/* Parse AP Radio Basic Capabilities TLV */
 	while (tv[1][index] && (index < 16)) {
+		struct wifi_radio_opclass e4 = {};
+		struct wifi_radio_opclass *opclass;
 		struct netif_radio *r;
+		struct wifi_radio_element *re;
 		uint8_t *tv_data = (uint8_t *)tv[1][index++]->data;
 		struct tlv_ap_radio_basic_cap *p =
 			(struct tlv_ap_radio_basic_cap *)tv_data;
+		int j, k;
 
 		r = find_radio_by_node(c, n, p->radio);
 		if (!r)
 			continue;
 
+		re = r->radio_el;
+		opclass = &re->supp_opclass;
+
+		wifi_opclass_e4(&e4);
+		wifi_opclass_reset(opclass);
+
 		offset = sizeof(*p);
 
-		(void) offset;
-		(void) i;
-#if 0
-		/* TODO change this - this decribe exclooded channels */
-		r->num_opclass = p->num_opclass;
+		/* k */
 		for (i = 0; i < p->num_opclass; i++) {
 			struct ap_radio_basic_cap_opclass *op =
 				(struct ap_radio_basic_cap_opclass *)&tv_data[offset];
-			r->opclass[i] = op->classid;
+			struct wifi_radio_opclass_entry *e4_entry;
+			struct wifi_radio_opclass_entry *entry;
+			struct wifi_radio_opclass_channel *channel;
+
+			e4_entry = wifi_opclass_find_entry(&e4, op->classid);
+			if (!e4_entry)
+				continue;
+
+			/* m  == 0 - all channels supported */
+			if (op->num_nonop_channel == 0) {
+				wifi_opclass_add_entry(opclass, e4_entry);
+				wifi_opclass_id_set_preferences(opclass, e4_entry->id, WIFI_RADIO_OPCLASS_MOST_PREFERRED);
+				offset += sizeof(*op);
+				continue;
+			}
+
+			/* Create new entry */
+			entry = wifi_opclass_new_entry(opclass);
+			if (!entry)
+				continue;
+
+			entry->id = e4_entry->id;
+			entry->bandwidth = e4_entry->bandwidth;
+			entry->max_txpower = op->max_txpower;
+
+			for (j = 0; j < e4_entry->num_channel; j++) {
+				channel = &e4_entry->channel[j];
+				for (k = 0; k < op->num_nonop_channel; k++) {
+					if (channel->channel == op->nonop_channel[k])
+						break;
+				}
+
+				if (k != op->num_nonop_channel)
+					channel->preference = WIFI_RADIO_OPCLASS_NON_OPERABLE;
+				else
+					channel->preference = WIFI_RADIO_OPCLASS_MOST_PREFERRED;
+
+				wifi_opclass_add_channel(entry, channel);
+			}
+
 			offset += sizeof(*op) + op->num_nonop_channel;
 		}
 
-		/* TODO: very crude, please fix */
-		if (r->num_opclass && r->opclass[0] > 81)
-			r->band = BAND_5;
-		else if (r->num_opclass && r->opclass[0] == 81)
-			r->band = BAND_2;
-
-		dbg("%s %d radio "MACFMT" is on band %d\n", __func__, __LINE__,
-		    MAC2STR(r->radio->macaddr), r->band);
-#endif
+		wifi_opclass_dump(opclass);
 	}
 
 
