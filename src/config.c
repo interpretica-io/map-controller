@@ -1371,7 +1371,7 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 
 	if (tb[RADIO_AGENT] && tb[RADIO_MAC] && tb[RADIO_BAND]) {
 		struct controller *c = container_of(cc, struct controller, cfg);
-		struct steer_control_config *scc;
+		struct steer_control_config *scc = NULL;
 
 		a = calloc(1, sizeof(*a));
 		if (!a)
