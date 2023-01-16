@@ -273,7 +273,7 @@ struct wifi_sta_element {
 	uint32_t rtx_pkts;            /* total retransmitted packets */
 	struct ip_address ipv4_addr;
 	struct ip_address ipv6_addr;
-	char hostname[128];
+	char hostname[256];
 	uint8_t num_meas_reports;
 	struct list_head meas_reportlist;	/* list of wifi_sta_meas_report */
 
@@ -578,6 +578,8 @@ struct wifi_network_device {
 	uint8_t dscp_mapping[64];
 	uint8_t max_prules;
 	bool support_sp;
+	bool support_dpp;
+	bool support_ts;
 	size_t max_vids;
 	struct ieee1905_security_caps i1905_seccap;
 	char country_code[4];
