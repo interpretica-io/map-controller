@@ -52,7 +52,7 @@ int cntlr_acs_radio_channel_recalc(struct wifi_radio_element *radio, struct acs_
 	int prefered[64] = {0};
 	int i, j, r;
 
-	opclass = &radio->supp_opclass;
+	opclass = &radio->pref_opclass;
 
 	dbg("acs radio channel recalc " MACFMT " opclass %d bw %d skip_dfs %d\n",
 	    MAC2STR(radio->macaddr),
@@ -291,7 +291,7 @@ static bool cntlr_dfs_get_cac_data(struct wifi_radio_element *radio, struct cac_
 
 	/* TODO check dfs_region early - skip non EU */
 
-	opclass = &radio->supp_opclass;
+	opclass = &radio->pref_opclass;
 	cur_opclass = &radio->cur_opclass;
 
 	for (i = 0; i < opclass->num_opclass; i++) {

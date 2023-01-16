@@ -448,7 +448,7 @@ struct wifi_radio_element {
 
 	struct wifi_caps_element caps;
 
-	struct wifi_radio_opclass supp_opclass;	/* supported opclasses reported by device */
+	struct wifi_radio_opclass pref_opclass;	/* preferred opclasses reported by device */
 	struct wifi_radio_opclass cur_opclass;	/* current opclasses reported by device */
 
 	struct list_head bsslist;		/* list of wifi_bss_element */

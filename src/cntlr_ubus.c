@@ -585,7 +585,7 @@ static int _cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			if (full)
 				limit_bw = 0;
 
-			cntlr_status_add_opclass(&bb, &p->radio_el->supp_opclass, "opclass", limit_bw);
+			cntlr_status_add_opclass(&bb, &p->radio_el->pref_opclass, "pref_opclass", limit_bw);
 
 			tttt = blobmsg_open_array(&bb, "interfaces");
 			list_for_each_entry(fh, &p->iflist, list) {

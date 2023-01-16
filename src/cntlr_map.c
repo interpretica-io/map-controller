@@ -471,8 +471,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 	}
 
 	/* Check opclass preferency age */
-	if (cntlr_node_opclass_expired(n)) {
-		trace("node " MACFMT " opclass expired\n", MAC2STR(n->alid));
+	if (cntlr_node_pref_opclass_expired(n)) {
+		trace("node " MACFMT " pref opclass expired\n", MAC2STR(n->alid));
 		cntrl_send_channel_preference_query(c, n->alid);
 	}
 
@@ -1349,8 +1349,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 		if (!r)
 			continue;
 
-		/* TODO skip this if unsolicited report received */
-		cntlr_radio_opclass_reset(r->radio_el);
+		cntlr_radio_pref_opclass_reset(r->radio_el);
 
 		for (i = 0; i < num_opclass; i++) {
 			uint8_t opclass;
@@ -1364,11 +1363,11 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 
 			if (num_channel == 0) {
 				/* k == 0 */
-				cntlr_radio_opclass_set_pref(r->radio_el, opclass, preference);
+				cntlr_radio_pref_opclass_set_pref(r->radio_el, opclass, preference);
 			} else {
 				for (j = 0; j < num_channel; j++) {
 					channel = t->data[offset++];
-					if (cntlr_radio_opclass_add(r->radio_el, opclass, channel, preference))
+					if (cntlr_radio_pref_opclass_add(r->radio_el, opclass, channel, preference))
 						warn("opclass_add %u %u %u failed\n", opclass, channel, preference);
 				}
 			}
@@ -1378,7 +1377,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 
 		}
 
-		cntlr_radio_opclass_dump(r->radio_el);
+		cntlr_radio_pref_opclass_dump(r->radio_el);
 	}
 
 	return 0;

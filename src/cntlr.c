@@ -922,24 +922,27 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 
 uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel)
 {
-	return wifi_opclass_get_id(&radio->supp_opclass, channel, 20);
+	return wifi_opclass_get_id(&radio->pref_opclass, channel, 20);
 }
 
-void cntlr_radio_opclass_reset(struct wifi_radio_element *radio)
+void cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio)
 {
-	wifi_opclass_e4(&radio->supp_opclass);
-	wifi_opclass_set_preferences(&radio->supp_opclass, 15 << 4);
+	wifi_opclass_e4(&radio->pref_opclass);
+	wifi_opclass_set_preferences(&radio->pref_opclass, 15 << 4);
 }
 
-int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
-			    uint8_t channel, uint8_t preference)
+int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
+				 uint8_t channel, uint8_t preference)
 {
 	struct wifi_radio_opclass_entry *entry;
 	struct wifi_radio_opclass_channel chan = {};
+	struct wifi_radio_opclass *opclass;
 
-	entry = wifi_opclass_find_entry(&radio->supp_opclass, classid);
+	opclass = &radio->pref_opclass;
+
+	entry = wifi_opclass_find_entry(opclass, classid);
 	if (!entry)
-		entry = wifi_opclass_new_entry(&radio->supp_opclass);
+		entry = wifi_opclass_new_entry(opclass);
 	if (!entry)
 		return -1;
 
@@ -949,13 +952,13 @@ int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
 	chan.channel = channel;
 	chan.preference = preference;
 
-	timestamp_update(&radio->supp_opclass.entry_time);
+	timestamp_update(&opclass->entry_time);
 	return wifi_opclass_add_channel(entry, &chan);
 }
 
-void cntlr_radio_opclass_dump(struct wifi_radio_element *radio)
+void cntlr_radio_pref_opclass_dump(struct wifi_radio_element *radio)
 {
-	wifi_opclass_dump(&radio->supp_opclass);
+	wifi_opclass_dump(&radio->pref_opclass);
 }
 
 void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio)
@@ -986,9 +989,9 @@ int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t classi
 	return wifi_opclass_add_channel(entry, &chan);
 }
 
-void cntlr_radio_opclass_set_pref(struct wifi_radio_element *radio, uint8_t id, uint8_t preference)
+void cntlr_radio_pref_opclass_set_pref(struct wifi_radio_element *radio, uint8_t id, uint8_t preference)
 {
-	wifi_opclass_id_set_preferences(&radio->supp_opclass, id, preference);
+	wifi_opclass_id_set_preferences(&radio->pref_opclass, id, preference);
 }
 
 void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio)
@@ -996,18 +999,18 @@ void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio)
 	wifi_opclass_dump(&radio->cur_opclass);
 }
 
-static bool cntlr_radio_opclass_expired(struct wifi_radio_element *radio)
+static bool cntlr_radio_pref_opclass_expired(struct wifi_radio_element *radio)
 {
-	return wifi_opclass_expired(&radio->supp_opclass, 120);
+	return wifi_opclass_expired(&radio->pref_opclass, 120);
 }
 
-bool cntlr_node_opclass_expired(struct node *node)
+bool cntlr_node_pref_opclass_expired(struct node *node)
 {
 	struct netif_radio *r= NULL;
 	bool expired = false;
 
 	list_for_each_entry(r, &node->radiolist, list) {
-		expired |= cntlr_radio_opclass_expired(r->radio_el);
+		expired |= cntlr_radio_pref_opclass_expired(r->radio_el);
 	}
 
 	return expired;

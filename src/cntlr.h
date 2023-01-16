@@ -385,17 +385,17 @@ void cntlr_mark_old_bcn_metrics(struct controller *c, struct sta *s);
 void free_usta_metrics(struct controller *c, struct sta *s);
 
 uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel);
-int cntlr_radio_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
-			    uint8_t channel, uint8_t preference);
-void cntlr_radio_opclass_reset(struct wifi_radio_element *radio);
-void cntlr_radio_opclass_dump(struct wifi_radio_element *radio);
+int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
+				 uint8_t channel, uint8_t preference);
+void cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio);
+void cntlr_radio_pref_opclass_dump(struct wifi_radio_element *radio);
 
 int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
 				uint8_t channel, uint8_t txpower);
 void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio);
 void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio);
-bool cntlr_node_opclass_expired(struct node *node);
-void cntlr_radio_opclass_set_pref(struct wifi_radio_element *radio, uint8_t id, uint8_t preference);
+bool cntlr_node_pref_opclass_expired(struct node *node);
+void cntlr_radio_pref_opclass_set_pref(struct wifi_radio_element *radio, uint8_t id, uint8_t preference);
 
 int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent);
 
