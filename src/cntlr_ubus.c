@@ -455,7 +455,7 @@ static char *cntrl_status_reason(uint8_t reason)
 }
 
 static void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *opclass,
-				const char *name, int limit_bw)
+				const char *name, int opclass_id)
 {
 	char age[64];
 	void *a, *aa, *t, *tt;
@@ -468,9 +468,7 @@ static void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opcl
 
 	a = blobmsg_open_array(bb, name);
 	for (j = 0; j < opclass->num_opclass; j++) {
-		if (limit_bw && opclass->opclass[j].bandwidth != limit_bw)
-			continue;
-		if (limit_bw && !wifi_opclass_id_supported(opclass, opclass->opclass[j].id))
+		if (opclass_id && opclass->opclass[j].id != opclass_id)
 			continue;
 		t = blobmsg_open_table(bb, "");
 		blobmsg_add_u32(bb, "opclass", opclass->opclass[j].id);
@@ -543,7 +541,7 @@ static int _cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 	struct blob_buf bb;
 	struct node *n;
 	struct sta *s;
-	int limit_bw = 20;
+	uint8_t cur_opclass_id;
 	void *a, *b;
 
 	memset(&bb, 0, sizeof(bb));
@@ -578,14 +576,16 @@ static int _cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 
 			/* Limit opclass output if possible */
 			if (p->radio_el->cur_opclass.num_opclass)
-				limit_bw = p->radio_el->cur_opclass.opclass[0].bandwidth;
+				cur_opclass_id = p->radio_el->cur_opclass.opclass[0].id;
 			else
-				limit_bw = 0;
+				cur_opclass_id = 0;
 
-			if (full)
-				limit_bw = 0;
+			if (full) {
+				cur_opclass_id = 0;
+				cntlr_status_add_opclass(&bb, &p->radio_el->supp_opclass, "supp_opclass", cur_opclass_id);
+			}
 
-			cntlr_status_add_opclass(&bb, &p->radio_el->pref_opclass, "pref_opclass", limit_bw);
+			cntlr_status_add_opclass(&bb, &p->radio_el->pref_opclass, "pref_opclass", cur_opclass_id);
 
 			tttt = blobmsg_open_array(&bb, "interfaces");
 			list_for_each_entry(fh, &p->iflist, list) {
