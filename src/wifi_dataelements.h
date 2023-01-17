@@ -561,8 +561,8 @@ struct wifi_network_device {
 	uint8_t oui[3];
 	char serial[33];
 	char model[33];
-	char osversion[65];
-	char execenv[65];
+	char swversion[65];            /* Indentfier of SW (firmware) version installed on device */
+	char execenv[65];              /* Identifier of operating system */
 
 	uint32_t num_cacstatus;
 	uint32_t num_sprules;
