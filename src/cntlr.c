@@ -927,7 +927,11 @@ uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel
 
 void cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio)
 {
-	wifi_opclass_e4(&radio->pref_opclass);
+	/*
+	 * Build initial preferred opclasses from supported opclasses
+	 * we receive in basic radio capabilities.
+	 */
+	memcpy(&radio->pref_opclass, &radio->supp_opclass, sizeof(radio->pref_opclass));
 	wifi_opclass_set_preferences(&radio->pref_opclass, 15 << 4);
 }
 
@@ -941,8 +945,6 @@ int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t class
 	opclass = &radio->pref_opclass;
 
 	entry = wifi_opclass_find_entry(opclass, classid);
-	if (!entry)
-		entry = wifi_opclass_new_entry(opclass);
 	if (!entry)
 		return -1;
 
