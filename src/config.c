@@ -1364,70 +1364,66 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		{ .name = "include_wifi6_sta_status", .type = UCI_TYPE_STRING },
 #endif
 	};
+	struct controller *c = container_of(cc, struct controller, cfg);
 	struct uci_option *tb[NUM_POLICIES];
+	struct steer_control_config *scc = NULL;
 	struct radio_policy *a;
+	int band;
 
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
 
-	if (tb[RADIO_AGENT] && tb[RADIO_MAC] && tb[RADIO_BAND]) {
-		struct controller *c = container_of(cc, struct controller, cfg);
-		struct steer_control_config *scc = NULL;
-
-		a = calloc(1, sizeof(*a));
-		if (!a)
-			return -1;
-
-		hwaddr_aton(tb[RADIO_AGENT]->v.string, a->agent_id);
-		hwaddr_aton(tb[RADIO_MAC]->v.string, a->macaddr);
-		if (atoi(tb[RADIO_BAND]->v.string) == 5)
-			a->band = BAND_5;
-		else if (atoi(tb[RADIO_BAND]->v.string) == 2)
-			a->band = BAND_2;
-		else if (atoi(tb[RADIO_BAND]->v.string) == 6)
-			a->band = BAND_6;
-		else
-			a->band = BAND_UNKNOWN;
-
-		if (c)
-			scc = get_steer_control_config(c);
-
-		switch (a->band) {
-		case BAND_5:
-			if (scc) {
-				a->rcpi_threshold = scc->rcpi_threshold_5g;
-				a->report_rcpi_threshold = scc->report_rcpi_threshold_5g;
-			} else
-				a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_5G;
-			break;
-		case BAND_6:
-			if (scc) {
-				a->rcpi_threshold = scc->rcpi_threshold_6g;
-				a->report_rcpi_threshold = scc->report_rcpi_threshold_6g;
-			} else
-				a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_6G;
-			break;
-		case BAND_2:
-		case BAND_UNKNOWN:
-		default:
-			if (scc) {
-				a->rcpi_threshold = scc->rcpi_threshold_2g;
-				a->report_rcpi_threshold = scc->report_rcpi_threshold_2g;
-			} else
-				a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_2G;
-			break;
-		}
-
-		if (!scc)
-			a->report_rcpi_threshold = a->rcpi_threshold + 10;
-
-		a->include_sta_stats = true;
-		a->include_sta_metric = true;
-
-		list_add(&a->list, &cc->radiolist);
-	} else {
+	if (!tb[RADIO_AGENT] || !tb[RADIO_MAC] || !tb[RADIO_BAND]) {
 		warn("|%s:%d| invalid radio config! Must hold agent_id, macaddr and band", __func__, __LINE__);
 		return -1;
 	}
+
+	a = calloc(1, sizeof(*a));
+	if (!a)
+		return -1;
+
+	hwaddr_aton(tb[RADIO_AGENT]->v.string, a->agent_id);
+	hwaddr_aton(tb[RADIO_MAC]->v.string, a->macaddr);
+	band = atoi(tb[RADIO_BAND]->v.string);
+
+	scc = get_steer_control_config(c);
+	a->band = BAND_UNKNOWN;
+
+	switch (band) {
+	case 5:
+		a->band = BAND_5;
+		if (scc) {
+			a->rcpi_threshold = scc->rcpi_threshold_5g;
+			a->report_rcpi_threshold = scc->report_rcpi_threshold_5g;
+		} else
+			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_5G;
+		break;
+	case 6:
+		a->band = BAND_6;
+		if (scc) {
+			a->rcpi_threshold = scc->rcpi_threshold_6g;
+			a->report_rcpi_threshold = scc->report_rcpi_threshold_6g;
+		} else
+			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_6G;
+		break;
+	case 2:
+		a->band = BAND_2;
+		/* no break */
+	default:
+		if (scc) {
+			a->rcpi_threshold = scc->rcpi_threshold_2g;
+			a->report_rcpi_threshold = scc->report_rcpi_threshold_2g;
+		} else
+			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_2G;
+		break;
+	}
+
+	if (!scc)
+		a->report_rcpi_threshold = a->rcpi_threshold + 10;
+
+	a->include_sta_stats = true;
+	a->include_sta_metric = true;
+
+	list_add(&a->list, &cc->radiolist);
 
 	if (tb[RADIO_STEER_POLICY])
 		a->policy = atoi(tb[RADIO_STEER_POLICY]->v.string);

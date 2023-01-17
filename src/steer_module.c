@@ -136,6 +136,9 @@ static struct steer_control *cntlr_lookup_steer_module(struct controller *c,
 
 struct steer_control *cntlr_get_steer_control(struct controller *c)
 {
+	if (!c)
+		return NULL;
+
 	return c->sctrl;
 }
 
