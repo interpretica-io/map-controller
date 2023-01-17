@@ -73,7 +73,31 @@ struct map_cmdu_calltable_t {
 
 int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
 {
+	struct node *n;
+	uint8_t almac[6] = {0};
+	struct tlv *tv[2][16] = {0};
+	struct controller *c = (struct controller *) cntlr;
 	trace("%s: --->\n", __func__);
+
+	if (!validate_topology_notification(cmdu, tv)) {
+		dbg("cmdu validation: [TOPOLOGY_NOTIFICATION] failed\n");
+		return -1;
+	}
+
+	memcpy(almac, tv[0][0]->data, 6);
+	if (hwaddr_is_zero(almac)) {
+		trace("%s: Discard topology notification from aladdr = 0!\n",
+		      __func__);
+		return -1;
+	}
+
+	n = cntlr_add_node(c, almac);
+	if (!n) {
+		err("|%s:%d| node allocation for "MACFMT" failed!\n",
+		      __func__, __LINE__, MAC2STR(almac));
+		return -1;
+	}
+
 	return 0;
 }
 

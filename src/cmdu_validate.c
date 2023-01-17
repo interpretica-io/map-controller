@@ -622,6 +622,23 @@ static int check_bss_config_request_tlv(struct tlv *t)
 }
 #endif /* EASYMESH_VERSION > 2 */
 
+bool validate_topology_notification(struct cmdu_buff *cmdu, struct tlv *tv[][16])
+{
+	int ret;
+
+	trace("%s |" MACFMT "|CMDU: ap autoconfig search\n",
+		  __func__, MAC2STR(cmdu->origin));
+
+	ret = map_cmdu_parse_tlvs(cmdu, tv, 2, 2);
+	if (ret) {
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
+		return false;
+	}
+
+	return true;
+}
+
 bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16])
 {
 	int ret = 0;
