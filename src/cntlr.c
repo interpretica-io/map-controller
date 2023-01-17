@@ -182,13 +182,13 @@ struct netif_link *find_link_by_mac(struct controller *c, uint8_t *upstream, uin
 }
 
 /* find node by macaddress */
-struct node *find_node_by_mac(struct controller *c, uint8_t *mac)
+struct node *cntlr_find_node(struct controller *c, uint8_t *almac)
 {
-	struct node *p = NULL;
+	struct node *n = NULL;
 
-	list_for_each_entry(p, &c->nodelist, list) {
-		if (!memcmp(p->alid, mac, 6))
-			return p;
+	list_for_each_entry(n, &c->nodelist, list) {
+		if (!memcmp(n->alid, almac, 6))
+			return n;
 	}
 
 	return NULL;
@@ -256,7 +256,7 @@ struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac)
 }
 
 /* find node based on bssid */
-struct node *find_node_by_iface(struct controller *c, uint8_t *bssid)
+struct node *cntlr_find_node_by_iface(struct controller *c, uint8_t *bssid)
 {
 	struct node *n = NULL;
 
@@ -345,6 +345,41 @@ struct node *get_node_by_bssid(struct controller *c, unsigned char *bssid)
 	return NULL;
 }
 #endif
+
+struct node *cntlr_add_node(struct controller *c, uint8_t *almac)
+{
+	struct node *n;
+	char mac_str[18] = {0};
+	int ret;
+
+	if (!hwaddr_ntoa(almac, mac_str))
+		return NULL;
+
+	n = cntlr_find_node(c, almac);
+	if (!n) {
+		n = cntlr_alloc_node(c, almac);
+		if (!n) {
+			err("|%s:%d| failed to allocate node "MACFMT"\n",
+			    __func__, __LINE__, MAC2STR(almac));
+			return NULL;
+		}
+	} else {
+		return n;
+	}
+
+	ret = cntlr_config_add_node(&c->cfg, mac_str);
+	if (!ret) {
+		dbg("|%s:%d| resync config\n", __func__, __LINE__);
+		cntlr_resync_config(c, true);
+	}
+
+#ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
+	if (!hwaddr_equal(c->almac, almac))
+		cntlr_sync_dyn_controller_config(c, almac);
+#endif
+
+	return n;
+}
 
 static void cntlr_log_nodes(struct controller *c)
 {
@@ -996,14 +1031,10 @@ static enum wifi_band cntlr_radio_opclass_get_band(struct opclass *opclass)
 }
 #endif
 
-struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr)
+struct node *cntlr_alloc_node(struct controller *c, uint8_t *hwaddr)
 {
 	struct node *n;
 	struct cmdu_buff *cmdu;
-
-	n = find_node_by_mac(c, hwaddr);
-	if (n)
-		return n;
 
 	n = calloc(1, sizeof(struct node));
 	if (!n) {
@@ -1455,7 +1486,7 @@ bool cntlr_resync_config(struct controller *c, bool reload)
 	list_for_each_entry(np, &c->cfg.nodelist, list) {
 		struct node *n;
 
-		n = find_node_by_mac(c, np->agent_id);
+		n = cntlr_find_node(c, np->agent_id);
 		if (n)
 			n->np = np;
 	}
@@ -1882,7 +1913,7 @@ void run_controller(void)
 			struct node *n;
 
 			np->is_policy_diff = false;
-			n = alloc_node_init(c, np->agent_id);
+			n = cntlr_alloc_node(c, np->agent_id);
 			if (!n)
 				goto out_exit;
 

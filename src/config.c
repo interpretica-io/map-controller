@@ -349,7 +349,7 @@ struct uci_section *config_get_section(struct uci_context *ctx,
 	return NULL;
 }
 
-int cntlr_config_add_agent(struct controller_config *c, char *al_mac)
+int cntlr_config_add_node(struct controller_config *c, char *al_mac)
 {
 	struct uci_context *ctx = NULL;
 	struct uci_package *pkg;
@@ -403,7 +403,7 @@ out_pkg:
 	return ret;
 }
 
-int cntlr_config_add_agent_radio(struct controller_config *c, char *al_mac,
+int cntlr_config_add_node_radio(struct controller_config *c, char *al_mac,
 		char *radio_mac, char *band)
 {
 	struct uci_context *ctx = NULL;

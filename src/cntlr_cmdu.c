@@ -408,7 +408,7 @@ struct cmdu_buff *cntlr_gen_unassoc_sta_metric_query(struct controller *c,
 	 * does not indicate support for Unassociated STA Link
 	 * Metrics in the AP Capability TLV.
 	 */
-	n = find_node_by_mac(c, origin);
+	n = cntlr_find_node(c, origin);
 	dbg("%s %d ap_cap = 0x%02x\n", __func__, __LINE__, n->ap_cap);
 	if (!(n->ap_cap & (UNASSOC_STA_REPORTING_ONCHAN | UNASSOC_STA_REPORTING_OFFCHAN))) {
 		dbg("%s: Unassoc STA metric not supported by " MACFMT "\n",
@@ -640,7 +640,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 
 	/* only add radio sections for discovered agents */
 	if (agent_find_policy(c, rx_cmdu->origin)) {
-		cntlr_config_add_agent_radio(&c->cfg, alidstr, macstr, band);
+		cntlr_config_add_node_radio(&c->cfg, alidstr, macstr, band);
 		cntlr_resync_config(c, true);
 	}
 

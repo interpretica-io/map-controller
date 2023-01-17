@@ -1077,9 +1077,9 @@ int cntlr_gen_tx_link_metric_tlv(struct controller *c,
 
 	t->type = TLV_TYPE_TRANSMITTER_LINK_METRIC;
 	data = (struct tlv_tx_linkmetric *) t->data;
-	n = find_node_by_iface(c, link_info->upstream->bss->bssid);
+	n = cntlr_find_node_by_iface(c, link_info->upstream->bss->bssid);
 	memcpy(data->aladdr, n->alid, 6);
-	n = find_node_by_iface(c, link_info->downstream->bss->bssid);
+	n = cntlr_find_node_by_iface(c, link_info->downstream->bss->bssid);
 	memcpy(data->neighbor_aladdr, n->alid, 6);
 	t->len = 12; /* link */
 	for (int i = 0; i < c->num_tx_links; i++) {
@@ -1120,9 +1120,9 @@ int cntlr_gen_rx_link_metric_tlv(struct controller *c,
 
 	t->type = TLV_TYPE_RECEIVER_LINK_METRIC;
 	data = (struct tlv_rx_linkmetric *) t->data;
-	n = find_node_by_iface(c, link_info->upstream->bss->bssid);
+	n = cntlr_find_node_by_iface(c, link_info->upstream->bss->bssid);
 	memcpy(data->aladdr, n->alid, 6);
-	n = find_node_by_iface(c, link_info->downstream->bss->bssid);
+	n = cntlr_find_node_by_iface(c, link_info->downstream->bss->bssid);
 	memcpy(data->neighbor_aladdr, n->alid, 6);
 	t->len = 12; /* link */
 	for (int i = 0; i < c->num_rx_links; i++) {

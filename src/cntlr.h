@@ -343,7 +343,7 @@ struct sta_error_response {
 
 #define COMM_HANDLE(c)	(((struct controller *)(c))->ubus_ctx)
 
-struct node *alloc_node_init(struct controller *c, uint8_t *hwaddr);
+struct node *cntlr_alloc_node(struct controller *c, uint8_t *hwaddr);
 struct netif_iface *find_interface_by_ssid(struct controller *c,
 		struct node *n, char *ssid);
 struct netif_radio *find_radio_by_ssid(struct controller *c,
@@ -354,14 +354,15 @@ struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 		uint8_t *radio);
 struct netif_radio *find_radio_by_mac(struct controller *c, uint8_t *mac);
 struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid);
-struct node *find_node_by_mac(struct controller *c, uint8_t *mac);
-struct node *find_node_by_iface(struct controller *c, uint8_t *bssid);
+struct node *cntlr_find_node(struct controller *c, uint8_t *mac);
+struct node *cntlr_find_node_by_iface(struct controller *c, uint8_t *bssid);
 struct netif_iface *find_interface_by_mac(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr);
 struct netif_iface *find_interface_by_mac_nor(struct controller *c,
 		uint8_t *hwaddr);
 struct node_policy *agent_find_policy(struct controller *c, uint8_t *agent);
 struct radio_policy *agent_find_radio_policy(struct controller *c, uint8_t *bssid);
+struct node *cntlr_add_node(struct controller *c, uint8_t *almac);
 struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 		uint8_t *radio);
 struct netif_iface *cntlr_radio_add_interface(struct controller *c,

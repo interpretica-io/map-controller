@@ -131,7 +131,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 	int num = 0;
 #endif
 
-	n = find_node_by_mac(c, cmdu->origin);
+	n = cntlr_find_node(c, cmdu->origin);
 	if (!n)
 		return -1;
 
@@ -673,34 +673,6 @@ error:
 	return 0xffff;
 }
 
-struct node *cntlr_add_agent(struct controller *c, uint8_t *hwaddr)
-{
-	struct node *n;
-	char mac_str[18] = {0};
-	int ret;
-
-	if (!hwaddr_ntoa(hwaddr, mac_str))
-		return NULL;
-
-	n = alloc_node_init(c, hwaddr);
-	if (!n) {
-		warn("Failed to add node in topology!");
-		return NULL;
-	}
-
-	ret = cntlr_config_add_agent(&c->cfg, mac_str);
-	if (!ret) {
-		dbg("|%s:%d| resync config\n", __func__, __LINE__);
-		cntlr_resync_config(c, true);
-	}
-
-#ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
-	if (!hwaddr_equal(c->almac, hwaddr))
-		cntlr_sync_dyn_controller_config(c, hwaddr);
-#endif
-
-	return n;
-}
 
 int handle_supported_service(struct controller *c, uint8_t *almac, struct tlv *t)
 {
@@ -721,8 +693,6 @@ int handle_supported_service(struct controller *c, uint8_t *almac, struct tlv *t
 						__func__, __LINE__);
 				return -1;
 			}
-
-			cntlr_add_agent(c, almac);
 		} else if (ss->services[i] == SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
 			if (!memcmp(almac, c->almac, 6)) {
 				trace("%s: Discard ap-autoconfig search"\
@@ -787,23 +757,32 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_autoconfig_band *freq;
 	struct cmdu_buff *cmdu;
-	uint8_t aladdr_origin[6] = {0};
+	uint8_t almac[6] = {0};
 	struct tlv *tv[6][16] = {0};
 	int ret = 0;
 	char freq_band[8] = {0};
+	struct node *n;
 
 	if (!validate_ap_autoconfig_search(rx_cmdu, tv)) {
 		dbg("cmdu validation: [AP_AUTOCONFIG_SEARCH] failed\n");
 		return -1;
 	}
 
-	memcpy(aladdr_origin, tv[0][0]->data, 6);
-	if (hwaddr_is_zero(aladdr_origin)) {
+	memcpy(almac, tv[0][0]->data, 6);
+	if (hwaddr_is_zero(almac)) {
 		trace("%s: Discard ap-autoconfig search from aladdr = 0!\n",
 			__func__);
 
 		return -1;
 	}
+
+	n = cntlr_add_node(c, almac);
+	if (!n) {
+		err("|%s:%d| node allocation for "MACFMT" failed!\n",
+		      __func__, __LINE__, MAC2STR(almac));
+		return -1;
+	}
+
 
 	if (tv[1][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
 		trace("%s: Discard ap-autoconfig search for role != registrar\n",
@@ -848,11 +827,11 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 
 	/* SupportedService TLV */
 	if (tv[3][0])
-		handle_supported_service(c, aladdr_origin, tv[3][0]);
+		handle_supported_service(c, almac, tv[3][0]);
 
 	trace("%s: sending autoconfig response for band = %d\n",
 			__func__, freq->band);
-	cmdu = cntlr_gen_ap_autoconfig_response(cntlr, aladdr_origin,
+	cmdu = cntlr_gen_ap_autoconfig_response(cntlr, almac,
 			freq->band,
 			cmdu_get_mid(rx_cmdu));
 	if (!cmdu)
@@ -1194,7 +1173,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 		return -1;
 	}
 
-	n = find_node_by_mac(c, cmdu->origin);
+	n = cntlr_find_node(c, cmdu->origin);
 	if (!n)
 		return -1;
 
@@ -1320,7 +1299,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 	int ret;
 
 	trace("%s: --->\n", __func__);
-	node = find_node_by_mac(cntlr, cmdu->origin);
+	node = cntlr_find_node(cntlr, cmdu->origin);
 	if (!node)
 		return -1;
 
@@ -1397,7 +1376,7 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 
 	trace("%s: --->\n", __func__);
 
-	n = find_node_by_mac(c, cmdu->origin);
+	n = cntlr_find_node(c, cmdu->origin);
 	if (!n)
 		return -1;
 
@@ -1869,7 +1848,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		return ret;
 	}
 
-	n = find_node_by_mac(c, cmdu->origin);
+	n = cntlr_find_node(c, cmdu->origin);
 	if (!n)
 		return -1;
 
@@ -2191,7 +2170,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 					continue;
 
 				list_add(&u->list, &s->unassoclist);
-				u->agent = find_node_by_mac(c, cmdu->origin);
+				u->agent = cntlr_find_node(c, cmdu->origin);
 				dbg("%s %d\n", __func__, __LINE__);
 			}
 
@@ -2512,7 +2491,7 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 	if (!hwaddr_is_zero(rx_cmdu->origin)) {
 		memcpy(origin, rx_cmdu->origin, 6);
 
-		n = find_node_by_mac(c, origin);
+		n = cntlr_find_node(c, origin);
 		if (!n)
 			return -1;
 	}
@@ -2900,7 +2879,7 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 		return ret;
 	}
 
-	n = find_node_by_mac(c, cmdu->origin);
+	n = cntlr_find_node(c, cmdu->origin);
 	if (!n)
 		return -1;
 
