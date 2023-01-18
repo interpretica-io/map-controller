@@ -41,6 +41,7 @@ int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct n
 int debug_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 
 #if (EASYMESH_VERSION > 2)
+int debug_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_bss_configuration_request(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_dpp_bootstraping_uri_notificiation(void *cntlr, struct cmdu_buff *cmdu,

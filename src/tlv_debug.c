@@ -153,6 +153,39 @@ void trace_tlv_ap_radio_adv_cap(const struct tlv_ap_radio_adv_cap *ap_radio_adv_
 }
 
 #if (EASYMESH_VERSION > 2)
+void trace_tlv_direct_encap_dpp(const struct tlv *t)
+{
+	if (!t)
+		return;
+
+	const struct tlv_dpp_message *dpp_msg;
+	int dpp_msg_len;
+	uint8_t frame[2048] = {};
+
+	trace("\nTLV type: MAP_TLV_DIRECT_ENCAP_DPP\n");
+
+	dpp_msg = (struct tlv_dpp_message *)t->data;
+
+	/* DPP message length must be calculated based on TLV length */
+	dpp_msg_len = t->len;
+
+	/* DPP message length */
+	trace("\t\tdpp_msg_len: %d\n", dpp_msg_len);
+
+	if (WARN_ON(dpp_msg_len > ARRAY_SIZE(frame) - 1)) {
+		trace("\n");
+		return;
+	}
+
+	/* null terminated DPP frame body */
+	memcpy(frame, dpp_msg->frame, dpp_msg_len);
+
+	/* frame as a string */
+	trace("\t\tframe: %.*s\n\n", dpp_msg_len, (const char *)dpp_msg);
+
+	trace("\n");
+}
+
 void trace_tlv_bss_configuration(const struct tlv *t)
 {
 	if (!t)
@@ -239,7 +272,7 @@ void trace_tlv_dpp_bootstraping_uri_notification(const struct tlv *t)
 	int uri_len;
 	uint8_t uri[2048] = {};
 
-	trace("\nTLV type: MAP_TLV_BSS_CONFIGURATION_REPORT\n");
+	trace("\nTLV type: MAP_TLV_DPP_BOOTSTRAPING_URI_NOTIFICATION\n");
 
 	dpp_uri_notif = (struct tlv_dpp_uri_bootstrap *)t->data;
 
