@@ -65,16 +65,17 @@
 #endif
 
 
-typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_buff *cmdu);
+typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_buff *cmdu,
+				  struct node *n);
 
 struct map_cmdu_calltable_t {
 	map_cmdu_handler_t handle;
 	map_cmdu_handler_t debug;
 };
 
-int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
+int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
+				  struct node *n)
 {
-	struct node *n;
 	uint8_t almac[6] = {0};
 	struct tlv *tv[2][16] = {0};
 	struct controller *c = (struct controller *) cntlr;
@@ -145,20 +146,16 @@ static void cntlr_update_steer_params(struct controller *c, struct sta *s)
     }
 }
 
-int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu)
+int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu,
+			     struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[12][16] = {0};
-	struct node *n;
 #ifdef EASYMESH_VENDOR_EXT
 	int num = 0;
 #endif
-
-	n = cntlr_find_node(c, cmdu->origin);
-	if (!n)
-		return -1;
 
 	if (!validate_topology_response(cmdu, tv)) {
 		dbg("cmdu validation: [TOPOLOGY_RESPONSE] failed\n");
@@ -775,7 +772,8 @@ int handle_supported_service(struct controller *c, uint8_t *almac, struct tlv *t
 	return 0;
 }
 
-int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
+int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
+				struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
@@ -786,7 +784,6 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 	struct tlv *tv[6][16] = {0};
 	int ret = 0;
 	char freq_band[8] = {0};
-	struct node *n;
 
 	if (!validate_ap_autoconfig_search(rx_cmdu, tv)) {
 		dbg("cmdu validation: [AP_AUTOCONFIG_SEARCH] failed\n");
@@ -872,7 +869,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu)
 }
 
 /* disable and quit on controller response */
-int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
+int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	struct controller *c = (struct controller *) cntlr;
@@ -948,7 +945,8 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu)
 	return 0;
 }
 
-int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
+int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
+			     struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
@@ -996,7 +994,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu)
 }
 
 #define REASON_STA_ASSOC_BSS 0x01
-int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
+int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
@@ -1182,11 +1180,10 @@ static int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 	return 0;
 }
 
-int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
+int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	trace("parsing AP capabilities of |" MACFMT "|\n", MAC2STR(cmdu->origin));
-	struct node *n;
 	int index = 0;
 	int i = 0;
 	int offset = 0;
@@ -1197,10 +1194,6 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 		dbg("cmdu validation: [AP_CAPS_REPORT] failed\n");
 		return -1;
 	}
-
-	n = cntlr_find_node(c, cmdu->origin);
-	if (!n)
-		return -1;
 
 	/* AP Capability TLV */
 	if (tv[0][0]) {
@@ -1351,19 +1344,15 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
+int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	int idx, offset = 0;
 	int i, j;
 	struct tlv *tv[4][16] = { 0 };
 	struct netif_radio *r;
-	struct node *node;
 	int ret;
 
 	trace("%s: --->\n", __func__);
-	node = cntlr_find_node(cntlr, cmdu->origin);
-	if (!node)
-		return -1;
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 4, 2);
 	if (ret) {
@@ -1383,7 +1372,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 		offset += 6;
 		num_opclass = t->data[offset++];
 
-		r = find_radio_by_node(cntlr, node, mac);
+		r = find_radio_by_node(cntlr, n, mac);
 		if (!r)
 			continue;
 
@@ -1421,25 +1410,20 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int handle_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu)
+int handle_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
+int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	int idx = 0;
 	struct tlv *tv[1][16];
 	struct controller *c = (struct controller *) cntlr;
-	struct node *n;
 	int ret;
 
 	trace("%s: --->\n", __func__);
-
-	n = cntlr_find_node(c, cmdu->origin);
-	if (!n)
-		return -1;
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 1, 2);
 	if (ret) {
@@ -1488,7 +1472,7 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int handle_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
+int handle_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 //	trace("parsing AP capabilities of |%s:" MACFMT "|\n",
@@ -1496,12 +1480,11 @@ int handle_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
+int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	int idx, index;
 	struct controller *c = (struct controller *) cntlr;
-	//struct node *n;
 	//struct netif_radio *r;
 	struct netif_iface *ifc;
 	struct wifi_bss_element *b;
@@ -1827,7 +1810,8 @@ static int update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmet
 }
 
 /* selfdevice link metrics */
-int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu)
+int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
+				 struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	struct tlv *tv[2][16];
@@ -1890,13 +1874,13 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
+int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
+				     struct node *n)
 {
 	int i, idx = 0;
 	int offset = 0;
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[3][16] = { 0 };
-	struct node *n;
 	int ret;
 
 	trace("%s: --->\n", __func__);
@@ -1908,10 +1892,6 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 		    map_error, map_strerror(map_error));
 		return ret;
 	}
-
-	n = cntlr_find_node(c, cmdu->origin);
-	if (!n)
-		return -1;
 
 	/* TODO: use while[0][idx]*/
 	if (tv[0][0]) {
@@ -2179,7 +2159,7 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 }
 
 int handle_unassoc_sta_link_metrics_response(void *cntlr,
-		struct cmdu_buff *cmdu)
+		struct cmdu_buff *cmdu, struct node *n)
 {
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[1][16] = {0};
@@ -2254,7 +2234,8 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 	return ret;
 }
 
-int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
+int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
+				   struct node *n)
 {
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_beacon_metrics_resp *resp;
@@ -2420,7 +2401,8 @@ static struct wifi_apsta_steer_history *sta_lookup_steer_attempt(
 	return NULL;
 }
 
-int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
+int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
+				struct node *n)
 {
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_steer_btm_report *resp;
@@ -2494,7 +2476,8 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 	return ret;
 }
 
-int handle_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu)
+int handle_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu,
+			      struct node *n)
 {
 	/* TODO: implement CMDU_STEERING_COMPLETED */
 	trace("%s: --->\n", __func__);
@@ -2524,7 +2507,7 @@ static int cntlr_hld_event(struct controller *c, uint8_t proto, uint8_t *data,
 	return 0;
 }
 
-int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
+int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu, struct node *n)
 {
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *t;
@@ -2533,7 +2516,6 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 	int data_len;
 	int ret;
 	uint8_t origin[6] = {0};
-	struct node *n = NULL;
 
 	trace("%s: --->\n", __func__);
 
@@ -2624,7 +2606,8 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu)
 	return ret;
 }
 
-int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
+int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu,
+				       struct node *n)
 {
 	/* TODO: implement */
 	trace("%s: --->\n", __func__);
@@ -2873,7 +2856,8 @@ static int cntlr_radio_update_scanlist(void *cntlr, char *timestamp,
 	return 0;
 }
 
-int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
+int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu,
+			       struct node *n)
 {
 	dbg("%s: --->\n", __func__);
 
@@ -2906,30 +2890,32 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 	return cntlr_radio_update_scanlist(cntlr, timestamp, tv_scan, num_result);
 }
 
-int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu)
+int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu,
+			      struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu)
+int handle_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu,
+				     struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_tunneled_message(void *cntlr, struct cmdu_buff *cmdu)
+int handle_tunneled_message(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
+int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu,
+				    struct node *n)
 {
 	uint8_t *tv_data;
 	struct tlv *tv[1][16];
 	int num = 0;
-	struct node *n;
 	struct controller *c = (struct controller *) cntlr;
 	int ret;
 
@@ -2986,7 +2972,8 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 }
 
 #if (EASYMESH_VERSION > 2)
-int handle_bss_configuration_request(void *cntlr, struct cmdu_buff *request_cmdu)
+int handle_bss_configuration_request(void *cntlr, struct cmdu_buff *request_cmdu,
+				     struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
@@ -3035,7 +3022,8 @@ int handle_bss_configuration_request(void *cntlr, struct cmdu_buff *request_cmdu
 	return res;
 }
 
-int handle_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu)
+int handle_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu,
+				    struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
@@ -3062,7 +3050,8 @@ int handle_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu)
 }
 #endif /* EASYMESH_VERSION > 2 */
 
-int handle_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu)
+int handle_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu,
+				 struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
@@ -3238,6 +3227,7 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 	uint16_t resp_type;
 	void *cookie;
 	struct cmdu_ackq_entry *entry;
+	struct node *n;
 
 	trace("%s: ---> cmdu = %d\n", __func__, cmdutype);
 
@@ -3264,6 +3254,13 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 		f = i1905ftable;
 	}
 
+	n = cntlr_find_node(c, origin);
+	if (!n) {
+		if (cmdutype != CMDU_TYPE_TOPOLOGY_NOTIFICATION &&
+		    cmdutype != CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH)
+			return -1;
+	}
+
 	cmdu = cmdu_alloc_custom(cmdutype, &mid, rxif, src, tlvs, len);
 	if (!cmdu) {
 		dbg("%s: cmdu_alloc_custom() failed!\n", __func__);
@@ -3273,10 +3270,10 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 	dbg("%s: cmdu_alloc_custom() succeeded! cmdu->cdata->hdr.mid %u\n", __func__, cmdu_get_mid(cmdu));
 
 	if (f[idx].handle)
-		ret = f[idx].handle(c, cmdu);
+		ret = f[idx].handle(c, cmdu, n);
 
 	if (f[idx].debug)
-		ret = f[idx].debug(c, cmdu);
+		ret = f[idx].debug(c, cmdu, n);
 
 	//TODO: check ret
 

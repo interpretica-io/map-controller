@@ -29,12 +29,13 @@
 #include "utils/utils.h"
 #include "utils/debug.h"
 
+#include "cntlr.h"
 #include "cntlr_map_debug.h"
 #include "cmdu_validate.h"
-#include "cntlr.h"
 #include "tlv_debug.h"
 
-int debug_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
+int debug_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
+				struct node *n)
 {
 	return 0;
 //	uint8_t *tlv = NULL;
@@ -49,7 +50,7 @@ int debug_topology_notification(void *cntlr, struct cmdu_buff *cmdu)
 //	return 0;
 }
 
-int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
+int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
@@ -166,26 +167,26 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_ap_autoconfig_search(void *cntlr, struct cmdu_buff *cmdu)
+int debug_ap_autoconfig_search(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int debug_ap_autoconfig_response(void *cntlr, struct cmdu_buff *cmdu)
+int debug_ap_autoconfig_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
-int debug_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *cmdu)
+int debug_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
 
-int debug_1905_ack(void *cntlr, struct cmdu_buff *cmdu)
+int debug_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	int idx;
 	struct tlv *tv[1][16] = {0};
@@ -219,7 +220,7 @@ dbg("%s %d\n", __func__, __LINE__);
 	return 0;
 }
 
-int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
+int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	int i, j;
@@ -436,7 +437,7 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 }
 
 
-int debug_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
+int debug_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	int idx, offset = 0;
 	int i, j;
@@ -580,7 +581,7 @@ int debug_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu)
+int debug_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	trace("parsing channel selection response of |" MACFMT "|\n",
@@ -609,7 +610,7 @@ int debug_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
+int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	trace("parsing operating channel report of |" MACFMT "|\n",
@@ -650,7 +651,7 @@ int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
+int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	struct tlv *tv[3][16];
 	int ret;
@@ -707,7 +708,7 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
+int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	int i;
 	int offset, idx = 0;
@@ -861,12 +862,12 @@ int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
+int debug_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	return 0;
 }
 
-int debug_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
+int debug_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	int i;
 	int offset = 0;
@@ -943,7 +944,7 @@ int debug_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 }
 
 int debug_unassoc_sta_link_metrics_response(void *cntlr,
-		struct cmdu_buff *cmdu)
+		struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
@@ -987,7 +988,7 @@ int debug_unassoc_sta_link_metrics_response(void *cntlr,
 	return 0;
 }
 
-int debug_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
+int debug_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	struct tlv *tv[1][16] = {0};
 	int ret = 0;
@@ -1035,7 +1036,7 @@ int debug_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu)
 	return ret;
 }
 
-int debug_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
+int debug_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	trace("parsing steer btm report of |:" MACFMT "|\n",
@@ -1067,7 +1068,7 @@ int debug_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu)
+int debug_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	trace("parsing sta steer complete of |:" MACFMT "|\n",
@@ -1075,7 +1076,7 @@ int debug_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_hld_message(void *cntlr, struct cmdu_buff *cmdu)
+int debug_hld_message(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	struct tlv *t;
 	uint8_t proto;
@@ -1102,7 +1103,7 @@ int debug_hld_message(void *cntlr, struct cmdu_buff *cmdu)
 }
 
 
-int debug_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
+int debug_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	return 0;
 //	int i;
@@ -1150,7 +1151,7 @@ int debug_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu)
 }
 
 #define TIMESTAMP_MAX_LEN 256
-int debug_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
+int debug_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
@@ -1254,7 +1255,7 @@ int debug_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu)
+int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
@@ -1300,7 +1301,7 @@ int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu)
+int debug_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	uint8_t *p;
 	int i, num_bss;
@@ -1331,7 +1332,7 @@ int debug_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_tunneled_message(void *cntlr, struct cmdu_buff *cmdu)
+int debug_tunneled_message(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	struct tlv *tv[3][16] = { 0 };
 	int ret;
@@ -1385,7 +1386,7 @@ int debug_tunneled_message(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
+int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	uint8_t *tv_data;
@@ -1424,14 +1425,14 @@ int debug_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu)
 }
 
 
-int debug_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu)
+int debug_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	return 0;
 }
 
 #if (EASYMESH_VERSION > 2)
-int debug_bss_configuration_request(void *cntlr, struct cmdu_buff *cmdu)
+int debug_bss_configuration_request(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
@@ -1494,7 +1495,7 @@ int debug_bss_configuration_request(void *cntlr, struct cmdu_buff *cmdu)
 	return 0;
 }
 
-int debug_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu)
+int debug_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
