@@ -2926,10 +2926,6 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu,
 		return ret;
 	}
 
-	n = cntlr_find_node(c, cmdu->origin);
-	if (!n)
-		return -1;
-
 	if (!tv[0][num]) {
 		dbg("No TLV_BACKHAUL_STA_RADIO_CAPABILITY received!\n");
 		return -1;
