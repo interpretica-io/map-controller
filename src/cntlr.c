@@ -1082,19 +1082,30 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *hwaddr)
 	return n;
 }
 
-void node_clean_stalist(struct controller *c)
+void cntlr_clean_stalist(struct controller *c)
 {
 	struct sta *s = NULL, *tmp;
 
 	list_for_each_entry_safe(s, tmp, &c->stalist, list) {
 		/* FIXME: del s->de_sta->list */
+		free_bcn_metrics(c, s);
 		free(s->de_sta);
 		list_del(&s->list);
 		free(s);
 	}
 }
 
-void node_clean_linklist(struct controller *c)
+void cntlr_clean_bcnreqlist(struct controller *c)
+{
+	struct bcnreq *b = NULL, *tmp;
+
+	list_for_each_entry_safe(b, tmp, &c->bcnreqlist, list) {
+		list_del(&b->list);
+		free(b);
+	}
+}
+
+void cntlr_clean_linklist(struct controller *c)
 {
         struct netif_link *l = NULL, *tmp;
 
@@ -1171,8 +1182,6 @@ static void cntlr_clean_nodelist(struct controller *c)
 	struct node *n = NULL, *tmp;
 
 	list_for_each_entry_safe(n, tmp, &c->nodelist, list) {
-		node_clean_stalist(c);
-		node_clean_linklist(c);
 		node_clean_radiolist(n);
 		list_del(&n->list);
 		free(n);
@@ -1975,6 +1984,9 @@ void run_controller(void)
 out_exit:
 	cntlr_unload_steer_modules(c);
 	map_unsubscribe(ctx, c->subscriber);
+	cntlr_clean_stalist(c);
+	cntlr_clean_bcnreqlist(c);
+	cntlr_clean_linklist(c);
 	cntlr_clean_nodelist(c);
 	ubus_unregister_event_handler(ctx, &c->evh);
 	cntlr_remove_object(c);
