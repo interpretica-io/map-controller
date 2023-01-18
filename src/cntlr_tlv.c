@@ -162,7 +162,17 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 		 * Having one SSID mapping to multiple VLAN IDs is not supported.
 		 */
 		for (i = 0; i < ts->num_ssid; i++) {
-			struct ssid_info *info = &ts->ssid[i].info;
+			struct ssid_info *info;
+			uint8_t *p = (uint8_t *) ts + 1;
+			int j;
+
+			for (j = 0; j < i; j++) {
+				p += *p; /* ssid len */
+				p++; /* len */
+				p += 2; /* vid */
+			}
+
+			info = (struct ssid_info *) p;
 
 			if (len != info->len)
 				continue;
