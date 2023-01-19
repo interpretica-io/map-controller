@@ -3109,6 +3109,36 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu,
 }
 
 #if (EASYMESH_VERSION > 2)
+int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
+				     struct node *n)
+{
+	trace("%s: --->\n", __func__);
+
+	struct controller *controller = (struct controller *)cntlr;
+	struct tlv *tlv;
+	struct tlv *tlvs[PROXIED_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+
+	if (!validate_proxied_encap_dpp(cmdu, tlvs)) {
+		dbg("cmdu validation: [PROXIED_ENCAP_DPP] failed\n");
+		return -1;
+	}
+
+	(void) controller;
+
+	/* One Encap 1905 DPP TLV */
+	tlv = tlvs[PROXIED_ENCAP_1905_ENCAP_DPP_IDX][0];
+	(void) tlv;
+	// TODO: process Encap 1905 DPP TLV
+
+	/* Zero or One Chirp Value TLV */
+	tlv = tlvs[PROXIED_ENCAP_CHIRP_VALUE_IDX][0];
+	(void) tlv;
+	// TODO: process Chirp Value TLV
+
+
+	return 0;
+}
+
 int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 				     struct node *n)
 {
@@ -3361,6 +3391,10 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 		.debug = debug_backhaul_sta_caps_report
 	},
 #if (EASYMESH_VERSION > 2)
+	[0x29] = {
+		.handle = handle_proxied_encap_dpp,
+		.debug = debug_proxied_encap_dpp
+	},
 	[0x2a] = {
 		.handle = handle_direct_encap_dpp,
 		.debug = debug_direct_encap_dpp

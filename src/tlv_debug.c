@@ -2,8 +2,14 @@
 #include "tlv_debug.h"
 #include "utils/debug.h"
 
+#include <easy/easy.h>
 #include <easy/utils.h>
+#include <wifidefs.h>
+#include <easymesh.h>
+#include <1905_tlvs.h>
 
+#include "utils/utils.h"
+#include "utils/debug.h"
 
 void trace_tlv_map_profile(const struct tlv_map_profile *map_profile)
 {
@@ -153,6 +159,115 @@ void trace_tlv_ap_radio_adv_cap(const struct tlv_ap_radio_adv_cap *ap_radio_adv_
 }
 
 #if (EASYMESH_VERSION > 2)
+void trace_tlv_1905_encap_dpp(const struct tlv *t)
+{
+	if (!t)
+		return;
+
+	const struct tlv_1905_encap_dpp *encap_dpp;
+	uint8_t body[2048] = {};
+	bool mac_present = false;
+	bool is_dpp_frame = false;
+	int offset = 0;
+	struct encap_dpp_frame *frm;
+
+	trace("\nTLV type: MAP_TLV_1905_ENCAP_DPP\n");
+
+	encap_dpp = (struct tlv_1905_encap_dpp *)t->data;
+
+	/* Flags */
+	mac_present = (encap_dpp->dst.flag & ENCAP_DPP_ENROLLEE_MAC_PRESENT);
+	is_dpp_frame = (encap_dpp->dst.flag & ENCAP_DPP_FRAME_INDICATOR);
+
+	trace("\t\tis_enrolee_mac_addr_present: %d\n", mac_present);
+	trace("\t\tis_dpp_frame: %d\n", is_dpp_frame);
+
+	offset += sizeof(encap_dpp->dst);
+
+	/* Destination STA MAC Address */
+	if (mac_present) {
+		trace("\tdst_sta_mac_addr:" MACFMT "\n", MAC2STR(encap_dpp->dst.addr[0]));
+		offset += 6; /* dst sta mac addr */
+	}
+
+	frm = (struct encap_dpp_frame *)&t->data[offset];
+
+	/* Frame type */
+	trace("\t\tframe_type: %d\n", frm->type);
+
+	/* Encapsulated frame length */
+	trace("\t\tframe_len: %d\n", frm->len);
+
+	if (WARN_ON(frm->len > ARRAY_SIZE(body) - 1)) {
+		trace("\n");
+		return;
+	}
+
+	/* null terminate Encapsulated frame */
+	memcpy(body, frm->frame, frm->len);
+
+	/* Encapsulated frame (DPP or GAS) */
+	trace("\t\tframe: %.*s\n\n", frm->len, (const char *)frm->frame);
+
+	trace("\n");
+}
+
+void trace_tlv_dpp_chirp_value(const struct tlv *t)
+{
+	if (!t)
+		return;
+
+	const struct tlv_dpp_chirp *dpp_chirp;
+	uint8_t hash[2048] = {};
+	uint8_t hashlen;
+	bool mac_present = false;
+	bool hash_validity = false;
+	uint8_t *data = NULL;
+	int offset = 0;
+
+	trace("\nTLV type: MAP_TLV_1905_ENCAP_DPP\n");
+
+	dpp_chirp = (struct tlv_dpp_chirp *)t->data;
+
+	/* Flags */
+	mac_present = (dpp_chirp->dst.flag & DPP_CHIRP_ENROLLEE_MAC_PRESENT);
+	hash_validity = (dpp_chirp->dst.flag & DPP_CHIRP_HASH_VALIDITY);
+
+	trace("\t\tis_enrolee_mac_addr_present: %d\n", mac_present);
+	trace("\t\thash_validity: %s\n", hash_validity ? "establish" : "purge");
+
+	offset += sizeof(dpp_chirp->dst);
+
+	/* Destination STA MAC Address */
+	if (mac_present) {
+		trace("\tdst_sta_mac_addr:" MACFMT "\n", MAC2STR(dpp_chirp->dst.addr[0]));
+		offset += 6; /* dst sta mac addr */
+	}
+
+	data = (uint8_t *)t->data;
+	if (!data)
+		return;
+
+	hashlen = data[offset];
+	offset += 1; /* hashlen */
+
+	/* Hash Length */
+	trace("\t\thash_length: %d\n", hashlen);
+
+	if (WARN_ON(hashlen > ARRAY_SIZE(hash) - 1)) {
+		trace("\n");
+		return;
+	}
+
+	/* null terminate Hash Value */
+	memcpy(hash, &data[offset], hashlen);
+
+	/* Hash Value */
+	trace("\t\thash_value: %.*s\n\n", hashlen, (const char *)&data[offset]);
+
+	trace("\n");
+}
+
 void trace_tlv_direct_encap_dpp(const struct tlv *t)
 {
 	if (!t)

@@ -1445,6 +1445,29 @@ int debug_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu, struct node
 }
 
 #if (EASYMESH_VERSION > 2)
+int debug_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
+{
+	trace("%s: --->\n", __func__);
+
+	const int easymesh_rev = 4;
+	struct tlv *tlvs[PROXIED_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+
+	if (map_cmdu_parse_tlvs(cmdu, tlvs, PROXIED_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
+		return false;
+	}
+
+	/* One 1905 Encap DPP TLV */
+	trace_tlv_1905_encap_dpp(tlvs[PROXIED_ENCAP_1905_ENCAP_DPP_IDX][0]);
+
+	/* Zero or One Chirp Value TLV */
+	if (tlvs[PROXIED_ENCAP_CHIRP_VALUE_IDX][0])
+		trace_tlv_dpp_chirp_value(tlvs[PROXIED_ENCAP_CHIRP_VALUE_IDX][0]);
+
+	return 0;
+}
+
 int debug_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);

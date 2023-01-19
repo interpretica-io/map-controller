@@ -20,6 +20,20 @@ bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][16
  * @brief specifies order of output TLVs and max. number of different TLVs
  *		for validate_direct_encap_dpp function.
  */
+enum proxied_encap_dpp_order {
+	PROXIED_ENCAP_1905_ENCAP_DPP_IDX, // 0
+	PROXIED_ENCAP_CHIRP_VALUE_IDX,
+
+	PROXIED_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES
+};
+
+bool validate_proxied_encap_dpp(struct cmdu_buff *cmdu, struct tlv *tlvs[][16]);
+
+/**
+ * @enum enum direct_encap_dpp_order
+ * @brief specifies order of output TLVs and max. number of different TLVs
+ *		for validate_direct_encap_dpp function.
+ */
 enum direct_encap_dpp_order {
 	DIRECT_ENCAP_DPP_MESSAGE_IDX, // 0
 
