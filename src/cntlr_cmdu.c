@@ -504,7 +504,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 
 #if (EASYMESH_VERSION > 2)
 	if (c->cfg.map_profile > MULTIAP_PROFILE_2) {
-		ret = cntlr_gen_dpp_chirp(c, frm);
+		ret = cntlr_gen_chirp_value_tlv(c, frm);
 		if (ret)
 			goto out;
 	}
@@ -552,7 +552,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 		if (ret)
 			goto out;
 
-		ret = cntlr_gen_dpp_chirp(c, resp);
+		ret = cntlr_gen_chirp_value_tlv(c, resp);
 		if (ret)
 			goto out;
 
@@ -1057,6 +1057,40 @@ error:
 }
 
 #if (EASYMESH_VERSION > 2)
+struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c)
+{
+	struct cmdu_buff *frm;
+	uint16_t mid = 0;
+
+	/* TODO: Pass proxied_encap_dpp_data parameter */
+
+	frm = cmdu_alloc_simple(CMDU_DIRECT_ENCAP_DPP, &mid);
+	if (!frm) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	/* One 1905 Encap DPP TLV */
+	if (cntlr_gen_1905_encap_dpp_tlv(c, frm)) {
+		dbg("%s: cntlr_gen_1905_encap_dpp_tlv failed.\n", __func__);
+		goto out;
+	}
+
+	/* Zero or One Chirp Value TLV */
+	if (cntlr_gen_chirp_value_tlv(c, frm)) {
+		dbg("%s: cntlr_gen_chirp_value_tlv failed.\n", __func__);
+		goto out;
+	}
+
+	cmdu_put_eom(frm);
+	return frm;
+
+out:
+	trace("%s |%d|: cmdu gen error\n", __func__, __LINE__);
+	cmdu_free(frm);
+	return NULL;
+}
+
 struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu)
 {
 	struct cmdu_buff *resp_cmdu;

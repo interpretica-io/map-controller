@@ -92,6 +92,7 @@ int cntlr_send_client_steer_request(struct controller *c,
 			uint32_t bssid_nr, uint8_t target_bssid[][6], uint32_t request_mode);
 
 #if (EASYMESH_VERSION > 2)
+struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c);
 struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu);
 struct cmdu_buff *cntlr_gen_dpp_cce_indication(struct controller *c,
 		uint8_t *agent, bool cce_advertise);

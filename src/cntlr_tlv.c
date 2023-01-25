@@ -1636,10 +1636,58 @@ int cntlr_gen_dpp_cce_indication_tlv(struct controller *c,
 }
 
 /* TODO: fill the following fields
- * DPP flag,
+ * Encap DPP flag (DPP Frame indicator & MAC addr present)
+ * Enrollee MAC, Frame Type & Encapsulated Frame
+ */
+int cntlr_gen_1905_encap_dpp_tlv(struct controller *c, struct cmdu_buff *frm)
+{
+	struct tlv *t;
+	int offset = 0;
+	uint8_t flag = 0x10; /* bit 5: 0 DPP Public Action Frame, 1 GAS frame */
+	uint8_t frametype = 255;
+	bool mac_present;
+
+	/* dummy values */
+	uint8_t enrollee[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+	int framelen = 1;
+	uint8_t frame[1] = { 0xff };
+
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_1905_ENCAP_DPP;
+
+	/* Enrolee MAC Address Present & DPP Frame Indicator */
+	t->data[offset++] = flag;
+	mac_present = (flag & ENCAP_DPP_ENROLLEE_MAC_PRESENT) ? true : false;
+	if (mac_present) {
+		memcpy(&t->data[offset], enrollee, 6);
+		offset += 6;
+	}
+
+	/* Frame Type */
+	t->data[offset++] = frametype;
+
+	/* Encapsulated frame length field */
+	t->data[offset++] = framelen;
+
+	/* Encapsulated frame */
+	memcpy(&t->data[offset], frame, framelen);
+	offset += framelen;
+
+	t->len = offset;
+	if (cmdu_put_tlv(frm, t))
+		return -1;
+
+	return 0;
+}
+
+/* TODO: fill the following fields
+ * DPP flag (Hash Validity & MAC addr present)
  * Enrollee MAC & hash
  */
-int cntlr_gen_dpp_chirp(struct controller *c, struct cmdu_buff *frm)
+int cntlr_gen_chirp_value_tlv(struct controller *c, struct cmdu_buff *frm)
 {
 	struct tlv *t;
 	int offset = 0;
