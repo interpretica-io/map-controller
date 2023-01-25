@@ -75,6 +75,12 @@ struct proxied_encap_dpp_data {
 	 */
 };
 
+struct direct_encap_dpp_data {
+	/* TODO: implement & use as param
+	 * to cntlr_gen_direct_encap_dpp
+	 */
+};
+
 struct bcn_meas_element {
 	uint8_t tag_number;
 	uint8_t tag_length;

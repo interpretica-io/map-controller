@@ -116,6 +116,8 @@ int cntlr_gen_tlv_higher_layer_data(struct controller *c, struct cmdu_buff *frm,
 		uint8_t proto, uint8_t *data, int len);
 
 #if (EASYMESH_VERSION > 2)
+int cntlr_gen_dpp_message_tlv(struct controller *c,
+		struct cmdu_buff *frm);
 int cntlr_gen_1905_encap_dpp_tlv(struct controller *c,
 		struct cmdu_buff *frm);
 int cntlr_gen_chirp_value_tlv(struct controller *c,

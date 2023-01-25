@@ -1057,6 +1057,34 @@ error:
 }
 
 #if (EASYMESH_VERSION > 2)
+struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c)
+{
+	struct cmdu_buff *frm;
+	uint16_t mid = 0;
+
+	/* TODO: Pass direct_encap_dpp_data parameter */
+
+	frm = cmdu_alloc_simple(CMDU_PROXIED_ENCAP_DPP, &mid);
+	if (!frm) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	/* One DPP Message TLV */
+	if (cntlr_gen_dpp_message_tlv(c, frm)) {
+		dbg("%s: cntlr_gen_dpp_message_tlv failed.\n", __func__);
+		goto out;
+	}
+
+	cmdu_put_eom(frm);
+	return frm;
+
+out:
+	trace("%s |%d|: cmdu gen error\n", __func__, __LINE__);
+	cmdu_free(frm);
+	return NULL;
+}
+
 struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c)
 {
 	struct cmdu_buff *frm;

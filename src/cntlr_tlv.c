@@ -1635,6 +1635,35 @@ int cntlr_gen_dpp_cce_indication_tlv(struct controller *c,
 	return 0;
 }
 
+/* TODO: fill the DPP frame field */
+int cntlr_gen_dpp_message_tlv(struct controller *c, struct cmdu_buff *frm)
+{
+	struct tlv *t;
+	int offset = 0;
+	/* dummy values */
+	int framelen = 1;
+	uint8_t frame[1] = { 0xff };
+
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_DPP_MESSAGE;
+
+	/* DPP Frame length */
+	t->data[offset++] = framelen;
+
+	/* DPP Frame */
+	memcpy(&t->data[offset], frame, framelen);
+	offset += framelen;
+
+	t->len = offset;
+	if (cmdu_put_tlv(frm, t))
+		return -1;
+
+	return 0;
+}
+
 /* TODO: fill the following fields
  * Encap DPP flag (DPP Frame indicator & MAC addr present)
  * Enrollee MAC, Frame Type & Encapsulated Frame
