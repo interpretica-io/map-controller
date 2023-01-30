@@ -100,9 +100,41 @@ struct tlv *map_cmdu_get_tlv(struct cmdu_buff *cmdu, uint8_t type)
 	return t;
 }
 
-	p = (struct tlv_aladdr *)t->data;
+int handle_topology_discovery(void *cntlr, struct cmdu_buff *cmdu,
+				  struct node *n)
+{
+	uint8_t almac[6] = {0};
+	struct controller *c = (struct controller *) cntlr;
+	struct tlv_aladdr *aladdr;
+	struct tlv *t;
+	trace("%s: --->\n", __func__);
 
-	return p;
+	t = map_cmdu_get_tlv(cmdu, TLV_TYPE_AL_MAC_ADDRESS_TYPE);
+	if (!t) {
+		dbg("|%s:%d| Malformed topology notification!\n", __func__,
+		    __LINE__);
+		return -1;
+	}
+
+	aladdr = (struct tlv_aladdr *) t->data;
+
+	memcpy(almac, aladdr->macaddr, 6);
+
+	if (hwaddr_is_zero(almac)) {
+		trace("%s: Discard topology notification from aladdr = 0!\n",
+			__func__);
+
+		return -1;
+	}
+
+	n = cntlr_add_node(c, almac);
+	if (!n) {
+		err("|%s:%d| node allocation for "MACFMT" failed!\n",
+		      __func__, __LINE__, MAC2STR(almac));
+		return -1;
+	}
+
+	return 0;
 }
 
 int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
@@ -189,6 +221,15 @@ static void cntlr_update_steer_params(struct controller *c, struct sta *s)
             }
         }
     }
+}
+
+int handle_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
+{
+	trace("%s: --->\n", __func__);
+	struct controller *c = (struct controller *) cntlr;
+
+	cntlr_set_link_profile(c, n, cmdu);
+	return 0;
 }
 
 #ifdef EASYMESH_VENDOR_EXT
@@ -3152,11 +3193,19 @@ int handle_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu,
 
 /* mind the holes in the following two tables */
 static const struct map_cmdu_calltable_t i1905ftable[] = {
+	[0x00] = {
+		.handle = handle_topology_discovery,
+		.debug = debug_topology_discovery
+	},
 	[0x01] = {
 		.handle = handle_topology_notification,
 		.debug = debug_topology_notification
 	},
-	[CMDU_TYPE_TOPOLOGY_RESPONSE] = {
+	[0x02] = {
+		.handle = handle_topology_query,
+		.debug = debug_topology_query
+	},
+	[0x03] = {
 		.handle = handle_topology_response,
 		.debug = debug_topology_response
 	},
@@ -3342,7 +3391,8 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 
 	n = cntlr_find_node(c, origin);
 	if (!n) {
-		if (cmdutype != CMDU_TYPE_TOPOLOGY_NOTIFICATION &&
+		if (cmdutype != CMDU_TYPE_TOPOLOGY_DISCOVERY &&
+		    cmdutype != CMDU_TYPE_TOPOLOGY_NOTIFICATION &&
 		    cmdutype != CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH)
 			return -1;
 	}

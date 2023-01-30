@@ -51,6 +51,18 @@ int debug_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 //	return 0;
 }
 
+int debug_topology_discovery(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
+{
+	trace("%s: --->\n", __func__);
+	return 0;
+}
+
+int debug_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
+{
+	trace("%s: --->\n", __func__);
+	return 0;
+}
+
 int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);

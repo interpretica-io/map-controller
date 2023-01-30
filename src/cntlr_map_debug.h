@@ -10,7 +10,9 @@
 #ifndef CNTLR_MAP_DEBUG_H
 #define CNTLR_MAP_DEBUG_H
 
+int debug_topology_discovery(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_topology_notification(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
+int debug_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_ap_autoconfig_search(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_ap_autoconfig_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
