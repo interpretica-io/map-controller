@@ -2427,9 +2427,10 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		elem = (struct bcn_meas_element *) ppos;
 
 		if (elem->tag_number != 0x27) {
-			trace("|%s:%d| received beacon report with" \
-				"unexpected data\n", __func__, __LINE__);
-			return -1;
+			warn("|%s:%d| received beacon report with" \
+				 "unexpected data\n", __func__, __LINE__);
+			ppos = ppos + elem->tag_length + 2;
+			continue;
 		}
 
 		if (hwaddr_is_zero(elem->bssid)) {
@@ -2440,7 +2441,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 
 		b = calloc(1, sizeof(*b));
 		if (!b)
-			continue;
+			return -ENOMEM;
 
 		/* Keep only MAX_NUM_MEAS_REPORT results per STA */
 		if (s->de_sta->num_meas_reports >= c->cfg.bcn_metrics_max_num) {
