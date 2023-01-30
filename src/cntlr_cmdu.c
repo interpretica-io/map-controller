@@ -661,6 +661,7 @@ struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 {
 	struct cmdu_buff *resp;
 	uint16_t mid = 0;
+	int ret = 0;
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_QUERY, &mid);
 	if (!resp) {
@@ -668,9 +669,17 @@ struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 		return NULL;
 	}
 
+	ret = cntlr_gen_map_profile(c, resp, c->cfg.map_profile);
+	if (!ret)
+		goto error;
+
 	memcpy(resp->origin, origin, 6);
 	cmdu_put_eom(resp);
 	return resp;
+error:
+	cmdu_free(resp);
+	return NULL;
+
 }
 
 struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
