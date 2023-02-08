@@ -662,3 +662,9 @@ int rcpi_to_rssi(uint8_t rcpi)
 	else
 		return ((rcpi / 2) - 110);
 }
+
+#define TS_VID_INVALID 0x0FFF
+bool is_vid_valid(uint16_t vid)
+{
+	return (vid < TS_VID_INVALID) && (vid > 0);
+}

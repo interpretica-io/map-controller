@@ -158,4 +158,7 @@ int readfrom_configfile(const char *filename, uint8_t **out, uint32_t *olen);
 
 uint8_t rssi_to_rcpi(int rssi);
 int rcpi_to_rssi(uint8_t rcpi);
+
+bool is_vid_valid(uint16_t vid);
+
 #endif /* UTILS_H */

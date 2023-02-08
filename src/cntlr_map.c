@@ -674,7 +674,7 @@ void send_cmdu_cb(struct ubus_request *req, int type, struct blob_attr *msg)
 	json_object_put(jobj);
 }
 
-int send_cmdu_ubus(struct controller *a, struct cmdu_buff *cmdu)
+int send_cmdu_ubus(struct controller *c, struct cmdu_buff *cmdu)
 {
 	struct blob_buf b = { 0 };
 	char dst_addr[18] = { 0 };
@@ -694,9 +694,13 @@ int send_cmdu_ubus(struct controller *a, struct cmdu_buff *cmdu)
 
 	blobmsg_add_u32(&b, "mid", (uint32_t)cmdu_get_mid(cmdu));
 
-	trace("|%s:%d| cmdu:0x%04x| dst:%s| mid:%u| fid:%u\n", __func__, __LINE__,
+	if (c->cfg.enable_ts && is_vid_valid(c->cfg.primary_vid))
+		blobmsg_add_u32(&b, "vid", (uint32_t)c->cfg.primary_vid);
+
+
+	trace("|%s:%d|cmdu:0x%04x|dst:%s|mid:%u|fid:%u|vid:%u|\n", __func__, __LINE__,
 			cmdu_get_type(cmdu), dst_addr, cmdu_get_mid(cmdu),
-			cmdu_get_fid(cmdu));
+			cmdu_get_fid(cmdu), c->cfg.primary_vid);
 
 	if (cmdu->datalen) {
 		char *tlv_str = NULL;
@@ -714,12 +718,12 @@ int send_cmdu_ubus(struct controller *a, struct cmdu_buff *cmdu)
 		free(tlv_str);
 	}
 
-	if (ubus_lookup_id(a->ubus_ctx, "ieee1905", &id)) {
+	if (ubus_lookup_id(c->ubus_ctx, "ieee1905", &id)) {
 		trace("[%s:%d] not present ieee1905", __func__, __LINE__);
 		goto out;
 	}
 
-	ret = ubus_invoke(a->ubus_ctx, id, "cmdu",
+	ret = ubus_invoke(c->ubus_ctx, id, "cmdu",
 				b.head, send_cmdu_cb,
 				&msgid,
 				1000);
