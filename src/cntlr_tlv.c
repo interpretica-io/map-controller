@@ -57,31 +57,31 @@ uint16_t wifi_sec_to_auth_types(enum wifi_security sec)
 {
 	uint16_t auth_type = 0;
 
-	if (sec >= WIFI_SECURITY_WPA) {
-		if (sec == WIFI_SECURITY_WPA2) {
+	if (sec >= BIT(WIFI_SECURITY_WPA)) {
+		if (sec == BIT(WIFI_SECURITY_WPA2)) {
 			auth_type = WPS_AUTH_WPA;
-		} else if (sec == WIFI_SECURITY_WPA) {
+		} else if (sec == BIT(WIFI_SECURITY_WPA)) {
 			auth_type = WPS_AUTH_WPA;
-		} else if ((sec & WIFI_SECURITY_WPA) && (sec & WIFI_SECURITY_WPA2)) {
+		} else if ((sec & BIT(WIFI_SECURITY_WPA)) && (sec & BIT(WIFI_SECURITY_WPA2))) {
 			auth_type |= WPS_AUTH_WPA;
 			auth_type |= WPS_AUTH_WPA2;
 		}
-	} else if (sec >= WIFI_SECURITY_WPAPSK) {
-		if (sec == WIFI_SECURITY_WPA3PSK) {
+	} else if (sec >= BIT(WIFI_SECURITY_WPAPSK)) {
+		if (sec == BIT(WIFI_SECURITY_WPA3PSK)) {
 			auth_type = WPS_AUTH_SAE;
-		} else if (sec == WIFI_SECURITY_WPA3PSK_T) {
+		} else if (sec == BIT(WIFI_SECURITY_WPA3PSK_T)) {
 			auth_type = WPS_AUTH_WPA3_T;
-		} else if ((sec & WIFI_SECURITY_WPA3PSK) && (sec & WIFI_SECURITY_WPA3PSK_T)) {
+		} else if ((sec & BIT(WIFI_SECURITY_WPA3PSK)) && (sec & BIT(WIFI_SECURITY_WPA3PSK_T))) {
 			auth_type = WPS_AUTH_WPA3_T;
-		} else if (sec == WIFI_SECURITY_WPA2PSK) {
+		} else if (sec == BIT(WIFI_SECURITY_WPA2PSK)) {
 			auth_type = WPS_AUTH_WPA2PSK;
-		} else if (sec == WIFI_SECURITY_WPAPSK) {
+		} else if (sec == BIT(WIFI_SECURITY_WPAPSK)) {
 			auth_type = WPS_AUTH_WPAPSK;
-		} else if ((sec & WIFI_SECURITY_WPAPSK) && (sec & WIFI_SECURITY_WPA2PSK)) {
+		} else if ((sec & BIT(WIFI_SECURITY_WPAPSK)) && (sec & BIT(WIFI_SECURITY_WPA2PSK))) {
 			auth_type |= WPS_AUTH_WPAPSK;
 			auth_type |= WPS_AUTH_WPA2PSK;
 		}
-	} else if (sec == WIFI_SECURITY_NONE)
+	} else if (sec == BIT(WIFI_SECURITY_NONE))
 		auth_type = WPS_AUTH_OPEN;
 	//TODO: ciphers (if any)
 

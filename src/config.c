@@ -1033,28 +1033,28 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		const char *sec = tb[CRED_SEC]->v.string;
 
 		if (!strncmp(sec, "sae-mixed", 9)) {
-			cred->sec |= WIFI_SECURITY_WPA3PSK;
-			cred->sec |= WIFI_SECURITY_WPA3PSK_T;
+			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK);
+			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK_T);
 		} else if (!strncmp(sec, "sae", 3)) {
-			cred->sec |= WIFI_SECURITY_WPA3PSK;
+			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK);
 		} else if (!strncmp(sec, "psk-mixed", 9)) {
-			cred->sec |= WIFI_SECURITY_WPAPSK;
-			cred->sec |= WIFI_SECURITY_WPA2PSK;
+			cred->sec |= BIT(WIFI_SECURITY_WPAPSK);
+			cred->sec |= BIT(WIFI_SECURITY_WPA2PSK);
 		} else if (!strncmp(sec, "psk2", 4)) {
-			cred->sec |= WIFI_SECURITY_WPA2PSK;
+			cred->sec |= BIT(WIFI_SECURITY_WPA2PSK);
 		} else if (!strncmp(sec, "psk", 3)) {
-			cred->sec |= WIFI_SECURITY_WPAPSK;
+			cred->sec |= BIT(WIFI_SECURITY_WPAPSK);
 		} else if (!strncmp(sec, "wpa-mixed", 9)) {
-			cred->sec |= WIFI_SECURITY_WPA;
-			cred->sec |= WIFI_SECURITY_WPA2;
+			cred->sec |= BIT(WIFI_SECURITY_WPA);
+			cred->sec |= BIT(WIFI_SECURITY_WPA2);
 		} else if (!strncmp(sec, "wpa2", 4)) {
-			cred->sec |= WIFI_SECURITY_WPA2;
+			cred->sec |= BIT(WIFI_SECURITY_WPA2);
 		} else if (!strncmp(sec, "wpa", 3)) {
-			cred->sec |= WIFI_SECURITY_WPA;
+			cred->sec |= BIT(WIFI_SECURITY_WPA);
 		} else if (!strncmp(sec, "none", 4)) {
-			cred->sec |= WIFI_SECURITY_NONE;
+			cred->sec |= BIT(WIFI_SECURITY_NONE);
 		} else if (!strncmp(sec, "open", 4)) {
-			cred->sec |= WIFI_SECURITY_NONE;
+			cred->sec |= BIT(WIFI_SECURITY_NONE);
 		} else {
 			free(cred);
 			return -1;
@@ -1093,9 +1093,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	}
 
 	if (use_default_security) {
-		cred->sec |= WIFI_SECURITY_WPA3PSK;
+		cred->sec |= BIT(WIFI_SECURITY_WPA3PSK);
 		if (!!(cred->multi_ap & 2))
-			cred->sec |= WIFI_SECURITY_WPA3PSK_T;
+			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK_T);
 	}
 
 	if (tb[CRED_D_BSTA]) {
