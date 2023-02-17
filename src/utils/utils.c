@@ -240,24 +240,18 @@ char *time_to_timestamp(time_t *t, char *tsp)
 	return tsp;
 }
 
-time_t timestamp_to_time(const char *tsp)
+/* get time adjustment seconds (time(tzone) - time(UTC) secs) */
+static long int timestamp_get_off_sec(const char *tsp)
 {
-	struct tm tm_time;
 	char *tzone;
-	time_t res;
-	long int toff, sign;
+	long int toff = 0, sign;
 	int toff_hour, toff_min;
 
 	/* Example timestamp: "2019-02-11T06:42:31-08:00" */
-	memset(&tm_time, 0, sizeof(tm_time));
-	strptime(tsp, "%Y-%m-%dT%H:%M:%S", &tm_time);
-
-	tzset();
-	res = mktime(&tm_time);
 
 	tzone = strchr(tsp, '+');
 	if (!tzone) {
-		tzone = strchr(tsp, '-');
+		tzone = strrchr(tsp, '-'); /* last occurence */
 		sign = -1L;
 	} else {
 		sign = +1L;
@@ -267,8 +261,25 @@ time_t timestamp_to_time(const char *tsp)
 		sscanf(tzone+1, "%02d:%02d", &toff_hour, &toff_min);
 		toff = toff_hour * 3600 + toff_min * 60; // seconds
 		toff *= -sign;
-		res += toff;
 	}
+
+	return toff;
+}
+
+time_t timestamp_to_time(const char *tsp)
+{
+	struct tm tm_time;
+	time_t res;
+
+	/* Example timestamp: "2019-02-11T06:42:31-08:00" */
+	memset(&tm_time, 0, sizeof(tm_time));
+	strptime(tsp, "%Y-%m-%dT%H:%M:%S", &tm_time);
+
+	tzset();
+	res = mktime(&tm_time);
+
+	/* Allign by toff to get UTC+0 */
+	res += timestamp_get_off_sec(tsp);
 
 	return res;
 }
@@ -283,9 +294,18 @@ struct timespec time_to_timespec(time_t t)
 	return res;
 }
 
-struct timespec tsp_to_timespec(const char *tsp)
+/* converts timestamp string to timespec struct
+ * adj_rtime true: adjust for realtime (ignore off time)
+ */
+struct timespec timestamp_to_timespec(const char *tsp, bool adj_rtime)
 {
-	return time_to_timespec(timestamp_to_time(tsp));
+	time_t tt = 0;
+
+	tt = timestamp_to_time(tsp);
+	if (adj_rtime)
+		tt -= timestamp_get_off_sec(tsp);
+
+	return time_to_timespec(tt);
 }
 
 
