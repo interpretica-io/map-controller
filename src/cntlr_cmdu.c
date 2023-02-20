@@ -45,6 +45,9 @@
 #include "utils/debug.h"
 #include "utils/liblist.h"
 #include "config.h"
+#if (EASYMESH_VERSION > 2)
+#include "dpp.h"
+#endif
 #include "cntlr.h"
 #include "cntlr_tlv.h"
 #include "cntlr_cmdu.h"
@@ -503,11 +506,13 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 		goto out;
 
 #if (EASYMESH_VERSION > 2)
+#if 0
 	if (c->cfg.map_profile > MULTIAP_PROFILE_2) {
 		ret = cntlr_gen_chirp_value_tlv(c, frm);
 		if (ret)
 			goto out;
 	}
+#endif
 #endif
 
 	memcpy(frm->origin, origin, 6);
@@ -551,11 +556,11 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 		ret = cntlr_gen_device_1905_layer_security_cap(c, resp);
 		if (ret)
 			goto out;
-
+#if 0
 		ret = cntlr_gen_chirp_value_tlv(c, resp);
 		if (ret)
 			goto out;
-
+#endif
 		ret = cntlr_gen_cntlr_capability(c, resp);
 		if (ret)
 			goto out;
@@ -571,8 +576,8 @@ out:
 }
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
-		struct cmdu_buff *rx_cmdu, uint8_t *radio_id, struct tlv *wsc,
-		uint16_t mid)
+		struct node *n, struct cmdu_buff *rx_cmdu, uint8_t *radio_id,
+		struct tlv *wsc, uint16_t mid)
 {
 	struct iface_credential *cred;
 	struct cmdu_buff *resp;
@@ -583,6 +588,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	uint16_t attrlen = 0;
 	int ret;
 	char macstr[18] = {0}, alidstr[18] = {0}, band[2] = {0};
+	struct netif_radio *r;
 
 	resp = cmdu_alloc_frame(6400);
 	if (!resp) {
@@ -647,6 +653,11 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		cntlr_config_add_node_radio(&c->cfg, alidstr, macstr, band);
 		cntlr_resync_config(c, true);
 	}
+
+	/* TODO: this section can probably be put in a better place */
+	r = cntlr_node_add_radio(c, n, radio_id);
+	if (r && r->radio_el)
+		r->radio_el->band = e_band;
 
 	memcpy(resp->origin, rx_cmdu->origin, 6);
 	cmdu_put_eom(resp);
@@ -1066,7 +1077,7 @@ struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c)
 
 	/* TODO: Pass direct_encap_dpp_data parameter */
 
-	frm = cmdu_alloc_simple(CMDU_PROXIED_ENCAP_DPP, &mid);
+	frm = cmdu_alloc_simple(CMDU_DIRECT_ENCAP_DPP, &mid);
 	if (!frm) {
 		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
@@ -1087,31 +1098,40 @@ out:
 	return NULL;
 }
 
-struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c)
+struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c,
+					      uint8_t *enrollee,
+					      uint8_t frametype,
+					      uint16_t framelen,
+					      uint8_t *frame,
+					      uint16_t hashlen,
+					      uint8_t *hash)
 {
 	struct cmdu_buff *frm;
 	uint16_t mid = 0;
 
 	/* TODO: Pass proxied_encap_dpp_data parameter */
-
-	frm = cmdu_alloc_simple(CMDU_DIRECT_ENCAP_DPP, &mid);
+warn("|%s:%d|\n", __func__, __LINE__);
+	frm = cmdu_alloc_simple(CMDU_PROXIED_ENCAP_DPP, &mid);
 	if (!frm) {
 		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
-
+warn("|%s:%d|\n", __func__, __LINE__);
 	/* One 1905 Encap DPP TLV */
-	if (cntlr_gen_1905_encap_dpp_tlv(c, frm)) {
+	if (cntlr_gen_1905_encap_dpp_tlv(c, frm, enrollee,
+					 frametype, framelen, frame)) {
 		dbg("%s: cntlr_gen_1905_encap_dpp_tlv failed.\n", __func__);
 		goto out;
 	}
-
+warn("|%s:%d|\n", __func__, __LINE__);
 	/* Zero or One Chirp Value TLV */
-	if (cntlr_gen_chirp_value_tlv(c, frm)) {
-		dbg("%s: cntlr_gen_chirp_value_tlv failed.\n", __func__);
-		goto out;
+	if (hashlen && hash) {
+		if (cntlr_gen_chirp_value_tlv(c, frm, enrollee, hashlen, hash)) {
+			dbg("%s: cntlr_gen_chirp_value_tlv failed.\n", __func__);
+			goto out;
+		}
 	}
-
+warn("|%s:%d|\n", __func__, __LINE__);
 	cmdu_put_eom(frm);
 	return frm;
 
@@ -1185,6 +1205,33 @@ struct cmdu_buff *cntlr_gen_dpp_cce_indication(struct controller *c,
 
 error:
 	trace("%s: cmdu gen error\n", __func__);
+	cmdu_free(frm);
+	return NULL;
+}
+
+struct cmdu_buff *cntlr_gen_dpp_bootstrapping_uri_notification(
+		struct controller *c, uint8_t *radio, uint8_t *bssid,
+		uint8_t *bsta, int uri_len, char *dpp_uri)
+{
+	int ret;
+	uint16_t mid = 0;
+	struct cmdu_buff *frm = NULL;
+
+	frm = cmdu_alloc_simple(CMDU_DPP_BOOTSTRAPING_URI, &mid);
+	if (!frm) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	ret = cntlr_gen_dpp_bootstrapping_uri_notif(c, frm, radio,
+			bssid, bsta, uri_len, dpp_uri);
+	if (ret)
+		goto out;
+
+	cmdu_put_eom(frm);
+
+	return frm;
+out:
 	cmdu_free(frm);
 	return NULL;
 }

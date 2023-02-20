@@ -17,6 +17,10 @@
 #include <cmdu.h>
 #include <map_module.h>
 
+#include "timer.h"
+#if (EASYMESH_VERSION > 2)
+#include "dpp.h"
+#endif
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "config.h"
@@ -657,51 +661,6 @@ static int check_dpp_message_tlv(struct tlv *t)
 	/* DPP message (tlv_len bytes) */
 	// TODO: validate DPP message (Authentication Req/Rsp, ...)
 	(void) tlv;
-
-	return 0;
-}
-
-static int check_dpp_bootstraping_uri_notification_tlv(struct tlv *t)
-{
-	const struct tlv_dpp_uri_bootstrap *tlv;
-	const uint8_t *const tlv_data = t->data;
-	const uint16_t tlv_len = tlv_length(t);
-	int offset = 0;
-
-	if (!tlv_len)
-		return -1;
-
-	if (!tlv_data)
-		return -1;
-
-	tlv = (struct tlv_dpp_uri_bootstrap *)t->data;
-
-	/* ruid/macaddr (6 bytes) */
-	offset += 6;
-	if (offset > tlv_len)
-		return -1;
-
-	if(hwaddr_is_zero(tlv->ruid))
-		return -1;
-
-	/* bssid/macaddr (6 bytes) */
-	offset += 6;
-	if (offset > tlv_len)
-		return -1;
-
-	if(hwaddr_is_zero(tlv->bssid))
-		return -1;
-
-	/* bsta/macaddr (6 bytes) */
-	offset += 6;
-	if (offset > tlv_len)
-		return -1;
-
-	if(hwaddr_is_zero(tlv->bsta))
-		return -1;
-
-	/* DPP uri (n bytes) */
-	// TODO: check Bootstraping Information Format
 
 	return 0;
 }
@@ -1642,11 +1601,6 @@ bool validate_dpp_bootstraping_uri_notification(struct cmdu_buff *cmdu,
 	if (map_cmdu_parse_tlvs(cmdu, tlvs, DPP_BOOTSTRAP_URI_NOTIF_MAX_NUMBER_OF_TLV_TYPES, easymesh_rev)) {
 		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
-		return false;
-	}
-
-	if (check_dpp_bootstraping_uri_notification_tlv(tlvs[DPP_BOOTSTRAP_URI_NOTIF_IDX][0])) {
-		dbg("%s: check_dpp_bootstraping_uri_notification_tlv failed.\n", __func__);
 		return false;
 	}
 

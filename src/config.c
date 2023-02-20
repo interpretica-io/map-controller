@@ -34,6 +34,10 @@
 #include "utils/debug.h"
 #include "utils/utils.h"
 #include "config.h"
+#include "timer.h"
+#if (EASYMESH_VERSION > 2)
+#include "dpp.h"
+#endif
 #include "cntlr.h"
 #include "config.h"
 #include "easymesh.h"
@@ -100,6 +104,54 @@ static int clean_agentlist(struct node_policy *p)
 {
 	return 0;
 }
+
+#if (EASYMESH_VERSION > 2)
+struct dpp_controller_cfg *get_dpp_controller_by_band(struct controller_config *c,
+		enum wifi_band band)
+{
+	struct dpp_controller_cfg *p;
+
+	list_for_each_entry(p, &c->dpp_cntlrlist, list) {
+		if (band == p->band)
+			return p;
+	}
+
+	return NULL;
+}
+
+/* create ap config and initialize with default values */
+struct dpp_controller_cfg *create_dpp_controller_config(struct controller_config *cfg,
+							enum wifi_band band)
+{
+	struct dpp_controller_cfg *new;
+
+	if (!cfg)
+		return NULL;
+
+	new = calloc(1, sizeof(struct dpp_controller_cfg));
+	if (!new) {
+		warn("OOM! config\n");
+		return NULL;
+	}
+	new->band = band;
+
+	if (new->band == BAND_2)
+		new->port = 8902;
+	else if (new->band == BAND_5)
+		new->port = 8905;
+#if 0 /* TOOD: BAND_6 not yet supported */
+	else if (new->band == BAND_6)
+		new->port = 8906;
+#endif
+	else
+		new->port = 8910; /* default */
+
+	dbg("%s: %s dpp_controller->cfg = %p\n", __func__, new->ifname, new);
+
+	list_add(&new->list, &cfg->dpp_cntlrlist);
+	return new;
+}
+#endif
 
 static int clean_steer_btm_excl(struct node_policy *p)
 {
@@ -558,6 +610,9 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 	INIT_LIST_HEAD(&cfg->nodelist);
 	INIT_LIST_HEAD(&cfg->aplist);
 	INIT_LIST_HEAD(&cfg->scclist);
+#if (EASYMESH_VERSION > 2)
+	INIT_LIST_HEAD(&cfg->dpp_cntlrlist);
+#endif
 	return 0;
 }
 
@@ -1035,8 +1090,14 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		if (!strncmp(sec, "sae-mixed", 9)) {
 			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK);
 			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK_T);
-		} else if (!strncmp(sec, "sae", 3)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK);
+		} else if (!strncmp(sec, "sae", 3)
+#if (EASYMESH_VERSION > 2)
+			   || !strncmp(sec, "dpp", 3) ||
+			   !strncmp(sec, "dpp+sae", 3) ||
+			   !strncmp(sec, "sae+dpp", 3)
+#endif
+			   ) {
+			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK); /* TODO: how do we properly transfer DPP encryption */
 		} else if (!strncmp(sec, "psk-mixed", 9)) {
 			cred->sec |= BIT(WIFI_SECURITY_WPAPSK);
 			cred->sec |= BIT(WIFI_SECURITY_WPA2PSK);
@@ -1489,6 +1550,86 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 	return 0;
 }
 
+#if (EASYMESH_VERSION > 2)
+static int cntlr_config_get_dpp_controller(struct controller_config *a,
+		struct uci_section *s)
+{
+	enum {
+		DPP_IFNAME,
+		DPP_DEVICE,
+		DPP_BAND,
+		DPP_TCP_PORT,
+		NUM_POLICIES
+	};
+	const struct uci_parse_option opts[] = {
+		{ .name = "ifname", .type = UCI_TYPE_STRING },
+		{ .name = "device", .type = UCI_TYPE_STRING },
+		{ .name = "band", .type = UCI_TYPE_STRING },
+		{ .name = "tcp_port", .type = UCI_TYPE_STRING },
+	};
+	struct uci_option *tb[NUM_POLICIES];
+	struct dpp_controller_cfg *dpp_cntlr;
+
+/*
+config dpp_dpp_cntlr
+	option device 'wl1'
+	option band '2'
+	option ifname 'wl1'
+	option tcp_dpp_cntlr '8902'
+*/
+
+	uci_parse_section(s, opts, NUM_POLICIES, tb);
+
+	if (tb[DPP_BAND]) {
+		int bandval = atoi(tb[DPP_BAND]->v.string);
+		enum wifi_band band = BAND_UNKNOWN;
+
+		if (bandval == 2)
+			band = BAND_2;
+		else if (bandval == 5)
+			band = BAND_5;
+		else if (bandval == 6)
+			band = BAND_6;
+
+		dpp_cntlr = get_dpp_controller_by_band(a, band);
+		if (!dpp_cntlr) {
+			dpp_cntlr = create_dpp_controller_config(a, band);
+			if (!dpp_cntlr) {
+				warn("%s: OOM!\n", __func__);
+				return -1;
+			}
+		} else {
+			warn("Duplicate 'dpp dpp_cntlr %d' config!! ignore\n",
+					bandval);
+		}
+	} else
+		return -1;
+
+	if (tb[DPP_IFNAME]) {
+		const char *ifname;
+
+		ifname = tb[DPP_IFNAME]->v.string;
+		strncpy(dpp_cntlr->ifname, ifname, sizeof(dpp_cntlr->ifname) - 1);
+	}
+
+	if (tb[DPP_DEVICE]) {
+		const char *device;
+
+		device = tb[DPP_DEVICE]->v.string;
+		strncpy(dpp_cntlr->device, device, sizeof(dpp_cntlr->device) - 1);
+	}
+
+	if (tb[DPP_TCP_PORT]) {
+		int port = atoi(tb[DPP_TCP_PORT]->v.string);
+
+		dpp_cntlr->port = (uint16_t) port;
+	}
+
+	return 0;
+}
+#endif
+
+
 static void config_map_radios_to_node(struct controller_config *cfg)
 {
 	struct radio_policy *r = NULL, *tmp;
@@ -1680,6 +1821,10 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 		} else if (!strcmp(s->type, "radio")) {
 			cntlr_config_get_agent_radio(cfg, s);
 		}
+#if (EASYMESH_VERSION > 2)
+		else if (!strcmp(s->type, "dpp_controller"))
+			cntlr_config_get_dpp_controller(cfg, s);
+#endif
 	}
 
 	config_map_radios_to_node(cfg);

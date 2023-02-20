@@ -421,6 +421,7 @@ struct wifi_unassoc_sta_element {
 
 struct wifi_radio_element {
 	struct list_head list;
+	enum wifi_band band;
 	int invalidate;
 	uint8_t macaddr[6];
 	bool enabled;

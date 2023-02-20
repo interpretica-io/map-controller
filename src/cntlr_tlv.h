@@ -118,16 +118,20 @@ int cntlr_gen_tlv_higher_layer_data(struct controller *c, struct cmdu_buff *frm,
 #if (EASYMESH_VERSION > 2)
 int cntlr_gen_dpp_message_tlv(struct controller *c,
 		struct cmdu_buff *frm);
-int cntlr_gen_1905_encap_dpp_tlv(struct controller *c,
-		struct cmdu_buff *frm);
-int cntlr_gen_chirp_value_tlv(struct controller *c,
-		struct cmdu_buff *frm);
+int cntlr_gen_1905_encap_dpp_tlv(struct controller *c, struct cmdu_buff *frm,
+				 uint8_t *enrollee, uint8_t frametype,
+				 uint16_t framelen, uint8_t *frame);
+int cntlr_gen_chirp_value_tlv(struct controller *c, struct cmdu_buff *frm,
+			uint8_t *enrollee, uint16_t hashlen, uint8_t *hash);
 int cntlr_gen_bss_config_response_tlv(struct controller *c,
 				      struct cmdu_buff *cmdu);
 int cntlr_gen_dpp_cce_indication_tlv(struct controller *c, struct cmdu_buff *frm,
 				     bool cce_advertise);
 int cntlr_gen_device_1905_layer_security_cap(struct controller *c,
 		struct cmdu_buff *frm);
+int cntlr_gen_dpp_bootstrapping_uri_notif(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *radio, uint8_t *bssid,
+		uint8_t *bsta, int uri_len, char *dpp_uri);
 int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm);
 int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm);
 #endif /* EASYMESH_VERSION > 2 */

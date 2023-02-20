@@ -14,6 +14,9 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
+#include <libubox/uloop.h>
+#include <libubus.h>
+
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -28,9 +31,14 @@
 #include <uci.h>
 
 #include <wifidefs.h>
-#include "wifi_dataelements.h"
 
 #include "timer.h"
+#if (EASYMESH_VERSION > 2)
+#include "dpp.h"
+#endif
+
+#include "wifi_dataelements.h"
+
 #include "utils/debug.h"
 #include "utils/utils.h"
 #include "cntlr.h"
@@ -1976,6 +1984,10 @@ void run_controller(void)
 	INIT_LIST_HEAD(&c->bcnreqlist);
 	c->num_nodes = 0;
 	INIT_LIST_HEAD(&c->linklist);
+#if (EASYMESH_VERSION > 2)
+	INIT_LIST_HEAD(&c->dpp_ctx.enrolleelist);
+	INIT_LIST_HEAD(&c->dpp_ctx.chirplist);
+#endif
 	as_init_table(&c->as_table);
 	allmac_init_table(&c->mac_table);
 
@@ -2052,6 +2064,10 @@ void run_controller(void)
 	/* The counters in MultiAPSteeringSummaryStats are all reset on reboot. */
 	memset(&c->dlem.network.steer_summary, 0, sizeof(struct wifi_steer_summary));
 	cntlr_dbg("current wifi_cntlr profile %d\n", c->cfg.map_profile);
+
+#if (EASYMESH_VERSION > 2)
+	dpp_cntlr_read_uris(c);
+#endif
 
 	uloop_run();
 

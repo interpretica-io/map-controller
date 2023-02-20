@@ -36,6 +36,9 @@
 #include "wifi_dataelements.h"
 
 #include "timer.h"
+#if (EASYMESH_VERSION > 2)
+#include "dpp.h"
+#endif
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "config.h"
@@ -50,6 +53,8 @@
 
 #include "cntlr_acs.h"
 #include "wifi_opclass.h"
+
+
 
 #define MULTICAST_ADDR_STR "01:80:c2:00:00:13"
 
@@ -406,6 +411,19 @@ enum {
 static const struct blobmsg_policy steer_summary_params[__STEER_SUMMARY_MAX] = {
 	[STEER_SUMMARY_STA] = { .name = "sta", .type = BLOBMSG_TYPE_STRING},
 };
+
+#if (EASYMESH_VERSION > 2)
+enum {
+	DPP_URI,
+	DPP_URI_TYPE,
+	__DPP_URI_MAX,
+};
+
+static const struct blobmsg_policy dpp_uri_params[__DPP_URI_MAX] = {
+	[DPP_URI] = { .name = "uri", .type = BLOBMSG_TYPE_STRING},
+	[DPP_URI_TYPE] = { .name = "type", .type = BLOBMSG_TYPE_STRING},
+};
+#endif
 
 #if 0
 enum {
@@ -806,6 +824,53 @@ static int cntlr_steer_history(struct ubus_context *ctx, struct ubus_object *obj
 	blob_buf_free(&bb);
 	return UBUS_STATUS_OK;
 }
+
+#if (EASYMESH_VERSION > 2)
+static int cntlr_dpp_uri(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_attr *tb[__DPP_URI_MAX];
+	struct dpp_enrollee *e;
+	char *uri;
+
+/*
+DPP:C:81/1;M:b0dd74001c32;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgACtPpZTi2FPf1eMeu6hvPHVMmxam4iHPvmekZXnACsqNA=;;
+*/
+	blobmsg_parse(dpp_uri_params, __DPP_URI_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[DPP_URI]) {
+		dbg("|%s:%d| URI must be provided!\n", __func__, __LINE__);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (blobmsg_data_len(tb[DPP_URI]) > 127) {
+		dbg("|%s:%d| URI too long!\n", __func__, __LINE__);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	uri = blobmsg_data(tb[DPP_URI]);
+	if (!uri)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	e = dpp_process_new_uri(c, uri);
+	if (!e)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	/* TODO: parse correctly */
+	if (tb[DPP_URI_TYPE])
+		e->type = DPP_BOOTSTRAP_QR_CODE;
+	else
+		e->type = DPP_BOOTSTRAP_QR_CODE;
+
+	dbg("|%s:%d| MAC "MACFMT" has URI %s\n", __func__, __LINE__, MAC2STR(e->mac), e->uri);
+
+	dpp_append_uri_file(c, e->uri);
+	return 0;
+}
+#endif
 
 static int cntlr_steer_summary(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
@@ -3372,6 +3437,10 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		UBUS_METHOD_NOARG("status", cntlr_status),
 		UBUS_METHOD_NOARG("status_full", cntlr_status_full),
 		UBUS_METHOD_NOARG("timers", cntlr_timers),
+#if (EASYMESH_VERSION > 2)
+		UBUS_METHOD("dpp_enrollee_uri", cntlr_dpp_uri,
+				dpp_uri_params),
+#endif /* DPP */
 		UBUS_METHOD("steer_summary", cntlr_steer_summary,
 				steer_summary_params),
 		UBUS_METHOD("steer_history", cntlr_steer_history,

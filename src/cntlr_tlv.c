@@ -43,6 +43,9 @@
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "config.h"
+#if (EASYMESH_VERSION > 2)
+#include "dpp.h"
+#endif
 #include "cntlr.h"
 #include "cntlr_ubus.h"
 
@@ -1668,29 +1671,28 @@ int cntlr_gen_dpp_message_tlv(struct controller *c, struct cmdu_buff *frm)
  * Encap DPP flag (DPP Frame indicator & MAC addr present)
  * Enrollee MAC, Frame Type & Encapsulated Frame
  */
-int cntlr_gen_1905_encap_dpp_tlv(struct controller *c, struct cmdu_buff *frm)
+int cntlr_gen_1905_encap_dpp_tlv(struct controller *c, struct cmdu_buff *frm,
+				 uint8_t *enrollee, uint8_t frametype,
+				 uint16_t framelen, uint8_t *frame)
 {
 	struct tlv *t;
 	int offset = 0;
-	uint8_t flag = 0x10; /* bit 5: 0 DPP Public Action Frame, 1 GAS frame */
-	uint8_t frametype = 255;
-	bool mac_present;
+	uint8_t flags = 0x0;
 
-	/* dummy values */
-	uint8_t enrollee[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-	int framelen = 1;
-	uint8_t frame[1] = { 0xff };
-
-	t = cmdu_reserve_tlv(frm, 512);
+	t = cmdu_reserve_tlv(frm, 1200);
 	if (!t)
 		return -1;
 
 	t->type = MAP_TLV_1905_ENCAP_DPP;
 
-	/* Enrolee MAC Address Present & DPP Frame Indicator */
-	t->data[offset++] = flag;
-	mac_present = (flag & ENCAP_DPP_ENROLLEE_MAC_PRESENT) ? true : false;
-	if (mac_present) {
+	if (FRAME_IS_DPP_GAS_FRAME(&frametype))
+		flags |= 1 << 5;//ENCAP_DPP_FRAME_INDICATOR;
+	if (enrollee)
+		flags |= 1 << 7;//ENCAP_DPP_ENROLLEE_MAC_PRESENT
+
+	t->data[offset++] = flags;
+
+	if (enrollee) {
 		memcpy(&t->data[offset], enrollee, 6);
 		offset += 6;
 	}
@@ -1699,8 +1701,8 @@ int cntlr_gen_1905_encap_dpp_tlv(struct controller *c, struct cmdu_buff *frm)
 	t->data[offset++] = frametype;
 
 	/* Encapsulated frame length field */
-	t->data[offset++] = framelen;
-
+	BUF_PUT_BE16(t->data[offset], framelen);
+	offset += 2;
 	/* Encapsulated frame */
 	memcpy(&t->data[offset], frame, framelen);
 	offset += framelen;
@@ -1716,26 +1718,27 @@ int cntlr_gen_1905_encap_dpp_tlv(struct controller *c, struct cmdu_buff *frm)
  * DPP flag (Hash Validity & MAC addr present)
  * Enrollee MAC & hash
  */
-int cntlr_gen_chirp_value_tlv(struct controller *c, struct cmdu_buff *frm)
+int cntlr_gen_chirp_value_tlv(struct controller *c, struct cmdu_buff *frm,
+			uint8_t *enrollee, uint16_t hashlen, uint8_t *hash)
 {
 	struct tlv *t;
 	int offset = 0;
-	uint8_t flag = 0x00;
-	bool specify_enrollee;
+	uint8_t flags = 0x00;
 
-	/* dummy values */
-	uint8_t enrollee[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-	int hashlen = 1;
-	uint8_t hash[1] = { 0xff };
-
-	t = cmdu_reserve_tlv(frm, 512);
+	t = cmdu_reserve_tlv(frm, 124);
 	if (!t)
 		return -1;
 
 	t->type = MAP_TLV_DPP_CHIRP_VALUE;
-	t->data[offset++] = flag;
-	specify_enrollee = (flag & DPP_CHIRP_ENROLLEE_MAC_PRESENT) ? true : false;
-	if (specify_enrollee) {
+
+	if (enrollee)
+		flags |= 1 << 7;
+
+	flags |= 1 << 6; /* TODO:  0: purge (when?) -- 1: establish */
+
+	t->data[offset++] = flags;
+
+	if (enrollee) {
 		memcpy(&t->data[offset], enrollee, 6);
 		offset += 6;
 	}
@@ -1769,6 +1772,33 @@ int cntlr_gen_device_1905_layer_security_cap(struct controller *c,
 	data->protocol = SECURITY_PROTOCOL_DPP;
 	data->mic = SECURITY_MIC_HMAC_SHA256;
 	data->enc = SECURITY_ENC_AES_SIV;
+
+	if (cmdu_put_tlv(frm, t))
+		return -1;
+
+	return 0;
+}
+
+int cntlr_gen_dpp_bootstrapping_uri_notif(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *radio, uint8_t *bssid,
+		uint8_t *bsta, int uri_len, char *dpp_uri)
+{
+	struct tlv *t;
+	struct tlv_dpp_uri_bootstrap *data;
+	int reserve_len = uri_len + 18;
+
+	t = cmdu_reserve_tlv(frm, reserve_len);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_DPP_BOOTSTRAP_URI_NOTIFICATION;
+	t->len = reserve_len;
+	data = (struct tlv_dpp_uri_bootstrap *)t->data;
+
+	memcpy(data->ruid, radio, 6);
+	memcpy(data->bssid, bssid, 6);
+	memcpy(data->bsta, bsta, 6);
+	memcpy(data->uri, dpp_uri, uri_len);
 
 	if (cmdu_put_tlv(frm, t))
 		return -1;

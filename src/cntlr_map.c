@@ -44,6 +44,11 @@
 #include "wifi_dataelements.h"
 
 #include "timer.h"
+#if (EASYMESH_VERSION > 2)
+#include "dpp.h"
+#include "utils/dpp_sock.h"
+#endif
+
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "utils/liblist.h"
@@ -99,6 +104,43 @@ struct tlv *map_cmdu_get_tlv(struct cmdu_buff *cmdu, uint8_t type)
 
 	return t;
 }
+
+#if (EASYMESH_VERSION > 2)
+int send_dpp_cce_indication(struct controller *c, uint8_t *agent,
+			     bool advertise)
+{
+	int ret = -1;
+
+	if (agent) {
+		struct cmdu_buff *cmdu;
+
+		cmdu = cntlr_gen_dpp_cce_indication(c, agent, advertise);
+		if (cmdu) {
+			ret = send_cmdu(c, cmdu);
+			cmdu_free(cmdu);
+		}
+	} else {
+		struct node *n = NULL;
+
+		list_for_each_entry(n, &c->nodelist, list) {
+			struct cmdu_buff *cmdu;
+
+			cmdu = cntlr_gen_dpp_cce_indication(c, n->alid, advertise);
+			if (cmdu) {
+				ret |= send_cmdu(c, cmdu);
+				cmdu_free(cmdu);
+			}
+		}
+	}
+
+	return ret;
+}
+
+int send_dpp_cce_indication_all(struct controller *c, bool advertise)
+{
+	return send_dpp_cce_indication(c, NULL, advertise);
+}
+#endif
 
 int handle_topology_discovery(void *cntlr, struct cmdu_buff *cmdu,
 				  struct node *n)
@@ -1080,7 +1122,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 	ap_caps = (struct tlv_ap_radio_basic_cap *) tv[0][0]->data;
 
 	trace("%s: prepare autoconfig wsc response\n", __func__);
-	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, rx_cmdu, ap_caps->radio,
+	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, n, rx_cmdu, ap_caps->radio,
 					   tv[3][0], cmdu_get_mid(rx_cmdu));
 	if (!cmdu)
 		return -1;
@@ -3145,29 +3187,176 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 				     struct node *n)
 {
 	trace("%s: --->\n", __func__);
+	struct controller *c = (struct controller *)cntlr;
+	struct tlv *t;
+	struct tlv *tv[PROXIED_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+	struct tlv_1905_encap_dpp *encap;
+	struct encap_dpp_frame *frm;
+	bool mac_present;
+	//bool is_dpp_frame;
+	struct dpp_enrollee *e;
+	uint8_t *enrollee;
+	uint16_t len;
+	bool found_hash = false;
+	int offset = 0;
+	struct dpp_chirp *p;
 
-	struct controller *controller = (struct controller *)cntlr;
-	struct tlv *tlv;
-	struct tlv *tlvs[PROXIED_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
-
-	if (!validate_proxied_encap_dpp(cmdu, tlvs)) {
+	if (!validate_proxied_encap_dpp(cmdu, tv)) {
 		dbg("cmdu validation: [PROXIED_ENCAP_DPP] failed\n");
 		return -1;
 	}
 
-	(void) controller;
-
 	/* One Encap 1905 DPP TLV */
-	tlv = tlvs[PROXIED_ENCAP_1905_ENCAP_DPP_IDX][0];
-	(void) tlv;
-	// TODO: process Encap 1905 DPP TLV
+	t = tv[PROXIED_ENCAP_1905_ENCAP_DPP_IDX][0];
+	encap = (struct tlv_1905_encap_dpp *) t->data;
+
+	/* Flags */
+	mac_present = (encap->dst.flag & ENCAP_DPP_ENROLLEE_MAC_PRESENT);
+	//is_dpp_frame = (encap->dst.flag & ENCAP_DPP_FRAME_INDICATOR);
+
+	offset += sizeof(encap->dst);
+
+	/* Destination STA MAC Address */
+	if (!mac_present) {
+		/* TODO: what do we do if there is no mac address?
+		 * for which frames is this applicable?
+		 */
+		return -1;
+	}
+
+
+	offset += 6;
+	enrollee = (uint8_t *) encap->dst.addr;
+
+	e = dpp_enrollee_get(c, enrollee);
+	if (!e) {
+		dbg("|%s:%d| enrollee "MACFMT" is not known!\n", __func__,
+		    __LINE__, MAC2STR(enrollee));
+		return -1;
+	}
+
+	frm = (struct encap_dpp_frame *) &t->data[offset];
+
+	/* Encapsulated frame length */
+	len = BUF_GET_BE16(frm->len);
+
+	dpp_enrollee_add_frame(c, e, frm->type, len, frm->frame, n->alid);
 
 	/* Zero or One Chirp Value TLV */
-	tlv = tlvs[PROXIED_ENCAP_CHIRP_VALUE_IDX][0];
-	(void) tlv;
-	// TODO: process Chirp Value TLV
+	if (tv[PROXIED_ENCAP_CHIRP_VALUE_IDX][0]) {
+		struct tlv_dpp_chirp *chirp;
 
+		t = tv[PROXIED_ENCAP_CHIRP_VALUE_IDX][0];
+		chirp = (struct tlv_dpp_chirp *) t->data;
+		mac_present = (chirp->dst.flag & ENCAP_DPP_ENROLLEE_MAC_PRESENT);
 
+		offset = 1;
+		if (mac_present) {
+			uint8_t hashlen;
+			uint8_t *hash;
+			int rc;
+
+			offset += 6;
+			hashlen = t->data[offset++];
+			hash = &t->data[offset];
+			offset += len;
+
+			rc = dpp_enrollee_update_hash(c, e, hashlen, hash);
+			if (!rc)
+				found_hash = true;
+		}
+
+	}
+
+	if (!found_hash) {
+		uint8_t *data = frm->frame;
+
+		if (len < 12) {
+			dbg("|%s:%d| Presence Announcement frame must be at least 12 bytes! Invalid frame\n",
+			    __func__, __LINE__);
+			return -1;
+		}
+
+		if (*data == 0x09) {
+			uint8_t *ptr = data;
+			uint16_t attrlen;
+			uint8_t *pos;
+			/* TODO: handling can be more generic (handle any number of attributes)
+			 * copy paste code from map-agent handler
+			 */
+
+			ptr += 1; /* Type */
+			ptr += 3; /* OUI */
+			ptr += 1; /* OUI Type */
+			ptr += 1; /* Crypto suite */
+			ptr += 1; /* frame type */
+
+			pos = dpp_get_attr(ptr, len - 7,
+					   DPP_ATTR_R_BOOTSTRAP_KEY_HASH,
+					   &attrlen);
+			if (pos) {
+				int rc;
+
+				/* TODO: probably not how this should be done */
+				/* TODO: probably not how this should be done */
+				rc = dpp_enrollee_update_hash(c, e,
+						(uint8_t) attrlen, ptr);
+				if (!rc)
+					found_hash = true;
+			}
+		}
+	}
+
+	if (!e->chirp) {
+		err("|%s:%d| no chirp!\n", __func__, __LINE__);
+		return -1;
+	}
+	p = e->chirp;
+
+	if (found_hash) {
+		switch (frm->type) {
+		case DPP_PA_PRESENCE_ANNOUNCEMENT: {
+			int ret;
+			uint16_t port;
+
+			if (p->chirp_fd.fd > 0) {
+				err("|%s:%d| chirp already has an open fd:%d!\n",
+				    __func__, __LINE__, p->chirp_fd.fd);
+				break;
+			}
+
+			port = dpp_get_controller_tcp_port(c, e->band);
+
+			/* find band based on QR */
+			/* open socket */
+			/* TODO: read ip and port from cfg */
+			p->chirp_fd.fd = connect_to_server("0.0.0.0", port);
+			if (p->chirp_fd.fd <= 0)
+				break;
+
+			p->chirp_fd.cb = dpp_event_uloop_cb;
+			ret = uloop_fd_add(&p->chirp_fd, ULOOP_READ);
+			timer_set(&p->timeout, 20 * 1000);
+			err("|%s:%d| setup dpp_sk -- ret:%d fd:%d\n", __func__,
+			    __LINE__, ret, p->chirp_fd.fd);
+
+			socket_send_dpp_tcp_message(p->chirp_fd.fd,
+						    frm->frame,
+						    len);
+			break;
+		}
+		case DPP_PA_AUTHENTICATION_RESP:
+		case DPP_PUB_AF_GAS_INITIAL_REQ: {
+			err("|%s:%d|\n", __func__, __LINE__);
+			socket_send_dpp_tcp_message(p->chirp_fd.fd,
+						    frm->frame,
+						    len);
+			break;
+		}
+		default:
+			break;
+		}
+	}
 	return 0;
 }
 
@@ -3176,7 +3365,7 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 {
 	trace("%s: --->\n", __func__);
 
-	struct controller *controller = (struct controller *)cntlr;
+	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tlv;
 	struct tlv *tlvs[DIRECT_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
 
@@ -3188,7 +3377,7 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	/* One DPP Message TLV */
 	tlv = tlvs[DIRECT_ENCAP_DPP_MESSAGE_IDX][0];
 	(void) tlv;
-	(void) controller;
+	(void) c;
 
 	// TODO: process DPP Message TLV
 

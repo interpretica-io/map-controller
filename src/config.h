@@ -139,6 +139,16 @@ struct steer_control_config {
 	struct list_head list;
 };
 
+#if (EASYMESH_VERSION > 2)
+struct dpp_controller_cfg {
+	char ifname[16];
+	enum wifi_band band;
+	char device[16];
+	uint16_t port;
+	struct list_head list;
+};
+#endif
+
 struct controller_config {
 	bool enabled;
 	bool has_registrar_6g;
@@ -157,13 +167,21 @@ struct controller_config {
 	unsigned int default_pcp;
 	int map_profile;
 	bool enable_ts;
+#if (EASYMESH_VERSION > 2)
+	char *dpp_uri_file;
+#endif
 	struct list_head nodelist;
 	struct list_head aplist;
 	struct list_head radiolist;
 	struct list_head scclist;		/* list of steer_control_config */
+#if (EASYMESH_VERSION > 2)
+	struct list_head dpp_cntlrlist;
+#endif
 };
 
 struct controller;
+struct dpp_controller_cfg *get_dpp_controller_by_band(struct controller_config *c,
+		enum wifi_band band);
 
 int set_value_by_string(const char *package, const char *section,
 		const char *key, const char *value, enum uci_option_type type);

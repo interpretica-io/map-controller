@@ -22,7 +22,9 @@ OBJS = \
 	cmdu_validate.o \
 	config.o \
 	main.o \
-	tlv_debug.o
+	tlv_debug.o \
+	dpp.o \
+	utils/dpp_sock.o
 
 OBJS += steer_module.o
 

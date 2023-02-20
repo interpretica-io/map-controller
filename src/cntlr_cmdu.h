@@ -44,8 +44,8 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 		uint8_t *dest, uint8_t band, uint16_t mid);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
-		struct cmdu_buff *rec_cmdu, uint8_t *radio_id, struct tlv *wsc,
-		uint16_t mid);
+		struct node *n, struct cmdu_buff *rx_cmdu, uint8_t *radio_id,
+		struct tlv *wsc, uint16_t mid);
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 		uint8_t *origin);
 struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
@@ -92,11 +92,20 @@ int cntlr_send_client_steer_request(struct controller *c,
 			uint32_t bssid_nr, uint8_t target_bssid[][6], uint32_t request_mode);
 
 #if (EASYMESH_VERSION > 2)
-struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c);
+struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c,
+					      uint8_t *enrollee,
+					      uint8_t frametype,
+					      uint16_t framelen,
+					      uint8_t *frame,
+					      uint16_t hashlen,
+					      uint8_t *hash);
 struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c);
 struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu);
 struct cmdu_buff *cntlr_gen_dpp_cce_indication(struct controller *c,
 		uint8_t *agent, bool cce_advertise);
+struct cmdu_buff *cntlr_gen_dpp_bootstrapping_uri_notification(
+		struct controller *c, uint8_t *radio, uint8_t *bssid,
+		uint8_t *bsta, int uri_len, char *dpp_uri);
 struct cmdu_buff *cntlr_gen_agent_list(struct controller *c);
 int send_agent_list_to_all_nodes(struct controller *c);
 #endif /* EASYMESH_VERSION > 2 */

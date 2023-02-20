@@ -165,11 +165,12 @@ void trace_tlv_1905_encap_dpp(const struct tlv *t)
 		return;
 
 	const struct tlv_1905_encap_dpp *encap_dpp;
-	uint8_t body[2048] = {};
 	bool mac_present = false;
 	bool is_dpp_frame = false;
 	int offset = 0;
 	struct encap_dpp_frame *frm;
+	uint16_t len;
+	char *buf;
 
 	trace("\nTLV type: MAP_TLV_1905_ENCAP_DPP\n");
 
@@ -196,18 +197,17 @@ void trace_tlv_1905_encap_dpp(const struct tlv *t)
 	trace("\t\tframe_type: %d\n", frm->type);
 
 	/* Encapsulated frame length */
-	trace("\t\tframe_len: %d\n", frm->len);
-
-	if (WARN_ON(frm->len > ARRAY_SIZE(body) - 1)) {
-		trace("\n");
-		return;
-	}
-
-	/* null terminate Encapsulated frame */
-	memcpy(body, frm->frame, frm->len);
+	len = BUF_GET_BE16(frm->len);
+	trace("\t\tframe_len: %d\n", len);
 
 	/* Encapsulated frame (DPP or GAS) */
-	trace("\t\tframe: %.*s\n\n", frm->len, (const char *)frm->frame);
+	buf = calloc(1, len * 2 + 1);
+	if (buf) {
+		btostr(frm->frame, len, buf);
+		trace("\t\tframe: %s\n\n", buf);
+		free(buf);
+	}
+
 
 	trace("\n");
 }
@@ -220,12 +220,13 @@ void trace_tlv_dpp_chirp_value(const struct tlv *t)
 	const struct tlv_dpp_chirp *dpp_chirp;
 	uint8_t hash[2048] = {};
 	uint8_t hashlen;
+	char *buf;
 	bool mac_present = false;
 	bool hash_validity = false;
 	uint8_t *data = NULL;
 	int offset = 0;
 
-	trace("\nTLV type: MAP_TLV_1905_ENCAP_DPP\n");
+	trace("\nTLV type: MAP_TLV_CHIRP_VALUE\n");
 
 	dpp_chirp = (struct tlv_dpp_chirp *)t->data;
 
@@ -259,11 +260,15 @@ void trace_tlv_dpp_chirp_value(const struct tlv *t)
 		return;
 	}
 
-	/* null terminate Hash Value */
 	memcpy(hash, &data[offset], hashlen);
 
 	/* Hash Value */
-	trace("\t\thash_value: %.*s\n\n", hashlen, (const char *)&data[offset]);
+	buf = calloc(1, hashlen * 2 + 1);
+	if (buf) {
+		btostr(hash, hashlen, buf);
+		trace("\t\thash_value: %s\n\n", buf);
+		free(buf);
+	}
 
 	trace("\n");
 }
@@ -276,6 +281,7 @@ void trace_tlv_direct_encap_dpp(const struct tlv *t)
 	const struct tlv_dpp_message *dpp_msg;
 	int dpp_msg_len;
 	uint8_t frame[2048] = {};
+	char *buf;
 
 	trace("\nTLV type: MAP_TLV_DIRECT_ENCAP_DPP\n");
 
@@ -292,11 +298,16 @@ void trace_tlv_direct_encap_dpp(const struct tlv *t)
 		return;
 	}
 
-	/* null terminated DPP frame body */
 	memcpy(frame, dpp_msg->frame, dpp_msg_len);
+	/* Hash Value */
+	buf = calloc(1, dpp_msg_len * 2 + 1);
+	if (buf) {
+		btostr(frame, dpp_msg_len, buf);
+		trace("\t\tframe: %s\n\n", buf);
+		free(buf);
+	}
 
 	/* frame as a string */
-	trace("\t\tframe: %.*s\n\n", dpp_msg_len, (const char *)dpp_msg);
 
 	trace("\n");
 }
@@ -384,8 +395,8 @@ void trace_tlv_dpp_bootstraping_uri_notification(const struct tlv *t)
 		return;
 
 	const struct tlv_dpp_uri_bootstrap *dpp_uri_notif;
-	int uri_len;
-	uint8_t uri[2048] = {};
+	int len;
+	char *buf;
 
 	trace("\nTLV type: MAP_TLV_DPP_BOOTSTRAPING_URI_NOTIFICATION\n");
 
@@ -401,22 +412,17 @@ void trace_tlv_dpp_bootstraping_uri_notification(const struct tlv *t)
 	trace("\t\tbsta:" MACFMT "\n", MAC2STR(dpp_uri_notif->bsta));
 
 	/* URI length must be calculated based on TLV length */
-	uri_len = t->len - sizeof(dpp_uri_notif);
+	len = BUF_GET_BE16(t->len) - 18;
 
 	/* URI length */
-	trace("\t\turi_len: %d\n", uri_len);
+	trace("\t\turi_len: %d\n", len);
 
-	if (WARN_ON(uri_len > ARRAY_SIZE(uri) - 1)) {
-		trace("\n");
-		return;
+	buf = calloc(1, len + 1);
+	if (buf) {
+		memcpy(buf, (uint8_t *) dpp_uri_notif->uri, len);
+		trace("\t\tframe: %s\n\n", buf);
+		free(buf);
 	}
-
-	/* null terminate URI string */
-	memcpy(uri, dpp_uri_notif->uri, uri_len);
-
-	/* URI string */
-	trace("\t\turi: %.*s\n\n", uri_len, (const char *)uri);
-
 	trace("\n");
 }
 #endif /* EASYMESH_VERSION > 2 */

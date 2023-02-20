@@ -5,9 +5,12 @@
 /* defined in main.c */
 extern int verbose;
 
-extern bool is_cmdu_for_us(void *module, uint16_t type);
+int send_dpp_cce_indication(struct controller *c, uint8_t *agent,
+			     bool advertise);
+int send_dpp_cce_indication_all(struct controller *c, bool advertise);
 
-struct tlv_aladdr *map_cmdu_get_aladdr_tlv(struct cmdu_buff *cmdu);
+
+extern bool is_cmdu_for_us(void *module, uint16_t type);
 
 extern int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 				  char *rxif, uint8_t *src, uint8_t *origin, uint8_t *tlvs,

@@ -12,6 +12,13 @@
 #include <unistd.h>
 #include <string.h>
 
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/uloop.h>
+#include <libubox/ustream.h>
+#include <libubox/utils.h>
+#include <libubus.h>
+
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -28,7 +35,9 @@
 
 #include "utils/utils.h"
 #include "utils/debug.h"
-
+#if (EASYMESH_VERSION > 2)
+#include "dpp.h"
+#endif
 #include "cntlr.h"
 #include "cntlr_map_debug.h"
 #include "cmdu_validate.h"

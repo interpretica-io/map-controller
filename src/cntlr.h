@@ -310,6 +310,9 @@ struct controller {
 	struct list_head stalist; /* list of sta */
 	struct list_head bcnreqlist;
 	struct list_head linklist;
+#if (EASYMESH_VERSION > 2)
+	struct dpp_context dpp_ctx;
+#endif
 	atimer_t radar_timer;
 	atimer_t discovery_timer;
 	atimer_t start_timer;

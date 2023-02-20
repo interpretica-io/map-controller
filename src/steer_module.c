@@ -35,6 +35,9 @@
 #include <map_module.h>
 #include <uci.h>
 
+#if (EASYMESH_VERSION > 2)
+#include "dpp.h"
+#endif
 #include "utils/debug.h"
 #include "utils/utils.h"
 #include "config.h"

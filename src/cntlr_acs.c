@@ -27,6 +27,9 @@
 #include <wifidefs.h>
 #include "wifi_dataelements.h"
 
+#if (EASYMESH_VERSION > 2)
+#include "dpp.h"
+#endif
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "config.h"
