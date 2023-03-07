@@ -83,16 +83,16 @@ struct netif_iface *find_interface_by_mac(struct controller *c,
 	return NULL;
 }
 
-/* find radio by ssid */
-struct netif_radio *find_radio_by_ssid(struct controller *c,
-		struct node *n, char *ssid)
+/* find radio by ssid, node known */
+struct netif_radio *_find_radio_by_ssid(struct node *n, char *ssid)
 {
+	struct netif_iface *p = NULL;
 	struct netif_radio *r = NULL;
 
+	if (!n)
+		return NULL;
+
 	list_for_each_entry(r, &n->radiolist, list) {
-
-		struct netif_iface *p = NULL;
-
 		list_for_each_entry(p, &r->iflist, list) {
 			if (!memcmp(p->bss->ssid, ssid, 33))
 				return r;
@@ -100,6 +100,21 @@ struct netif_radio *find_radio_by_ssid(struct controller *c,
 	}
 
 	return NULL;
+}
+
+/* find radio by ssid */
+struct netif_radio *find_radio_by_ssid(struct controller *c,
+		struct node *n, char *ssid)
+{
+	struct netif_radio *r = NULL;
+
+	if (n)
+		return _find_radio_by_ssid(n, ssid);
+
+	list_for_each_entry(n, &c->nodelist, list)
+		r = _find_radio_by_ssid(n, ssid);
+
+	return r;
 }
 
 /* find netif by ssid */

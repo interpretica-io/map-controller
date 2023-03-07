@@ -180,7 +180,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 	return 0;
 }
 
-static void _cntlr_update_steer_params(struct controller *c, struct wifi_radio_opclass *op)
+static void cntlr_update_steer_params(struct controller *c, struct wifi_radio_opclass *op)
 {
 	int i, j, k;
 	bool found;
@@ -205,22 +205,6 @@ static void _cntlr_update_steer_params(struct controller *c, struct wifi_radio_o
 			}
 		}
 	}
-}
-
-static void cntlr_update_steer_params(struct controller *c, struct sta *s)
-{
-    struct netif_iface *p = NULL;  /* fh anf bk iface */
-    struct netif_radio *r = NULL;
-    struct node *n = NULL;
-
-    list_for_each_entry(n, &c->nodelist, list) {
-        list_for_each_entry(r, &n->radiolist, list) {
-            list_for_each_entry(p, &r->iflist, list) {
-		if (s->fh && !memcmp(p->bss->ssid, s->fh->bss->ssid, 33))
-			_cntlr_update_steer_params(c, &r->radio_el->cur_opclass);
-            }
-        }
-    }
 }
 
 int handle_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
@@ -504,7 +488,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 			memcpy(bssid, &tv_data[offset], 6);
 
-			offset += 6; /* radio_id */
+			offset += 6; /* bss_id */
 
 			num_client = BUF_GET_BE16(tv_data[offset]);
 
@@ -523,6 +507,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				uint16_t conntime;
 				struct sta *s;
 				struct netif_iface *bsta;
+				struct netif_radio *r = NULL;
 
 				memcpy(macaddr, &tv_data[offset], 6);
 
@@ -554,8 +539,10 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					//timestamp_reset(s->stats.last_steer_time);
 				}
 
-				/* Get STA data for steering and beacon requests */
-				cntlr_update_steer_params(c, s);
+				/* New sta, update params for steering and beacon requests */
+				r = find_radio_by_bssid(c, s->fh->bss->bssid);
+				if (r)
+					cntlr_update_steer_params(c, &r->radio_el->cur_opclass);
 			}
 		}
 	}
@@ -1602,6 +1589,9 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		offset++;
 
 		cntlr_radio_cur_opclass_dump(r->radio_el);
+
+		/* Channel changed, update ctrl's steer params accordingly */
+		cntlr_update_steer_params(c, &r->radio_el->cur_opclass);
 	}
 
 	return 0;
