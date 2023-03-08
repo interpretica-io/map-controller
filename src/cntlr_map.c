@@ -841,7 +841,7 @@ static int handle_supported_service(struct controller *c, uint8_t *almac, struct
 				char data[128] = {0};
 
 				snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(almac));
-				cntlr_notify_event(c, "map.controller", data);
+				cntlr_notify_event_raw(c, "map.controller", data);
 			}
 		} else {
 			dbg("|%s:%d| Invalid Supported Service value, return\n",
@@ -1047,7 +1047,7 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct
 		char data[128] = {0};
 
 		snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(rx_cmdu->origin));
-		cntlr_notify_event(c, "map.controller", data);
+		cntlr_notify_event_raw(c, "map.controller", data);
 	}
 
 	return 0;
@@ -2648,7 +2648,7 @@ static int cntlr_hld_event(struct controller *c, uint8_t proto, uint8_t *data,
 	idx += data_len*2;
 	snprintf(str + idx, len - idx, "\"}");
 
-	cntlr_notify_event(c, "map.controller.higher_layer_data", str);
+	cntlr_notify_event_raw(c, "map.controller.higher_layer_data", str);
 
 	free(str);
 

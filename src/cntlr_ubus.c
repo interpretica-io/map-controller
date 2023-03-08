@@ -3277,7 +3277,7 @@ static int cntlr_cac_term(struct ubus_context *ctx, struct ubus_object *obj,
 	return UBUS_STATUS_OK;
 }
 
-void cntlr_notify_event(struct controller *c, void *ev_type, void *ev_data)
+void cntlr_notify_event_raw(struct controller *c, void *ev_type, void *ev_data)
 {
 	struct blob_buf b;
 
@@ -3288,6 +3288,28 @@ void cntlr_notify_event(struct controller *c, void *ev_type, void *ev_data)
 
 	ubus_send_event(c->ubus_ctx, (char *)ev_type, b.head);
 	blob_buf_free(&b);
+}
+
+/* { "map.controller": {"event":"<ev_type>","data":{<ev_data>}} } */
+void cntlr_notify_event(struct controller *c, void *ev_type, void *ev_data)
+{
+    struct blob_buf b;
+    void *t;
+
+    memset(&b, 0, sizeof(struct blob_buf));
+    blob_buf_init(&b, 0);
+
+    if (ev_type)
+        blobmsg_add_string(&b, "event", ev_type);
+
+    if (ev_data) {
+        t = blobmsg_open_table(&b, "data");
+        blobmsg_add_json_from_string(&b, (char *)ev_data);
+        blobmsg_close_table(&b, t);
+    }
+
+    ubus_send_event(c->ubus_ctx, "map.controller", b.head);
+    blob_buf_free(&b);
 }
 
 int cntlr_comb_metrics(struct ubus_context *ctx,

@@ -10,6 +10,8 @@
 #ifndef CNTLR_UBUS_H
 #define CNTLR_UBUS_H
 
+void cntlr_notify_event_raw(struct controller *c, void *ev_type,
+		void *ev_data);
 void cntlr_notify_event(struct controller *c, void *ev_type,
 		void *ev_data);
 
