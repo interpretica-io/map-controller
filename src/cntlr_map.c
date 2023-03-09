@@ -2540,6 +2540,7 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 	struct tlv *tv[1][16] = {0};
 	struct sta *s;
 	struct wifi_apsta_steer_history *attempt;
+	char ev_data[512] = {0};
 	int ret = 0;
 
 	trace("%s: --->\n", __func__);
@@ -2560,6 +2561,15 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
 
 	resp = (struct tlv_steer_btm_report *) tv[0][0]->data;
+
+	snprintf(ev_data, sizeof(ev_data),
+			 "{\"bssid\":\""MACFMT"\""
+			 ",\"sta_mac\":\""MACFMT"\""
+			 ",\"target_bssid\":\""MACFMT"\""
+			 ",\"status\":%u}",
+			 MAC2STR(resp->bssid), MAC2STR(resp->sta_macaddr),
+			 MAC2STR(resp->target_bssid[0]), resp->status);
+	cntlr_notify_event(c, "client_steer_report", ev_data);
 
 	s = cntlr_find_sta(c, resp->sta_macaddr);
 	if (!s) {
