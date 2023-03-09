@@ -1023,6 +1023,8 @@ int cntlr_send_client_steer_request(struct controller *c,
 	if (!cmdu_data)
 		return -1;
 
+	cntlr_notify_client_steer_req_evt(c, bssid, sta_nr, stas, bssid_nr, target_bssid);
+
 	send_cmdu(c, cmdu_data);
 	cmdu_free(cmdu_data);
 

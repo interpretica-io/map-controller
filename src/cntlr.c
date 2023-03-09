@@ -484,6 +484,41 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 	mapsta->num_steer_hist += 1;
 }
 
+void cntlr_notify_client_steer_req_evt(struct controller *c,
+			uint8_t *bssid, uint32_t sta_nr, uint8_t stas[][6],
+			uint32_t bssid_nr, uint8_t target_bssid[][6])
+{
+	char ev_data[1024] = {0};
+
+	snprintf(ev_data, sizeof(ev_data),
+			"{\"bssid\":\""MACFMT"\"",
+			MAC2STR(bssid));
+
+	if (sta_nr) {
+		char mac[64] = {0};
+
+		strncat(ev_data, ",\"sta_mac\":", sizeof(ev_data) - strlen(ev_data));
+		snprintf(mac, sizeof(mac), "\""MACFMT"\"", MAC2STR(stas[0]));
+		strncat(ev_data, mac, sizeof(ev_data) - strlen(ev_data));
+
+		// TODO: use blob_buf directly to provide further STA MACs
+	}
+
+	if (bssid_nr) {
+		char mac[64] = {0};
+
+		strncat(ev_data, ",\"target_bssid\":", sizeof(ev_data) - strlen(ev_data));
+		snprintf(mac, sizeof(mac), "\""MACFMT"\"", MAC2STR(target_bssid[0]));
+		strncat(ev_data, mac, sizeof(ev_data) - strlen(ev_data));
+
+		// TODO: use blob_buf directly to provide further target MACs
+	}
+
+	strncat(ev_data, "}", sizeof(ev_data) - strlen(ev_data));
+
+	cntlr_notify_event(c, "client_steer_request", ev_data);
+}
+
 #if 0
 static int invoke_disconnect_sta(struct node *n, struct netif_iface *p,
 		uint8_t *sta_mac)

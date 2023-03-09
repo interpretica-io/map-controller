@@ -1344,6 +1344,9 @@ static int cntlr_client_steering(struct ubus_context *ctx, struct ubus_object *o
 	cntlr_update_sta_steering_stats(c, bss_id, sta_nr, sta_id,
 					bssid_nr, target_bbsid);
 
+	cntlr_notify_client_steer_req_evt(c, bss_id, sta_nr, sta_id,
+					bssid_nr, target_bbsid);
+
 	cmdu_put_eom(cmdu);
 	send_cmdu(c, cmdu);
 	cmdu_free(cmdu);

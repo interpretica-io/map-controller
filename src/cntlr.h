@@ -386,6 +386,9 @@ struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac);
 void cntlr_update_sta_steer_counters(struct controller *c, uint8_t *sta_mac,
 		uint8_t *src_bssid, uint8_t *dst_bssid,
 		uint32_t mode, enum steer_trigger trigger);
+void cntlr_notify_client_steer_req_evt(struct controller *c,
+			uint8_t *bssid, uint32_t sta_nr, uint8_t stas[][6],
+			uint32_t bssid_nr, uint8_t target_bssid[][6]);
 struct steer_control_config *get_steer_control_config(struct controller *c);
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr);
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
