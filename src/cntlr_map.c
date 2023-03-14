@@ -180,6 +180,13 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 	return 0;
 }
 
+static void cntlr_reset_steer_params(struct controller *c)
+{
+	c->steer_params.channels_num = 0;
+	memset(c->steer_params.channels, 0,
+		STEER_MAX_CHANNEL * sizeof(c->steer_params.channels[0]));
+}
+
 static void cntlr_update_steer_params(struct controller *c, struct wifi_radio_opclass *op)
 {
 	int i, j, k;
@@ -1591,6 +1598,7 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		cntlr_radio_cur_opclass_dump(r->radio_el);
 
 		/* Channel changed, update ctrl's steer params accordingly */
+		cntlr_reset_steer_params(c);
 		cntlr_update_steer_params(c, &r->radio_el->cur_opclass);
 	}
 

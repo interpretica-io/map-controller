@@ -286,9 +286,10 @@ enum cntlr_state {
 	CNTLR_START /* normal */
 };
 
+#define STEER_MAX_CHANNEL 64
 struct steering {
 	int channels_num;
-	uint8_t channels[64];
+	uint8_t channels[STEER_MAX_CHANNEL];
 };
 
 struct controller {
