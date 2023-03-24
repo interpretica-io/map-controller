@@ -48,6 +48,7 @@ struct wifi_radio_opclass_channel {
 	enum wifi_radio_opclass_dfs dfs;  /**< DFS channel state */
 	uint32_t cac_time;                /**< CAC time needed */
 	uint32_t nop_time;                /**< remaining nop time */
+	uint32_t cac_methods;		  /**< bitmap of wifi_cac_method */
 	uint8_t ctrl_channels[32];
 };
 

@@ -1338,6 +1338,83 @@ static int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 	return 0;
 }
 
+static uint32_t get_duration_data(const uint8_t *buf)
+{
+	uint32_t val = 0;
+
+	val = buf[2];
+	val |= (buf[1] << 8);
+	val |= (buf[0] << 16);
+
+	return val;
+}
+
+static uint32_t get_supp_methods(uint8_t method)
+{
+	switch (method) {
+	case CAC_METHOD_CONTINUOUS_CAC:
+		return 1 << WIFI_CAC_CONTINUOUS;
+	case CAC_METHOD_DEDICATED_RADIO:
+		return 1 << WIFI_CAC_DEDICATED;
+	case CAC_METHOD_MIMO_DIM_REDUCED:
+		return 1 << WIFI_CAC_MIMO_REDUCED;
+	case CAC_METHOD_TIME_SLICED:
+		return 1 << WIFI_CAC_TIME_SLICED;
+	default:
+		break;
+	}
+
+	return 0;
+}
+
+static int cntlr_parse_radio_cac_caps(struct controller *c, struct node *n, struct tlv *t)
+{
+	struct tlv_cac_cap *p = (struct tlv_cac_cap *) t->data;
+	struct wifi_radio_opclass *opclass;
+	struct wifi_radio_element *radio_el;
+	struct netif_radio *nr;
+	int i, j, h, k;
+	int offset;
+
+	offset = sizeof(*p);
+	for (h = 0; h < p->num_radio; h++) {
+		struct cac_cap_radio *r =
+				(struct cac_cap_radio *)&t->data[offset];
+		offset += sizeof(*r);
+
+		nr = find_radio_by_node(c, n, r->radio);
+		if (!nr)
+			continue;
+
+		radio_el = nr->radio_el;
+		opclass = &radio_el->supp_opclass;
+
+		for (i = 0; i < r->num_cac; i++) {
+			struct cac_cap_cac *cac =
+				(struct cac_cap_cac *)&t->data[offset];
+			offset += sizeof(*cac);
+			for (j = 0; j < cac->num_opclass; j++) {
+				struct cac_cap_opclass *o =
+					(struct cac_cap_opclass *)&t->data[offset];
+				offset += 2 + o->num_channel;
+
+				for (k = 0; k < o->num_channel; k++) {
+					struct wifi_radio_opclass_channel *chan;
+
+					chan = wifi_opclass_get_channel(opclass, o->classid, o->channel[k]);
+					if (WARN_ON(!chan))
+						continue;
+
+					chan->cac_methods |= get_supp_methods(cac->supp_method);
+					chan->cac_time = get_duration_data(cac->duration);
+				}
+			}
+		}
+	}
+
+	return 0;
+}
+
 int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
@@ -1506,6 +1583,10 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	/* Channel scan capabilities TLV */
 	if (tv[5][0])
 		cntlr_parse_radio_scan_caps(c, n, tv[5][0]);
+
+	/* CAC capabilities */
+	if (tv[6][0])
+		cntlr_parse_radio_cac_caps(c, n, tv[6][0]);
 
 	return 0;
 }
