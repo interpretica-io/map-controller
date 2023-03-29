@@ -165,7 +165,9 @@ int cntlr_publish_dbg_object(struct controller *c, const char *objname)
 	struct ubus_method *obj_methods;
 	struct ubus_method m[] = {
 		UBUS_METHOD_NOARG("list_macs", cntlr_dbg_list_macs),
+#if (EASYMESH_VERSION > 2)
 		UBUS_METHOD_NOARG("list_uris", cntlr_dbg_list_uris),
+#endif
 	};
 	int num_methods = ARRAY_SIZE(m);
 	int ret;
