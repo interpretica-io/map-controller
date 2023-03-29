@@ -1187,9 +1187,11 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 
 			dbg("%s: cmdu->cdata->hdr.mid %u\n", __func__, mid);
 
-			if (s->latest_assoc_cntrl_mid == mid)
+			if (s->latest_assoc_cntrl_mid == mid) {
 				s->de_sta->mapsta.stats.failed_steer_attempts++;
 
+				cntlr_notify_client_steer_result(c, s->de_sta->macaddr, false);
+			}
 		}
 	}
 
@@ -2726,6 +2728,8 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 			s->de_sta->mapsta.stats.failed_steer_attempts++;
 			s->de_sta->mapsta.stats.btm_failure_cnt++;
 			c->dlem.network.steer_summary.btm_failure_cnt++;
+
+			cntlr_notify_client_steer_result(c, s->de_sta->macaddr, false);
 		}
 		/* else: counters already updated in cntlr_btm_req_timer_cb */
 
@@ -2736,6 +2740,8 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 		/* Update Steering Summary Stats */
 		s->de_sta->mapsta.stats.btm_success_cnt++;
 		c->dlem.network.steer_summary.btm_success_cnt++;
+
+		cntlr_notify_client_steer_result(c, s->de_sta->macaddr, true);
 
 		if (s->de_sta->mapsta.pending_btm_resp_num == 0) {
 			/* Received succesful btm report, after the btm timeout,

@@ -527,6 +527,19 @@ void cntlr_notify_client_steer_req_evt(struct controller *c,
 	cntlr_notify_event(c, "client_steer_request", ev_data);
 }
 
+void cntlr_notify_client_steer_result(struct controller *c,
+		uint8_t *sta_mac, bool steer_success)
+{
+	char ev_data[1024] = {0};
+
+	snprintf(ev_data, sizeof(ev_data),
+	         "{\"sta_mac\":\""MACFMT"\""
+	         ",\"status\":%s}",
+	         MAC2STR(sta_mac),
+	         steer_success ? "SUCCESS" : "FAIL");
+	cntlr_notify_event(c, "client_steer_result", ev_data);
+}
+
 #if 0
 static int invoke_disconnect_sta(struct node *n, struct netif_iface *p,
 		uint8_t *sta_mac)
@@ -568,6 +581,8 @@ static void cntlr_btm_req_timer_cb(atimer_t *t)
 		c->dlem.network.steer_summary.btm_failure_cnt +=
 				s->de_sta->mapsta.pending_btm_resp_num;
 		s->de_sta->mapsta.pending_btm_resp_num = 0;
+
+		cntlr_notify_client_steer_result(c, s->de_sta->macaddr, false);
 	}
 }
 
