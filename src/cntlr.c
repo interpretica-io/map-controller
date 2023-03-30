@@ -1984,6 +1984,7 @@ void run_controller(void)
 	INIT_LIST_HEAD(&c->bcnreqlist);
 	c->num_nodes = 0;
 	INIT_LIST_HEAD(&c->linklist);
+	INIT_LIST_HEAD(&c->sclist);
 #if (EASYMESH_VERSION > 2)
 	INIT_LIST_HEAD(&c->dpp_ctx.enrolleelist);
 	INIT_LIST_HEAD(&c->dpp_ctx.chirplist);
@@ -2056,7 +2057,6 @@ void run_controller(void)
 	controller_subscribe_for_cmdus(c);
 
 	/* steer-control */
-	INIT_LIST_HEAD(&c->sclist);
 	cntlr_load_steer_modules(c);
 	if (!list_empty(&c->sclist))
 		cntlr_assign_steer_module_default(c);
