@@ -15,21 +15,21 @@ variables:
 
 run_compile_test:
     stage: compile_test
-    image: iopsys/code-analysis
+    image: dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis:0.27
     allow_failure: false
     script:
         - "./gitlab-ci/install-dependencies.sh"
         - "./gitlab-ci/compile-warns.sh"
-
     artifacts:
         when: always
         paths:
             - functional-test-coverage.xml
-            - timestamp.log
+            - timestamp
             - coverage.tar.gz
+
 #run_functional_test:
 #    stage: functional_test
-#    image: iopsys/code-analysis-dev
+#    image: dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis:0.27
 #    allow_failure: false
 #    script:
 #        - "./gitlab-ci/install-dependencies.sh"
@@ -40,12 +40,12 @@ run_compile_test:
 #        when: always
 #        paths:
 #            - functional-test-coverage.xml
-#            - timestamp.log
+#            - timestamp
 #            - coverage.tar.gz
 
 #run_checkpatch:
 #    stage: checkpatch
-#    image: iopsys/code-analysis-dev
+#    image: dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis:0.27
 #    allow_failure: false
 #    script:
 #        - "./gitlab-ci/coding-style.sh"
@@ -54,5 +54,5 @@ run_compile_test:
 #        when: always
 #        paths:
 #            - functional-test-coverage.xml
-#            - timestamp.log
+#            - timestamp
 #            - coverage.tar.gz

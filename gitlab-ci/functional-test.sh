@@ -76,6 +76,6 @@ supervisorctl status all
 gcovr -r .
 # Artefact
 gcovr -r . --xml -o ./unit-test-coverage.xml
-date +%s > timestamp.log
+date +%s > timestamp
 
 #echo "$0 Return status ${ret}"
