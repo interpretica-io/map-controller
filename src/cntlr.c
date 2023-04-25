@@ -1006,11 +1006,6 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	return r;
 }
 
-uint8_t cntlr_get_classid_ht20(struct wifi_radio_element *radio, uint8_t channel)
-{
-	return wifi_opclass_get_id(&radio->pref_opclass, channel, 20);
-}
-
 void cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio)
 {
 	/*

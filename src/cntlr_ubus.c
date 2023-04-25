@@ -2398,7 +2398,7 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 					return UBUS_STATUS_UNKNOWN_ERROR;
 				}
 
-				classid = cntlr_get_classid_ht20(r->radio_el, ch);
+				classid = wifi_opclass_get_id(&r->radio_el->pref_opclass, ch, 20);
 				/* one classid per radio */
 				scan_req_data.radios[k].opclasses[0].classid = classid;
 			}

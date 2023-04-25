@@ -1916,6 +1916,24 @@ static void cntlr_request_bcn_metrics_bsta(struct controller *c, struct sta *s)
 	}
 }
 
+static uint8_t cntlr_get_classid_ht20(struct controller *c, uint8_t channel)
+{
+    struct node *n = NULL;
+    struct netif_radio *r = NULL;
+	uint8_t id;
+
+    list_for_each_entry(n, &c->nodelist, list) {
+        list_for_each_entry(r, &n->radiolist, list) {
+			id = wifi_opclass_get_id(&r->radio_el->pref_opclass,
+						channel, 20);
+			if (id)
+				return id;
+        }
+    }
+
+    return 0; /* Not found */
+}
+
 static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 {
 	struct cmdu_buff *bcn_cmdu;
@@ -1923,7 +1941,6 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	uint8_t opclass = 0;
 	uint8_t channel = 0;
 	struct sta_channel_report *reports = NULL;
-	struct netif_radio *nr;
 	struct steering *sp;
 	uint8_t num_report = 0;
 	struct {
@@ -1935,10 +1952,6 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 
 	trace("%s: --->\n", __func__);
 
-	nr = find_radio_by_bssid(c, s->bssid);
-	if (!nr)
-		return -1;
-
 	sp = &c->steer_params;
 
 	dbg("|%s:%d| channels_num = %d\n", __func__, __LINE__, sp->channels_num);
@@ -1948,7 +1961,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 
 	if (sp->channels_num == 1) {
 		/* won't use channel report */
-		opclass = cntlr_get_classid_ht20(nr->radio_el, sp->channels[0]); /* /20 */
+		opclass = cntlr_get_classid_ht20(c, sp->channels[0]); /* /20 */
 		if (!opclass)
 			return -1;
 		channel = sp->channels[0];
@@ -1957,7 +1970,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 		opclass = 0;
 		channel = 255; /* use channel report */
 		for (i = 0; i < sp->channels_num; i++) {
-			opc = cntlr_get_classid_ht20(nr->radio_el, sp->channels[i]);
+			opc = cntlr_get_classid_ht20(c, sp->channels[i]);
 			if (!opc)
 				continue;
 			op_ch[num_report].opclass = opc;
