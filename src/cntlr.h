@@ -286,12 +286,6 @@ enum cntlr_state {
 	CNTLR_START /* normal */
 };
 
-#define STEER_MAX_CHANNEL 64
-struct steering {
-	int channels_num;
-	uint8_t channels[STEER_MAX_CHANNEL];
-};
-
 struct controller {
 	enum cntlr_state state;
 	unsigned char almac[6];
@@ -322,7 +316,6 @@ struct controller {
 	struct hlist_head *as_table; /** active sta hash table */
 	struct controller_config cfg;
 	struct cmdu_ackq cmdu_ack_q;
-	struct steering steer_params;
 
 	/* Autoconfig */
 	uint16_t mid_5g;
@@ -342,8 +335,9 @@ struct controller {
 
 struct sta_channel_report {
 	uint8_t opclass;
+#define STA_CHANNEL_REPORT_MAX_CHAN 64
 	uint8_t num_channel;
-	uint8_t channel[128];
+	uint8_t channel[STA_CHANNEL_REPORT_MAX_CHAN];
 };
 
 #define MAX_UNASSOC_STAMACS 10

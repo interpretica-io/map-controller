@@ -199,7 +199,7 @@ struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 
 	cmdu_put_eom(resp);
 
-	cntlr_add_bcnreq(c, sta_addr, agent_mac, num_report);
+	cntlr_add_bcnreq(c, sta_addr, agent_mac, num_report ? num_report : 1);
 
 	return resp;
 fail:
