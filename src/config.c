@@ -1129,8 +1129,18 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_KEY])
 		strncpy((char *) cred->key, tb[CRED_KEY]->v.string, 64);
 
-	if (tb[CRED_VLAN])
+	if (tb[CRED_VLAN]) {
 		cred->vlanid = (uint16_t) atoi(tb[CRED_VLAN]->v.string);
+		if (!is_vid_valid(cred->vlanid)) {
+			dbg("|%s:%d| cred:%s vid:%d is not valid\n", __func__,
+			     __LINE__, cred->ssid, cred->vlanid);
+			free(cred);
+			return -1;
+		}
+	} else {
+		/* if missing option vid in ap section use 1 as default */
+		cred->vlanid = 1;
+	}
 
 	if (tb[CRED_TYPE]) {
 		const char *type = tb[CRED_TYPE]->v.string;
