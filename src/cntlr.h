@@ -333,6 +333,7 @@ struct controller {
 	struct wifi_data_element dlem; /* wifi data elements */
 };
 
+#define STA_CHANNEL_REPORT_MAX_NUM 32
 struct sta_channel_report {
 	uint8_t opclass;
 #define STA_CHANNEL_REPORT_MAX_CHAN 64

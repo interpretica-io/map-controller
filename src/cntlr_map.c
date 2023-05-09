@@ -1891,6 +1891,9 @@ static void _cntlr_create_sta_channel_reports(struct wifi_radio_element *radio,
 		/* Always use /20 classid for beacon metrics */
 		cl_id = wifi_opclass_get_id(pref_opclass, oe->channel[0].channel, 20);
 
+		if (WARN_ON(!cl_id))
+			return;
+
 		for (j = 0; j < *num_report; j++) {
 			if (reports[j].opclass == cl_id)
 				/* opclass already present in report */
@@ -1898,6 +1901,13 @@ static void _cntlr_create_sta_channel_reports(struct wifi_radio_element *radio,
 		}
 
 		if (j == *num_report) {
+
+			if (*num_report >= STA_CHANNEL_REPORT_MAX_NUM) {
+				warn("|%s:%d| maximum number of channel reports reached\n",
+				     __func__, __LINE__);
+				return;
+			}
+
 			/* add this opclass to the report */
 			reports[(*num_report)++].opclass = cl_id;
 		}
@@ -1951,7 +1961,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 	uint8_t opclass = 0;
 	uint8_t channel = 255; /* use channel report by default */
-	struct sta_channel_report reports[16];
+	struct sta_channel_report reports[STA_CHANNEL_REPORT_MAX_NUM];
 	uint8_t num_report = 0;
 
 	trace("%s: --->\n", __func__);
