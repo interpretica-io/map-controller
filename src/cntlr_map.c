@@ -2128,6 +2128,54 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
 	return 0;
 }
 
+void cntlr_mark_bcnlist_stale(struct controller *c, struct sta *s)
+{
+	struct wifi_sta_meas_report *b = NULL, *tmp;
+
+	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
+		b->stale = true;
+	}
+}
+
+static void cntlr_get_bcn_metrics(struct controller *c, struct sta *s)
+{
+	int num_req = 0;
+	int wt = BCN_REPORT_STALE_TIME;
+
+	if (s->bcn_report_wait_time > BCN_REPORT_STALE_TIME)
+		wt = s->bcn_report_wait_time;
+
+	if (!timestamp_expired(&s->last_bcn_metrics_query, wt * 1000)) {
+		/* Avoid too frequent beacon requests */
+		dbg("|%s:%d| skipping new bcn metrics req - to early\n",
+		    __func__, __LINE__);
+		return;
+	}
+
+	/* Mark all old metrics stale */
+	cntlr_mark_bcnlist_stale(c, s);
+
+	/* Get fresh metrics */
+	dbg("|%s:%d| requesting beacon metrics from " MACFMT "\n",
+	    __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
+	num_req = cntlr_request_bcn_metrics_sta(c, s);
+	if (WARN_ON(num_req <= 0))
+		return;
+
+	timestamp_update(&s->last_bcn_metrics_query);
+
+	if (num_req * 3 <= BCN_REPORT_WAIT_MAX)
+		/* agent needs 3 secs for each channel */
+		s->bcn_report_wait_time = num_req * 3;
+	else
+		s->bcn_report_wait_time = BCN_REPORT_WAIT_MAX;
+
+	/* Schedule parse of the results */
+	dbg("|%s:%d| (re)scheduling response parse in %d seconds\n",
+	    __func__, __LINE__, s->bcn_report_wait_time);
+	timer_set(&s->bcn_metrics_timer, s->bcn_report_wait_time * 1000);
+}
+
 int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				     struct node *n)
 {
@@ -2205,7 +2253,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			if (scc->use_bcn_metrics) {
 				dbg("|%s:%d| request bcn metrics from bsta\n",
 				    __func__, __LINE__);
-				cntlr_mark_old_bcn_metrics(c, s);
+				cntlr_mark_bcnlist_stale(c, s);
 				cntlr_request_bcn_metrics_bsta(c, s);
 				/* TODO: set timeout here (?) */
 			}
@@ -2221,24 +2269,8 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			}
 
 			/* Get bcn metrics */
-			if (scc->use_bcn_metrics) {
-				int num_req = 0;
-
-				/* FIXME: consider dynamic timer value */
-				if (timestamp_expired(&s->last_bcn_metrics_query, 20 * 1000)) {
-					dbg("|%s:%d| requesting bcn metrics from sta\n",
-					    __func__, __LINE__);
-					cntlr_mark_old_bcn_metrics(c, s);
-					num_req = cntlr_request_bcn_metrics_sta(c, s);
-					if (num_req > 0) {
-						timestamp_update(&s->last_bcn_metrics_query);
-						timer_set(&s->bcn_metrics_timer, num_req * 3 * 1000);
-					}
-				} else {
-					dbg("|%s:%d| skip requesting bcn metrics - up to date\n",
-					    __func__, __LINE__);
-				}
-			}
+			if (scc->use_bcn_metrics)
+				cntlr_get_bcn_metrics(c,s);
 
 			/* Get usta metrics for each agent in mesh */
 			if (scc->use_usta_metrics) {

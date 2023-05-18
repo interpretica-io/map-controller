@@ -136,6 +136,9 @@ struct sta {
 	struct node *agent; /* the agent representing an IEEE1905 device, only applicable for backhaul stations */
 	atimer_t bcn_metrics_timer;
 	struct timespec last_bcn_metrics_query;
+#define BCN_REPORT_WAIT_MAX 60
+#define BCN_REPORT_STALE_TIME 20
+	int bcn_report_wait_time; /* maximum time to wait for bcn response in seconds */
 	int latest_assoc_cntrl_mid;
 
 #define BTM_RESP_EXP_TIMEOUT 5
@@ -400,7 +403,6 @@ bool cntlr_resync_config(struct controller *c, bool reload);
 
 int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el);
 void free_bcn_metrics(struct controller *c, struct sta *s);
-void cntlr_mark_old_bcn_metrics(struct controller *c, struct sta *s);
 void free_usta_metrics(struct controller *c, struct sta *s);
 
 int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,

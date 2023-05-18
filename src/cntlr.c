@@ -808,6 +808,7 @@ static void cntlr_bcn_metrics_parse(atimer_t *t)
 	struct netif_iface *bss = NULL;
 	struct wifi_sta_meas_report *b = NULL, *tmp;
 	struct steer_control_config *scc;
+	bool stale = true;
 
 	dbg("%s: STA " MACFMT" connected to " MACFMT " in Node " MACFMT"\n",
 	    __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(n->alid));
@@ -822,9 +823,22 @@ static void cntlr_bcn_metrics_parse(atimer_t *t)
 			free(b);
 			s->de_sta->num_meas_reports--;
 			dbg("Delete alien entry "MACFMT"\n", MAC2STR(b->bssid));
+			continue;
 		}
+
+		if (stale && !b->stale)
+			/* at least one fresh metric found */
+			stale = false;
 	}
 
+	if (stale) {
+		/* only stale metrics, reschedule parse of the results */
+		timer_set(&s->bcn_metrics_timer,
+				s->bcn_report_wait_time * 1000);
+		return;
+	}
+
+	/* Steer */
 	scc = get_steer_control_config(c);
 	if (!scc)
 		return;
@@ -1281,16 +1295,6 @@ void free_bcn_metrics(struct controller *c, struct sta *s)
 		list_del(&b->list);
 		free(b);
 		s->de_sta->num_meas_reports--;
-	}
-}
-
-void cntlr_mark_old_bcn_metrics(struct controller *c, struct sta *s)
-{
-	struct wifi_sta_meas_report *b = NULL, *tmp;
-
-	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
-		/* TODO: only most recent measurement marked as fresh */
-		b->stale = true;
 	}
 }
 
