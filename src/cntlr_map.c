@@ -52,6 +52,7 @@
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "utils/liblist.h"
+#include "backhaul_topology.h"
 #include "config.h"
 #include "cntlr.h"
 #include "cntlr_ubus.h"
@@ -301,9 +302,14 @@ static int topology_response_vext(struct controller *c, struct node *n, struct t
 
 int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
-	trace("%s: --->\n", __func__);
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[12][16] = {0};
+	struct bh_topology_dev *bh_topo_dev = NULL;
+	const struct tlv_1905neighbor *neighbor_tlvs[16] = { NULL };
+	uint8_t neigh_tlv_cnt = 0;
+	uint16_t tlv_lengths[16] = { 0 };
+
+	trace("%s: --->\n", __func__);
 
 	cntlr_set_link_profile(c, n, cmdu);
 
@@ -311,6 +317,71 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 		dbg("cmdu validation: [TOPOLOGY_RESPONSE] failed, EMP %d, ifce \"%s\"\n",
 				n->map_profile, cmdu->dev_ifname);
 		return -1;
+	}
+
+	/* Device Information Type TLV */
+	if (tv[0][0]) {
+		const struct tlv_device_info *tlv_dev_info =
+			(struct tlv_device_info *)tv[0][0]->data;
+		bool new_bh_topo_dev = false;
+
+		dbg("%s: Device Info TLV from " MACFMT "\n", __func__,
+			MAC2STR(cmdu->origin));
+
+		bh_topo_dev =
+			find_bh_topology_device(tlv_dev_info->aladdr);
+
+		if (!bh_topo_dev) {
+			dbg("%s: New bh_topology_device\n", __func__);
+			bh_topo_dev = add_bh_topology_device(
+				tlv_dev_info->aladdr);
+
+			if (!bh_topo_dev) {
+				err("%s: Error in memory alloc\n",
+					__func__);
+				return -1;
+			}
+
+			new_bh_topo_dev = true;
+		}
+
+		if (new_bh_topo_dev ||
+			has_interface_info_changed(tlv_dev_info,
+						bh_topo_dev)) {
+			dbg("%s: New interface info for bh_topology_device\n",
+				__func__);
+
+			/* Copy new info and invalidate the model. */
+			copy_interface_info_from_tlv(tlv_dev_info,
+							bh_topo_dev);
+		}
+	}
+
+	if (!bh_topo_dev) {
+		err("%s: 1905 dev.info is missing. Logical error in\n",
+			__func__);
+		return -1;
+	}
+
+	/* 1905.1 neighbor device TLVs */
+	neigh_tlv_cnt = 0;
+	while (tv[3][neigh_tlv_cnt] && (neigh_tlv_cnt < 16)) {
+		neighbor_tlvs[neigh_tlv_cnt] =
+			(struct tlv_1905neighbor *)tv[3][neigh_tlv_cnt]->data;
+
+		tlv_lengths[neigh_tlv_cnt] =
+			tlv_length(tv[3][neigh_tlv_cnt]);
+		++neigh_tlv_cnt;
+	}
+
+	if (has_neighbor_info_changed(neighbor_tlvs, tlv_lengths,
+					neigh_tlv_cnt, bh_topo_dev)) {
+		dbg("%s: New neighbor info for bh_topology_device\n",
+			__func__);
+
+		/* Copy new info and invalidate the model. */
+		copy_neighbor_info_from_tlvs(neighbor_tlvs, tlv_lengths,
+						neigh_tlv_cnt, bh_topo_dev);
 	}
 
 	if (tv[7][0]) {
@@ -560,6 +631,11 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	if (cntlr_node_pref_opclass_expired(n)) {
 		trace("node " MACFMT " pref opclass expired\n", MAC2STR(n->alid));
 		cntrl_send_channel_preference_query(c, n->alid);
+	}
+
+	/* When all topology responses collected, build topology tree. */
+	if (!is_bh_topology_valid() && c->num_nodes == bh_topology_devs_number()) {
+		build_bh_topology_tree(c->almac);
 	}
 
 	return 0;

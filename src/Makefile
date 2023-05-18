@@ -11,6 +11,8 @@ OBJS = \
 	wifi_opclass.o \
 	allsta.o \
 	allmac.o \
+	backhaul_topology.o \
+	backhaul_topology_dbg.o \
 	cntlr_ubus.o \
 	cntlr_ubus_dbg.o \
 	cntlr.o \

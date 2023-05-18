@@ -44,6 +44,7 @@
 #include "cntlr.h"
 #include "allsta.h"
 #include "allmac.h"
+#include "backhaul_topology.h"
 #include "cntlr_ubus.h"
 #include "cntlr_ubus_dbg.h"
 #include "cntlr_map.h"
@@ -2008,6 +2009,7 @@ void run_controller(void)
 #endif
 	as_init_table(&c->as_table);
 	allmac_init_table(&c->mac_table);
+	init_bh_topology();
 
 	cmdu_ackq_init(&c->cmdu_ack_q);
 	c->cmdu_ack_q.timeout_cb = cntlr_ackq_timeout_cb;
