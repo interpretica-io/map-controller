@@ -632,6 +632,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_DEFAULT_PCP,
 		CNTLR_ENABLE_TS,
 		CNTLR_PROFILE,
+		CNTRL_MAX_NODE_BH_HOPS,
 
 		NUM_CNTLR_ATTRS
 	};
@@ -648,6 +649,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		[CNTLR_DEFAULT_PCP] = { .name = "default_pcp", .type = UCI_TYPE_STRING },
 		[CNTLR_ENABLE_TS] = { .name = "enable_ts", .type = UCI_TYPE_STRING },
 		[CNTLR_PROFILE] = { .name = "profile", .type = UCI_TYPE_STRING },
+		[CNTRL_MAX_NODE_BH_HOPS] = { .name = "max_node_bh_hops", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 
@@ -732,6 +734,13 @@ static int cntlr_config_get_base(struct controller_config *c,
 		const char *val = tb[CNTLR_ENABLE_TS]->v.string;
 
 		c->enable_ts = !!atoi(val);
+	}
+
+	if (tb[CNTRL_MAX_NODE_BH_HOPS]) {
+		const char *val = tb[CNTRL_MAX_NODE_BH_HOPS]->v.string;
+		const int max_hops = atoi(val);
+
+		c->max_node_bh_hops = (max_hops > 0) ? max_hops : 0;
 	}
 
 	return 0;

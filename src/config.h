@@ -167,6 +167,7 @@ struct controller_config {
 	unsigned int default_pcp;
 	int map_profile;
 	bool enable_ts;
+	unsigned int max_node_bh_hops;
 #if (EASYMESH_VERSION > 2)
 	char *dpp_uri_file;
 #endif

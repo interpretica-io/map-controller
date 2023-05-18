@@ -419,5 +419,6 @@ int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent);
 
 void cntlr_load_steer_modules(struct controller *c);
 void cntlr_unload_steer_modules(struct controller *c);
+void cntrl_send_max_wifi_bh_hops_policy(struct controller *c);
 
 #endif /* CNTLR_H */

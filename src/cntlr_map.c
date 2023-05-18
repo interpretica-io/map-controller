@@ -637,7 +637,14 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 	/* When all topology responses collected, build topology tree. */
 	if (!is_bh_topology_valid() && c->num_nodes == bh_topology_devs_number()) {
+
 		build_bh_topology_tree(c->almac);
+
+		/* Send BH policy only when max_node_bh_hops is configured. */
+		if (c->cfg.max_node_bh_hops != 0) {
+			/* Requires valid bBSS netif_iface info */
+			cntrl_send_max_wifi_bh_hops_policy(c);
+		}
 	}
 
 	return 0;
