@@ -814,7 +814,8 @@ static void cntlr_bcn_metrics_parse(atimer_t *t)
 	    __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(n->alid));
 
 	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
-		dbg("bcn-report from " MACFMT "\n", MAC2STR(b->bssid));
+		dbg("bcn-report from " MACFMT " %s\n",
+		    MAC2STR(b->bssid), b->stale ? "(stale)":"");
 
 		/* Skip entry not in our network */
 		bss = cntlr_iterate_fbss(c, b->bssid);
