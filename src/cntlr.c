@@ -820,10 +820,11 @@ static void cntlr_bcn_metrics_parse(atimer_t *t)
 		/* Skip entry not in our network */
 		bss = cntlr_iterate_fbss(c, b->bssid);
 		if (!bss) {
+			dbg("%s: Delete alien entry " MACFMT "\n",
+			    __func__, MAC2STR(b->bssid));
 			list_del(&b->list);
 			free(b);
 			s->de_sta->num_meas_reports--;
-			dbg("Delete alien entry "MACFMT"\n", MAC2STR(b->bssid));
 			continue;
 		}
 
