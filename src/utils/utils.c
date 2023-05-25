@@ -266,6 +266,7 @@ static long int timestamp_get_off_sec(const char *tsp)
 	return toff;
 }
 
+/* Returns time alligned to UTC+0 */
 time_t timestamp_to_time(const char *tsp)
 {
 	struct tm tm_time;

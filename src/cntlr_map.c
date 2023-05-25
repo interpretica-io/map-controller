@@ -3144,7 +3144,7 @@ static void cntlr_radio_remove_old_scanres(struct controller *c)
 			list_for_each_entry_safe(el, tmp, &r->radio_el->scanlist, list) {
 				struct timespec ts;
 
-				ts = timestamp_to_timespec(el->tsp, true);
+				ts = timestamp_to_timespec(el->tsp, false);
 				if (timestamp_expired(&ts, SCANRES_MAX_AGE * 1000)) {
 					cntlr_radio_clean_scanlist_el(el);
 					r->radio_el->num_scanresult--;
