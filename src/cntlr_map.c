@@ -2345,7 +2345,7 @@ struct una_sta_metrics *cntlr_find_usta_metric(struct controller *c,
 {
 	struct una_sta_metrics *u = NULL;
 
-	list_for_each_entry(u, &s->unassoclist, list) {
+	list_for_each_entry(u, &s->umetriclist, list) {
 		dbg("%s %d mac "MACFMT" alid " MACFMT"\n", __func__, __LINE__,
 				MAC2STR(u->agent->alid), MAC2STR(mac));
 		if (!memcmp(u->agent->alid, mac, 6))
@@ -2379,7 +2379,7 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 	    MACFMT "\n", __func__, __LINE__, MAC2STR(s->de_sta->macaddr),
 	    MAC2STR(s->bssid), MAC2STR(n->alid));
 
-	list_for_each_entry(u, &s->unassoclist, list) {
+	list_for_each_entry(u, &s->umetriclist, list) {
 		dbg("%s %d check usta node "MACFMT"\n",
 		    __func__, __LINE__, MAC2STR(u->agent->alid));
 
@@ -2498,7 +2498,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 				if (!u)
 					continue;
 
-				list_add(&u->list, &s->unassoclist);
+				list_add(&u->list, &s->umetriclist);
 				u->agent = cntlr_find_node(c, cmdu->origin);
 				dbg("%s %d\n", __func__, __LINE__);
 			}

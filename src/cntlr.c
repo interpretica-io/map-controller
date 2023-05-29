@@ -897,7 +897,7 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 	if (!s)
 		return NULL;
 
-	INIT_LIST_HEAD(&s->unassoclist);
+	INIT_LIST_HEAD(&s->umetriclist);
 	list_add(&s->list, &c->stalist);
 	timer_init(&s->bcn_metrics_timer, cntlr_bcn_metrics_parse);
 	timer_init(&s->btm_req_timer, cntlr_btm_req_timer_cb);
@@ -1304,7 +1304,7 @@ void free_usta_metrics(struct controller *c, struct sta *s)
 {
 	struct una_sta_metrics *u = NULL, *tmp;
 
-	list_for_each_entry_safe(u, tmp, &s->unassoclist, list) {
+	list_for_each_entry_safe(u, tmp, &s->umetriclist, list) {
 		list_del(&u->list);
 		free(u);
 	}

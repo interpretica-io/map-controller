@@ -300,6 +300,15 @@ static const struct blobmsg_policy unassoc_sta_lm_query_params[__UNASSOC_STA_LM_
 };
 
 enum {
+	UNASSOC_STA_LM_RESP_STA,
+	__UNASSOC_STA_LM_RESP_MAX,
+};
+
+static const struct blobmsg_policy unassoc_sta_lm_resp_params[__UNASSOC_STA_LM_RESP_MAX] = {
+	[UNASSOC_STA_LM_RESP_STA] = { .name = "sta", .type = BLOBMSG_TYPE_STRING },
+};
+
+enum {
 	BK_CAPS_POLICY_AGENT,
 	__BK_CAPS_POLICY_MAX,
 };
@@ -3038,6 +3047,95 @@ int cntlr_bcn_metrics_resp(struct ubus_context *ctx, struct ubus_object *obj,
 	return UBUS_STATUS_OK;
 }
 
+static void add_array_una_sta_lm(struct blob_buf *bb,
+		struct sta *s)
+{
+	void *t;
+	struct una_sta_metrics *usm = NULL;
+	char alid_str[18] = {0};
+
+	t = blobmsg_open_array(bb, "unassociated_metrics");
+	list_for_each_entry(usm, &s->umetriclist, list) {
+		void *tt;
+
+		tt = blobmsg_open_table(bb, "");
+
+		if (WARN_ON(!usm->agent))
+			continue;
+		hwaddr_ntoa(usm->agent->alid, alid_str);
+		blobmsg_add_string(bb, "alid", alid_str);
+		blobmsg_add_u16(bb, "channel", usm->channel);
+		blobmsg_add_u16(bb, "ul_rcpi", usm->ul_rcpi);
+		blobmsg_add_u64(bb, "time_delta", usm->time_delta);
+
+		blobmsg_close_table(bb, tt);
+	}
+
+	blobmsg_close_array(bb, t);
+}
+
+int cntlr_unassoc_sta_lm_resp(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_attr *tb[__UNASSOC_STA_LM_RESP_MAX];
+	struct blob_buf bb = {0};
+	struct sta *s = NULL;
+	char sta[18] = {0};
+	uint8_t sta_mac[6] = {0};
+	void *a;
+
+	trace("%s:--->\n", __func__);
+
+	blobmsg_parse(unassoc_sta_lm_resp_params, __UNASSOC_STA_LM_RESP_MAX,
+			tb, blob_data(msg), blob_len(msg));
+
+	if (tb[UNASSOC_STA_LM_RESP_STA]) {
+		strncpy(sta, blobmsg_data(tb[UNASSOC_STA_LM_RESP_STA]),
+				sizeof(sta) - 1);
+
+		if (!hwaddr_aton(sta, sta_mac)) {
+			dbg("|%s:%d|Provide valid STA address!\n",
+			    __func__, __LINE__);
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+	}
+
+	/* Example ubus call:
+	 * ubus call map.controller unassoc_sta_lm_resp '{
+	 * "sta":"44:d4:37:4d:84:83"}'
+	 */
+
+	blob_buf_init(&bb, 0);
+
+	a = blobmsg_open_array(&bb, "stations");
+	list_for_each_entry(s, &c->stalist, list) {
+		void *ttt;
+		char stastr[18] = {0};
+
+		if (!hwaddr_is_zero(sta_mac) &&
+				memcmp(s->de_sta->macaddr, sta_mac, 6))
+			continue;
+
+		hwaddr_ntoa(s->de_sta->macaddr, stastr);
+
+		ttt = blobmsg_open_table(&bb, "");
+
+		blobmsg_add_string(&bb, "macaddr", stastr);
+
+		add_array_una_sta_lm(&bb, s);
+
+		blobmsg_close_table(&bb, ttt);
+	}
+
+	blobmsg_close_array(&bb, a);
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return UBUS_STATUS_OK;
+}
+
 static int cntlr_bk_caps(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -3475,6 +3573,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 				sta_metric_query_params),
 		UBUS_METHOD("unassoc_sta_lm_query", cntlr_unassoc_sta_lm_query,
 				unassoc_sta_lm_query_params),
+		UBUS_METHOD("unassoc_sta_lm_resp", cntlr_unassoc_sta_lm_resp,
+				unassoc_sta_lm_resp_params),
 		UBUS_METHOD("bcn_metrics_query", cntlr_bcn_metrics_query,
 				bcn_metrics_query_params),
 		UBUS_METHOD("bcn_metrics_resp", cntlr_bcn_metrics_resp,

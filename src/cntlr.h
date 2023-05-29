@@ -125,8 +125,7 @@ struct sta {
 
 	uint32_t time_delta;
 
-	/* TODO: change name to match the data (e.g. umetriclist) */
-	struct list_head unassoclist;
+	struct list_head umetriclist;
 
 	struct wifi_sta_element *de_sta;
 
