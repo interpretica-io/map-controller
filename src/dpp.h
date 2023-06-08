@@ -21,7 +21,7 @@
 		((type == DPP_PA_AUTHENTICATION_REQ) || \
 		 (type == DPP_PA_AUTHENTICATION_CONF))
 
-#define DPP_URI_FILE "/var/run/multiap/dpp_uris.json"
+#define DPP_URI_FILE "/etc/multiap/dpp_uris.json"
 
 enum dpp_public_action_frame_type {
 	DPP_PA_AUTHENTICATION_REQ = 0,
