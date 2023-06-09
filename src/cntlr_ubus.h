@@ -29,7 +29,8 @@ int ubus_call_object(struct controller *c, uint32_t obj,
 int cntlr_wait_for_object_timeout(struct controller *c, void *object,
 				  uint32_t tmo_msecs, void *res);
 
-int ieee1905_buildcmdu_linkmetric_resp(struct controller *c, uint16_t msg_type);
+struct cmdu_buff *ieee1905_ubus_buildcmdu(struct ubus_context *ubus_ctx,
+					  uint16_t msg_type);
 
 int cntlr_get_ieee1905_almac(struct controller *c, uint8_t *almac);
 void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *opclass,

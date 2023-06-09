@@ -1636,24 +1636,27 @@ static void cntlr_signal_periodic_run(atimer_t *t)
 static void combined_link_metric_periodic_collection(struct controller *c)
 {
 	trace("%s: --->\n", __func__);
-	struct cmdu_buff *cmdu;
 	struct node *p;
-	struct netif_radio *r;
-	struct netif_iface *bss;
-	uint8_t *bsslist = NULL, *new_bsslist = NULL;
-	uint8_t *radiolist = NULL, *new_radiolist = NULL;
-	int num_bss, num_radio;
-	int radio_index, bss_index;
-	uint8_t hwaddr[6];
+	uint8_t *radiolist = NULL, *bsslist = NULL;
 
 	/* AP metrics query for each agent */
 	/* For each agent */
 	list_for_each_entry(p, &c->nodelist, list) {
+		uint8_t *new_radiolist;
+		struct node *n;
+		struct cmdu_buff *cmdu;
+		struct netif_radio *r;
+		int num_bss = 0, num_radio = 0;
+		uint8_t hwaddr[6];
+
 		num_radio = 0;
 		num_bss = 0;
 		memcpy(hwaddr, p->alid, 6);
 		/* For each radio */
 		list_for_each_entry(r, &p->radiolist, list) {
+			struct netif_iface *bss;
+			int radio_index;
+
 			/* Building a radiolist of all radios */
 			new_radiolist = (uint8_t *)realloc(radiolist,
 							6 * (num_radio + 1) * sizeof(uint8_t));
@@ -1670,6 +1673,9 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 
 			/* For each bss in radio */
 			list_for_each_entry(bss, &r->iflist, list) {
+				int bss_index;
+				uint8_t *new_bsslist;
+
 				if (!bss->bss->is_fbss && !bss->bss->is_bbss)
 					/* if bss is a bsta */
 					continue;
@@ -1696,9 +1702,21 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		}
 
 		send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
 
-		/* 1905 Link metric query */
-		ieee1905_buildcmdu_linkmetric_resp(c, CMDU_TYPE_LINK_METRIC_RESPONSE);	//FIXME: why here?
+		/* query i1905d base CMDU */
+		cmdu = ieee1905_ubus_buildcmdu(c->ubus_ctx, CMDU_TYPE_LINK_METRIC_RESPONSE);
+		if (!cmdu)
+			dbg("No response from stack when generating 0x%04x\n",
+					CMDU_TYPE_LINK_METRIC_RESPONSE);
+
+		n = cntlr_find_node(c, c->almac);
+		if (!n) {
+			cmdu_free(cmdu);
+			goto error;
+		}
+
+		handle_link_metrics_response(c, cmdu, n);
 		cmdu_free(cmdu);
 	}
 error:

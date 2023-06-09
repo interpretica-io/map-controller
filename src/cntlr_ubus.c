@@ -3676,89 +3676,122 @@ int ubus_call_object(struct controller *c, uint32_t obj,
 	return 0;
 }
 
-static void ieee1905_buildcmdu_lm_cb(struct ubus_request *req, int type,
-				  struct blob_attr *msg)
+
+struct buildcmdu_ctx {
+	struct cmdu_buff *buff;
+	int status;
+};
+
+static void ieee1905_ubus_buildcmdu_cb(struct ubus_request *req,
+			  int type, struct blob_attr *msg)
 {
-	char tlv_str[500] = {0};
-	int len, b_len;
-	uint16_t msg_type;
-	uint8_t *tlv = NULL;
-	struct cmdu_buff *cmdu = NULL;
-	struct controller *c;
-	uint16_t mid = 0;
 	struct blob_attr *tb[2];
-	static const struct blobmsg_policy cb_attr[2] = {
+	static const struct blobmsg_policy ev_attr[2] = {
 		[0] = { .name = "type", .type = BLOBMSG_TYPE_INT32 },
-		[1] = { .name = "data", .type = BLOBMSG_TYPE_STRING },
+		[1] = { .name = "data", .type = BLOBMSG_TYPE_STRING }
 	};
+	uint16_t cmdu_type = 0, mid = 0;
+	char *data;
+	uint8_t origin[6] = { 0 };
+	uint8_t *tlv;
+	uint32_t b_len;
+	struct buildcmdu_ctx *ctx = req->priv;
+	struct cmdu_buff **buff = NULL;
 
-	blobmsg_parse(cb_attr, 2, tb, blob_data(msg), blob_len(msg));
-
-	if (!tb[1] || !tb[0])
-		return;
-
-	c  = (struct controller *)req->priv;
-	msg_type = (uint16_t)blobmsg_get_u32(tb[0]);
-	strncpy(tlv_str, blobmsg_data(tb[1]), sizeof(tlv_str) - 1);
-	len = strlen(tlv_str);
-	b_len = (len/2);
-	tlv = (uint8_t *) malloc((b_len) * sizeof(uint8_t));
-	if (tlv == NULL) {
-		err("No Memory\n");
+	if (!ctx) {
+		err("%s: No priv\n", __func__);
 		return;
 	}
-	strtob(tlv_str, b_len, tlv);
 
-	if (msg_type == CMDU_TYPE_LINK_METRIC_RESPONSE) {
-		struct node *n;
+	buff = &ctx->buff;
 
-		cmdu = cmdu_alloc_custom(msg_type, &mid, NULL, c->almac, tlv, b_len);
-		if (!cmdu)
-			goto out;
-		n = cntlr_find_node(c, c->almac);
-		if (!n)
-			goto out;
-
-		handle_link_metrics_response(c, cmdu, n);
-		cmdu_free(cmdu);
+	if (!msg) {
+		err("%s: Message NULL\n", __func__);
+		ctx->status = -1;
+		return;
 	}
 
-out:
+
+	blobmsg_parse(ev_attr, 2, tb, blob_data(msg), blob_len(msg));
+
+	if (!tb[0] || !tb[1])
+		return;
+
+	cmdu_type = blobmsg_get_u32(tb[0]);
+	data = blobmsg_get_string(tb[1]);
+	if (!data) {
+		err("%s: No data\n", __func__);
+		ctx->status = -1;
+		return;
+	}
+
+	dbg("|%s:%d| type = %u data = %s\n", __func__, __LINE__,
+			cmdu_type, data);
+
+	b_len = (strlen(data)/2) - 3;
+
+	tlv = (uint8_t *) calloc(1, b_len);
+	if (!tlv) {
+		err("%s: No memory\n", __func__);
+		ctx->status = -1;
+		return;
+	}
+
+	strtob(data, b_len, tlv);
+
+	*buff = cmdu_alloc_custom(cmdu_type, &mid, NULL, origin,
+			tlv, b_len);
 	free(tlv);
-	return;
+
+	if (!*buff) {
+		err("%s: Couldn't allocate cmdu buff\n", __func__);
+		ctx->status = -1;
+		return;
+	}
+
+	ctx->status = 0;
 }
 
-int ieee1905_buildcmdu_linkmetric_resp(struct controller *c, uint16_t msg_type)
+struct cmdu_buff *ieee1905_ubus_buildcmdu(struct ubus_context *ubus_ctx,
+					  uint16_t msg_type)
 {
 	struct blob_buf b = { 0 };
 	int ret = 0;
 	uint32_t id;
+	struct buildcmdu_ctx ctx = {
+		.buff = NULL,
+		.status = -1,
+	};
 
-	memset(&b, 0, sizeof(struct blob_buf));
+	dbg("|%s:%d| Entry\n", __func__, __LINE__);
+
 	blob_buf_init(&b, 0);
 
 	blobmsg_add_u32(&b, "type", (uint32_t)msg_type);
 
-	if (!c->ubus_ctx)
-		trace("I think that the ubus_ctx is NULL\n");
-	if (ubus_lookup_id(c->ubus_ctx, "ieee1905", &id)) {
-		dbg("[%s:%d] not present i1905", __func__, __LINE__);
+	if (ubus_lookup_id(ubus_ctx, "ieee1905", &id)) {
+		dbg("|%s:%d| not present ieee1905", __func__, __LINE__);
 		goto out;
 	}
 
-	trace("\t\t%s: %d\n", __func__, __LINE__);
+	ret = ubus_invoke(ubus_ctx, id, "buildcmdu",
+			b.head, ieee1905_ubus_buildcmdu_cb,
+			&ctx, 2000);
 
-	ret = ubus_invoke(c->ubus_ctx, id, "buildcmdu",
-			b.head, ieee1905_buildcmdu_lm_cb, c, 5000);
+	if (ctx.status)
+		ret = ctx.status;
+
 	if (ret) {
-		dbg("[%s:%d] ubus call failed for |i1905 buildcmdu|",
-			 __func__, __LINE__);
+		dbg("|%s:%d| ubus call failed for |ieee1905 buildcmdu|",
+					__func__, __LINE__);
 		goto out;
 	}
 out:
 	blob_buf_free(&b);
-	return ret;
-}
+	return ctx.buff;
+	}
+
+
 
 
 int cntlr_wait_for_object_timeout(struct controller *c, void *object,
