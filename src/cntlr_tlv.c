@@ -1848,7 +1848,7 @@ int cntlr_gen_dpp_bootstrapping_uri_notif(struct controller *c,
 	return 0;
 }
 
-int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm)
+int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm, uint8_t caps)
 {
 	struct tlv *t;
 	struct tlv_controller_cap *data;
@@ -1860,8 +1860,7 @@ int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm)
 	t->type = MAP_TLV_CONTROLLER_CAPS;
 	data = (struct tlv_controller_cap *)t->data;
 
-	/* TODO: fill proper values */
-	data->flag = 0x00;
+	data->flag = caps;
 
 	t->len = sizeof(*data);
 	if (cmdu_put_tlv(frm, t))

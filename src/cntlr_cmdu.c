@@ -558,7 +558,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 		if (ret)
 			goto out;
 #endif
-		ret = cntlr_gen_cntlr_capability(c, resp);
+		ret = cntlr_gen_cntlr_capability(c, resp, 0x00);
 		if (ret)
 			goto out;
 	}

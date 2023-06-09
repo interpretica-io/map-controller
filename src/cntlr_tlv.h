@@ -131,7 +131,7 @@ int cntlr_gen_device_1905_layer_security_cap(struct controller *c,
 int cntlr_gen_dpp_bootstrapping_uri_notif(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *radio, uint8_t *bssid,
 		uint8_t *bsta, int uri_len, char *dpp_uri);
-int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm);
+int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm, uint8_t caps);
 int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm);
 #endif /* EASYMESH_VERSION > 2 */
 
