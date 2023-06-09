@@ -13,7 +13,6 @@
 #include <json-c/json.h>
 
 #include <easy/easy.h>
-#include <wifi.h>	// FIXME: should not be included
 
 #include "debug.h"
 #include "utils.h"
