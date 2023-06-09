@@ -1869,7 +1869,7 @@ int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm, uint
 	return 0;
 }
 
-int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm)
+int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_t security)
 {
 	int ret;
 	struct tlv *t;
@@ -1909,7 +1909,7 @@ int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm)
 		dbg("\t\tprofile: %d\n", tlv_data->agent[i].profile);
 
 		/* TODO: Here we need to fill the security */
-		tlv_data->agent[i].security = 0xFF;
+		tlv_data->agent[i].security = security;
 		dbg("\t\tsecurity: %d\n", tlv_data->agent[i].security);
 
 		++i;

@@ -1251,7 +1251,7 @@ struct cmdu_buff *cntlr_gen_agent_list(struct controller *c)
 	}
 
 	/* 1905 AgentList TLV */
-	ret = cntlr_gen_agent_list_tlv(c, cmdu);
+	ret = cntlr_gen_agent_list_tlv(c, cmdu, 0x00);
 	if (ret)
 		goto out;
 
