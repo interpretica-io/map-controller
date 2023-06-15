@@ -133,8 +133,10 @@ static int cntlr_dbg_clear_steer_summary(struct ubus_context *ctx, struct ubus_o
 			s->de_sta->mapsta.stats.btm_success_cnt = 0;
 			s->de_sta->mapsta.stats.btm_failure_cnt = 0;
 			s->de_sta->mapsta.stats.btm_query_resp_cnt = 0;
+			s->de_sta->mapsta.stats.failed_steer_attempts = 0;
 			timestamp_reset(&s->de_sta->mapsta.stats.last_attempt_tsp);
 			timestamp_reset(&s->de_sta->mapsta.stats.last_steer_tsp);
+
 		}
 		return UBUS_STATUS_OK;
 	}
@@ -148,6 +150,7 @@ static int cntlr_dbg_clear_steer_summary(struct ubus_context *ctx, struct ubus_o
 		s->de_sta->mapsta.stats.btm_success_cnt = 0;
 		s->de_sta->mapsta.stats.btm_failure_cnt = 0;
 		s->de_sta->mapsta.stats.btm_query_resp_cnt = 0;
+		s->de_sta->mapsta.stats.failed_steer_attempts = 0;
 		timestamp_reset(&s->de_sta->mapsta.stats.last_attempt_tsp);
 		timestamp_reset(&s->de_sta->mapsta.stats.last_steer_tsp);
 	}
