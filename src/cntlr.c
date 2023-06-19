@@ -528,15 +528,15 @@ void cntlr_notify_client_steer_req_evt(struct controller *c,
 }
 
 void cntlr_notify_client_steer_result(struct controller *c,
-		uint8_t *sta_mac, bool steer_success)
+		uint8_t *sta_mac, int result)
 {
 	char ev_data[1024] = {0};
 
 	snprintf(ev_data, sizeof(ev_data),
 	         "{\"sta_mac\":\""MACFMT"\""
-	         ",\"status\":%s}",
-	         MAC2STR(sta_mac),
-	         steer_success ? "SUCCESS" : "FAIL");
+	         ",\"status\":%d}",
+	         MAC2STR(sta_mac), result);
+
 	cntlr_notify_event(c, "client_steer_result", ev_data);
 }
 
@@ -582,7 +582,8 @@ static void cntlr_btm_req_timer_cb(atimer_t *t)
 				s->de_sta->mapsta.pending_btm_resp_num;
 		s->de_sta->mapsta.pending_btm_resp_num = 0;
 
-		cntlr_notify_client_steer_result(c, s->de_sta->macaddr, false);
+		cntlr_notify_client_steer_result(c, s->de_sta->macaddr,
+				STEER_RESULT_FAIL_TIMEOUT);
 	}
 }
 

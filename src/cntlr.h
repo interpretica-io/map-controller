@@ -391,7 +391,7 @@ void cntlr_notify_client_steer_req_evt(struct controller *c,
 			uint8_t *bssid, uint32_t sta_nr, uint8_t stas[][6],
 			uint32_t bssid_nr, uint8_t target_bssid[][6]);
 void cntlr_notify_client_steer_result(struct controller *c,
-		uint8_t *sta_mac, bool steer_success);
+		uint8_t *sta_mac, int result);
 struct steer_control_config *get_steer_control_config(struct controller *c);
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr);
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);

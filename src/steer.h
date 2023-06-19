@@ -45,6 +45,13 @@ enum steer_mode {
 	STEER_MODE_OPPORTUNITY,
 };
 
+enum steer_result {
+	STEER_RESULT_SUCCESS,
+	STEER_RESULT_FAIL_RSP,       /* got BTM response frame with result != 0 */
+	STEER_RESULT_FAIL_TIMEOUT,   /* no BTM response recvd within specified time */
+	STEER_RESULT_FAIL_ASOC_CTRL, /* tried to assoc control an associated STA */
+};
+
 typedef enum steer_verdict steer_verdict_t;
 typedef enum steer_reason steer_reason_t;
 typedef enum steer_mode steer_mode_t;
