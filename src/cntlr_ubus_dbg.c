@@ -176,13 +176,15 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 	struct controller *c = container_of(obj, struct controller, obj_dbg);
 	struct node *node;
 	struct blob_buf bb = { 0 };
-	void *devs_arr;
 	char macaddrstr[18] = { 0 };
 
 	blob_buf_init(&bb, 0);
-	devs_arr = blobmsg_open_array(&bb, "bh_topology_devs");
+
+	blobmsg_add_string(&bb, "topology_model_valid", is_bh_topology_valid() ? "Yes":"No");
 
 	if (is_bh_topology_valid()) {
+		void *devs_arr = blobmsg_open_array(&bb, "bh_topology_devs");
+
 		list_for_each_entry(node, &c->nodelist, list) {
 			const struct bh_topology_dev *topo_dev =
 				find_bh_topology_device(node->alid);
@@ -192,6 +194,8 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 				const struct backhaul_info *bh_info =
 					&topo_dev->bh_info;
 
+				blobmsg_add_u32(&bb, "time_since_topo_response",
+					timestamp_elapsed_sec(&topo_dev->last_topo_response));
 				blobmsg_add_string(&bb, "al_mac",
 					hwaddr_ntoa(topo_dev->al_macaddr, macaddrstr));
 				blobmsg_add_u16(&bb, "hops_from_root", bh_info->level_in_tree);
@@ -220,10 +224,9 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 				blobmsg_close_table(&bb, dev_table);
 			}
 		}
+		blobmsg_close_array(&bb, devs_arr);
 	}
 
-
-	blobmsg_close_array(&bb, devs_arr);
 	ubus_send_reply(ctx, req, bb.head);
 	blob_buf_free(&bb);
 

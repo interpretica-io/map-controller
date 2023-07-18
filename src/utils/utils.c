@@ -170,7 +170,7 @@ int timestamp_invalid(struct timespec *ts)
 }
 
 /* Time difference in seconds */
-uint32_t timestamp_elapsed_sec(struct timespec *ts)
+uint32_t timestamp_elapsed_sec(const struct timespec *ts)
 {
 	struct timespec now;
 	uint32_t elapsed;
@@ -210,7 +210,7 @@ int timestamp_expired(struct timespec *a, unsigned int tmo_ms)
 	return 0;
 }
 
-char *time_to_timestamp(time_t *t, char *tsp)
+char *time_to_timestamp(const time_t *t, char *tsp)
 {
 	char tmpbuf[64] = {0};
 	struct tm res;

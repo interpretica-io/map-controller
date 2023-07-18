@@ -345,6 +345,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 			new_bh_topo_dev = true;
 		}
 
+		set_bh_toplogy_response_timestamp(bh_topo_dev);
+
 		if (new_bh_topo_dev ||
 			has_interface_info_changed(tlv_dev_info,
 						bh_topo_dev)) {
@@ -355,6 +357,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 			copy_interface_info_from_tlv(tlv_dev_info,
 							bh_topo_dev);
 		}
+
 	}
 
 	if (!bh_topo_dev) {

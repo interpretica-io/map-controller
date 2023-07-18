@@ -300,6 +300,10 @@ void copy_neighbor_info_from_tlvs(const struct tlv_1905neighbor **neighbor_tlvs,
 
 }
 
+void set_bh_toplogy_response_timestamp(struct bh_topology_dev *bh_topo_dev)
+{
+	timestamp_update(&bh_topo_dev->last_topo_response);
+}
 
 static void clear_backhaul_tree_relations(struct list_head *bh_topo_dev_list)
 {

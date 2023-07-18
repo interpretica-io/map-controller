@@ -1,6 +1,7 @@
 #include "backhaul_topology_dbg.h"
 #include "backhaul_topology.h"
 #include "utils/debug.h"
+#include "utils/utils.h"
 
 #include <easy/utils.h>
 #include <libubox/list.h>
@@ -82,6 +83,7 @@ void dbg_dump_bh_topo_dev(const struct bh_topology_dev *bh_topo_dev,
 	int i;
 
 	dbg("%s bh_topology_dev:\n", pref);
+	dbg("%s .last_topo_response: %u\n", pref, timestamp_elapsed_sec(&bh_topo_dev->last_topo_response));
 	dbg("%s .al_macaddr: " MACFMT "\n", pref, MAC2STR(bh_topo_dev->al_macaddr));
 	dbg("%s .number_of_interfaces: %d\n", pref, bh_topo_dev->number_of_interfaces);
 	dbg("%s .num_of_ifaces_with_neighbors: %d\n", pref, bh_topo_dev->num_of_ifaces_with_neighbors);

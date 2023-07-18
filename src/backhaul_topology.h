@@ -3,6 +3,7 @@
 
 #include <libubox/list.h>
 #include <stdint.h>
+#include <time.h>
 
 struct tlv_device_info;
 struct tlv_1905neighbor;
@@ -35,6 +36,7 @@ struct backhaul_info {
 /** Represents single device and its relation to neighbors in BH tree. */
 struct bh_topology_dev {
 	struct list_head list_element;
+	struct timespec last_topo_response;
 
 	uint8_t al_macaddr[6];
 	uint8_t number_of_interfaces;
@@ -105,6 +107,11 @@ void copy_neighbor_info_from_tlvs(const struct tlv_1905neighbor **neighbor_tlvs,
 				  const uint16_t *tlv_lengths,
 				  uint8_t tlv_number,
 				  struct bh_topology_dev *bh_topo_dev);
+
+/**
+ * Shall be called each time device provides topology response.
+ */
+void set_bh_toplogy_response_timestamp(struct bh_topology_dev *bh_topo_dev);
 
 /**
  * Builds backhaul topology tree from unordered list of bh_topology_dev structs
