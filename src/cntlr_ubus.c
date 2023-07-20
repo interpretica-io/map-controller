@@ -481,8 +481,8 @@ static char *cntrl_status_reason(uint8_t reason)
 	return "unknown";
 }
 
-static void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *opclass,
-				const char *name, int opclass_id)
+void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *opclass,
+			      const char *name, int opclass_id)
 {
 	char age[64];
 	void *a, *aa, *t, *tt;

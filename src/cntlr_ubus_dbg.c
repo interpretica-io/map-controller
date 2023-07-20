@@ -49,6 +49,7 @@
 #include "cntlr_cmdu.h"
 #include "backhaul_topology.h"
 #include "backhaul_topology_dbg.h"
+#include "cntlr_ubus.h"
 
 #define OBJECT_INVALID	((uint32_t)-1)
 
@@ -168,6 +169,35 @@ static int cntlr_dbg_clear_steer_summary(struct ubus_context *ctx, struct ubus_o
 	return UBUS_STATUS_OK;
 }
 
+static struct wifi_radio_opclass *
+cntrl_dbg_get_cur_opclass_by_bssid(struct controller *c, const unsigned char *bssid)
+{
+	struct node *node;
+
+	list_for_each_entry(node, &c->nodelist, list) {
+		struct netif_radio *radio = NULL;
+
+		list_for_each_entry(radio, &node->radiolist, list) {
+			struct netif_iface *iface = NULL;
+
+			list_for_each_entry(iface, &radio->iflist, list) {
+				if (!iface->bss)
+					continue;
+				if (!iface->bss->enabled)
+					continue;
+				if (!iface->bss->is_bbss)
+					continue;
+				if (memcmp(iface->bss->bssid, bssid, 6))
+					continue;
+
+				return &radio->radio_el->cur_opclass;
+			}
+		}
+	}
+
+	return NULL;
+}
+
 static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 				      struct ubus_object *obj,
 				      struct ubus_request_data *req,
@@ -202,6 +232,7 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 				/* If device is not root device */
 				if (bh_info->parent_in_tree) {
 					void  *bh_table = blobmsg_open_table(&bb, "bh_info");
+					struct wifi_radio_opclass *opclass;
 
 					blobmsg_add_string(&bb, "parent_in_tree",
 						hwaddr_ntoa(bh_info->parent_in_tree->al_macaddr, macaddrstr));
@@ -213,6 +244,12 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 					if (bh_info->own_iface) {
 						blobmsg_add_string(&bb, "own_iface",
 							hwaddr_ntoa(bh_info->own_iface->macaddr, macaddrstr));
+					}
+
+					if ((bh_info->parent_iface->media_type >> 8) == 1) {
+						opclass = cntrl_dbg_get_cur_opclass_by_bssid(c, bh_info->parent_iface->macaddr);
+						if (opclass)
+							cntlr_status_add_opclass(&bb, opclass, "cur_opclass", 0);
 					}
 
 					blobmsg_close_table(&bb, bh_table);
