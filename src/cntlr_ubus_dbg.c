@@ -194,8 +194,6 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 				const struct backhaul_info *bh_info =
 					&topo_dev->bh_info;
 
-				blobmsg_add_u32(&bb, "time_since_topo_response",
-					timestamp_elapsed_sec(&topo_dev->last_topo_response));
 				blobmsg_add_string(&bb, "al_mac",
 					hwaddr_ntoa(topo_dev->al_macaddr, macaddrstr));
 				blobmsg_add_u16(&bb, "hops_from_root", bh_info->level_in_tree);
@@ -220,6 +218,8 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 					blobmsg_close_table(&bb, bh_table);
 				}
 
+				blobmsg_add_u32(&bb, "time_since_topo_response",
+					timestamp_elapsed_sec(&topo_dev->last_topo_response));
 
 				blobmsg_close_table(&bb, dev_table);
 			}

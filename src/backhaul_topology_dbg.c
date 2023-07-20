@@ -21,9 +21,20 @@ static const char *get_prefix(enum dbg_bh_topo_indent_lvl indent_level)
 
 const char *i1905_media_type_to_str(uint16_t media_type)
 {
-	switch (media_type >> 8) {
-	case 0:  return "Ethernet";
-	case 1:  return "Wi-Fi";
+	switch (media_type) {
+	case 0x0000:  return "Ethernet (802_3U_FAST_ETHERNET)";
+	case 0x0001:  return "Ethernet (802_3AB_GIGABIT_ETHERNET)";
+	case 0x0100:  return "Wi-Fi (802_11B_2_4_GHZ)";
+	case 0x0101:  return "Wi-Fi (802_11G_2_4_GHZ)";
+	case 0x0102:  return "Wi-Fi (802_11A_5_GHZ)";
+	case 0x0103:  return "Wi-Fi (802_11N_2_4_GHZ )";
+	case 0x0104:  return "Wi-Fi (802_11N_5_GHZ)";
+	case 0x0105:  return "Wi-Fi (802_11AC_5_GHZ)";
+	case 0x0106:  return "Wi-Fi (802_11AD_60_GHZ)";
+	case 0x0107:  return "Wi-Fi (802_11AF_WHITESPACE)";
+	case 0x0108:  return "Wi-Fi (802_11AX)";
+	case 0x0109:  return "Wi-Fi (802_11BE)";
+
 	default: return "Other";
 	}
 }
