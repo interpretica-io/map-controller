@@ -579,7 +579,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		struct node *n, struct cmdu_buff *rx_cmdu, uint8_t *radio_id,
 		struct tlv *wsc, uint16_t mid)
 {
-	struct iface_credential *cred;
+	struct iface_credential *cred = NULL;
 	struct cmdu_buff *resp;
 	uint16_t msglen;
 	uint8_t *msg;
@@ -631,13 +631,18 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	if (ret)
 		goto out;
 
+	ret = 1;
 	list_for_each_entry(cred, &c->cfg.aplist, list) {
 		if (cred->band != e_band)
 			continue;
 
 		/* Will return non-zero if band did not match OR on failure */
-		cntlr_gen_wsc(c, resp, cred, msg, msglen, e_band, e_auth);
+		ret = cntlr_gen_wsc(c, resp, cred, msg, msglen, e_band, e_auth);
 	}
+
+	/*This means that none of the ap in the radio is enabled so set a tear down bit for this*/
+	if (ret == 1)
+		cntlr_gen_wsc(c, resp, NULL, msg, msglen, e_band, e_auth);
 
 	hwaddr_ntoa(radio_id, macstr);
 	hwaddr_ntoa(rx_cmdu->origin, alidstr);

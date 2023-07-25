@@ -234,49 +234,62 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 
 	t->type = TLV_TYPE_WSC;
 	cred.band = band;
-	memcpy(cred.ssid, (char *)iface_cred->ssid, strlen((char *)iface_cred->ssid));
-	cred.ssidlen = strlen((char *)iface_cred->ssid);
-	cred.auth_type = wifi_sec_to_auth_types(iface_cred->sec);
-	if (cred.auth_type == WPS_AUTH_OPEN)
-		cred.enc_type = WPS_ENCR_NONE;
-	else /* by default use encryption type AES */
-		cred.enc_type = WPS_ENCR_AES; /* TODO: TKIP? */
 
-	memcpy(cred.key, (char *)iface_cred->key, strlen((char *)iface_cred->key));
-	cred.keylen = strlen((char *)iface_cred->key);
-
-	/* backhaul BSS */
-	cred.mapie |= (iface_cred->multi_ap & 0x01) << 6;
-	/* fronthaul BSS */
-	cred.mapie |= (iface_cred->multi_ap & 0x02) << 4;
-	/* backhaul STA */
-	cred.mapie |= (iface_cred->disallow_bsta << 2);
-	/* teardown bit */
-	cred_auth = wifi_sec_to_auth_types(iface_cred->sec);
-
-	/* if m1 does not support cred auth or cred auth is strictly higher,
-	 * reject and teardown
-	 */
-	if ((cred_auth & m1_auth) != cred_auth) {
+	if (iface_cred == NULL) {
 		cred.mapie |= 1 << 4;
-		warn("|%s:%d| setting teardown bit (m1 auth:%04x "\
-		     "creds auth:%04x)\n", __func__, __LINE__,
-		     m1_auth, cred_auth);
-	}
+		warn("|%s:%d| setting teardown bit as all ap in radio is disabled\n", __func__, __LINE__);
+		ret = wsc_build_m2(msg, msglen, &cred,
+			NULL, 0, &m2, &m2_size);
+		if (ret) {
+			dbg("Error building m2!\n");
+			return ret;
+		}
+	} else {
 
-	strncpy(cred.manufacturer, iface_cred->manufacturer, 64);
-	strncpy(cred.model_name, iface_cred->model_name, 32);
-	strncpy(cred.device_name, iface_cred->device_name, 32);
-	memcpy(cred.model_number, iface_cred->model_number, 32);
-	memcpy(cred.serial_number, iface_cred->serial_number, 32);
-	memcpy(cred.device_type, iface_cred->device_type, 8);
+		memcpy(cred.ssid, (char *)iface_cred->ssid, strlen((char *)iface_cred->ssid));
+		cred.ssidlen = strlen((char *)iface_cred->ssid);
+		cred.auth_type = wifi_sec_to_auth_types(iface_cred->sec);
+		if (cred.auth_type == WPS_AUTH_OPEN)
+			cred.enc_type = WPS_ENCR_NONE;
+		else /* by default use encryption type AES */
+			cred.enc_type = WPS_ENCR_AES; /* TODO: TKIP? */
 
-	ret = wsc_build_m2(msg, msglen, &cred,
-			   (struct wsc_vendor_ie *) iface_cred->ven_ies,
-			   iface_cred->num_ven_ies, &m2, &m2_size);
-	if (ret) {
-		dbg("Error building m2!\n");
-		return ret;
+		memcpy(cred.key, (char *)iface_cred->key, strlen((char *)iface_cred->key));
+		cred.keylen = strlen((char *)iface_cred->key);
+
+		/* backhaul BSS */
+		cred.mapie |= (iface_cred->multi_ap & 0x01) << 6;
+		/* fronthaul BSS */
+		cred.mapie |= (iface_cred->multi_ap & 0x02) << 4;
+		/* backhaul STA */
+		cred.mapie |= (iface_cred->disallow_bsta << 2);
+		/* teardown bit */
+		cred_auth = wifi_sec_to_auth_types(iface_cred->sec);
+
+		/* if m1 does not support cred auth or cred auth is strictly higher,
+		* reject and teardown
+		*/
+		if ((cred_auth & m1_auth) != cred_auth) {
+			cred.mapie |= 1 << 4;
+			warn("|%s:%d| setting teardown bit (m1 auth:%04x "\
+				"creds auth:%04x)\n", __func__, __LINE__,
+				m1_auth, cred_auth);
+		}
+
+		strncpy(cred.manufacturer, iface_cred->manufacturer, 64);
+		strncpy(cred.model_name, iface_cred->model_name, 32);
+		strncpy(cred.device_name, iface_cred->device_name, 32);
+		memcpy(cred.model_number, iface_cred->model_number, 32);
+		memcpy(cred.serial_number, iface_cred->serial_number, 32);
+		memcpy(cred.device_type, iface_cred->device_type, 8);
+
+		ret = wsc_build_m2(msg, msglen, &cred,
+				(struct wsc_vendor_ie *) iface_cred->ven_ies,
+				iface_cred->num_ven_ies, &m2, &m2_size);
+		if (ret) {
+			dbg("Error building m2!\n");
+			return ret;
+		}
 	}
 
 	t->len = m2_size;
