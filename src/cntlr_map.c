@@ -237,7 +237,16 @@ int handle_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 #ifdef EASYMESH_VENDOR_EXT
 static int topology_response_vext(struct controller *c, struct node *n, struct tlv *tv[16])
 {
+	const uint8_t vendor_oui[4] = {0};
+	uint32_t oui = 0;
 	int num = 0;
+
+
+	BUF_PUT_BE24(vendor_oui, EASYMESH_VENDOR_EXT_OUI_DEFAULT);
+#ifdef EASYMESH_VENDOR_EXT_OUI
+	oui = EASYMESH_VENDOR_EXT_OUI;
+	BUF_PUT_BE24(vendor_oui, oui);
+#endif
 
 	/* vendor tlv containing backhaul interfaces only */
 	while (num < 16 && tv[num]) {
@@ -250,7 +259,7 @@ static int topology_response_vext(struct controller *c, struct node *n, struct t
 			return -1;
 
 		/* oui (3 bytes) */
-		memcpy(oui2, EASYMESH_VENDOR_EXT_OUI, 3);
+		memcpy(oui2, vendor_oui, 3);
 		oui2[2]++;
 
 		if (memcmp(tlv->oui, oui2, 3)) {

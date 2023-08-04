@@ -1043,7 +1043,16 @@ bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][1
 #ifdef EASYMESH_VENDOR_EXT
 static int validate_topology_response_vext(struct tlv *tv[16])
 {
+	const uint8_t vendor_oui[4] = {0};
+	uint32_t oui = 0;
 	int num = 0;
+
+
+	BUF_PUT_BE24(vendor_oui, EASYMESH_VENDOR_EXT_OUI_DEFAULT);
+#ifdef EASYMESH_VENDOR_EXT_OUI
+	oui = EASYMESH_VENDOR_EXT_OUI;
+	BUF_PUT_BE24(vendor_oui, oui);
+#endif
 
 	while (num < 16 && tv[num]) {
 		uint16_t tlv_len = 0;
@@ -1063,7 +1072,7 @@ static int validate_topology_response_vext(struct tlv *tv[16])
 		if (offset + 3 > tlv_len)
 			return -1;
 
-		memcpy(oui2, EASYMESH_VENDOR_EXT_OUI, 3);
+		memcpy(oui2, vendor_oui, 3);
 		oui2[2]++;
 		if (memcmp(tlv->oui, oui2, 3)) {
 			num++;

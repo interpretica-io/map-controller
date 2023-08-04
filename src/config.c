@@ -1185,10 +1185,18 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		uint8_t offset = 0;
 		uint8_t attr = 0x4c;
 		uint8_t attr_len = 0x01;
+		const uint8_t vendor_oui[4] = {0};
+		uint32_t oui = 0;
 
+
+		BUF_PUT_BE24(vendor_oui, EASYMESH_VENDOR_EXT_OUI_DEFAULT);
+#ifdef EASYMESH_VENDOR_EXT_OUI
+		oui = EASYMESH_VENDOR_EXT_OUI;
+		BUF_PUT_BE24(vendor_oui, oui);
+#endif
 		ext = &cred->ven_ies[0];
 
-		memcpy(ext->oui, EASYMESH_VENDOR_EXT_OUI, 3);
+		memcpy(ext->oui, vendor_oui, 3);
 		ext->len = 3;
 		ext->payload = calloc(1, ext->len);
 		if (!ext->payload)

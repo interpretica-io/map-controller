@@ -31,8 +31,9 @@
 #include "steer.h"
 #include "allmac.h"
 
-#ifndef EASYMESH_VENDOR_EXT_OUI
-#define EASYMESH_VENDOR_EXT_OUI         (uint8_t *)"\x00\x11\x22"
+
+#ifndef EASYMESH_VENDOR_EXT_OUI_DEFAULT
+#define EASYMESH_VENDOR_EXT_OUI_DEFAULT		0xB456FA  /* IOPSYS OUI */
 #endif
 
 extern const char *ubus_socket;
