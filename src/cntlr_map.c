@@ -184,7 +184,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				  struct node *n)
 {
 	uint8_t almac[6] = {0};
-	struct tlv *tv[2][16] = {0};
+	struct tlv *tv[2][TLV_MAXNUM] = {0};
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_aladdr *aladdr;
 	struct tlv *t;
@@ -235,7 +235,7 @@ int handle_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 }
 
 #ifdef EASYMESH_VENDOR_EXT
-static int topology_response_vext(struct controller *c, struct node *n, struct tlv *tv[16])
+static int topology_response_vext(struct controller *c, struct node *n, struct tlv *tv[TLV_MAXNUM])
 {
 	const uint8_t vendor_oui[4] = {0};
 	uint32_t oui = 0;
@@ -249,7 +249,7 @@ static int topology_response_vext(struct controller *c, struct node *n, struct t
 #endif
 
 	/* vendor tlv containing backhaul interfaces only */
-	while (num < 16 && tv[num]) {
+	while (num < TLV_MAXNUM && tv[num]) {
 		struct tlv_vendor_bbss *tlv;
 		int i, offset = 0;
 		uint8_t oui2[3];  /* TODO: use the same vendor oui-type */
@@ -312,11 +312,11 @@ static int topology_response_vext(struct controller *c, struct node *n, struct t
 int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	struct controller *c = (struct controller *) cntlr;
-	struct tlv *tv[12][16] = {0};
+	struct tlv *tv[12][TLV_MAXNUM] = {0};
 	struct bh_topology_dev *bh_topo_dev = NULL;
-	const struct tlv_1905neighbor *neighbor_tlvs[16] = { NULL };
+	const struct tlv_1905neighbor *neighbor_tlvs[TLV_MAXNUM] = { NULL };
 	uint8_t neigh_tlv_cnt = 0;
-	uint16_t tlv_lengths[16] = { 0 };
+	uint16_t tlv_lengths[TLV_MAXNUM] = { 0 };
 
 	trace("%s: --->\n", __func__);
 
@@ -369,7 +369,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 	/* 1905.1 neighbor device TLVs */
 	neigh_tlv_cnt = 0;
-	while (tv[3][neigh_tlv_cnt] && (neigh_tlv_cnt < 16)) {
+	while (tv[3][neigh_tlv_cnt] && (neigh_tlv_cnt < TLV_MAXNUM)) {
 		neighbor_tlvs[neigh_tlv_cnt] =
 			(struct tlv_1905neighbor *)tv[3][neigh_tlv_cnt]->data;
 
@@ -953,7 +953,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	struct tlv *t;
 	struct cmdu_buff *cmdu;
 	uint8_t almac[6] = {0};
-	struct tlv *tv[7][16] = {0};
+	struct tlv *tv[7][TLV_MAXNUM] = {0};
 	int ret = 0;
 	char freq_band[8] = {0};
 
@@ -1058,7 +1058,7 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct
 	trace("%s: --->\n", __func__);
 	struct controller *c = (struct controller *) cntlr;
 	bool has_cntlr = false;
-	struct tlv *tv[7][16] = {0};
+	struct tlv *tv[7][TLV_MAXNUM] = {0};
 	int self_response = !memcmp(rx_cmdu->origin, c->almac, 6);
 
 	cntlr_set_link_profile(c, n, rx_cmdu);
@@ -1147,7 +1147,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 
 	struct controller *c = (struct controller *) cntlr;
 	struct cmdu_buff *cmdu;
-	struct tlv *tv[4][16] = {0};
+	struct tlv *tv[4][TLV_MAXNUM] = {0};
 	struct tlv_ap_radio_basic_cap *ap_caps;
 	uint8_t wildcard[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 	struct node_policy *np;
@@ -1194,7 +1194,7 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	trace("%s: --->\n", __func__);
 
 	struct controller *c = (struct controller *) cntlr;
-	struct tlv *tv[1][16] = {0};
+	struct tlv *tv[1][TLV_MAXNUM] = {0};
 	int idx;
 
 	trace("parsing 1905 ack |" MACFMT "|\n", MAC2STR(cmdu->origin));
@@ -1206,7 +1206,7 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	}
 
 	idx = 0;
-	while (tv[0][idx]) {
+	while (idx < TLV_MAXNUM && tv[0][idx]) {
 		struct tlv_error_code *data;
 		struct tlv *t = (struct tlv *)tv[0][idx++];
 		uint16_t mid = cmdu_get_mid(cmdu);
@@ -1464,7 +1464,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	int i = 0;
 	int offset = 0;
 	struct controller *c = (struct controller *) cntlr;
-	struct tlv *tv[13][16];
+	struct tlv *tv[13][TLV_MAXNUM] = {0};
 
 	if (!validate_ap_caps_report(cmdu, tv, n->map_profile)) {
 		dbg("cmdu validation: [AP_CAPS_REPORT] failed, ifce \"%s\"\n",
@@ -1489,7 +1489,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 
 	index = 0;
 	/* Parse AP Radio Basic Capabilities TLV */
-	while (tv[1][index] && (index < 16)) {
+	while (index < TLV_MAXNUM && tv[1][index]) {
 		struct wifi_radio_opclass e4 = {};
 		struct wifi_radio_opclass *opclass;
 		struct netif_radio *r;
@@ -1564,7 +1564,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 
 	index = 0;
 	/* AP HT Capabilities TLV */
-	while (tv[2][index] && (index < 16)) {
+	while (index < TLV_MAXNUM && tv[2][index]) {
 		struct netif_radio *r;
 		uint8_t *tv_data = (uint8_t *)tv[2][index++]->data;
 		struct tlv_ap_ht_cap *ht_caps =
@@ -1579,7 +1579,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 
 	index = 0;
 	/* AP VHT Capabilities TLV */
-	while (tv[3][index] && (index < 16)) {
+	while (index < TLV_MAXNUM && tv[3][index]) {
 		struct netif_radio *r;
 		uint8_t *tv_data = (uint8_t *)tv[3][index++]->data;
 		struct tlv_ap_vht_cap *vht_caps =
@@ -1597,7 +1597,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	offset = 0;
 	index = 0;
 	/* AP HE Capabilities TLV */
-	while (tv[4][index] && (index < 16)) {
+	while (index < TLV_MAXNUM && tv[4][index]) {
 		struct netif_radio *r;
 		uint8_t *tv_data = (uint8_t *)tv[4][index++]->data;
 		struct tlv_ap_he_cap *he_caps =
@@ -1636,7 +1636,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 {
 	int idx, offset = 0;
 	int i, j;
-	struct tlv *tv[4][16] = { 0 };
+	struct tlv *tv[4][TLV_MAXNUM] = { 0 };
 	struct netif_radio *r;
 	int ret;
 
@@ -1650,7 +1650,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	}
 
 	idx = 0;
-	while (tv[0][idx]) {
+	while (idx < TLV_MAXNUM && tv[0][idx]) {
 		struct tlv *t = (struct tlv *)tv[0][idx++];
 		uint8_t mac[6] = { 0 };
 		int num_opclass;
@@ -1709,7 +1709,7 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	int idx = 0;
 	struct controller *c = (struct controller *) cntlr;
 	int ret;
-	struct tlv *tv[2][16];
+	struct tlv *tv[2][TLV_MAXNUM] = {0};
 	/*
 	 * [0] MAP_TLV_OPERATING_CHANNEL_REPORT
 	 * todo:
@@ -1725,7 +1725,7 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		return ret;
 	}
 
-	while (tv[0][idx]) {
+	while (idx < TLV_MAXNUM && tv[0][idx]) {
 		int i;
 		int offset = 0;
 		uint8_t mac[6] = {0};
@@ -1782,7 +1782,7 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	struct netif_iface *ifc;
 	struct wifi_bss_element *b;
 	//struct link_metrics *link;
-	struct tlv *tv[7][16] = { 0 };
+	struct tlv *tv[7][TLV_MAXNUM] = { 0 };
 	struct tlv_ap_metrics *p;
 
 	if (!cmdu) {
@@ -1802,7 +1802,7 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 
 	/* Storing AP Metrics TLV */
 	idx = 0;
-	while (tv[0][idx]) {
+	while (idx < TLV_MAXNUM && tv[0][idx]) {
 		p = (struct tlv_ap_metrics *) tv[0][idx++]->data;
 		if (!p)
 			continue;
@@ -2147,7 +2147,7 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
 				 struct node *n)
 {
 	trace("%s: --->\n", __func__);
-	struct tlv *tv[2][16];
+	struct tlv *tv[2][TLV_MAXNUM] = {0};
 	int num = 0;
 	int ret;
 
@@ -2261,7 +2261,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 	int i, idx = 0;
 	int offset = 0;
 	struct controller *c = (struct controller *) cntlr;
-	struct tlv *tv[3][16] = { 0 };
+	struct tlv *tv[3][TLV_MAXNUM] = { 0 };
 	int ret;
 
 	trace("%s: --->\n", __func__);
@@ -2529,7 +2529,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 		struct cmdu_buff *cmdu, struct node *n)
 {
 	struct controller *c = (struct controller *) cntlr;
-	struct tlv *tv[1][16] = {0};
+	struct tlv *tv[1][TLV_MAXNUM] = {0};
 	int i = 0;
 	int ret = 0;
 
@@ -2606,7 +2606,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 {
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_beacon_metrics_resp *resp;
-	struct tlv *tv[1][16] = {0};
+	struct tlv *tv[1][TLV_MAXNUM] = {0};
 	uint8_t *ppos;
 	struct sta *s;
 	struct bcnreq *br;
@@ -2774,7 +2774,7 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 {
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_steer_btm_report *resp;
-	struct tlv *tv[1][16] = {0};
+	struct tlv *tv[1][TLV_MAXNUM] = {0};
 	struct sta *s;
 	struct wifi_apsta_steer_history *attempt;
 	char ev_data[512] = {0};
@@ -3270,8 +3270,8 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu,
 	dbg("%s: --->\n", __func__);
 
 	int num_result = 256;
-	struct tlv *tv_tsp[1][16];
-	struct tlv *tv_scan[256];
+	struct tlv *tv_tsp[1][TLV_MAXNUM] = {0};
+	struct tlv *tv_scan[256] = {0};
 	char timestamp[TIMESTAMP_MAX_LEN] = {0};
 	int len;
 	struct tlv_timestamp *p = NULL;
@@ -3322,7 +3322,7 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu,
 				    struct node *n)
 {
 	uint8_t *tv_data;
-	struct tlv *tv[1][16];
+	struct tlv *tv[1][TLV_MAXNUM] = {0};
 	int num = 0;
 	struct controller *c = (struct controller *) cntlr;
 	int ret;
@@ -3339,7 +3339,7 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu,
 		return -1;
 	}
 
-	while (tv[0][num]) {
+	while (num < TLV_MAXNUM && tv[0][num]) {
 		struct netif_radio *r;
 		struct tlv_bsta_radio_cap *p;
 
@@ -3382,7 +3382,7 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	trace("%s: --->\n", __func__);
 	struct controller *c = (struct controller *)cntlr;
 	struct tlv *t;
-	struct tlv *tv[PROXIED_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+	struct tlv *tv[PROXIED_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 	struct tlv_1905_encap_dpp *encap;
 	struct encap_dpp_frame *frm;
 	bool mac_present;
@@ -3560,7 +3560,7 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 
 	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tlv;
-	struct tlv *tlvs[DIRECT_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+	struct tlv *tlvs[DIRECT_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 
 	if (!validate_direct_encap_dpp(cmdu, tlvs)) {
 		dbg("cmdu validation: [DIRECT_ENCAP_DPP] failed\n");
@@ -3584,7 +3584,7 @@ int handle_bss_configuration_request(void *cntlr, struct cmdu_buff *request_cmdu
 	int res;
 	struct cmdu_buff *response_cmdu;
 	struct controller *c = (struct controller *)cntlr;
-	struct tlv *tlvs[BSS_CFG_REQ_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+	struct tlv *tlvs[BSS_CFG_REQ_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 
 	cntlr_set_link_profile(c, n, request_cmdu);
 
@@ -3631,7 +3631,7 @@ int handle_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu,
 	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tlv;
 
-	struct tlv *tlvs[BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+	struct tlv *tlvs[BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 
 	if (!validate_bss_configuration_result(cmdu, tlvs, n->map_profile)) {
 		dbg("cmdu validation: [BSS_CONFIGURATION_RESULT] failed\n");
@@ -3657,7 +3657,7 @@ int handle_dpp_bootstraping_uri_notificiation(void *cntlr, struct cmdu_buff *cmd
 
 	struct controller *controller = (struct controller *)cntlr;
 	struct tlv *tlv;
-	struct tlv *tlvs[DPP_BOOTSTRAP_URI_NOTIF_MAX_NUMBER_OF_TLV_TYPES][16] = { 0 };
+	struct tlv *tlvs[DPP_BOOTSTRAP_URI_NOTIF_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 
 	if (!validate_dpp_bootstraping_uri_notification(cmdu, tlvs)) {
 		dbg("cmdu validation: [DPP_BOOTSTRAP_URI_NOTIF] failed\n");

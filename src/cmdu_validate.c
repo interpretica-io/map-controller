@@ -443,7 +443,7 @@ static int check_assoc_sta_ext_link_metrics_tlv(struct tlv *tlv)
 	return 0;
 }
 
-bool validate_1905_ack(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
+bool validate_1905_ack(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM], uint8_t profile)
 {
 	int num = 0;
 	int ret;
@@ -749,7 +749,7 @@ static int check_bss_config_request_tlv(struct tlv *t)
 }
 #endif /* EASYMESH_VERSION > 2 */
 
-bool validate_topology_notification(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
+bool validate_topology_notification(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM], uint8_t profile)
 {
 	int ret;
 
@@ -766,7 +766,7 @@ bool validate_topology_notification(struct cmdu_buff *cmdu, struct tlv *tv[][16]
 	return true;
 }
 
-bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
+bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM], uint8_t profile)
 {
 	int ret = 0;
 	int idx;
@@ -790,7 +790,7 @@ bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8
 
 	/* AP Radio Basic Capabilities TLV */
 	idx = 0;
-	while (tv[1][idx] && (idx < 16)) {
+	while (idx < TLV_MAXNUM && tv[1][idx]) {
 		if (check_ap_radio_basic_cap_tlv(tv[1][idx]))
 			return false;
 		idx++;
@@ -798,7 +798,7 @@ bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8
 
 	/* AP HT Capabilities TLV */
 	idx = 0;
-	while (tv[2][idx] && (idx < 16)) {
+	while (idx < TLV_MAXNUM && tv[2][idx]) {
 		if (check_ap_ht_cap_tlv(tv[2][idx]))
 			return false;
 		idx++;
@@ -806,7 +806,7 @@ bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8
 
 	idx = 0;
 	/* AP VHT Capabilities TLV */
-	while (tv[3][idx] && (idx < 16)) {
+	while (idx < TLV_MAXNUM && tv[3][idx] ) {
 		if (check_ap_vht_cap_tlv(tv[3][idx]))
 			return false;
 		idx++;
@@ -814,7 +814,7 @@ bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8
 
 	/* AP HE Capabilities TLV */
 	idx = 0;
-	while (tv[4][idx] && (idx < 16)) {
+	while (idx < TLV_MAXNUM && tv[4][idx]) {
 		if (check_ap_he_cap_tlv(tv[4][idx]))
 			return false;
 		idx++;
@@ -833,7 +833,7 @@ bool validate_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8
 	return true;
 }
 
-bool validate_ap_metrics_response(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
+bool validate_ap_metrics_response(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM], uint8_t profile)
 {
 	int ret = 0;
 	int idx;
@@ -905,7 +905,7 @@ bool validate_ap_metrics_response(struct cmdu_buff *cmdu, struct tlv *tv[][16], 
 	return true;
 }
 
-bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][16],
+bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][TLV_MAXNUM],
 		struct tlv *tv_scan[], int *num, uint8_t profile)
 {
 	int i, j;
@@ -1041,7 +1041,7 @@ bool validate_channel_scan_report(struct cmdu_buff *cmdu, struct tlv *tv_tsp[][1
 
 
 #ifdef EASYMESH_VENDOR_EXT
-static int validate_topology_response_vext(struct tlv *tv[16])
+static int validate_topology_response_vext(struct tlv *tv[TLV_MAXNUM])
 {
 	const uint8_t vendor_oui[4] = {0};
 	uint32_t oui = 0;
@@ -1054,7 +1054,7 @@ static int validate_topology_response_vext(struct tlv *tv[16])
 	BUF_PUT_BE24(vendor_oui, oui);
 #endif
 
-	while (num < 16 && tv[num]) {
+	while (num < TLV_MAXNUM && tv[num]) {
 		uint16_t tlv_len = 0;
 		struct tlv_vendor_bbss *tlv;
 		int i, offset = 0;
@@ -1119,7 +1119,7 @@ static int validate_topology_response_vext(struct tlv *tv[16])
 
 #endif
 
-bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
+bool validate_topology_response(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM], uint8_t profile)
 {
 	trace("%s: --->\n", __func__);
 
@@ -1354,7 +1354,7 @@ static int check_wsc_tlv(struct tlv *t)
 	return validate_wsc_m1(tv_data, tlv_len);
 }
 
-bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
+bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM], uint8_t profile)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = MAP_TLV_AP_RADIO_BASIC_CAPABILITIES,
@@ -1419,7 +1419,7 @@ bool validate_ap_autoconfig_wsc(struct cmdu_buff *cmdu, struct tlv *tv[][16], ui
  * 5: MultiAP Profile TLV
  * 6: MAP_TLV_DPP_CHIRP_VALUE
  **/
-bool validate_ap_autoconfig_search(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
+bool validate_ap_autoconfig_search(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM], uint8_t profile)
 {
 	int ret;
 
@@ -1450,7 +1450,7 @@ bool validate_ap_autoconfig_search(struct cmdu_buff *cmdu, struct tlv *tv[][16],
  * 5: MAP_TLV_DPP_CHIRP_VALUE\
  * 6: MAP_TLV_CONTROLLER_CAPS
  **/
-bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][16], uint8_t profile)
+bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM], uint8_t profile)
 {
 	int ret;
 
@@ -1471,7 +1471,7 @@ bool validate_ap_autoconfig_response(struct cmdu_buff *cmdu, struct tlv *tv[][16
 }
 
 #if (EASYMESH_VERSION > 2)
-bool validate_proxied_encap_dpp(struct cmdu_buff *cmdu, struct tlv *tlvs[][16])
+bool validate_proxied_encap_dpp(struct cmdu_buff *cmdu, struct tlv *tlvs[][TLV_MAXNUM])
 {
 	const int easymesh_rev = 4;
 
@@ -1496,7 +1496,7 @@ bool validate_proxied_encap_dpp(struct cmdu_buff *cmdu, struct tlv *tlvs[][16])
 	return true;
 }
 
-bool validate_direct_encap_dpp(struct cmdu_buff *cmdu, struct tlv *tlvs[][16])
+bool validate_direct_encap_dpp(struct cmdu_buff *cmdu, struct tlv *tlvs[][TLV_MAXNUM])
 {
 	const int easymesh_rev = 4;
 
@@ -1514,9 +1514,8 @@ bool validate_direct_encap_dpp(struct cmdu_buff *cmdu, struct tlv *tlvs[][16])
 	return true;
 }
 
-bool validate_bss_configuration_request(struct cmdu_buff *cmdu, struct tlv *tlvs[][16], uint8_t profile)
+bool validate_bss_configuration_request(struct cmdu_buff *cmdu, struct tlv *tlvs[][TLV_MAXNUM], uint8_t profile)
 {
-	const int max_num_of_tlvs = 16;
 	int i;
 
 
@@ -1542,7 +1541,7 @@ bool validate_bss_configuration_request(struct cmdu_buff *cmdu, struct tlv *tlvs
 	}
 
 	i = 0;
-	while ((i < max_num_of_tlvs) && tlvs[BSS_CFG_REQ_AP_RADIO_BASIC_CAPS_IDX][i]) {
+	while (i < TLV_MAXNUM && tlvs[BSS_CFG_REQ_AP_RADIO_BASIC_CAPS_IDX][i]) {
 		if (check_ap_radio_basic_cap_tlv(tlvs[BSS_CFG_REQ_AP_RADIO_BASIC_CAPS_IDX][i])) {
 			dbg("%s: check_ap_radio_basic_cap_tlv failed.\n", __func__);
 			return false;
@@ -1552,7 +1551,7 @@ bool validate_bss_configuration_request(struct cmdu_buff *cmdu, struct tlv *tlvs
 	}
 
 	i = 0;
-	while ((i < max_num_of_tlvs) && tlvs[BSS_CFG_REQ_BACKHAUL_STA_RADIO_CAPS_IDX][i]) {
+	while (i < TLV_MAXNUM && tlvs[BSS_CFG_REQ_BACKHAUL_STA_RADIO_CAPS_IDX][i]) {
 		if (check_backhaul_sta_radio_caps_tlv(tlvs[BSS_CFG_REQ_BACKHAUL_STA_RADIO_CAPS_IDX][i])) {
 			dbg("%s: check_backhaul_sta_radio_caps_tlv failed.\n", __func__);
 			return false;
@@ -1567,7 +1566,7 @@ bool validate_bss_configuration_request(struct cmdu_buff *cmdu, struct tlv *tlvs
 	}
 
 	i = 0;
-	while ((i < max_num_of_tlvs) && tlvs[BSS_CFG_REQ_AP_RADIO_ADVANCED_CAPS_IDX][i]) {
+	while (i < TLV_MAXNUM && tlvs[BSS_CFG_REQ_AP_RADIO_ADVANCED_CAPS_IDX][i]) {
 		if (check_ap_radio_adv_cap_tlv(tlvs[BSS_CFG_REQ_AP_RADIO_ADVANCED_CAPS_IDX][i])) {
 			dbg("%s: check_ap_radio_adv_cap_tlv failed.\n", __func__);
 			return false;
@@ -1585,7 +1584,7 @@ bool validate_bss_configuration_request(struct cmdu_buff *cmdu, struct tlv *tlvs
 }
 
 bool validate_bss_configuration_result(struct cmdu_buff *cmdu,
-				       struct tlv *tlvs[][16], uint8_t profile)
+				       struct tlv *tlvs[][TLV_MAXNUM], uint8_t profile)
 {
 
 	if (map_cmdu_parse_tlvs(cmdu, tlvs, BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES, profile)) {
@@ -1603,7 +1602,7 @@ bool validate_bss_configuration_result(struct cmdu_buff *cmdu,
 }
 
 bool validate_dpp_bootstraping_uri_notification(struct cmdu_buff *cmdu,
-				       struct tlv *tlvs[][16])
+				       struct tlv *tlvs[][TLV_MAXNUM])
 {
 	const int easymesh_rev = 4;
 
