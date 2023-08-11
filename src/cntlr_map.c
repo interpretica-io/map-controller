@@ -957,6 +957,13 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	int ret = 0;
 	char freq_band[8] = {0};
 
+	if (cmdu_get_mid(rx_cmdu) == c->mid_5g ||
+	    cmdu_get_mid(rx_cmdu) == c->mid_2g) {
+		dbg("|%s:%d| Drop search from self!\n", __func__,
+		    __LINE__);
+		return -1;
+	}
+
 	t = map_cmdu_get_tlv(rx_cmdu, TLV_TYPE_AL_MAC_ADDRESS_TYPE);
 	if (!t) {
 		dbg("|%s:%d| Malformed topology notification!\n", __func__,

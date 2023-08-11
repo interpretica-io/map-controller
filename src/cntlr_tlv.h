@@ -34,8 +34,7 @@ int cntlr_gen_ap_radio_identifier(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *hwaddr);
 int cntlr_gen_supp_role(struct controller *c, struct cmdu_buff *frm,
 		uint8_t role);
-int cntlr_gen_supp_service(struct controller *c, struct cmdu_buff *cmdu,
-		uint8_t service);
+int cntlr_gen_supp_service(struct controller *c, struct cmdu_buff *cmdu);
 int cntlr_gen_map_profile(struct controller *c, struct cmdu_buff *frm,
 		uint8_t profile);
 int cntlr_gen_steering_policy(struct controller *c,

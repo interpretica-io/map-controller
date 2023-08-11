@@ -468,7 +468,6 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 	int ret = 0;
 	uint16_t mid = 0;
 	uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
-	uint8_t role;
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH, &mid);
 	if (!frm) {
@@ -490,9 +489,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 	if (ret)
 		goto out;
 
-	role = (c->state == CNTLR_INIT ? SUPPORTED_SERVICE_MULTIAP_AGENT :
-			SUPPORTED_SERVICE_MULTIAP_CONTROLLER);
-	ret = cntlr_gen_supp_service(c, frm, role);
+	ret = cntlr_gen_supp_service(c, frm);
 	if (ret)
 		goto out;
 
@@ -543,7 +540,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 	if (ret)
 		goto out;
 
-	ret = cntlr_gen_supp_service(c, resp, SUPPORTED_SERVICE_MULTIAP_CONTROLLER);
+	ret = cntlr_gen_supp_service(c, resp);
 	if (ret)
 		goto out;
 
