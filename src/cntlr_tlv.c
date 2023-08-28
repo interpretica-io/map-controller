@@ -1728,29 +1728,20 @@ int cntlr_gen_dpp_cce_indication_tlv(struct controller *c,
 	return 0;
 }
 
-/* TODO: fill the DPP frame field */
-int cntlr_gen_dpp_message_tlv(struct controller *c, struct cmdu_buff *frm)
+int cntlr_gen_dpp_message_tlv(struct controller *c, struct cmdu_buff *frm,
+				uint16_t framelen, uint8_t *frame)
 {
 	struct tlv *t;
-	int offset = 0;
-	/* dummy values */
-	int framelen = 1;
-	uint8_t frame[1] = { 0xff };
 
-	t = cmdu_reserve_tlv(frm, 512);
+	t = cmdu_reserve_tlv(frm, 4700);
 	if (!t)
 		return -1;
 
 	t->type = MAP_TLV_DPP_MESSAGE;
 
-	/* DPP Frame length */
-	t->data[offset++] = framelen;
+	memcpy(&t->data[0], frame, framelen);
 
-	/* DPP Frame */
-	memcpy(&t->data[offset], frame, framelen);
-	offset += framelen;
-
-	t->len = offset;
+	t->len = framelen;
 	if (cmdu_put_tlv(frm, t))
 		return -1;
 
@@ -1804,12 +1795,9 @@ int cntlr_gen_1905_encap_dpp_tlv(struct controller *c, struct cmdu_buff *frm,
 	return 0;
 }
 
-/* TODO: fill the following fields
- * DPP flag (Hash Validity & MAC addr present)
- * Enrollee MAC & hash
- */
 int cntlr_gen_chirp_value_tlv(struct controller *c, struct cmdu_buff *frm,
-			uint8_t *enrollee, uint16_t hashlen, uint8_t *hash)
+			      uint8_t *enrollee, bool hash_validity,
+			      uint16_t hashlen, uint8_t *hash)
 {
 	struct tlv *t;
 	int offset = 0;
@@ -1824,7 +1812,7 @@ int cntlr_gen_chirp_value_tlv(struct controller *c, struct cmdu_buff *frm,
 	if (enrollee)
 		flags |= 1 << 7;
 
-	flags |= 1 << 6; /* TODO:  0: purge (when?) -- 1: establish */
+	flags |= hash_validity << 6; /* TODO:  0: purge (when?) -- 1: establish */
 
 	t->data[offset++] = flags;
 

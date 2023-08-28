@@ -45,6 +45,8 @@
 
 #include "timer.h"
 #if (EASYMESH_VERSION > 2)
+#include <dpp_api.h>
+
 #include "dpp.h"
 #include "utils/dpp_sock.h"
 #endif
@@ -957,6 +959,13 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_autoconfig_band *freq;
 	struct tlv_aladdr *aladdr;
+#if (EASYMESH_VERSION > 2)
+	void *event = NULL;
+	bool hash_known = false;
+	bool hash_validity;
+	uint8_t hashlen;
+	uint8_t *hash;
+#endif
 	struct tlv *t;
 	struct cmdu_buff *cmdu;
 	uint8_t almac[6] = {0};
@@ -1003,7 +1012,6 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 		return -1;
 	}
 
-	// todo: handle tv[6] i.e. MAP_TLV_DPP_CHIRP_VALUE
 	if (tv[1][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
 		trace("%s: Discard ap-autoconfig search for role != registrar\n",
 			__func__);
@@ -1049,21 +1057,73 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	if (tv[3][0])
 		handle_supported_service(c, almac, tv[3][0]);
 
+#if (EASYMESH_VERSION > 2)
+	if (tv[6][0] && c->cfg.map_profile > 2) {
+		int offset = 0;
+		uint8_t flag = 0;
+		bool mac_present;
+		uint8_t *mac;
+
+		flag = tv[6][0]->data[offset++];
+
+		mac_present = (flag & DPP_CHIRP_ENROLLEE_MAC_PRESENT);
+		hash_validity = (flag & DPP_CHIRP_HASH_VALIDITY);
+		UNUSED(hash_validity);
+
+		if (mac_present) {
+			mac = &tv[6][0]->data[offset];
+			UNUSED(mac);
+			offset += 6;
+		}
+
+		hashlen = tv[6][0]->data[offset++];
+		hash = &tv[6][0]->data[offset];
+
+		dump(hash, hashlen, "autoconf search chirp hash");
+
+		hash_known = dpp_is_peer_bootstrap_hash_known(c->dpp, hash, NULL);
+		if (hash_known) {
+			ret = dpp_process_virt_presence_announcement(c->dpp,
+								rx_cmdu->origin,
+								hash, hashlen);
+			if (!ret) {
+				event = dpp_sm_create_event(c->dpp, rx_cmdu->origin,
+								DPP_EVENT_RX_FRAME,
+								0, NULL);
+			} else
+				err("%s: Failed to process virt presence announcement!\n", __func__);
+		} else {
+			err("%s: Hash was not known!\n", __func__);
+		}
+	}
+#endif
+
 	trace("%s: sending autoconfig response for band = %d, node %p\n",
 			__func__, freq->band, n);
-	cmdu = cntlr_gen_ap_autoconfig_response(cntlr, almac,
+
+	cmdu = cntlr_gen_ap_autoconfig_response(cntlr,
+#if (EASYMESH_VERSION > 2)
+			(hash_known ? hash_validity : 0),
+			(hash_known ? hash : NULL),
+			(hash_known ? hashlen : 0),
+#endif
+			almac,
 			freq->band,
 			cmdu_get_mid(rx_cmdu));
 	if (!cmdu)
 		return -1;
 
 	ret = send_cmdu(c, cmdu);
-
 	cmdu_free(cmdu);
 
-	UNUSED(ret);
+#if (EASYMESH_VERSION > 2)
+	if (event) {
+		dbg("|%s:%d| Trigger dpp event\n", __func__, __LINE__);
+		dpp_trigger(c->dpp, rx_cmdu->origin, event);
+	}
+#endif
 
-	return 0;
+	return !!ret;
 }
 
 /* disable and quit on controller response */
@@ -3570,22 +3630,71 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 				     struct node *n)
 {
 	trace("%s: --->\n", __func__);
-
 	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tlv;
 	struct tlv *tlvs[DIRECT_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
+	struct tlv_dpp_message *dpp_msg;
+	uint16_t framelen;
+	uint8_t *frame;
+	int frametype;
+
+	UNUSED(c);
 
 	if (!validate_direct_encap_dpp(cmdu, tlvs)) {
 		dbg("cmdu validation: [DIRECT_ENCAP_DPP] failed\n");
 		return -1;
 	}
 
+	/* POSSIBLY MID CHECK HERE? */
+
 	/* One DPP Message TLV */
 	tlv = tlvs[DIRECT_ENCAP_DPP_MESSAGE_IDX][0];
-	(void) tlv;
-	(void) c;
+	dpp_msg = (struct tlv_dpp_message *) tlv->data;
 
-	// TODO: process DPP Message TLV
+	frame = dpp_msg->frame;
+	framelen = BUF_GET_BE16(tlv->len);
+
+	frametype = dpp_get_frame_type(frame + 1, framelen - 1);
+	if (frametype == 255)
+		return -1;
+
+	/* Encapsulated frame length */
+	dump(frame, framelen, "DIRECT CMDU FRAME");
+
+	switch (frametype) {
+	case DPP_PA_PRESENCE_ANNOUNCEMENT: {
+		int ret;
+
+		ret = dpp_process_presence_announcement(c->dpp, cmdu->origin,
+							frame,
+							framelen);
+		if (ret) {
+			dbg("Failed to build presence announcement frame!\n");
+			break;
+		}
+
+		dbg("%s processing PA\n", (!ret ? "Succeeded" : "Failed"));
+		/* FALLTHROUGH */
+	}
+	case DPP_PA_AUTHENTICATION_RESP:
+	case DPP_PUB_AF_GAS_INITIAL_REQ:
+	case DPP_PA_CONFIGURATION_RESULT:
+	case DPP_PA_PEER_DISCOVERY_REQ:
+	case DPP_PA_CONNECTION_STATUS_RESULT: {
+		void *event =
+			dpp_sm_create_event(c->dpp, cmdu->origin, DPP_EVENT_RX_FRAME, framelen, frame);
+
+		if (event) {
+			dpp_trigger(c->dpp, cmdu->origin, event);
+			dpp_sm_free_event(event);
+		}
+		break;
+
+	}
+	default:
+		dbg("Unknown frame!\n");
+		break;
+	}
 
 	return 0;
 }

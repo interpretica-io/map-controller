@@ -34,6 +34,8 @@
 
 #include "timer.h"
 #if (EASYMESH_VERSION > 2)
+#include <dpp_api.h>
+
 #include "dpp.h"
 #endif
 
@@ -2177,6 +2179,7 @@ void run_controller(void)
 	INIT_LIST_HEAD(&c->dpp_ctx.enrolleelist);
 	INIT_LIST_HEAD(&c->dpp_ctx.chirplist);
 #endif
+
 	as_init_table(&c->as_table);
 	allmac_init_table(&c->mac_table);
 	init_bh_topology();
@@ -2186,6 +2189,26 @@ void run_controller(void)
 	c->cmdu_ack_q.delete_cb = cntlr_ackq_delete_cb;
 
 	ubus_add_uloop(ctx);
+
+#if (EASYMESH_VERSION > 2)
+	{
+		char *argv[] = {"-I", "-C", "-V", "2"};
+		int argc = 4;
+		int ret;
+
+		ret = dpp_init(&c->dpp, argc, argv);
+		if (ret) {
+			dbg("Failed to init dpp context\n");
+			goto out_exit;
+		}
+
+		dpp_register_cb(c->dpp, dpp_frame_handler);
+		dpp_set_ctx_private_data(c->dpp, c);
+
+
+		dpp_cntlr_read_uris(c);
+	}
+#endif
 
 	cntlr_config_defaults(c, &c->cfg);
 
@@ -2253,10 +2276,6 @@ void run_controller(void)
 	/* The counters in MultiAPSteeringSummaryStats are all reset on reboot. */
 	memset(&c->dlem.network.steer_summary, 0, sizeof(struct wifi_steer_summary));
 	cntlr_dbg("current wifi_cntlr profile %d\n", c->cfg.map_profile);
-
-#if (EASYMESH_VERSION > 2)
-	dpp_cntlr_read_uris(c);
-#endif
 
 	uloop_run();
 

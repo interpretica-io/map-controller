@@ -49,7 +49,10 @@
 #include "utils/debug.h"
 #include "utils/dpp_sock.h"
 #if (EASYMESH_VERSION > 2)
+#include <dpp_api.h>
+
 #include "dpp.h"
+#include <math.h>
 #endif
 //#include "config.h"
 #include "cntlr.h"
@@ -62,33 +65,9 @@
 static void dpp_fd_timeout(atimer_t *t);
 
 
-uint8_t *dpp_get_attr(uint8_t *buf, size_t len, uint16_t req_id,
-		      uint16_t *ret_len)
-{
-	uint16_t id, alen;
-	uint8_t *pos = buf, *end = buf + len;
-
-	while (end - pos >= 4) {
-		id = buf_get_le16(pos);
-		pos += 2;
-		alen = buf_get_le16(pos);
-		pos += 2;
-		if (alen > end - pos)
-			return NULL;
-		if (id == req_id) {
-			*ret_len = alen;
-			return pos;
-		}
-		pos += alen;
-	}
-
-	return NULL;
-}
-
-
 const char *dpp_type2str(enum dpp_bootstrap_type type)
 {
-	if (type == DPP_BOOTSTRAP_QR_CODE)
+	if (type == DPP_BOOTSTRAP_QR_CODE_WIFI)
 		return "qrcode";
 	else if (type == DPP_BOOTSTRAP_PKEX)
 		return "pkex";
@@ -157,23 +136,6 @@ const char *dpp_frame_type2str(uint8_t type)
 	return "Unknown";
 }
 
-uint8_t dpp_get_pub_af_type(uint8_t *frame, uint16_t framelen)
-{
-	if (framelen < 7)
-		return 255;
-
-	return *(frame + 6);
-}
-
-uint8_t dpp_get_gas_frame_type(const uint8_t *frame, uint16_t framelen)
-{
-	if (framelen < 1)
-		return 255;
-
-	return *frame;
-}
-
-
 struct dpp_enrollee *dpp_enrollee_get(struct controller *c, uint8_t *mac)
 {
 	struct dpp_enrollee *e;
@@ -192,6 +154,9 @@ struct dpp_enrollee *dpp_enrollee_get_hash(struct controller *c, uint8_t *hash)
 
 	list_for_each_entry(e, &c->dpp_ctx.enrolleelist, list) {
 		struct dpp_chirp *p = e->chirp;
+
+		if (!memcmp(e->hash, hash, 32))
+			return e;
 
 		if (!p)
 			continue;
@@ -214,6 +179,7 @@ struct dpp_enrollee *dpp_enrollee_alloc(struct controller *c, uint8_t *mac)
 		return NULL;
 	}
 
+	e->band = BAND_UNKNOWN;
 	e->c = c; /* TODO: deprecate */
 	memcpy(e->mac, mac, 6);
 	INIT_LIST_HEAD(&e->framelist);
@@ -605,6 +571,8 @@ struct dpp_enrollee *dpp_process_new_uri(struct controller *c, char *uri)
 	char *macstr;
 	uint8_t enrollee[6] = {0};
 	struct dpp_enrollee *e;
+	char *hashstr;
+	char *hashend;
 	int rc;
 
 	if (strncmp(uri, "DPP:", 4)) {
@@ -614,16 +582,22 @@ struct dpp_enrollee *dpp_process_new_uri(struct controller *c, char *uri)
 
 	macstr = strstr(uri, ";M:"); // find mac address in URI
 	if (!macstr) {
-		dbg("|%s:%d| URI has invalid format! (Right now) MAC is mandated\n", __func__, __LINE__);
-		return NULL;
+		macstr = strstr(uri, "DPP:M:"); // find mac address in URI
+		if (!macstr) {
+			dbg("|%s:%d| URI has invalid format! (Right now) MAC is mandated\n", __func__, __LINE__);
+			return NULL;
+		}
+		macstr += 3; /* step past DPP identifier */
 	}
 
-	if (*(macstr + 15) != ';') {
+	macstr += 3; /* step past mac identifier */
+
+
+	if (*(macstr + 12) != ';') {
 		dbg("|%s:%d| URI MAC has invalid format!\n", __func__, __LINE__);
 		return NULL;
 	}
 
-	macstr += 3; /* step past mac identifier */
 	strtob(macstr, 6, enrollee);
 
 	e = dpp_enrollee_get(c, enrollee);
@@ -640,15 +614,30 @@ struct dpp_enrollee *dpp_process_new_uri(struct controller *c, char *uri)
 
 	strncpy(e->uri, uri, sizeof(e->uri) - 1);
 
+	hashstr = strstr(uri, ";K:");
+	hashstr += 3 + 36; /* TODO: probably step 36 is not correct, but gives correct bytes in hashb output */
+	hashend = strstr(hashstr, ";");
+
+	if (hashstr && hashend) {
+		uint8_t len = 0;
+		uint8_t hashb[128] = {0};
+		size_t hlen = 128;
+
+		len = abs(hashend - hashstr);
+		rc = base64_decode((unsigned char *) hashstr, (size_t)len, (unsigned char *) hashb, &hlen);
+		memcpy(e->hash, hashb, hlen);
+		dump(e->hash, hlen, "enrollee hash");
+	}
+
 	dbg("|%s:%d| MAC "MACFMT" has URI %s\n", __func__, __LINE__, MAC2STR(e->mac), e->uri);
 
 	send_dpp_cce_indication_all(c, true);
 
 	rc = dpp_parse_uri_chan_list(c, e, e->uri);
 	if (rc < 0) {
-		dbg("|%s:%d| URI MAC has invalid format! (Right now) Opclass/Channel list is mandated\n", __func__, __LINE__);
-		dpp_enrollee_free(e);
-		return NULL;
+		dbg("|%s:%d| URI chanlist has invalid format! (Right now) Opclass/Channel list is mandated\n", __func__, __LINE__);
+	//	dpp_enrollee_free(e);
+	//	return NULL;
 	}
 	if (e->num_chan) {
 		e->band = wifi_channel_to_band(e->chan[0].channel);
@@ -658,26 +647,26 @@ struct dpp_enrollee *dpp_process_new_uri(struct controller *c, char *uri)
 	}
 
 
-	{
-		/* THIS IS A HACK */
-		uint8_t bssid[] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
-		uint8_t radio[] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
-		struct cmdu_buff *cmdu;
-		int len = 0;
-
-		len = strlen(e->uri);
-		cmdu = cntlr_gen_dpp_bootstrapping_uri_notification(c, radio, bssid,
-				enrollee, len, e->uri);
-		if (cmdu) {
-			struct node *n;
-
-			list_for_each_entry(n, &c->nodelist, list) {
-				memcpy(cmdu->origin, n->alid, 6);
-				send_cmdu(c, cmdu);
-			}
-			cmdu_free(cmdu);
-		}
-	}
+//	{
+//		/* THIS IS A HACK */
+//		uint8_t bssid[] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+//		uint8_t radio[] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+//		struct cmdu_buff *cmdu;
+//		int len = 0;
+//
+//		len = strlen(e->uri);
+//		cmdu = cntlr_gen_dpp_bootstrapping_uri_notification(c, radio, bssid,
+//				enrollee, len, e->uri);
+//		if (cmdu) {
+//			struct node *n;
+//
+//			list_for_each_entry(n, &c->nodelist, list) {
+//				memcpy(cmdu->origin, n->alid, 6);
+//				send_cmdu(c, cmdu);
+//			}
+//			cmdu_free(cmdu);
+//		}
+//	}
 
 	return e;
 }
@@ -726,14 +715,100 @@ int dpp_cntlr_read_uris(struct controller *c)
 			continue;
 
 		if (strcmp("qr", blobmsg_data(tb1[1])))
-			e->type = DPP_BOOTSTRAP_QR_CODE;
+			e->type = DPP_BOOTSTRAP_QR_CODE_WIFI;
 		else
-			e->type = DPP_BOOTSTRAP_QR_CODE;
+			e->type = DPP_BOOTSTRAP_QR_CODE_WIFI;
 	}
 
 out:
 	blob_buf_free(&uris);
 	return rc;
+}
+int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
+		      uint8_t *frame, size_t framelen)
+{
+	struct controller *c;
+
+	err("%s: ----->\n", __func__);
+
+	if (!smac) {
+		warn("%s: Error: smac = NULL\n", __func__);
+		return -1;
+	}
+
+	err("%s: DPP_EVENT: event = %d smac = " MACFMT", frame = %p, len = %zu\n",
+		__func__, ev, MAC2STR(smac), frame, framelen);
+
+	switch (ev) {
+	case DPP_EVENT_TX_FRAME: {
+		struct cmdu_buff *resp;
+		int frametype = 0;
+
+		frametype = dpp_get_frame_type(frame + 1, framelen - 1);
+		if (frametype == 255) {
+			warn("Invalid frametype\n");
+			return -1;
+		}
+
+		c = dpp_get_ctx_private_data(dpp);
+		if (!c)
+			return -1;
+
+		dbg("DPP frametype %s\n", dpp_frame_type2str(frametype));
+		resp = cntlr_gen_direct_encap_dpp(c, smac, frame, framelen);
+		if (!resp) {
+			warn("|%s:%d| DPP: ----> Error generating proxy encap\n",
+			__func__, __LINE__);
+			return -1;
+		}
+
+		switch (frametype) {
+		case DPP_PA_AUTHENTICATION_REQ: {
+#if 0 /* TODO: will be needed for proxied encap */
+			struct node *n;
+
+			list_for_each_entry(n, &c->nodelist, list) {
+				memcpy(resp->origin, smac, 6);
+				send_cmdu(c, resp);
+			}
+			cmdu_free(resp);
+
+			break;
+#else
+			/* FALLTHROUGH */
+#endif
+		}
+		case DPP_PA_AUTHENTICATION_CONF:
+		case DPP_PUB_AF_GAS_INITIAL_RESP:
+		case DPP_PA_PEER_DISCOVERY_RESP:
+			memcpy(resp->origin, smac, 6);
+			send_cmdu(c, resp);
+			cmdu_free(resp);
+			break;
+		default:
+			warn("|%s:%d| DPP: ----> Unknown frame\n", __func__, __LINE__);
+			break;
+		}
+		break;
+	}
+	case DPP_EVENT_BAD_AUTH:
+		err("DPP: BAD AUTH!\n");
+		/* FALLTHROUGH */
+	case DPP_EVENT_TIMEOUT: {
+		struct dpp_peer *peer = dpp_lookup_peer(dpp, smac);
+
+		err("DPP: EVENT TIMEOUT!\n");
+
+		if (peer) {
+			list_del(&peer->list);
+			dpp_free_peer(dpp, peer);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+	return 0;
 }
 
 

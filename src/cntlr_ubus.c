@@ -37,6 +37,8 @@
 
 #include "timer.h"
 #if (EASYMESH_VERSION > 2)
+#include <dpp_api.h>
+
 #include "dpp.h"
 #endif
 #include "utils/utils.h"
@@ -835,10 +837,57 @@ static int cntlr_steer_history(struct ubus_context *ctx, struct ubus_object *obj
 }
 
 #if (EASYMESH_VERSION > 2)
+static int cntlr_dpp_uri_eth(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_attr *tb[__DPP_URI_MAX];
+	struct dpp_bootstrap_info *enrollee_bi;
+	char *uri;
+	int ret;
+
+	blobmsg_parse(dpp_uri_params, __DPP_URI_MAX, tb,
+			blob_data(msg), blob_len(msg));
+
+	if (!tb[DPP_URI]) {
+		dbg("|%s:%d| URI must be provided!\n", __func__, __LINE__);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	uri = blobmsg_data(tb[DPP_URI]);
+	if (!uri)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+
+	enrollee_bi = calloc(1, sizeof(*enrollee_bi));
+	if (!enrollee_bi) {
+		fprintf(stderr, "Failed to allocate enrollee_bi\n");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	ret = dpp_build_bootstrap_info_from_uri(uri, enrollee_bi);
+	if (ret) {
+		fprintf(stderr, "Failed to build bootstrap info\n");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	ret = dpp_bootstrap_add(c->dpp, enrollee_bi);
+	if (ret) {
+		fprintf(stderr, "Failed to add bootstrap\n");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	//dpp_append_uri_file(c, uri);
+
+	return UBUS_STATUS_OK;
+}
+
 static int cntlr_dpp_uri(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
+
 	struct controller *c = container_of(obj, struct controller, obj);
 	struct blob_attr *tb[__DPP_URI_MAX];
 	struct dpp_enrollee *e;
@@ -870,9 +919,9 @@ DPP:C:81/1;M:b0dd74001c32;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgACtPpZTi2FPf1e
 
 	/* TODO: parse correctly */
 	if (tb[DPP_URI_TYPE])
-		e->type = DPP_BOOTSTRAP_QR_CODE;
+		e->type = DPP_BOOTSTRAP_QR_CODE_WIFI;
 	else
-		e->type = DPP_BOOTSTRAP_QR_CODE;
+		e->type = DPP_BOOTSTRAP_QR_CODE_WIFI;
 
 	dbg("|%s:%d| MAC "MACFMT" has URI %s\n", __func__, __LINE__, MAC2STR(e->mac), e->uri);
 
@@ -3537,6 +3586,8 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		UBUS_METHOD_NOARG("timers", cntlr_timers),
 #if (EASYMESH_VERSION > 2)
 		UBUS_METHOD("dpp_enrollee_uri", cntlr_dpp_uri,
+				dpp_uri_params),
+		UBUS_METHOD("dpp_enrollee_uri_eth", cntlr_dpp_uri_eth,
 				dpp_uri_params),
 #endif /* DPP */
 		UBUS_METHOD("steer_summary", cntlr_steer_summary,

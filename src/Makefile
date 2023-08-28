@@ -37,6 +37,9 @@ LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -rdynamic -ldl
 LIBS += -leasy -lwifiutils
 LIBS += -lieee1905 -lmaputil
+ifneq (,$(findstring USE_LIBDPP,$(CFLAGS)))
+LIBS += -ldpp
+endif
 
 plugin_subdirs ?= $(wildcard plugins/*/*)
 plugin_sofile = $(wildcard $(d)/*.so)

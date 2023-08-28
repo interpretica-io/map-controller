@@ -530,6 +530,9 @@ out:
 }
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
+#if (EASYMESH_VERSION > 2)
+		bool hash_validity, uint8_t *hash, uint16_t hashlen,
+#endif
 		uint8_t *dest, uint8_t band, uint16_t mid)
 {
 	struct cmdu_buff *resp;
@@ -562,11 +565,14 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 		ret = cntlr_gen_device_1905_layer_security_cap(c, resp);
 		if (ret)
 			goto out;
-#if 0
-		ret = cntlr_gen_chirp_value_tlv(c, resp);
-		if (ret)
-			goto out;
-#endif
+
+		if (hash) {
+			ret = cntlr_gen_chirp_value_tlv(c, resp, NULL,
+							hash_validity, hashlen,
+							hash);
+			if (ret)
+				goto out;
+		}
 
 #if (EASYMESH_VERSION > 5)
 		ret = cntlr_gen_cntlr_capability(c, resp, CONTROLLER_EARLY_AP_CAP_SUPPORTED);
@@ -1086,21 +1092,25 @@ error:
 }
 
 #if (EASYMESH_VERSION > 2)
-struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c)
+struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c,
+					      uint8_t *dst,
+					      uint8_t *frame,
+					      uint16_t framelen)
 {
 	struct cmdu_buff *frm;
 	uint16_t mid = 0;
 
 	/* TODO: Pass direct_encap_dpp_data parameter */
-
-	frm = cmdu_alloc_simple(CMDU_DIRECT_ENCAP_DPP, &mid);
+	frm = cmdu_alloc_frame(5000);
 	if (!frm) {
-		dbg("%s: -ENOMEM\n", __func__);
+		trace("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
+	cmdu_set_type(frm, CMDU_DIRECT_ENCAP_DPP);
+	cmdu_set_mid(frm, mid);
 
 	/* One DPP Message TLV */
-	if (cntlr_gen_dpp_message_tlv(c, frm)) {
+	if (cntlr_gen_dpp_message_tlv(c, frm, framelen, frame)) {
 		dbg("%s: cntlr_gen_dpp_message_tlv failed.\n", __func__);
 		goto out;
 	}
@@ -1145,7 +1155,7 @@ struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c,
 
 	/* Zero or One Chirp Value TLV */
 	if (hashlen && hash) {
-		if (cntlr_gen_chirp_value_tlv(c, frm, enrollee, hashlen, hash)) {
+		if (cntlr_gen_chirp_value_tlv(c, frm, enrollee, 1 /* TODO: hash_validity */, hashlen, hash)) {
 			dbg("%s: cntlr_gen_chirp_value_tlv failed.\n", __func__);
 			goto out;
 		}

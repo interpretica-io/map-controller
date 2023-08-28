@@ -42,6 +42,9 @@ struct cmdu_buff *cntlr_gen_unassoc_sta_metric_query(struct controller *c,
 struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 		uint8_t profile, uint8_t band);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
+#if (EASYMESH_VERSION > 2)
+		bool hash_validity, uint8_t *hash, uint16_t hashlen,
+#endif
 		uint8_t *dest, uint8_t band, uint16_t mid);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		struct node *n, struct cmdu_buff *rx_cmdu, uint8_t *radio_id,
@@ -99,7 +102,10 @@ struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c,
 					      uint8_t *frame,
 					      uint16_t hashlen,
 					      uint8_t *hash);
-struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c);
+struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c,
+					      uint8_t *dst,
+					      uint8_t *frame,
+					      uint16_t framelen);
 struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu);
 struct cmdu_buff *cntlr_gen_dpp_cce_indication(struct controller *c,
 		uint8_t *agent, bool cce_advertise);

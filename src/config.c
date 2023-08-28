@@ -36,6 +36,8 @@
 #include "config.h"
 #include "timer.h"
 #if (EASYMESH_VERSION > 2)
+#include <dpp_api.h>
+
 #include "dpp.h"
 #endif
 #include "cntlr.h"
@@ -1230,6 +1232,24 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 	c->num_bss++;
 	list_add_tail(&cred->list, &c->aplist);
+
+#if (EASYMESH_VERSION > 2)
+	if (cred->multi_ap & 0x01) {
+		struct controller *cntlr = container_of(c, struct controller, cfg);
+		const char *sec;
+
+		if (tb[CRED_SEC])
+			sec =  tb[CRED_SEC]->v.string;
+		else
+			sec = "none";
+
+		dpp_set_configuration(cntlr->dpp, DPP_NETROLE_MAP_BH_STA,
+				      dpp_akm_from_str(sec),
+				      (char *) cred->ssid,
+				      (char *) cred->key,
+				      cred->band);
+	}
+#endif
 	return 0;
 }
 

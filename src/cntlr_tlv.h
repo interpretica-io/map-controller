@@ -115,13 +115,14 @@ int cntlr_gen_tlv_higher_layer_data(struct controller *c, struct cmdu_buff *frm,
 		uint8_t proto, uint8_t *data, int len);
 
 #if (EASYMESH_VERSION > 2)
-int cntlr_gen_dpp_message_tlv(struct controller *c,
-		struct cmdu_buff *frm);
+int cntlr_gen_dpp_message_tlv(struct controller *c, struct cmdu_buff *frm,
+				uint16_t framelen, uint8_t *frame);
 int cntlr_gen_1905_encap_dpp_tlv(struct controller *c, struct cmdu_buff *frm,
 				 uint8_t *enrollee, uint8_t frametype,
 				 uint16_t framelen, uint8_t *frame);
 int cntlr_gen_chirp_value_tlv(struct controller *c, struct cmdu_buff *frm,
-			uint8_t *enrollee, uint16_t hashlen, uint8_t *hash);
+			      uint8_t *enrollee, bool hash_validity,
+			      uint16_t hashlen, uint8_t *hash);
 int cntlr_gen_bss_config_response_tlv(struct controller *c,
 				      struct cmdu_buff *cmdu);
 int cntlr_gen_dpp_cce_indication_tlv(struct controller *c, struct cmdu_buff *frm,

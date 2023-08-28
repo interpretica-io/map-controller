@@ -307,9 +307,6 @@ struct controller {
 	struct list_head stalist; /* list of sta */
 	struct list_head bcnreqlist;
 	struct list_head linklist;
-#if (EASYMESH_VERSION > 2)
-	struct dpp_context dpp_ctx;
-#endif
 	atimer_t radar_timer;
 	atimer_t discovery_timer;
 	atimer_t start_timer;
@@ -332,6 +329,11 @@ struct controller {
 
 	struct list_head sclist;	/* steer_control module list */
 	struct steer_control *sctrl;	/* active steer-control module */
+
+#if (EASYMESH_VERSION > 2)
+	struct dpp_context_wifi dpp_ctx;
+	void *dpp;
+#endif
 
 	struct wifi_data_element dlem; /* wifi data elements */
 };
