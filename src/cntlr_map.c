@@ -2032,8 +2032,7 @@ static void cntlr_create_sta_channel_reports(struct controller *c, struct sta *s
 			list_for_each_entry(p, &r->iflist, list) {
 				if (!p->bss || !s->fh || !s->fh->bss)
 					continue;
-				if (p->bss->ssid && s->fh->bss->ssid
-						&& !memcmp(p->bss->ssid, s->fh->bss->ssid, 33))
+				if (!memcmp(p->bss->ssid, s->fh->bss->ssid, 33))
 					_cntlr_create_sta_channel_reports(r->radio_el,
 							reports, num_report);
 			}
