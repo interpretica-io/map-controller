@@ -683,7 +683,7 @@ struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 	}
 
 	ret = cntlr_gen_map_profile(c, resp, c->cfg.map_profile);
-	if (!ret)
+	if (ret)
 		goto error;
 
 	memcpy(resp->origin, origin, 6);
