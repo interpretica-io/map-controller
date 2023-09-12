@@ -1769,7 +1769,7 @@ int cntlr_gen_1905_encap_dpp_tlv(struct controller *c, struct cmdu_buff *frm,
 	int offset = 0;
 	uint8_t flags = 0x0;
 
-	t = cmdu_reserve_tlv(frm, 1200);
+	t = cmdu_reserve_tlv(frm, 4700);
 	if (!t)
 		return -1;
 
