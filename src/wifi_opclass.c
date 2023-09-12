@@ -379,7 +379,7 @@ static const struct wifi_radio_opclass e4 = {
 				{ .channel = 167, .ctrl_channels = {161, 165, 169, 173}},
 				{ .channel = 183, .ctrl_channels = {177, 181, 185, 189}},
 				{ .channel = 199, .ctrl_channels = {193, 197, 201, 205}},
-				{ .channel = 209, .ctrl_channels = {209, 213, 217, 221}},
+				{ .channel = 215, .ctrl_channels = {209, 213, 217, 221}},
 			}
 		},
 		{
@@ -414,7 +414,7 @@ static const struct wifi_radio_opclass e4 = {
 				{ .channel = 167, .ctrl_channels = {161, 165, 169, 173}},
 				{ .channel = 183, .ctrl_channels = {177, 181, 185, 189}},
 				{ .channel = 199, .ctrl_channels = {193, 197, 201, 205}},
-				{ .channel = 209, .ctrl_channels = {209, 213, 217, 221}},
+				{ .channel = 215, .ctrl_channels = {209, 213, 217, 221}},
 			}
 		},
 	},
@@ -982,6 +982,23 @@ void wifi_opclass_id_set_preferences(struct wifi_radio_opclass *opclass, uint8_t
 
 	for (i = 0; i < entry->num_channel; i++)
 		entry->channel[i].preference = preference;
+}
+
+void wifi_opclass_id_set_channel_preferences(struct wifi_radio_opclass *opclass, uint8_t id, uint8_t channel, uint8_t preference)
+{
+	struct wifi_radio_opclass_entry *entry;
+	int i;
+
+	entry = wifi_opclass_find_entry(opclass, id);
+	if (WARN_ON(!entry))
+		return;
+
+	for (i = 0; i < entry->num_channel; i++) {
+		if (entry->channel[i].channel != channel)
+			continue;
+		entry->channel[i].preference = preference;
+		break;
+	}
 }
 
 bool wifi_opclass_is_channel_supported(struct wifi_radio_opclass_channel *chan)

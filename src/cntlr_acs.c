@@ -235,7 +235,7 @@ void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs)
 						   r->radio_el->macaddr,
 						   acs_params.best_channel,
 						   acs_params.best_opclass,
-						   15);
+						   14);
 
 		if (ret)
 			warn("acs switch failed\n");
