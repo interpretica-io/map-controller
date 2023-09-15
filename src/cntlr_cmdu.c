@@ -796,7 +796,7 @@ int cntrl_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *
 		return -1;
 
 	memcpy(cmdu->origin, agent, 6);
-	if (cntlr_gen_channel_pref(c, cmdu, radio, opclass, ARRAY_SIZE(chanlist), chanlist, pref)) {
+	if (cntlr_gen_channel_pref(c, cmdu, radio, opclass, channel ?  ARRAY_SIZE(chanlist) : 0, chanlist, pref)) {
 		cmdu_free(cmdu);
 		return -1;
 	}

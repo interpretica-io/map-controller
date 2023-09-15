@@ -198,6 +198,26 @@ cntrl_dbg_get_cur_opclass_by_bssid(struct controller *c, const unsigned char *bs
 	return NULL;
 }
 
+static int cntrl_dbg_csr(struct ubus_context *ctx,
+			 struct ubus_object *obj,
+			 struct ubus_request_data *req,
+			 const char *method, struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj_dbg);
+	struct node *node = NULL;
+
+	list_for_each_entry(node, &c->nodelist, list) {
+		struct netif_radio *r = NULL;
+
+		list_for_each_entry(r, &node->radiolist, list) {
+			cntrl_send_channel_selection(c, node->alid, r->radio_el->macaddr, 0, 0, 0);
+		}
+	}
+
+
+	return UBUS_STATUS_OK;
+}
+
 static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 				      struct ubus_object *obj,
 				      struct ubus_request_data *req,
@@ -348,6 +368,7 @@ int cntlr_publish_dbg_object(struct controller *c, const char *objname)
 		UBUS_METHOD("clear_steer_summary", cntlr_dbg_clear_steer_summary,
 			clr_steer_summary_params),
 		UBUS_METHOD_NOARG("bh_topology_dump", cntrl_dbg_bh_topology_dump),
+		UBUS_METHOD_NOARG("csr", cntrl_dbg_csr),
 #if (EASYMESH_VERSION > 2)
 		UBUS_METHOD_NOARG("list_uris", cntlr_dbg_list_uris),
 #endif

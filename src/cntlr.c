@@ -1072,6 +1072,8 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 
 	allmac_insert(&c->mac_table, radio, MAC_ENTRY_RADIO, (void *)r);
 
+	cntrl_send_channel_selection(c, n->alid, radio, 0, 0, 0);
+
 	return r;
 }
 

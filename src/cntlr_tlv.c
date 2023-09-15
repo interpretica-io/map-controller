@@ -1501,7 +1501,7 @@ int cntlr_gen_channel_pref(struct controller *c, struct cmdu_buff *frm,
 	if (!radio->radio_el)
 		return -1;
 
-	if (!radio->radio_el->supp_opclass.num_opclass)
+	if (!radio->radio_el->supp_opclass.num_opclass && channel_nr)
 		return -1;
 
 	/* Build opclass we would like to send */
@@ -1517,6 +1517,10 @@ int cntlr_gen_channel_pref(struct controller *c, struct cmdu_buff *frm,
 	t = cmdu_reserve_tlv(frm, 1024);
 	if (!t)
 		return -1;
+
+	/* Prefer all supported - don't include any opclass */
+	if (!channel_nr)
+		opclass.num_opclass = 0;
 
 	t->type = MAP_TLV_CHANNEL_PREFERENCE;
 
