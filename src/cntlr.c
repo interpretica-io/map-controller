@@ -2003,6 +2003,9 @@ static int controller_subscribe_for_cmdus(struct controller *c)
 			CMDU_BSS_CONFIG_RESULT,
 			CMDU_DPP_BOOTSTRAPING_URI,
 #endif
+#if (EASYMESH_VERSION > 5)
+			CMDU_EARLY_AP_CAPABILITY_REPORT
+#endif
 			-1);
 	memcpy(c->cmdu_mask, cmdu_mask, sizeof(c->cmdu_mask));
 

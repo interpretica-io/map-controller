@@ -3695,6 +3695,21 @@ int handle_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu,
 	return 0;
 }
 
+#if (EASYMESH_VERSION > 5)
+int handle_early_ap_cap_report(void *agent, struct cmdu_buff *cmdu, struct node *n)
+{
+	trace("%s:--->\n", __func__);
+
+	struct tlv *tv[1][TLV_MAXNUM] = {0};
+
+	if (!validate_early_ap_caps_report(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
+		dbg("cmdu validation: [AGENT LIST] failed\n");
+		return -1;
+	}
+
+	return 0;
+}
+#endif
 
 //#define CMDU_TYPE_1905_START	0x0001
 //#define CMDU_TYPE_1905_END	0x0009
@@ -3843,6 +3858,12 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 		.handle = handle_failed_connection_msg,
 		.debug = debug_failed_connection_msg
 	},
+#if (EASYMESH_VERSION > 5)
+	[0x43] = {
+		.handle = handle_early_ap_cap_report,
+		.debug = debug_early_ap_cap_report
+	}
+#endif
 
 };
 

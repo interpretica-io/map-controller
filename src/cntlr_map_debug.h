@@ -49,4 +49,9 @@ int debug_dpp_bootstraping_uri_notificiation(void *cntlr, struct cmdu_buff *cmdu
 	struct node *n);
 #endif /* EASYMESH_VERSION > 2 */
 
+#if (EASYMESH_VERSION > 5)
+int debug_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu,
+				    struct node *n);
+#endif
+
 #endif /* CNTLR_MAP_DEBUG_H */

@@ -1615,3 +1615,18 @@ bool validate_dpp_bootstraping_uri_notification(struct cmdu_buff *cmdu,
 	return true;
 }
 #endif /* EASYMESH_VERSION > 2 */
+
+#if (EASYMESH_VERSION > 5)
+bool validate_early_ap_caps_report(struct cmdu_buff *cmdu, struct tlv *tlvs[][TLV_MAXNUM], size_t tlvs_size, uint8_t profile)
+{
+	int ret = map_cmdu_parse_tlvs(cmdu, tlvs, tlvs_size, profile);
+
+	if (ret) {
+		dbg("%s: map_cmdu_parse_tlvs failed, err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
+		return false;
+	}
+
+	return true;
+}
+#endif /* EASYMESH_VERSION > 5 */

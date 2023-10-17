@@ -558,7 +558,12 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 		if (ret)
 			goto out;
 #endif
+
+#if (EASYMESH_VERSION > 5)
+		ret = cntlr_gen_cntlr_capability(c, resp, CONTROLLER_EARLY_AP_CAP_SUPPORTED);
+#else
 		ret = cntlr_gen_cntlr_capability(c, resp, 0x00);
+#endif
 		if (ret)
 			goto out;
 	}

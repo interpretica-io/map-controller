@@ -92,6 +92,10 @@ enum dpp_bootstraping_uri_notification_order {
 bool validate_dpp_bootstraping_uri_notification(struct cmdu_buff *cmdu,
 				       struct tlv *tlvs[][TLV_MAXNUM]);
 
-#endif /* EASYMESH_VERSION> 2 */
-
+#endif /* EASYMESH_VERSION > 2 */
+#if (EASYMESH_VERSION > 5)
+bool validate_early_ap_caps_report(struct cmdu_buff *cmdu,
+				   struct tlv *tlvs[][TLV_MAXNUM],
+				   size_t tlvs_size, uint8_t profile);
+#endif
 #endif /* CMDU_VALIDATE */
