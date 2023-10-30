@@ -1609,86 +1609,6 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 	return 0;
 }
 
-#if (EASYMESH_VERSION > 2)
-static int cntlr_config_get_dpp_controller(struct controller_config *a,
-		struct uci_section *s)
-{
-	enum {
-		DPP_IFNAME,
-		DPP_DEVICE,
-		DPP_BAND,
-		DPP_TCP_PORT,
-		NUM_POLICIES
-	};
-	const struct uci_parse_option opts[] = {
-		{ .name = "ifname", .type = UCI_TYPE_STRING },
-		{ .name = "device", .type = UCI_TYPE_STRING },
-		{ .name = "band", .type = UCI_TYPE_STRING },
-		{ .name = "tcp_port", .type = UCI_TYPE_STRING },
-	};
-	struct uci_option *tb[NUM_POLICIES];
-	struct dpp_controller_cfg *dpp_cntlr;
-
-/*
-config dpp_dpp_cntlr
-	option device 'wl1'
-	option band '2'
-	option ifname 'wl1'
-	option tcp_dpp_cntlr '8902'
-*/
-
-	uci_parse_section(s, opts, NUM_POLICIES, tb);
-
-	if (tb[DPP_BAND]) {
-		int bandval = atoi(tb[DPP_BAND]->v.string);
-		enum wifi_band band = BAND_UNKNOWN;
-
-		if (bandval == 2)
-			band = BAND_2;
-		else if (bandval == 5)
-			band = BAND_5;
-		else if (bandval == 6)
-			band = BAND_6;
-
-		dpp_cntlr = get_dpp_controller_by_band(a, band);
-		if (!dpp_cntlr) {
-			dpp_cntlr = create_dpp_controller_config(a, band);
-			if (!dpp_cntlr) {
-				warn("%s: OOM!\n", __func__);
-				return -1;
-			}
-		} else {
-			warn("Duplicate 'dpp dpp_cntlr %d' config!! ignore\n",
-					bandval);
-		}
-	} else
-		return -1;
-
-	if (tb[DPP_IFNAME]) {
-		const char *ifname;
-
-		ifname = tb[DPP_IFNAME]->v.string;
-		strncpy(dpp_cntlr->ifname, ifname, sizeof(dpp_cntlr->ifname) - 1);
-	}
-
-	if (tb[DPP_DEVICE]) {
-		const char *device;
-
-		device = tb[DPP_DEVICE]->v.string;
-		strncpy(dpp_cntlr->device, device, sizeof(dpp_cntlr->device) - 1);
-	}
-
-	if (tb[DPP_TCP_PORT]) {
-		int port = atoi(tb[DPP_TCP_PORT]->v.string);
-
-		dpp_cntlr->port = (uint16_t) port;
-	}
-
-	return 0;
-}
-#endif
-
-
 static void config_map_radios_to_node(struct controller_config *cfg)
 {
 	struct radio_policy *r = NULL, *tmp;
@@ -1910,8 +1830,6 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 #if (EASYMESH_VERSION > 2)
 		else if (!strcmp(s->type, "qos")) {
 			cntlr_config_get_qos(cfg, s);
-		} else if (!strcmp(s->type, "dpp_controller")) {
-			cntlr_config_get_dpp_controller(cfg, s);
 		}
 #endif
 	}

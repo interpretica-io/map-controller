@@ -2318,10 +2318,6 @@ void run_controller(void)
 	c->num_nodes = 0;
 	INIT_LIST_HEAD(&c->linklist);
 	INIT_LIST_HEAD(&c->sclist);
-#if (EASYMESH_VERSION > 2)
-	INIT_LIST_HEAD(&c->dpp_ctx.enrolleelist);
-	INIT_LIST_HEAD(&c->dpp_ctx.chirplist);
-#endif
 
 	as_init_table(&c->as_table);
 	allmac_init_table(&c->mac_table);
@@ -2350,7 +2346,9 @@ void run_controller(void)
 		dpp_set_ctx_private_data(c->dpp, c);
 
 #endif
+#if 0
 		dpp_cntlr_read_uris(c);
+#endif
 	}
 #endif
 

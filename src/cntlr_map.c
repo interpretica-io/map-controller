@@ -3588,12 +3588,15 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	struct encap_dpp_frame *frm;
 	bool mac_present;
 	//bool is_dpp_frame;
-	struct dpp_enrollee *e;
 	uint8_t *enrollee;
-	uint16_t len;
-	bool found_hash = false;
+	uint16_t framelen;
+	uint8_t hashlen;
+	uint8_t *hash = NULL;
 	int offset = 0;
-	struct dpp_chirp *p;
+	uint8_t *frame;
+
+	UNUSED(enrollee);
+	UNUSED(hashlen);
 
 	if (!validate_proxied_encap_dpp(cmdu, tv)) {
 		dbg("cmdu validation: [PROXIED_ENCAP_DPP] failed\n");
@@ -3621,20 +3624,11 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 
 	offset += 6;
 	enrollee = (uint8_t *) encap->dst.addr;
-
-	e = dpp_enrollee_get(c, enrollee);
-	if (!e) {
-		dbg("|%s:%d| enrollee "MACFMT" is not known!\n", __func__,
-		    __LINE__, MAC2STR(enrollee));
-		return -1;
-	}
-
 	frm = (struct encap_dpp_frame *) &t->data[offset];
 
 	/* Encapsulated frame length */
-	len = BUF_GET_BE16(frm->len);
-
-	dpp_enrollee_add_frame(c, e, frm->type, len, frm->frame, n->alid);
+	frame = frm->frame;
+	framelen = BUF_GET_BE16(frm->len);
 
 	/* Zero or One Chirp Value TLV */
 	if (tv[PROXIED_ENCAP_CHIRP_VALUE_IDX][0]) {
@@ -3646,38 +3640,26 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 
 		offset = 1;
 		if (mac_present) {
-			uint8_t hashlen;
-			uint8_t *hash;
-			int rc;
-
 			offset += 6;
 			hashlen = t->data[offset++];
 			hash = &t->data[offset];
-			offset += len;
+			offset += framelen;
 
-			rc = dpp_enrollee_update_hash(c, e, hashlen, hash);
-			if (!rc)
-				found_hash = true;
 		}
-
 	}
 
-	if (!found_hash) {
-		uint8_t *data = frm->frame;
-
-		if (len < 12) {
-			dbg("|%s:%d| Presence Announcement frame must be at least 12 bytes! Invalid frame\n",
-			    __func__, __LINE__);
+	/* if we did not get hash from chirp, we can extract it
+	 * from the frame
+	 */
+	if (!hash) {
+		if (framelen < 12) {
+			dbg("|%s:%d| Invalid frame\n", __func__, __LINE__);
 			return -1;
 		}
 
-		if (*data == 0x09) {
-			uint8_t *ptr = data;
+		if (*frame == 0x09) {
+			uint8_t *ptr = frame;
 			uint16_t attrlen;
-			uint8_t *pos;
-			/* TODO: handling can be more generic (handle any number of attributes)
-			 * copy paste code from map-agent handler
-			 */
 
 			ptr += 1; /* Type */
 			ptr += 3; /* OUI */
@@ -3685,72 +3667,57 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 			ptr += 1; /* Crypto suite */
 			ptr += 1; /* frame type */
 
-			pos = dpp_get_attr(ptr, len - 7,
+			hash = dpp_get_attr(ptr, framelen - 7,
 					   DPP_ATTR_R_BOOTSTRAP_KEY_HASH,
 					   &attrlen);
-			if (pos) {
-				int rc;
-
-				/* TODO: probably not how this should be done */
-				/* TODO: probably not how this should be done */
-				rc = dpp_enrollee_update_hash(c, e,
-						(uint8_t) attrlen, ptr);
-				if (!rc)
-					found_hash = true;
+			if (hash) {
+				// TODO: found hash
 			}
 		}
 	}
 
-	if (!e->chirp) {
-		err("|%s:%d| no chirp!\n", __func__, __LINE__);
+	if (!hash)
 		return -1;
+
+
+	switch (frm->type) {
+	case DPP_PA_PRESENCE_ANNOUNCEMENT: {
+		int ret;
+
+		ret = dpp_process_presence_announcement(c->dpp, cmdu->origin,
+							frame,
+							framelen);
+		if (ret) {
+			dbg("Failed to build presence announcement frame!\n");
+			break;
+		}
+
+		dbg("%s processing PA\n", (!ret ? "Succeeded" : "Failed"));
+		/* FALLTHROUGH */
 	}
-	p = e->chirp;
+	case DPP_PA_AUTHENTICATION_RESP:
+	case DPP_PUB_AF_GAS_INITIAL_REQ:
+	case DPP_PA_CONFIGURATION_RESULT:
+	case DPP_PA_PEER_DISCOVERY_REQ:
+	case DPP_PA_CONNECTION_STATUS_RESULT: {
+		void *event =
+			dpp_sm_create_event(c->dpp, cmdu->origin,
+					    DPP_EVENT_RX_FRAME, framelen,
+					    frame);
 
-	if (found_hash) {
-		switch (frm->type) {
-		case DPP_PA_PRESENCE_ANNOUNCEMENT: {
-			int ret;
-			uint16_t port;
-
-			if (p->chirp_fd.fd > 0) {
-				err("|%s:%d| chirp already has an open fd:%d!\n",
-				    __func__, __LINE__, p->chirp_fd.fd);
-				break;
-			}
-
-			port = dpp_get_controller_tcp_port(c, e->band);
-
-			/* find band based on QR */
-			/* open socket */
-			/* TODO: read ip and port from cfg */
-			p->chirp_fd.fd = connect_to_server("0.0.0.0", port);
-			if (p->chirp_fd.fd <= 0)
-				break;
-
-			p->chirp_fd.cb = dpp_event_uloop_cb;
-			ret = uloop_fd_add(&p->chirp_fd, ULOOP_READ);
-			timer_set(&p->timeout, 20 * 1000);
-			err("|%s:%d| setup dpp_sk -- ret:%d fd:%d\n", __func__,
-			    __LINE__, ret, p->chirp_fd.fd);
-
-			socket_send_dpp_tcp_message(p->chirp_fd.fd,
-						    frm->frame,
-						    len);
-			break;
+		if (event) {
+			dpp_trigger(c->dpp, cmdu->origin, event);
+			dpp_sm_free_event(event);
 		}
-		case DPP_PA_AUTHENTICATION_RESP:
-		case DPP_PUB_AF_GAS_INITIAL_REQ: {
-			err("|%s:%d|\n", __func__, __LINE__);
-			socket_send_dpp_tcp_message(p->chirp_fd.fd,
-						    frm->frame,
-						    len);
-			break;
-		}
-		default:
-			break;
-		}
+		break;
+
 	}
+	default:
+		dbg("Unknown frame!\n");
+		break;
+	}
+
+
 	return 0;
 }
 

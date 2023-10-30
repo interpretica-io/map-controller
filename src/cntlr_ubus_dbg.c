@@ -291,6 +291,7 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 }
 
 #if (EASYMESH_VERSION > 2)
+#if 0
 static int cntlr_dbg_list_uris(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -357,6 +358,7 @@ static int cntlr_dbg_list_uris(struct ubus_context *ctx, struct ubus_object *obj
 	return UBUS_STATUS_OK;
 }
 #endif
+#endif
 
 int cntlr_publish_dbg_object(struct controller *c, const char *objname)
 {
@@ -370,7 +372,9 @@ int cntlr_publish_dbg_object(struct controller *c, const char *objname)
 		UBUS_METHOD_NOARG("bh_topology_dump", cntrl_dbg_bh_topology_dump),
 		UBUS_METHOD_NOARG("csr", cntrl_dbg_csr),
 #if (EASYMESH_VERSION > 2)
+#if 0
 		UBUS_METHOD_NOARG("list_uris", cntlr_dbg_list_uris),
+#endif
 #endif
 	};
 	int num_methods = ARRAY_SIZE(m);

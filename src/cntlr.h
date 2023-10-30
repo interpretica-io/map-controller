@@ -342,7 +342,6 @@ struct controller {
 	struct steer_control *sctrl;	/* active steer-control module */
 
 #if (EASYMESH_VERSION > 2)
-	struct dpp_context_wifi dpp_ctx;
 	void *dpp;
 #endif
 
