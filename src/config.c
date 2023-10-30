@@ -710,7 +710,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 
 		c->acs_timeout = atoi(val);
 		/* TODO agree conf param - by default run each 3 hours */
-		if (c->acs_timeout < 180)
+		if (c->acs_timeout > 0 && c->acs_timeout < 180)
 			c->acs_timeout = 3600 * 3;
 	}
 
@@ -718,7 +718,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		const char *val = tb[CNTLR_BGDFS_TIMEOUT]->v.string;
 
 		c->dfs_cleanup_timeout = atoi(val);
-		if (c->dfs_cleanup_timeout < 120)
+		if (c->dfs_cleanup_timeout > 0 && c->dfs_cleanup_timeout < 120)
 			c->dfs_cleanup_timeout = 120;
 	}
 
