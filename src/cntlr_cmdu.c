@@ -340,6 +340,15 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 			goto out;
 	}
 
+#if (EASYMESH_VERSION > 2)
+	/* QoS management policy TLV */
+	if (c->cfg.qos.enabled) {
+		ret = cntlr_gen_qos_management_policy_tlv(c, frm);
+		if (ret)
+			goto out;
+	}
+#endif
+
 	/* Channel Scan Reporting Policy TLV */
 	ret = cntlr_gen_ch_scan_rep_policy(c, found, frm);
 	if (ret)

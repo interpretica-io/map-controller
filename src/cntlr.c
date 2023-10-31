@@ -51,6 +51,9 @@
 #include "cntlr_cmdu.h"
 #include "steer_module.h"
 #include "cntlr_acs.h"
+#if (EASYMESH_VERSION > 2)
+#include "cntlr_qos.h"
+#endif
 #include "wifi_opclass.h"
 
 #define map_plugin	"ieee1905.map"
@@ -453,6 +456,12 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almac)
 #ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 	if (!hwaddr_equal(c->almac, almac))
 		cntlr_sync_dyn_controller_config(c, almac);
+#endif
+
+#if (EASYMESH_VERSION > 2)
+	if (c->cfg.qos.enabled) {
+		cntlr_qos_sync_node(c, n->alid);
+	}
 #endif
 
 	return n;
@@ -1680,6 +1689,18 @@ bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 			p->is_policy_diff = false;
 		}
 	}
+#if (EASYMESH_VERSION > 2)
+	if ((diff & CONFIG_DIFF_QOS) && c->cfg.qos.enabled) {
+		struct node *n = NULL;
+
+		trace("qos config changed\n");
+
+		/* send the policy config cmdu to the marked agent */
+		list_for_each_entry(n, &c->nodelist, list) {
+			cntlr_qos_sync_node(c, n->alid);
+		}
+	}
+#endif
 
 	return reloaded;
 }

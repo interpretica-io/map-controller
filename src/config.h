@@ -14,6 +14,8 @@
 #include <uci.h>
 
 #include "wifi_dataelements.h"
+#include <1905_tlvs.h>
+#include <easymesh.h>
 
 #define CONFIG_DEFAULT_RCPI_TH_6G 86
 #define CONFIG_DEFAULT_RCPI_TH_5G 86
@@ -28,6 +30,9 @@ enum cred_diff {
 	CONFIG_DIFF_AGENT_POLICY     = 1 << 2,
 	CONFIG_DIFF_VLAN             = 1 << 3,
 	CONFIG_DIFF_AGENT_POLICY_CNT = 1 << 4,
+#if (EASYMESH_VERSION >= 3)
+	CONFIG_DIFF_QOS              = 1 << 5,
+#endif
 };
 
 struct stax {
@@ -140,6 +145,60 @@ struct steer_control_config {
 };
 
 #if (EASYMESH_VERSION > 2)
+enum qos_rule_type {
+	QOS_RULE_TYPE_DSCP_PCP,
+	QOS_RULE_TYPE_MSCS,
+	QOS_RULE_TYPE_SCS,
+	QOS_RULE_TYPE_MGMT,
+};
+
+/* Main QoS rule container */
+struct qos_rule {
+	struct list_head list;  /**< List head */
+	uint32_t rule_num;  /**< Rule number, which is often used as a
+	                         priority */
+	bool enabled;       /**< Is rule enabled or not? */
+	uint8_t output;     /**< The value of, or method used to select, the
+	                         802.1Q C-TAG PCP output value.
+	                         See WiFi Mesh specification 17.2.70. */
+	bool always_match;  /**< Rule Always Matches.
+	                         See WiFi Mesh specification 17.2.70. */
+
+	enum qos_rule_type type;/**< Real rule type */
+	union {
+		struct tlv_dscp_pcp dscp_pcp;
+		struct {
+			uint16_t qmid;
+			uint8_t bssid[6];
+			uint8_t sta[6];
+			union {
+				struct mscs_desc_usr mscs;
+				struct scs_desc_usr scs;
+				struct qos_mgmt_attr_usr qm;
+			};
+		} mgmt;
+	};
+};
+
+struct qos_mgmt_policy_elem {
+	struct list_head list;
+	uint8_t mac[6];
+};
+
+struct qos_mgmt_policy {
+	struct list_head mscs_disallowed;
+	struct list_head scs_disallowed;
+};
+
+struct qos_control_config {
+	bool enabled;
+	struct list_head rule;
+	struct qos_mgmt_policy policy;
+};
+
+#endif
+
+#if (EASYMESH_VERSION > 2)
 struct dpp_controller_cfg {
 	char ifname[16];
 	enum wifi_band band;
@@ -177,6 +236,7 @@ struct controller_config {
 	struct list_head scclist;		/* list of steer_control_config */
 #if (EASYMESH_VERSION > 2)
 	struct list_head dpp_cntlrlist;
+	struct qos_control_config qos;
 #endif
 };
 
@@ -197,4 +257,22 @@ uint8_t cntlr_config_reload(struct controller_config *cfg);
 int cntlr_config_defaults(struct controller *c, struct controller_config *cfg);
 void cntlr_config_dump(struct controller_config *cfg);
 int cntlr_config_clean(struct controller_config *cfg);
+
+#if (EASYMESH_VERSION > 2)
+/* QoS functions */
+int clean_qos_rule_list(struct list_head *rule_list);
+int clean_qos_policy_list(struct list_head *rule_list);
+
+uint8_t cntlr_qos_diff(struct controller_config *cfg,
+                       struct controller_config *prev);
+
+uint8_t cntlr_qos_rule_diff(struct controller_config *cfg,
+                            struct controller_config *prev);
+uint8_t cntlr_qos_mgmt_policy_diff(struct controller_config *cfg,
+                                   struct controller_config *prev,
+                                   bool mscs);
+int cntlr_config_get_qos(struct controller_config *cc,
+                         struct uci_section *s);
+#endif
+
 #endif

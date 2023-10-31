@@ -202,6 +202,83 @@
             ]
         },
         {
+            "section": "qos",
+            "description": "Represents controller specific QoS options",
+            "multi": false,
+            "required": "yes",
+            "options": [{
+                    "name": "enabled",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": false,
+                    "description": "Enable QoS or not"
+                }
+            ]
+        },
+        {
+            "section": "qos_rule",
+            "description": "Represents QoS rules",
+            "multi": true,
+            "required": "no",
+            "options": [{
+                    "name": "enabled",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": false,
+                    "description": "Enable rule or not"
+                },
+                {
+                    "name": "type",
+                    "type": "string",
+                    "required": "yes",
+                    "default": "dscp_pcp",
+                    "description": "Rule type: dscp_pcp, mscs, scs or mgmt"
+                },
+                {
+                    "name": "output",
+                    "type": "integer",
+                    "required": "yes",
+                    "default": "0",
+                    "description": "Rule output value"
+                },
+                {
+                    "name": "always_match",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": false,
+                    "description": "Should rule always match?"
+                },
+                {
+                    "name": "qmid",
+                    "type": "integer",
+                    "required": "no",
+                    "default": "0",
+                    "description": "QoS management ID of the entry (useful for 'mgmt' type)"
+                },
+                {
+                    "name": "bssid",
+                    "type": "string",
+                    "required": "no",
+                    "default": "",
+                    "description": "BSS MAC address"
+                },
+                {
+                    "name": "sta",
+                    "type": "string",
+                    "required": "no",
+                    "default": "",
+                    "description": "STA MAC address"
+                },
+                {
+                    "name": "dscp_pcp",
+                    "type": "string",
+                    "required": "no",
+                    "default": "",
+                    "description": "Up to 64 comma-separated DSCP-PCP mapping entries"
+                }
+            ]
+        },
+        {
             "section": "node",
             "description": "Represents an ieee1905 device in the network. Contains node-specific info and policies",
             "required": "no",

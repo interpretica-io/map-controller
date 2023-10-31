@@ -41,64 +41,7 @@
 #include "cntlr.h"
 #include "config.h"
 #include "easymesh.h"
-
-#define list_copy(a, b, type)                                           \
-	({                                                              \
-		typeof(type *) ____ptr, ____tmp;                        \
-		list_for_each_entry_safe(____ptr, ____tmp, a, list) {   \
-			list_del(&____ptr->list);                       \
-			list_add_tail(&____ptr->list, b);               \
-		}                                                       \
-	})
-
-
-
-#define list_memcmp(a, b, type, offset)                                      \
-	({                                                                   \
-		int z = 0;                                                   \
-		typeof(type *) ____ptr, ____p;                               \
-		____p = list_first_entry(a, type, list);                     \
-		list_for_each_entry(____ptr, b, list) {                      \
-			if (memcmp(____p, ____ptr, sizeof(type) - offset)) { \
-				z = 1;                                       \
-				break;                                       \
-			}                                                    \
-			____p = list_entry(____p->list.next, type, list);    \
-		}                                                            \
-		z;                                                           \
-	})
-
-
-
-#define list_policy_memcmp(c, d, t, o)                                       \
-	({                                                                   \
-		int z = 0;                                                   \
-		typeof(t *) ____d, ____c;                                    \
-		____c = list_first_entry(c, t, list);                        \
-		list_for_each_entry(____d, d, list) {                        \
-			if (memcmp(____c, ____d, sizeof(t) - o)) {           \
-				z = 1;                                       \
-				____d->is_policy_diff = 1;                   \
-			} else {                                             \
-				if (list_memcmp(&____d->radiolist,           \
-				    &____c->radiolist, struct radio_policy,  \
-				    (sizeof(struct radio_policy) -           \
-				    offsetof(struct radio_policy, list)))) { \
-					z = 1;                               \
-					____d->is_policy_diff = 1;           \
-				}                                            \
-			}                                                    \
-			____c = list_entry(____c->list.next, t, list);       \
-		}                                                            \
-		z;                                                           \
-	})
-
-#define list_for_multiple_entry(pos, pos1, head, head1, field, field1)					\
-	for (pos = list_first_entry(head, __typeof__(*pos), field),					\
-			pos1 = list_first_entry(head1, __typeof__(*pos1), field1);			\
-			(&pos->field != (head)) && (&pos1->field1 != (head1));				\
-			pos = list_entry(pos->field.next, __typeof__(*pos), field),			\
-			pos1 = list_entry(pos1->field1.next, __typeof__(*pos1), field1))
+#include "config_helpers.h"
 
 static int clean_agentlist(struct node_policy *p)
 {
@@ -612,6 +555,9 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 	INIT_LIST_HEAD(&cfg->scclist);
 #if (EASYMESH_VERSION > 2)
 	INIT_LIST_HEAD(&cfg->dpp_cntlrlist);
+	INIT_LIST_HEAD(&cfg->qos.rule);
+	INIT_LIST_HEAD(&cfg->qos.policy.mscs_disallowed);
+	INIT_LIST_HEAD(&cfg->qos.policy.scs_disallowed);
 #endif
 	return 0;
 }
@@ -1801,6 +1747,18 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 		diff |= cntlr_policy_exlist_diff(&prev->nodelist, &cfg->nodelist);
 	}
 
+#if (EASYMESH_VERSION > 2)
+	/* qos diff */
+	diff |= cntlr_qos_diff(cfg, prev);
+
+	/* qos rule diff */
+	diff |= cntlr_qos_rule_diff(cfg, prev);
+
+	/* qos management policies */
+	diff |= cntlr_qos_mgmt_policy_diff(cfg, prev, false);
+	diff |= cntlr_qos_mgmt_policy_diff(cfg, prev, true);
+#endif
+
 	return diff;
 }
 
@@ -1810,12 +1768,27 @@ void config_copy_cntlr_config(struct controller_config *curr,
 	INIT_LIST_HEAD(&old->radiolist);
 	INIT_LIST_HEAD(&old->nodelist);
 	INIT_LIST_HEAD(&old->aplist);
-
+#if (EASYMESH_VERSION > 2)
+	INIT_LIST_HEAD(&old->qos.rule);
+	INIT_LIST_HEAD(&old->qos.policy.mscs_disallowed);
+	INIT_LIST_HEAD(&old->qos.policy.scs_disallowed);
+#endif
 	memcpy(old, curr, offsetof(struct controller_config, nodelist));
 
 	list_copy(&curr->radiolist, &old->radiolist, struct radio_policy);
 	list_copy(&curr->nodelist, &old->nodelist, struct node_policy);
 	list_copy(&curr->aplist, &old->aplist, struct iface_credential);
+#if (EASYMESH_VERSION > 2)
+	list_copy(&curr->qos.rule,
+			  &old->qos.rule,
+			  struct qos_rule);
+	list_copy(&curr->qos.policy.mscs_disallowed,
+			  &old->qos.policy.mscs_disallowed,
+			  struct qos_mgmt_policy_elem);
+	list_copy(&curr->qos.policy.scs_disallowed,
+			  &old->qos.policy.scs_disallowed,
+			  struct qos_mgmt_policy_elem);
+#endif
 }
 
 uint8_t cntlr_config_reload(struct controller_config *cfg)
@@ -1854,8 +1827,11 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 			cntlr_config_get_agent_radio(cfg, s);
 		}
 #if (EASYMESH_VERSION > 2)
-		else if (!strcmp(s->type, "dpp_controller"))
+		else if (!strcmp(s->type, "qos")) {
+			cntlr_config_get_qos(cfg, s);
+		} else if (!strcmp(s->type, "dpp_controller")) {
 			cntlr_config_get_dpp_controller(cfg, s);
+		}
 #endif
 	}
 
@@ -1868,7 +1844,11 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 	clean_cred_list(&old);
 	clean_agent_policies(&old); /* cleans nodelist */
 	clean_radio_list(&old.radiolist);
-
+#if (EASYMESH_VERSION > 2)
+	clean_qos_rule_list(&old.qos.rule);
+	clean_qos_policy_list(&old.qos.policy.mscs_disallowed);
+	clean_qos_policy_list(&old.qos.policy.scs_disallowed);
+#endif
 	uci_free_context(ctx);
 
 	return diff;
@@ -1880,5 +1860,10 @@ int cntlr_config_clean(struct controller_config *cfg)
 	clean_cred_list(cfg);
 	clean_agent_policies(cfg); /* cleans nodelist */
 	clean_radio_list(&cfg->radiolist);
+#if (EASYMESH_VERSION > 2)
+	clean_qos_rule_list(&cfg->qos.rule);
+	clean_qos_policy_list(&cfg->qos.policy.mscs_disallowed);
+	clean_qos_policy_list(&cfg->qos.policy.scs_disallowed);
+#endif
 	return 0;
 }

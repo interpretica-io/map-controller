@@ -135,4 +135,44 @@ int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm, uint
 int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_t security);
 #endif /* EASYMESH_VERSION > 2 */
 
+#if (EASYMESH_VERSION >= 3)
+
+/* WiFi EasyMesh Specification 17.2.70 - Service Prioritization Rule TLV */
+int cntlr_gen_spr_tlv(struct controller *c, struct cmdu_buff *frm,
+                      uint32_t rule_id,
+                      bool add,
+                      uint8_t precedence,
+                      uint8_t output,
+                      bool always_match);
+int cntlr_gen_dscp_mapping_table_tlv(struct controller *c,
+                                     struct cmdu_buff *frm,
+                                     uint8_t dscp_pcp[64]);
+
+#endif
+
+#if (EASYMESH_VERSION >= 4)
+
+int cntlr_gen_qos_management_policy_tlv(struct controller *c,
+                                        struct cmdu_buff *frm);
+int cntlr_gen_qos_management_desc_tlv(struct controller *c,
+                                      struct cmdu_buff *frm,
+                                      uint16_t qmid,
+                                      uint8_t bssid[6],
+                                      uint8_t sta_mac[6],
+                                      uint8_t desc[],
+                                      uint32_t desc_size);
+uint8_t *cntlr_gen_qos_scs_desc(struct controller *c,
+                                uint8_t request_type,
+                                struct scs_desc_usr *in,
+                                uint32_t *out_len);
+uint8_t *cntlr_gen_qos_mscs_desc(struct controller *c,
+                                 uint8_t request_type,
+                                 struct mscs_desc_usr *in,
+                                 uint32_t *out_len);
+uint8_t *cntlr_gen_qos_mgmt_elem_desc(struct controller *c,
+                                      uint8_t request_type,
+                                      struct qos_mgmt_attr_usr *in,
+                                      uint32_t *out_len);
+#endif
+
 #endif /* CNTLR_TLV_GEN_H */

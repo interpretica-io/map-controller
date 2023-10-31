@@ -18,11 +18,14 @@ OBJS = \
 	cntlr.o \
 	cntlr_map.o \
 	cntlr_tlv.o \
+	cntlr_tlv_qos.o \
 	cntlr_cmdu.o \
 	cntlr_acs.o \
 	cntlr_map_debug.o \
+	cntlr_qos.o \
 	cmdu_validate.o \
 	config.o \
+	config_qos.o \
 	main.o \
 	tlv_debug.o \
 	dpp.o \
