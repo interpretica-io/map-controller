@@ -49,7 +49,9 @@
 #include "utils/debug.h"
 #include "utils/dpp_sock.h"
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 #include <dpp_api.h>
+#endif
 
 #include "dpp.h"
 #include <math.h>
@@ -64,6 +66,79 @@
 
 static void dpp_fd_timeout(atimer_t *t);
 
+#ifndef USE_LIBDPP
+uint8_t *dpp_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr, uint16_t *olen)
+{
+	uint8_t *p;
+	uint8_t *msg_end;
+
+
+	if (!msg || msglen == 0)
+		return NULL;
+
+	p = msg;
+	msg_end = msg + msglen;
+
+	while (labs(p - msg) < msglen - 4) {
+		uint16_t attr_type;
+		uint16_t attr_len;
+
+		attr_type = buf_get_le16(p);
+		p += 2;
+		attr_len = buf_get_le16(p);
+		p += 2;
+
+		if (p + attr_len > msg_end) {
+			pr_debug("%s: Invalid attr = 0x%04x  len = %hu, p = %p  msg_end = %p diff = %d msg_len:%d\n",
+				__func__, attr_type, attr_len, p, msg_end, abs(msg_end - p), msglen);
+			return NULL;
+		}
+
+		if (attr_type == attr) {
+			pr_debug("MATCHED attr = 0x%04x\n", attr);
+			if (olen)
+				*olen = attr_len;
+
+			return p;
+		}
+
+		p += attr_len;
+	}
+
+	pr_debug("%s: VALID msg, but attr 0x%04x not found!\n", __func__, attr);
+	return NULL;
+}
+
+uint8_t dpp_get_pub_af_type(const uint8_t *frame, uint16_t framelen)
+{
+	if (framelen < 7)
+		return 255;
+
+	return *(frame + 6);
+}
+
+uint8_t dpp_get_gas_frame_type(const uint8_t *frame, uint16_t framelen)
+{
+	if (framelen < 1)
+		return 255;
+
+	return *frame;
+}
+
+uint8_t dpp_get_frame_type(const uint8_t *frame, uint16_t framelen)
+{
+	if (framelen < 7)
+		return 255;
+
+	if (FRAME_IS_DPP_PUB_AF(frame))
+		return dpp_get_pub_af_type(frame, framelen);
+	else if (FRAME_IS_DPP_GAS_FRAME(frame))
+		return dpp_get_gas_frame_type(frame, framelen);
+
+	return 255;
+}
+
+#endif
 
 const char *dpp_type2str(enum dpp_bootstrap_type type)
 {
@@ -724,6 +799,8 @@ out:
 	blob_buf_free(&uris);
 	return rc;
 }
+
+#ifdef USE_LIBDPP
 int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 		      uint8_t *frame, size_t framelen)
 {
@@ -810,7 +887,7 @@ int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 	}
 	return 0;
 }
-
+#endif
 
 static void dpp_fd_timeout(atimer_t *t)
 {

@@ -45,8 +45,9 @@
 
 #include "timer.h"
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 #include <dpp_api.h>
-
+#endif
 #include "dpp.h"
 #include "utils/dpp_sock.h"
 #endif
@@ -960,7 +961,9 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	struct tlv_autoconfig_band *freq;
 	struct tlv_aladdr *aladdr;
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 	void *event = NULL;
+#endif
 	bool hash_known = false;
 	bool hash_validity;
 	uint8_t hashlen;
@@ -1080,7 +1083,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 		hash = &tv[6][0]->data[offset];
 
 		dump(hash, hashlen, "autoconf search chirp hash");
-
+#ifdef USE_LIBDPP
 		hash_known = dpp_is_peer_bootstrap_hash_known(c->dpp, hash, NULL);
 		if (hash_known) {
 			ret = dpp_process_virt_presence_announcement(c->dpp,
@@ -1095,6 +1098,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 		} else {
 			err("%s: Hash was not known!\n", __func__);
 		}
+#endif
 	}
 #endif
 
@@ -1117,10 +1121,12 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	cmdu_free(cmdu);
 
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 	if (event) {
 		dbg("|%s:%d| Trigger dpp event\n", __func__, __LINE__);
 		dpp_trigger(c->dpp, rx_cmdu->origin, event);
 	}
+#endif
 #endif
 
 	return !!ret;
@@ -3630,6 +3636,7 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 				     struct node *n)
 {
 	trace("%s: --->\n", __func__);
+#ifdef USE_LIBDPP
 	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tlv;
 	struct tlv *tlvs[DIRECT_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
@@ -3695,7 +3702,7 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 		dbg("Unknown frame!\n");
 		break;
 	}
-
+#endif //USE_LIBDPPS
 	return 0;
 }
 

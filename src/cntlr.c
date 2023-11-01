@@ -34,7 +34,9 @@
 
 #include "timer.h"
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 #include <dpp_api.h>
+#endif
 
 #include "dpp.h"
 #endif
@@ -2192,6 +2194,7 @@ void run_controller(void)
 
 #if (EASYMESH_VERSION > 2)
 	{
+#ifdef USE_LIBDPP
 		char *argv[] = {"-I", "-C", "-V", "2"};
 		int argc = 4;
 		int ret;
@@ -2205,7 +2208,7 @@ void run_controller(void)
 		dpp_register_cb(c->dpp, dpp_frame_handler);
 		dpp_set_ctx_private_data(c->dpp, c);
 
-
+#endif
 		dpp_cntlr_read_uris(c);
 	}
 #endif

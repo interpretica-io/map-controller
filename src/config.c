@@ -36,7 +36,9 @@
 #include "config.h"
 #include "timer.h"
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 #include <dpp_api.h>
+#endif
 
 #include "dpp.h"
 #endif
@@ -1234,6 +1236,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	list_add_tail(&cred->list, &c->aplist);
 
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 	if (cred->multi_ap & 0x01) {
 		struct controller *cntlr = container_of(c, struct controller, cfg);
 		const char *sec;
@@ -1249,6 +1252,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 				      (char *) cred->key,
 				      cred->band);
 	}
+#endif
 #endif
 	return 0;
 }

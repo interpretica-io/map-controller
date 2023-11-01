@@ -37,7 +37,9 @@
 
 #include "timer.h"
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 #include <dpp_api.h>
+#endif
 
 #include "dpp.h"
 #endif
@@ -837,6 +839,7 @@ static int cntlr_steer_history(struct ubus_context *ctx, struct ubus_object *obj
 }
 
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 static int cntlr_dpp_uri_eth(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -882,6 +885,7 @@ static int cntlr_dpp_uri_eth(struct ubus_context *ctx, struct ubus_object *obj,
 
 	return UBUS_STATUS_OK;
 }
+#endif
 
 static int cntlr_dpp_uri(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
@@ -3587,8 +3591,10 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 #if (EASYMESH_VERSION > 2)
 		UBUS_METHOD("dpp_enrollee_uri", cntlr_dpp_uri,
 				dpp_uri_params),
+#ifdef USE_LIBDPP
 		UBUS_METHOD("dpp_enrollee_uri_eth", cntlr_dpp_uri_eth,
 				dpp_uri_params),
+#endif
 #endif /* DPP */
 		UBUS_METHOD("steer_summary", cntlr_steer_summary,
 				steer_summary_params),
