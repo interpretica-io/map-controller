@@ -1579,6 +1579,14 @@ int debug_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu, struct n
 	return 0;
 }
 
+int debug_dpp_chirp_notification(void *cntlr, struct cmdu_buff *cmdu,
+				    struct node *n)
+{
+	trace("%s: --->\n", __func__);
+
+	return 0;
+}
+
 int debug_dpp_bootstraping_uri_notificiation(void *cntlr, struct cmdu_buff *cmdu,
 				    struct node *n)
 {

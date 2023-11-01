@@ -78,6 +78,9 @@ bool validate_bss_configuration_result(struct cmdu_buff *cmdu,
 				       struct tlv *tlvs[][TLV_MAXNUM],
 				       uint8_t profile);
 
+bool validate_dpp_chirp_notification(struct cmdu_buff *cmdu,
+				       struct tlv *tlvs[][TLV_MAXNUM]);
+
 /**
  * @enum enum dpp_bootstraping_uri_notification_order
  * @brief specifies order of output TLVs and max. number of different TLVs

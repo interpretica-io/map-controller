@@ -2612,6 +2612,7 @@ int COMMAND(timers)(void *priv, void *args, void *out)
 }
 
 #if (EASYMESH_VERSION > 2)
+#if 0
 int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
@@ -2651,26 +2652,26 @@ DPP:C:81/1;M:b0dd74001c32;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgACtPpZTi2FPf1e
 
 	dbg("|%s:%d| MAC "MACFMT" has URI %s\n", __func__, __LINE__, MAC2STR(e->mac), e->uri);
 
-	dpp_append_uri_file(c, e->uri);
+	//dpp_append_uri_file(c, e->uri);
 	return 0;
 }
-
+#endif
 #ifdef USE_LIBDPP
-int COMMAND(dpp_enrollee_uri_eth)(void *priv, void *args, void *out)
+int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
-	struct blob_attr *tb[NUM_ATTRS_DPP_ENROLLEE_URI_ETH];
+	struct blob_attr *tb[NUM_ATTRS_DPP_ENROLLEE_URI];
 	struct dpp_bootstrap_info *enrollee_bi;
 	char *uri;
 	int ret;
 
-	ret = controller_command_parse("dpp_enrollee_uri_eth", args, tb);
+	ret = controller_command_parse("dpp_enrollee_uri", args, tb);
 	if (ret) {
 		err("%s: Error (ret = %d)\n", __func__, ret);
 		return -EINVAL;
 	}
 
-	uri = blobmsg_data(tb[DPP_ENROLLEE_URI_ETH_ATTR_URI]);
+	uri = blobmsg_data(tb[DPP_ENROLLEE_URI_ATTR_URI]);
 	if (!uri)
 		return UBUS_STATUS_UNKNOWN_ERROR;
 
@@ -2696,6 +2697,46 @@ int COMMAND(dpp_enrollee_uri_eth)(void *priv, void *args, void *out)
 	//dpp_append_uri_file(c, uri);
 
 	return 0;
+}
+
+int COMMAND(dpp_advertise_cce)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_DPP_ADVERTISE_CCE];
+	uint8_t agent_mac[6] = { 0 };
+	char agent[18] = { 0 };
+	bool enable = true;
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	int ret;
+
+	ret = controller_command_parse("dpp_advertise_cce", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	strncpy(agent, blobmsg_data(tb[DPP_ADVERTISE_CCE_ATTR_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return -EINVAL;
+
+	if (tb[DPP_ADVERTISE_CCE_ATTR_ENABLE])
+		enable = !!blobmsg_get_u32(tb[DPP_ADVERTISE_CCE_ATTR_ENABLE]);
+
+	cmdu = cntlr_gen_dpp_cce_indication(c, agent_mac, enable);
+	if (!cmdu)
+		return -1;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
 }
 #endif
 #endif

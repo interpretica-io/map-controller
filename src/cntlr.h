@@ -74,18 +74,6 @@ struct scan_req_data {
 	} radios[SCAN_REQ_MAX_NUM_RADIO];
 };
 
-struct proxied_encap_dpp_data {
-	/* TODO: implement & use as param
-	 * to cntlr_gen_proxied_encap_dpp
-	 */
-};
-
-struct direct_encap_dpp_data {
-	/* TODO: implement & use as param
-	 * to cntlr_gen_direct_encap_dpp
-	 */
-};
-
 struct bcn_meas_element {
 	uint8_t tag_number;
 	uint8_t tag_length;

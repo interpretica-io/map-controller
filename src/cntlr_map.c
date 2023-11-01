@@ -1155,9 +1155,9 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 #ifdef USE_LIBDPP
 		hash_known = dpp_is_peer_bootstrap_hash_known(c->dpp, hash, NULL);
 		if (hash_known) {
-			ret = dpp_process_virt_presence_announcement(c->dpp,
+			ret = dpp_process_presence_announcement(c->dpp,
 								rx_cmdu->origin,
-								hash, hashlen);
+								hash, hashlen, NULL);
 			if (!ret) {
 				event = dpp_sm_create_event(c->dpp, rx_cmdu->origin,
 								DPP_EVENT_RX_FRAME,
@@ -3590,16 +3590,11 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	//bool is_dpp_frame;
 	uint8_t *enrollee;
 	uint16_t framelen;
-	uint8_t hashlen;
-	uint8_t *hash = NULL;
 	int offset = 0;
 	uint8_t *frame;
 
-	UNUSED(enrollee);
-	UNUSED(hashlen);
-
 	if (!validate_proxied_encap_dpp(cmdu, tv)) {
-		dbg("cmdu validation: [PROXIED_ENCAP_DPP] failed\n");
+		err("cmdu validation: [PROXIED_ENCAP_DPP] failed\n");
 		return -1;
 	}
 
@@ -3618,9 +3613,9 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 		/* TODO: what do we do if there is no mac address?
 		 * for which frames is this applicable?
 		 */
+		err("DPP: Proxied encap are expected to contain enrollee MAC\n");
 		return -1;
 	}
-
 
 	offset += 6;
 	enrollee = (uint8_t *) encap->dst.addr;
@@ -3630,93 +3625,56 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	frame = frm->frame;
 	framelen = BUF_GET_BE16(frm->len);
 
-	/* Zero or One Chirp Value TLV */
-	if (tv[PROXIED_ENCAP_CHIRP_VALUE_IDX][0]) {
-		struct tlv_dpp_chirp *chirp;
-
-		t = tv[PROXIED_ENCAP_CHIRP_VALUE_IDX][0];
-		chirp = (struct tlv_dpp_chirp *) t->data;
-		mac_present = (chirp->dst.flag & ENCAP_DPP_ENROLLEE_MAC_PRESENT);
-
-		offset = 1;
-		if (mac_present) {
-			offset += 6;
-			hashlen = t->data[offset++];
-			hash = &t->data[offset];
-			offset += framelen;
-
-		}
-	}
-
-	/* if we did not get hash from chirp, we can extract it
-	 * from the frame
-	 */
-	if (!hash) {
-		if (framelen < 12) {
-			dbg("|%s:%d| Invalid frame\n", __func__, __LINE__);
-			return -1;
-		}
-
-		if (*frame == 0x09) {
-			uint8_t *ptr = frame;
-			uint16_t attrlen;
-
-			ptr += 1; /* Type */
-			ptr += 3; /* OUI */
-			ptr += 1; /* OUI Type */
-			ptr += 1; /* Crypto suite */
-			ptr += 1; /* frame type */
-
-			hash = dpp_get_attr(ptr, framelen - 7,
-					   DPP_ATTR_R_BOOTSTRAP_KEY_HASH,
-					   &attrlen);
-			if (hash) {
-				// TODO: found hash
-			}
-		}
-	}
-
-	if (!hash)
-		return -1;
-
-
+#ifdef USE_LIBDPP
+	dbg("%s: Received frametype:%d from enrollee:"MACFMT"\n", __func__, frm->type, MAC2STR(enrollee));
+	dump(frame, framelen, "DPP Frame Received");
 	switch (frm->type) {
+#ifdef DPP_RELAY_CHRIP_PROXIED_ENCAP
 	case DPP_PA_PRESENCE_ANNOUNCEMENT: {
 		int ret;
+		uint8_t *ptr;
+		uint8_t *hash;
+		uint16_t hashlen;
 
-		ret = dpp_process_presence_announcement(c->dpp, cmdu->origin,
-							frame,
-							framelen);
+		ptr = frame;
+		ptr++;
+
+		ptr += 6; /* PA Type + oui + oui type + crypto suite */
+		ptr++; /* frame type */
+		hash = dpp_get_attr(ptr, framelen - labs(ptr - frame),
+				    DPP_ATTR_R_BOOTSTRAP_KEY_HASH,
+				    &hashlen);
+
+		ret = dpp_process_presence_announcement(c->dpp, enrollee,
+							hash,
+							hashlen, n);
 		if (ret) {
-			dbg("Failed to build presence announcement frame!\n");
+			err("Failed to build presence announcement frame!\n");
 			break;
 		}
-
-		dbg("%s processing PA\n", (!ret ? "Succeeded" : "Failed"));
-		/* FALLTHROUGH */
+		break;
 	}
+#endif
+	case 255: /* GAS */
 	case DPP_PA_AUTHENTICATION_RESP:
-	case DPP_PUB_AF_GAS_INITIAL_REQ:
 	case DPP_PA_CONFIGURATION_RESULT:
 	case DPP_PA_PEER_DISCOVERY_REQ:
 	case DPP_PA_CONNECTION_STATUS_RESULT: {
-		void *event =
-			dpp_sm_create_event(c->dpp, cmdu->origin,
+		void *event = dpp_sm_create_event(c->dpp, enrollee,
 					    DPP_EVENT_RX_FRAME, framelen,
 					    frame);
 
 		if (event) {
-			dpp_trigger(c->dpp, cmdu->origin, event);
+			dpp_trigger(c->dpp, enrollee, event);
 			dpp_sm_free_event(event);
 		}
 		break;
-
 	}
 	default:
-		dbg("Unknown frame!\n");
+		warn("%s: Unknown frame!\n", __func__);
 		break;
 	}
-
+#endif
 
 	return 0;
 }
@@ -3758,12 +3716,13 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	dump(frame, framelen, "DIRECT CMDU FRAME");
 
 	switch (frametype) {
+#if 0
 	case DPP_PA_PRESENCE_ANNOUNCEMENT: {
 		int ret;
 
 		ret = dpp_process_presence_announcement(c->dpp, cmdu->origin,
 							frame,
-							framelen);
+							framelen, NULL);
 		if (ret) {
 			dbg("Failed to build presence announcement frame!\n");
 			break;
@@ -3772,6 +3731,7 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 		dbg("%s processing PA\n", (!ret ? "Succeeded" : "Failed"));
 		/* FALLTHROUGH */
 	}
+#endif
 	case DPP_PA_AUTHENTICATION_RESP:
 	case DPP_PUB_AF_GAS_INITIAL_REQ:
 	case DPP_PA_CONFIGURATION_RESULT:
@@ -3788,7 +3748,7 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 
 	}
 	default:
-		dbg("Unknown frame!\n");
+		warn("%s: Unknown frame!\n", __func__);
 		break;
 	}
 #endif //USE_LIBDPPS
@@ -3868,6 +3828,66 @@ int handle_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu,
 	return 0;
 }
 
+int handle_dpp_chirp_notification(void *cntlr, struct cmdu_buff *cmdu,
+				    struct node *n)
+{
+	trace("%s: --->\n", __func__);
+
+	struct controller *c = (struct controller *)cntlr;
+	struct tlv *tlvs[1][TLV_MAXNUM] = { 0 };
+	int ret, num = 0;
+
+	if (!validate_dpp_chirp_notification(cmdu, tlvs)) {
+		dbg("cmdu validation: [DPP_CHIRP_NOTIFICATION] failed\n");
+		return -1;
+	}
+
+	while (num < TLV_MAXNUM && tlvs[0][num]) {
+		int offset = 0;
+		uint8_t flag = 0;
+		bool mac_present;
+		bool hash_validity;
+		uint8_t *mac = NULL;
+		uint8_t *bi_hash = NULL;
+		uint16_t bi_hashlen;
+
+		flag = tlvs[0][num]->data[offset++];
+
+		mac_present = (flag & DPP_CHIRP_ENROLLEE_MAC_PRESENT);
+		if (!mac_present) {
+			err("%s: [%d] missing enrollee mac, skip\n", __func__,
+				num);
+			continue;
+		}
+		hash_validity = (flag & DPP_CHIRP_HASH_VALIDITY);
+		if (!hash_validity) {
+			err("%s: [%d] hash validity not set, skip\n", __func__,
+				num);
+			continue;
+		}
+
+		mac = &tlvs[0][num]->data[offset];
+		offset += 6;
+
+		bi_hashlen = tlvs[0][num]->data[offset++];
+		bi_hash = &tlvs[0][num]->data[offset];
+		offset += bi_hashlen;
+
+		ret = dpp_process_presence_announcement(c->dpp, mac,
+							bi_hash,
+							bi_hashlen, n);
+		if (ret) {
+			err("%s: Failed to process presence announcement frame!\n", __func__);
+			break;
+		}
+
+		num++;
+	}
+
+
+	return 0;
+}
+
 int handle_dpp_bootstraping_uri_notificiation(void *cntlr, struct cmdu_buff *cmdu,
 				    struct node *n)
 {
@@ -3875,19 +3895,17 @@ int handle_dpp_bootstraping_uri_notificiation(void *cntlr, struct cmdu_buff *cmd
 
 	struct controller *controller = (struct controller *)cntlr;
 	struct tlv *tlv;
-	struct tlv *tlvs[DPP_BOOTSTRAP_URI_NOTIF_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
+	struct tlv *tlvs[1][TLV_MAXNUM] = { 0 };
 
 	if (!validate_dpp_bootstraping_uri_notification(cmdu, tlvs)) {
 		dbg("cmdu validation: [DPP_BOOTSTRAP_URI_NOTIF] failed\n");
 		return -1;
 	}
 
-	/* One DPP Bootstraping URI Notification TLV */
-	tlv = tlvs[DPP_BOOTSTRAP_URI_NOTIF_IDX][0];
-	(void) tlv;
-	(void) controller;
-
-	// TODO: process DPP Boootstraping URI Notification TLV
+	/* DPP Chirp Value TLV */
+	tlv = tlvs[0][0];
+	UNUSED(tlv);
+	UNUSED(controller);
 
 	return 0;
 }
@@ -4053,6 +4071,10 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 	[0x2e] = {
 		.handle = handle_bss_configuration_result,
 		.debug = debug_bss_configuration_result
+	},
+	[0x2f] = {
+		.handle = handle_dpp_chirp_notification,
+		.debug = debug_dpp_chirp_notification
 	},
 	[0x31] = {
 		.handle = handle_dpp_bootstraping_uri_notificiation,

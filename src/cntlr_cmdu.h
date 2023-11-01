@@ -100,10 +100,10 @@ int cntlr_send_client_steer_request(struct controller *c,
 struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c,
 					      uint8_t *enrollee,
 					      uint8_t frametype,
-					      uint16_t framelen,
 					      uint8_t *frame,
-					      uint16_t hashlen,
-					      uint8_t *hash);
+					      uint16_t framelen,
+					      uint8_t *hash,
+					      uint16_t hashlen);
 struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c,
 					      uint8_t *dst,
 					      uint8_t *frame,

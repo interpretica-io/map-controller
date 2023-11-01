@@ -53,9 +53,9 @@ DECLARE_COMMAND(status);
 DECLARE_COMMAND(status_full);
 DECLARE_COMMAND(timers);
 #if (EASYMESH_VERSION > 2)
-DECLARE_COMMAND(dpp_enrollee_uri);
 #ifdef USE_LIBDPP
-DECLARE_COMMAND(dpp_enrollee_uri_eth);
+DECLARE_COMMAND(dpp_enrollee_uri);
+DECLARE_COMMAND(dpp_advertise_cce);
 #endif
 #endif
 

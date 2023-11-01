@@ -803,6 +803,7 @@ DEFINE_ATTR(timers) = {
 };
 
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 DEFINE_ATTR(dpp_enrollee_uri) = {
 	[DPP_ENROLLEE_URI_ATTR_URI] = {
 		.optional = 0,
@@ -821,23 +822,23 @@ DEFINE_ATTR(dpp_enrollee_uri) = {
 		.help = "DPP enrollee bootstrapping URI format type. One of {qrcode (default), nfc, ble}",
 	}
 };
-#ifdef USE_LIBDPP
-DEFINE_ATTR(dpp_enrollee_uri_eth) = {
-	[DPP_ENROLLEE_URI_ETH_ATTR_URI] = {
+
+DEFINE_ATTR(dpp_advertise_cce) = {
+	[DPP_ADVERTISE_CCE_ATTR_AGENT] = {
 		.optional = 0,
 		.pol = {
-			.name = "uri",
+			.name = "agent",
 			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "DPP enrollee bootstrapping URI",
+		.help = "AL-address of Agent to which DPP CCE Indication is to be sent",
 	},
-	[DPP_ENROLLEE_URI_ETH_ATTR_TYPE] = {
+	[DPP_ADVERTISE_CCE_ATTR_ENABLE] = {
 		.optional = 1,
 		.pol = {
-			.name = "type",
-			.type = BLOBMSG_TYPE_STRING,
+			.name = "enable",
+			.type = BLOBMSG_TYPE_INT32,
 		},
-		.help = "DPP enrollee bootstrapping URI format type. One of {qrcode (default), nfc, ble}",
+		.help = "Enable (1), disable (0), if not provided defaults to enable (1)",
 	}
 };
 #endif
@@ -878,7 +879,8 @@ DEFINE_ATTR(dpp_enrollee_uri_eth) = {
  * @status_full: Show verbose controller status information.
  * @timers: Show status of timers in controller (for debug).
  * @dpp_enrollee_uri: Provide a DPP URI to be used for Wi-Fi based onboarding,
- * @dpp_enrollee_uri_eth: Provide a DPP URI to be used for Eth based onboarding,
+ * @dpp_enrollee_uri: Provide a DPP URI to be used for Eth based onboarding,
+ * @dpp_advertise_cce: Inform an agent to start or stop advertising CCE,
  */
 static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(help, "Show usage"),
@@ -912,9 +914,12 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(status_full, "Show verbose status"),
 	CNTLR_CMD(timers, "Show timers (for debugging)"),
 #if (EASYMESH_VERSION > 2)
+#if 0
 	CNTLR_CMD(dpp_enrollee_uri, "Provide a DPP URI to be used for Wi-Fi based onboarding"),
+#endif
 #ifdef USE_LIBDPP
-	CNTLR_CMD(dpp_enrollee_uri_eth, "Provide a DPP URI to be used for Eth based onboarding"),
+	CNTLR_CMD(dpp_enrollee_uri, "Provide a DPP URI to be used for Eth based onboarding"),
+	CNTLR_CMD(dpp_advertise_cce, "Inform an agent to start or stop advertising CCE"),
 #endif
 #endif
 	CNTLR_CMD(null_command, ""),

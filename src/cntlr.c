@@ -2153,6 +2153,7 @@ static int controller_subscribe_for_cmdus(struct controller *c)
 			CMDU_DIRECT_ENCAP_DPP,
 			CMDU_BSS_CONFIG_REQUEST,
 			CMDU_BSS_CONFIG_RESULT,
+			CMDU_CHIRP_NOTIFICATION,
 			CMDU_DPP_BOOTSTRAPING_URI,
 #endif
 #if (EASYMESH_VERSION > 5)
@@ -2422,6 +2423,12 @@ void run_controller(void)
 	uloop_run();
 
 out_exit:
+#if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
+	err("free dpp!!\n");
+	dpp_free(c->dpp);
+#endif
+#endif
 	cntlr_unload_steer_modules(c);
 	map_unsubscribe(ctx, c->subscriber);
 	cntlr_clean_mac_hashtable(c);

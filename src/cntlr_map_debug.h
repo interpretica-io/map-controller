@@ -45,6 +45,8 @@ int debug_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 int debug_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_bss_configuration_request(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
+int debug_dpp_chirp_notification(void *cntlr, struct cmdu_buff *cmdu,
+				 struct node *n);
 int debug_dpp_bootstraping_uri_notificiation(void *cntlr, struct cmdu_buff *cmdu,
 	struct node *n);
 #endif /* EASYMESH_VERSION > 2 */

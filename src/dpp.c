@@ -2,6 +2,8 @@
  * Copyright (C) 2023 IOPSYS Software Solutions AB. All rights reserved.
  */
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -46,11 +48,8 @@
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "utils/dpp_sock.h"
-#if (EASYMESH_VERSION > 2)
-#ifdef USE_LIBDPP
+
 #include <dpp_api.h>
-#endif
-#endif
 
 #include "dpp.h"
 #include <math.h>
@@ -249,17 +248,18 @@ out:
 }
 #endif
 
-#ifdef USE_LIBDPP
 int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 		      uint8_t *frame, size_t framelen)
 {
 	struct controller *c;
+	int ret = 0;
 
 	err("%s: ----->\n", __func__);
 
 	if (!smac) {
 		warn("%s: Error: smac = NULL\n", __func__);
-		return -1;
+		ret = -1;
+		goto out;
 	}
 
 	err("%s: DPP_EVENT: event = %d smac = " MACFMT", frame = %p, len = %zu\n",
@@ -269,45 +269,73 @@ int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 	case DPP_EVENT_TX_FRAME: {
 		struct cmdu_buff *resp;
 		int frametype = 0;
+		struct node *proxy = NULL;
 
 		frametype = dpp_get_frame_type(frame + 1, framelen - 1);
 		if (frametype == 255) {
 			warn("Invalid frametype\n");
-			return -1;
+			ret = -1;
+			goto out;
 		}
 
-		c = dpp_get_ctx_private_data(dpp);
-		if (!c)
-			return -1;
+		err("DPP frametype %s\n", dpp_frame_type2str(frametype));
 
-		dbg("DPP frametype %s\n", dpp_frame_type2str(frametype));
-		resp = cntlr_gen_direct_encap_dpp(c, smac, frame, framelen);
-		if (!resp) {
-			warn("|%s:%d| DPP: ----> Error generating proxy encap\n",
-			__func__, __LINE__);
-			return -1;
+		c = dpp_get_ctx_private_data(dpp);
+		if (!c) {
+			ret = -1;
+			goto out;
+		}
+		dump(frame, framelen, "DPP Frame Response");
+
+		/* if peer has private data, it is the proxy node
+		 * thus we can infer its a proxied encap DPP message
+		 */
+		proxy = dpp_get_peer_private_data(dpp, smac);
+		if (proxy) {
+			err("|%s:%d|\n", __func__, __LINE__);
+			resp = cntlr_gen_proxied_encap_dpp(c, smac, frametype,
+							   frame, framelen,
+							   NULL, 0);
+			if (!resp) {
+				warn("|%s:%d| DPP: ----> Error generating proxy encap\n",
+				__func__, __LINE__);
+				ret = -1;
+				goto out;
+			}
+		} else {
+			err("|%s:%d|\n", __func__, __LINE__);
+			resp = cntlr_gen_direct_encap_dpp(c, smac, frame,
+							  framelen);
+			if (!resp) {
+				warn("|%s:%d| DPP: ----> Error generating direct encap\n",
+				__func__, __LINE__);
+				ret = -1;
+				goto out;
+			}
 		}
 
 		switch (frametype) {
 		case DPP_PA_AUTHENTICATION_REQ: {
-#if 0 /* TODO: will be needed for proxied encap */
-			struct node *n;
+			if (proxy) {
+				struct node *n;
 
-			list_for_each_entry(n, &c->nodelist, list) {
-				memcpy(resp->origin, smac, 6);
-				send_cmdu(c, resp);
+				list_for_each_entry(n, &c->nodelist, list) {
+					memcpy(resp->origin, n->alid, 6);
+					err("|%s:%d| send frame to "MACFMT"\n", __func__, __LINE__, MAC2STR(n->alid));
+					send_cmdu(c, resp);
+				}
+				cmdu_free(resp);
+				break;
 			}
-			cmdu_free(resp);
-
-			break;
-#else
 			/* FALLTHROUGH */
-#endif
 		}
 		case DPP_PA_AUTHENTICATION_CONF:
 		case DPP_PUB_AF_GAS_INITIAL_RESP:
 		case DPP_PA_PEER_DISCOVERY_RESP:
-			memcpy(resp->origin, smac, 6);
+			if (proxy)
+				memcpy(resp->origin, proxy->alid, 6);
+			else
+				memcpy(resp->origin, smac, 6);
 			send_cmdu(c, resp);
 			cmdu_free(resp);
 			break;
@@ -334,6 +362,9 @@ int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 	default:
 		break;
 	}
-	return 0;
+
+out:
+	return ret;
 }
+#endif
 #endif

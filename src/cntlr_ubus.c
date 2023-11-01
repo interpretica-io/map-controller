@@ -844,6 +844,7 @@ out:
 }
 
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 int cntlr_ubus_dpp_enrollee_uri(struct ubus_context *ctx,
 				     struct ubus_object *obj,
 				     struct ubus_request_data *req,
@@ -871,8 +872,7 @@ out:
 	return ret;
 }
 
-#ifdef USE_LIBDPP
-int cntlr_ubus_dpp_enrollee_uri_eth(struct ubus_context *ctx,
+int cntlr_ubus_dpp_advertise_cce(struct ubus_context *ctx,
 				     struct ubus_object *obj,
 				     struct ubus_request_data *req,
 				     const char *method,
@@ -886,7 +886,7 @@ int cntlr_ubus_dpp_enrollee_uri_eth(struct ubus_context *ctx,
 	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
 
-	ret = COMMAND(dpp_enrollee_uri_eth)(c, msg, &bb);
+	ret = COMMAND(dpp_advertise_cce)(c, msg, &bb);
 	if (ret) {
 		if (ret == -EINVAL)
 			ret = UBUS_STATUS_INVALID_ARGUMENT;
@@ -939,9 +939,8 @@ static int attach_ubus_method(const char *cmdname, struct ubus_method *out)
 		{ "dump_steer_summary", cntlr_ubus_dump_steer_summary },
 		{ "dump_steer_history", cntlr_ubus_dump_steer_history },
 #if (EASYMESH_VERSION > 2)
-		{ "dpp_enrollee_uri", cntlr_ubus_dpp_enrollee_uri },
 #ifdef USE_LIBDPP
-		{ "dpp_enrollee_uri_eth", cntlr_ubus_dpp_enrollee_uri_eth },
+		{ "dpp_enrollee_uri", cntlr_ubus_dpp_enrollee_uri },
 #endif
 #endif
 	};
@@ -1024,9 +1023,9 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		{ "dump_steer_summary", cntlr_ubus_dump_steer_summary },
 		{ "dump_steer_history", cntlr_ubus_dump_steer_history },
 #if (EASYMESH_VERSION > 2)
-		{ "dpp_enrollee_uri", cntlr_ubus_dpp_enrollee_uri },
 #ifdef USE_LIBDPP
-		{ "dpp_enrollee_uri_eth", cntlr_ubus_dpp_enrollee_uri_eth },
+		{ "dpp_enrollee_uri", cntlr_ubus_dpp_enrollee_uri },
+		{ "dpp_advertise_cce", cntlr_ubus_dpp_advertise_cce },
 #endif
 #endif
 	};
@@ -1105,9 +1104,31 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 void cntlr_remove_object(struct controller *c)
 {
 	if (c->ubus_ctx && c->obj.id != OBJECT_INVALID) {
-		ubus_remove_object(c->ubus_ctx, &c->obj);
-		free(c->obj.type);
-		free((void *)c->obj.methods);
+		struct ubus_object *obj;
+
+		obj = &c->obj;
+		for (int i = 0; i < obj->n_methods; i++) {
+			struct ubus_method *m = (struct ubus_method *) &obj->methods[i];
+			struct blobmsg_policy *p;
+
+			free((void *)m->name);
+
+			if (!m->n_policy)
+				continue;
+
+			for (int j = 0; j < m->n_policy; j++) {
+				p = (struct blobmsg_policy *) m->policy + j;
+
+				free((void *)p->name);
+
+			}
+			free((void *)m->policy);
+
+		}
+
+		ubus_remove_object(c->ubus_ctx, obj);
+		free(obj->type);
+		free((void *)obj->methods);
 	}
 }
 

@@ -1601,6 +1601,20 @@ bool validate_bss_configuration_result(struct cmdu_buff *cmdu,
 	return true;
 }
 
+bool validate_dpp_chirp_notification(struct cmdu_buff *cmdu,
+				       struct tlv *tlvs[][TLV_MAXNUM])
+{
+	const int easymesh_rev = 4;
+
+	if (map_cmdu_parse_tlvs(cmdu, tlvs, 1, easymesh_rev)) {
+		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
+		return false;
+	}
+
+	return true;
+}
+
 bool validate_dpp_bootstraping_uri_notification(struct cmdu_buff *cmdu,
 				       struct tlv *tlvs[][TLV_MAXNUM])
 {

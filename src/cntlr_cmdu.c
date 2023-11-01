@@ -1144,15 +1144,13 @@ out:
 struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c,
 					      uint8_t *enrollee,
 					      uint8_t frametype,
-					      uint16_t framelen,
 					      uint8_t *frame,
-					      uint16_t hashlen,
-					      uint8_t *hash)
+					      uint16_t framelen,
+					      uint8_t *hash,
+					      uint16_t hashlen)
 {
 	struct cmdu_buff *frm;
 	uint16_t mid = 0;
-
-	/* TODO: Pass proxied_encap_dpp_data parameter */
 
 	frm = cmdu_alloc_frame(5000);
 	if (!frm) {
@@ -1239,10 +1237,10 @@ struct cmdu_buff *cntlr_gen_dpp_cce_indication(struct controller *c,
 		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
+
 	ret = cntlr_gen_dpp_cce_indication_tlv(c, frm, cce_advertise);
 	if (ret)
 		goto error;
-
 
 	memcpy(frm->origin, agent, 6);
 	cmdu_put_eom(frm);

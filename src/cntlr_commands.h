@@ -471,9 +471,10 @@ enum dump_beacon_metrics_attrs {
 };
 
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 /**
  * @enum dpp_enrollee_uri_attrs
- * @brief Provide a DPP enrollee bootstrapping information URI for Wi-F onboarding
+ * @brief Provide a DPP enrollee bootstrapping information URI for Ethernet onboarding
  *
  * @ingroup cmdattrs
  * @DPP_ENROLLEE_URI_ATTR_URI: DPP enrollee bootstrapping information URI.
@@ -487,21 +488,20 @@ enum dpp_enrollee_uri_attrs {
 	NUM_ATTRS_DPP_ENROLLEE_URI,
 };
 
-#ifdef USE_LIBDPP
 /**
- * @enum dpp_enrollee_uri_eth_attrs
- * @brief Provide a DPP enrollee bootstrapping information URI for Ethernet onboarding
+ * @enum dpp_advertise_cce_attrs
+ * @brief Instruct an agent to broadcast CCE in its beacons
  *
  * @ingroup cmdattrs
- * @DPP_ENROLLEE_URI_ETH_ATTR_URI: DPP enrollee bootstrapping information URI.
- * @DPP_ENROLLEE_URI_ATTR_ETH_TYPE: DPP bootstrapping information URI type.
- * @NUM_ATTRS_DPP_ENROLLEE_URI_ETH: Number of dpp enrollee uri attributes.
+ * @DPP_ADVERTISE_CCE_ATTR_AGENT: Agent's AL-address.
+ * @DPP_ADVERTISE_CCE_ATTR_ENABLE: Enable (1) or disable (0) CCE
+ * @NUM_ATTRS_DPP_ADVERTISE_CCE: Number of dpp advertise cce attributes.
 
  */
-enum dpp_enrollee_uri_eth_attrs {
-	DPP_ENROLLEE_URI_ETH_ATTR_URI,
-	DPP_ENROLLEE_URI_ETH_ATTR_TYPE,
-	NUM_ATTRS_DPP_ENROLLEE_URI_ETH,
+enum dpp_advertise_cce_attrs {
+	DPP_ADVERTISE_CCE_ATTR_AGENT,
+	DPP_ADVERTISE_CCE_ATTR_ENABLE,
+	NUM_ATTRS_DPP_ADVERTISE_CCE,
 };
 #endif
 #endif
