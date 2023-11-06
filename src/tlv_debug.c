@@ -3,7 +3,6 @@
 #include "utils/debug.h"
 
 #include <easy/easy.h>
-#include <easy/utils.h>
 #include <wifidefs.h>
 #include <easymesh.h>
 #include <1905_tlvs.h>

@@ -3,7 +3,7 @@
 #include "utils/debug.h"
 #include "utils/utils.h"
 
-#include <easy/utils.h>
+#include <easy/easy.h>
 #include <libubox/list.h>
 
 #define BH_TOPO_PREFIX "BH:"

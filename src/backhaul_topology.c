@@ -4,8 +4,7 @@
 #include "utils/debug.h"
 #include "utils/utils.h"
 
-#include <bufutil.h>
-#include <easy/utils.h>
+#include <easy/easy.h>
 #include <1905_tlvs.h>
 
 #include <libubox/list.h>

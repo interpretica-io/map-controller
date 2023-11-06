@@ -29,7 +29,6 @@
 #include <uci.h>
 
 #include <easy/easy.h>
-#include <easy/utils.h>
 
 #include <cmdu.h>
 #include <i1905_wsc.h>
