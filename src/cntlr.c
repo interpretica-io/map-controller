@@ -525,10 +525,9 @@ void cntrl_send_max_wifi_bh_hops_policy(struct controller *c)
 			bh_control = BLOCK;
 
 		list_for_each_entry(radio, &node->radiolist, list) {
-			struct netif_iface *iface;
+			struct netif_iface *iface = NULL;
 
 			list_for_each_entry(iface, &radio->iflist, list) {
-				/* cppcheck-suppress uninitvar */
 				if (iface->bss->is_bbss) {
 					const uint8_t NO_VALIDITY_PERIOD = 0;
 					uint8_t ALL_BSTAS[6] = {

@@ -2449,7 +2449,7 @@ static int cntlr_scan(struct ubus_context *ctx, struct ubus_object *obj,
 			uint8_t ch = (uint8_t) blobmsg_get_u32(cur);
 
 			/* Get opclass id (once) if not provided explicitly */
-			if (!classid && !num_opclass)  { // cppcheck-suppress knownConditionTrueFalse
+			if (!classid && !num_opclass)  { /* cppcheck-suppress knownConditionTrueFalse */
 				struct netif_radio *r;
 
 				r = find_radio_by_mac(c, scan_req_data.radios[k].radio_mac);
