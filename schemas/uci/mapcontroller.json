@@ -271,10 +271,10 @@
                 },
                 {
                     "name": "dscp_pcp",
-                    "type": "string",
+                    "type": "list",
                     "required": "no",
                     "default": "",
-                    "description": "Up to 64 comma-separated DSCP-PCP mapping entries"
+                    "description": "List of 'dscp_min-dscp_max,pcp' or 'dscp,pcp' pairs"
                 }
             ]
         },
