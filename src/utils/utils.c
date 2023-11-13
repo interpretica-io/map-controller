@@ -7,12 +7,9 @@
  *
  */
 
-#define _DEFAULT_SOURCE
-#define _XOPEN_SOURCE
 #include <stdio.h>
 #include <string.h>
 #include <signal.h>
-#include <time.h>
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>

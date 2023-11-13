@@ -10,7 +10,6 @@
 #ifndef UTILS_H
 #define UTILS_H
 
-#include <time.h>
 #include <stdbool.h>
 #include <json-c/json.h>
 #include <libubox/list.h>

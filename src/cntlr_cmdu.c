@@ -44,6 +44,7 @@
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "utils/liblist.h"
+#include "timer.h"
 #include "config.h"
 #if (EASYMESH_VERSION > 2)
 #include "dpp.h"

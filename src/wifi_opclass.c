@@ -8,7 +8,7 @@
 #include <easymesh.h>
 #include <wifidefs.h>
 
-#include "utils/utils.h"
+#include "timer.h"
 #include "utils/debug.h"
 #include "wifi_dataelements.h"
 #include "wifi_opclass.h"

@@ -1,7 +1,7 @@
 #include "backhaul_topology_dbg.h"
 #include "backhaul_topology.h"
 #include "utils/debug.h"
-#include "utils/utils.h"
+#include "timer.h"
 
 #include <easy/easy.h>
 #include <libubox/list.h>

@@ -1,6 +1,7 @@
 
 #include "backhaul_topology.h"
 #include "backhaul_topology_dbg.h"
+#include "timer.h"
 #include "utils/debug.h"
 #include "utils/utils.h"
 
