@@ -238,6 +238,7 @@ struct controller_config {
 	struct list_head dpp_cntlrlist;
 	struct qos_control_config qos;
 #endif
+	struct timespec	last_change;		/* timestamp of most recent config change */
 };
 
 struct controller;

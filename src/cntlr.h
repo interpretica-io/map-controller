@@ -283,6 +283,9 @@ struct node {
 	uint8_t ap_cap;
 	uint8_t map_profile;		   /** profile info of agent node */
 	struct timespec last_tsp_seen;               /** last seen tsp */
+	struct timespec	last_config;       /** timestamp of most-recent config sent to agent */
+	struct timespec last_cmdu;         /** timestamp of last CMDU received from agent */
+
 	struct list_head radiolist;        /** list of netif_radio */
 	struct list_head stalist;
 	struct list_head list;

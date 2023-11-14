@@ -1250,6 +1250,9 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 
 	cmdu_free(cmdu);
 
+	n->last_config = c->cfg.last_change;
+
+
 	np = agent_find_policy(c, rx_cmdu->origin);
 	if (!np) {
 		dbg("|%s:%d| missing node policy for node almac:" MACFMT \
@@ -4126,6 +4129,12 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 
 	if (f[idx].debug)
 		ret = f[idx].debug(c, cmdu, n);
+
+	if (!n)
+		n = cntlr_find_node(c, origin);
+
+	if (n)
+		timestamp_update(&n->last_cmdu);
 
 	//TODO: check ret
 

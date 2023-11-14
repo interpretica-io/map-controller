@@ -1883,6 +1883,33 @@ static void cntlr_ageout_nodes(struct controller *c)
 	}
 }
 
+static void renew_nodes_configuration(struct controller *c)
+{
+	trace("%s: --->\n", __func__);
+	struct node *node = NULL;
+
+	/* When at least one running node was configured with older config, */
+	/* send autoconfig renew */
+	list_for_each_entry(node, &c->nodelist, list) {
+		if (!timestamp_invalid(&node->last_config) &&
+		    timestamp_less_than(&node->last_config, &c->cfg.last_change) &&
+		    timestamp_greater_than(&node->last_cmdu, &c->cfg.last_change)) {
+			uint8_t multicast_addr[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
+			struct cmdu_buff *cmdu =
+				cntlr_gen_ap_autoconfig_renew(c, multicast_addr);
+
+			dbg("Found possibly unconfigured node: "MACFMT"\n", MAC2STR(node->alid));
+
+			if (cmdu) {
+				dbg("Sending AP_AUTOCONFIGURATION_RENEW\n");
+				send_cmdu(c, cmdu);
+				cmdu_free(cmdu);
+			}
+
+			break;
+		}
+	}
+}
 
 static void combined_link_metric_periodic_collection(struct controller *c)
 {
@@ -1986,6 +2013,7 @@ static void cntlr_metric_collection(struct controller *c)
 
 	forall_node_get_sta_metrics(c);
 
+
 	/* TODO: */
 	//forall_node_get_usta_metrics(c);
 
@@ -1995,6 +2023,7 @@ static void cntlr_metric_collection(struct controller *c)
 	/* Call AP metrics query and 1905 link metrics query for data collection */
 	combined_link_metric_periodic_collection(c);
 
+	renew_nodes_configuration(c);
 }
 
 

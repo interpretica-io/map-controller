@@ -1921,6 +1921,10 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 	/* get bitmap of what sections changed */
 	diff = cntlr_config_diff(cfg, &old);
 
+	if (diff & CONFIG_DIFF_CREDENTIALS || diff & CONFIG_DIFF_VLAN)
+		timestamp_update(&cfg->last_change);
+
+
 	/* clean old lists */
 	clean_cred_list(&old);
 	clean_agent_policies(&old); /* cleans nodelist */
