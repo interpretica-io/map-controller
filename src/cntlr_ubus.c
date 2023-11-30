@@ -563,6 +563,22 @@ static void add_array_meas_reportlist(struct blob_buf *bb,
 	blobmsg_close_array(bb, t);
 }
 
+static char *band_str(enum wifi_band band)
+{
+	switch (band) {
+	case BAND_2:
+		return "2.4GHz";
+	case BAND_5:
+		return "5GHz";
+	case BAND_6:
+		return "6GHz";
+	default:
+		return "unknown";
+	}
+
+	return "unknown";
+}
+
 static int _cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 			 struct ubus_request_data *req, const char *method,
 			 struct blob_attr *msg, bool full)
@@ -673,6 +689,9 @@ static int _cntlr_status(struct ubus_context *ctx, struct ubus_object *obj,
 
 		blobmsg_add_string(&bb, "macaddr", stastr);
 		blobmsg_add_string(&bb, "bssid", bssstr);
+		blobmsg_add_string(&bb, "ssid", s->fh->bss->ssid);
+		blobmsg_add_string(&bb, "band", band_str(s->fh->band));
+		blobmsg_add_u32(&bb, "utilization", s->fh->bss->ch_util);
 		blobmsg_add_u16(&bb, "conntime", s->de_sta->conn_time);
 		blobmsg_add_u32(&bb, "time_delta", s->time_delta);
 		blobmsg_add_u32(&bb, "dl_rate", s->de_sta->dl_rate);

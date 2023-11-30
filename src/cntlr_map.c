@@ -300,6 +300,8 @@ static int topology_response_vext(struct controller *c, struct node *n, struct t
 				fh->bss->is_bbss = true;
 				fh->bss->is_fbss = false;
 
+				fh->radio = r;
+
 				offset += 6; /* macaddr */
 			}
 		}
@@ -1810,6 +1812,8 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		uint8_t mac[6] = {0};
 		uint8_t *p = (uint8_t *)tv[0][idx++]->data;
 		struct netif_radio *r;
+		struct netif_iface *fh = NULL;
+		enum wifi_band band = BAND_UNKNOWN;
 		uint8_t channel;
 		uint8_t opclass;
 		uint8_t txpower;
@@ -1837,6 +1841,12 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 				continue;
 		}
 		offset++;
+
+		/* setup band */
+		band = wifi_opclass_get_band(r->radio_el->cur_opclass.opclass[0].id);
+		list_for_each_entry(fh, &r->iflist, list) {
+			fh->band = band;
+		}
 
 		cntlr_radio_cur_opclass_dump(r->radio_el);
 	}

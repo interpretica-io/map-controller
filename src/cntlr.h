@@ -167,6 +167,7 @@ struct netif_iface {
 	int capacity;				/* TODO unused */
 
 	struct node *agent;
+	struct netif_radio *radio;
 	uint8_t upstream_bssid[6]; /* in the case of the interface is a bsta interface */
 
 	struct wifi_bss_element *bss;
