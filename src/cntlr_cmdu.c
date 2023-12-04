@@ -1014,6 +1014,11 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 {
 	struct cmdu_buff *frm;
 	uint16_t mid = 0;
+	bool is_mandate;
+	bool btm_abridged;
+	bool btm_disassoc_imminent;
+	uint32_t btm_disassoc_timeout;
+	uint8_t mbo_reason;
 	int ret;
 
 	frm = cmdu_alloc_simple(CMDU_CLIENT_STEERING_REQUEST, &mid);
@@ -1025,10 +1030,21 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 
 	dbg("%s %d sta_id " MACFMT "\n", __func__, __LINE__, MAC2STR(stas[0]));
 
+	is_mandate = true;
+	mbo_reason = 0;		/* unspecified */
+	btm_abridged = false;
+	btm_disassoc_imminent = true;
+	btm_disassoc_timeout = (steer_timeout * 1000 * 1000) / 1024; /* in TUs */
+
 	ret = cntlr_gen_tlv_steer_request(c, frm,
-			MAP_TLV_STEERING_REQUEST, bssid,
-			steer_timeout, sta_nr, stas, bssid_nr,
-			target_bssid, request_mode);
+					  MAP_TLV_STEERING_REQUEST,
+					  bssid,
+					  steer_timeout,
+					  sta_nr, stas,
+					  bssid_nr, target_bssid,
+					  btm_abridged, btm_disassoc_imminent,
+					  btm_disassoc_timeout, mbo_reason,
+					  is_mandate);
 	if (ret)
 		goto error;
 

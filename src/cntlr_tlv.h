@@ -62,11 +62,16 @@ int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 		uint8_t channel);
 int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 		struct scan_req_data *req_data);
+
 int cntlr_gen_tlv_steer_request(struct controller *c,
-		struct cmdu_buff *frm, uint8_t tlv_type,
-		uint8_t *bss_id, uint32_t steer_timeout,
-		uint32_t sta_nr, uint8_t sta_id[][6], uint32_t bssid_nr,
-		uint8_t target_bbsid[][6], uint32_t request_mode);
+				struct cmdu_buff *frm, uint8_t tlv_type,
+				uint8_t *bssid, uint32_t steer_op_window,
+				uint32_t num_sta, uint8_t stas[][6],
+				uint32_t num_target_bssid, uint8_t target_bssid[][6],
+				bool btm_abridged, bool btm_disassoc_imminent,
+				uint32_t btm_disassoc_timeout, uint8_t mbo_reason,
+				bool is_mandate);
+
 int cntlr_gen_tlv_assoc_ctrl_request(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *bssid,
 		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,

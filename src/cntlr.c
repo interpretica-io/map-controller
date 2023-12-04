@@ -292,6 +292,30 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 	return (struct sta*)entry->data;
 }
 
+int cntlr_get_node_assoclist(struct controller *c, uint8_t *node_alid,
+			     int *num_sta, uint8_t *sta_macaddrs)
+{
+	struct sta *s = NULL;
+	int limit = *num_sta;
+	int ret = 0;
+	int i = 0;
+
+	*num_sta = 0;
+	list_for_each_entry(s, &c->stalist, list) {
+		if (s->fh && s->fh->agent && !memcmp(s->fh->agent->alid, node_alid, 6)) {
+			if (i < limit)
+				memcpy(&sta_macaddrs[i*6], s->de_sta->macaddr, 6);
+			else
+				ret = -E2BIG;
+
+			i++;
+		}
+	}
+
+	*num_sta = i;
+	return ret;
+}
+
 struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid)
 {
 	struct bcnreq *br = NULL;
@@ -1932,7 +1956,7 @@ static void cntlr_start(atimer_t *t)
 	if (c->state == CNTLR_INIT) {
 		c->state = CNTLR_START;
 		cntlr_publish_object(c, "map.controller");
-		cntlr_publish_dbg_object(c, "map.controller.dbg");
+		//cntlr_publish_dbg_object(c, "map.controller.dbg");	//TODO: open
 	}
 }
 
@@ -2293,7 +2317,7 @@ out_exit:
 	free_bh_topology();
 	ubus_unregister_event_handler(ctx, &c->evh);
 	cntlr_remove_object(c);
-	cntlr_remove_dbg_object(c);
+	//cntlr_remove_dbg_object(c);	//TODO
 	cmdu_ackq_free(&c->cmdu_ack_q);
 	cntlr_config_clean(&c->cfg);
 	uloop_done();

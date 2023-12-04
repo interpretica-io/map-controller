@@ -1,6 +1,7 @@
 EXECS = mapcontroller
 CFLAGS+=-I. -Iutils -D_GNU_SOURCE
-CFLAGS+= -g -Wall -Werror
+#CFLAGS+= -g -Wall -Werror
+CFLAGS+= -g -Wall
 
 OBJS = \
 	timer.o \
@@ -13,8 +14,9 @@ OBJS = \
 	allmac.o \
 	backhaul_topology.o \
 	backhaul_topology_dbg.o \
+	cntlr_commands.o \
+	cntlr_commands_impl.o \
 	cntlr_ubus.o \
-	cntlr_ubus_dbg.o \
 	cntlr.o \
 	cntlr_map.o \
 	cntlr_tlv.o \

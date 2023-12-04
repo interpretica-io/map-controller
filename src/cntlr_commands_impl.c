@@ -1,0 +1,2588 @@
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <sys/types.h>
+
+#include <json-c/json.h>
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/utils.h>
+
+#include <easy/easy.h>
+#include <cmdu.h>
+#include <i1905_wsc.h>
+#include <1905_tlvs.h>
+#include <easymesh.h>
+#include <map_module.h>
+
+#include <wifidefs.h>
+#include "wifi_dataelements.h"
+
+#include "timer.h"
+#if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
+#include <dpp_api.h>
+#endif
+
+#include "dpp.h"
+#endif
+#include "utils/utils.h"
+#include "utils/debug.h"
+#include "config.h"
+#include "cntlr.h"
+#include "allsta.h"
+#include "cntlr_map.h"
+#include "cntlr_cmdu.h"
+#include "cntlr_tlv.h"
+#include "cntlr_acs.h"
+#include "wifi_opclass.h"
+
+#include "cntlr_commands.h"
+#include "cntlr_commands_impl.h"
+
+static const char *blobmsg_type2str(unsigned int type)
+{
+	switch (type) {
+	case BLOBMSG_TYPE_STRING: return "String";
+	case BLOBMSG_TYPE_INT8: return "Boolean";
+	case BLOBMSG_TYPE_INT32: return "Integer";
+	case BLOBMSG_TYPE_ARRAY: return "Array";
+	case BLOBMSG_TYPE_TABLE: return "Table";
+	default:
+		break;
+	}
+
+	return "(unknown)";
+}
+
+int COMMAND(help)(void *priv, void *args, void *out)
+{
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_HELP];
+	struct controller_command *cmd;
+	const char *command = NULL;
+	int ret;
+
+
+	ret = controller_command_parse("help", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	if (tb[HELP_ATTR_COMMAND_NAME])
+		command = blobmsg_data(tb[HELP_ATTR_COMMAND_NAME]);
+
+	if (!command || !strncmp(command, "help", 4)) {
+		void *aa;
+
+		aa = blobmsg_open_array(bb, "commands");
+		controller_for_each_command(cmd) {
+			void *a, *t, *tt;
+
+			tt = blobmsg_open_table(bb, "");
+			blobmsg_add_string(bb, "command", cmd->command);
+			blobmsg_add_string(bb, "help", cmd->help);
+
+			a = blobmsg_open_array(bb, "args");
+			for (int i = 0; i < cmd->num_attrs; i++)  {
+				t = blobmsg_open_table(bb, "");
+				blobmsg_add_string(bb, "attr", cmd->attrs[i].pol.name);
+				blobmsg_add_string(bb, "type", blobmsg_type2str(cmd->attrs[i].pol.type));
+				blobmsg_add_u8(bb, "optional", cmd->attrs[i].optional ? true : false);
+				blobmsg_add_string(bb, "help", cmd->attrs[i].help);
+				blobmsg_close_table(bb, t);
+			}
+			blobmsg_close_array(bb, a);
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, aa);
+		return 0;
+	}
+
+	if (command) {
+		void *a, *t;
+
+		cmd = controller_command_lookup(command);
+		if (!cmd)
+			return -EINVAL;
+
+		blobmsg_add_string(bb, "command", cmd->command);
+		blobmsg_add_string(bb, "help", cmd->help);
+
+		a = blobmsg_open_array(bb, "args");
+		for (int i = 0; i < cmd->num_attrs; i++)  {
+			t = blobmsg_open_table(bb, "");
+			blobmsg_add_string(bb, "attr", cmd->attrs[i].pol.name);
+			blobmsg_add_string(bb, "type", blobmsg_type2str(cmd->attrs[i].pol.type));
+			blobmsg_add_u8(bb, "optional", cmd->attrs[i].optional ? true : false);
+			blobmsg_add_string(bb, "help", cmd->attrs[i].help);
+			blobmsg_close_table(bb, t);
+		}
+		blobmsg_close_array(bb, a);
+	}
+
+	return 0;
+}
+
+int COMMAND(send_topology_query)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_TOPOLOGY_QUERY];
+	uint8_t agent_mac[6] = { 0 };
+	char agent[18] = { 0 };
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	int ret;
+
+	ret = controller_command_parse("send_topology_query", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	strncpy(agent, blobmsg_data(tb[TOPOLOGY_QUERY_ATTR_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return -EINVAL;
+
+	cmdu = cntlr_gen_topology_query(c, agent_mac);
+	if (!cmdu)
+		return -1;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(scan)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_SCAN];
+	struct scan_req_data sreq = {0};
+	bool wildcard_scan = false;
+	char agent_macstr[18] = {0};
+	char radiostr[18] = {0};
+	uint8_t agent[6] = {0};
+	uint8_t radio[6] = {0};
+	struct cmdu_buff *cmdu;
+	bool fresh_scan = true;
+	uint16_t mid = 0xffff;
+	struct node *n = NULL;
+	int num_channel = 0;
+	int num_opclass = 0;
+	int ret;
+
+
+	ret = controller_command_parse("scan", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	strncpy(agent_macstr, blobmsg_data(tb[SCAN_ATTR_AGENT]), sizeof(agent_macstr) - 1);
+	if (!hwaddr_aton(agent_macstr, agent))
+		return -EINVAL;
+
+	n = cntlr_find_node(c, agent);
+	if (!n)
+		return -EINVAL;
+
+	if (tb[SCAN_ATTR_FRESH_SCAN])
+		fresh_scan = blobmsg_get_bool(tb[SCAN_ATTR_FRESH_SCAN]);
+
+	sreq.is_fresh_scan = fresh_scan;
+
+	if (!tb[SCAN_ATTR_BAND] && !tb[SCAN_ATTR_RADIO] &&
+	    !tb[SCAN_ATTR_OPCLASS] && tb[SCAN_ATTR_CHANNEL]) {
+		wildcard_scan = true;
+		//TODO: include all radios and their supported opclasses in the
+		// scan request.
+	}
+
+	if (!wildcard_scan && fresh_scan && !tb[SCAN_ATTR_BAND] && !tb[SCAN_ATTR_RADIO]) {
+		dbg("To trigger fresh scanning, provide either 'band' or 'radio' in Agent\n");
+		return -EINVAL;
+	}
+
+	if (tb[SCAN_ATTR_BAND]) {
+		int band = blobmsg_get_u32(tb[SCAN_ATTR_BAND]);
+		struct netif_radio *r;
+		bool found = false;
+
+		if (band != 2 && band != 5 && band != 6)
+			return -EINVAL;
+
+		list_for_each_entry(r, &n->radiolist, list) {
+			dbg("%s: r->radio_el->macaddr = " MACFMT ", band = %d\n", __func__,
+			    MAC2STR(r->radio_el->macaddr), r->radio_el->band);
+
+			if (band == 2 && r->radio_el->band == BAND_2) {
+				memcpy(sreq.radios[0].radio_mac, r->radio_el->macaddr, 6);
+				found = true;
+			} else if (band == 5 && r->radio_el->band == BAND_5) {
+				memcpy(sreq.radios[0].radio_mac, r->radio_el->macaddr, 6);
+				found = true;
+			} else if (band == 6 && r->radio_el->band == BAND_6) {
+				memcpy(sreq.radios[0].radio_mac, r->radio_el->macaddr, 6);
+				found = true;
+			}
+		}
+
+		if (!found) {
+			dbg("radio for band %d not found in Agent\n", band);
+				return -EINVAL;
+		}
+
+		sreq.num_radio = 1;
+
+	} else if (tb[SCAN_ATTR_RADIO]) {
+		struct netif_radio *r;
+		bool found = false;
+
+		strncpy(radiostr, blobmsg_data(tb[SCAN_ATTR_RADIO]), sizeof(radiostr) - 1);
+		if (!hwaddr_aton(radiostr, radio))
+			return -EINVAL;
+
+
+		list_for_each_entry(r, &n->radiolist, list) {
+			if (!memcmp(r->radio_el->macaddr, radio, 6)) {
+				memcpy(sreq.radios[0].radio_mac, radio, 6);
+				found = true;
+			}
+		}
+
+		if (!found) {
+			dbg("Radio " MACFMT " not found in Agent\n", MAC2STR(radio));
+			return -EINVAL;
+		}
+		sreq.num_radio = 1;
+	}
+
+	if (tb[SCAN_ATTR_OPCLASS])
+		num_opclass = blobmsg_check_array(tb[SCAN_ATTR_OPCLASS], BLOBMSG_TYPE_ARRAY);
+
+	if (tb[SCAN_ATTR_CHANNEL])
+		num_channel = blobmsg_check_array(tb[SCAN_ATTR_CHANNEL], BLOBMSG_TYPE_ARRAY);
+
+	if (num_opclass > 0 && num_channel > 0) {
+		dbg("Only one opclass is allowed when channel list is provided\n");
+		return -EINVAL;
+	}
+
+	if (num_opclass > 0) {
+		if (!fresh_scan) {
+			dbg("opclass entries ignored for non-fresh-scan\n");
+			sreq.radios[0].num_opclass = 0;
+		} else {
+			struct blob_attr *cur;
+			int m = 0;
+			int rem;
+
+			blobmsg_for_each_attr(cur, tb[SCAN_ATTR_OPCLASS], rem) {
+				uint8_t opclass = (uint8_t)blobmsg_get_u32(cur);
+
+				// TODO: verify that opclass is in band/radio
+				// and corresponds to 20MHz.
+				sreq.radios[0].opclasses[m++].classid = opclass;
+				if (m == SCAN_REQ_MAX_NUM_OPCLASS)
+					break;
+			}
+			sreq.radios[0].num_opclass = m;
+
+			if (num_channel == 0) {
+				/* include all channels in this opclass */
+				//TODO
+			}
+		}
+	}
+
+	if (tb[SCAN_ATTR_CHANNEL]) {
+		num_channel = blobmsg_check_array(tb[SCAN_ATTR_CHANNEL], BLOBMSG_TYPE_ARRAY);
+		if (num_channel > 0) {
+			if (!fresh_scan) {
+				dbg("channel entries ignored for non-fresh-scan\n");
+				sreq.radios[0].opclasses[0].num_channel = 0;
+			} else {
+				struct blob_attr *cur;
+				int k = 0;
+				int rem;
+
+				blobmsg_for_each_attr(cur, tb[SCAN_ATTR_CHANNEL], rem) {
+					uint8_t channel = (uint8_t)blobmsg_get_u32(cur);
+
+					// TODO: verify channel is 20Mhz and is in band/radio.
+					sreq.radios[0].opclasses[0].channels[k] = channel;
+					if (k == SCAN_REQ_MAX_NUM_OPCLASS)
+						break;
+				}
+				sreq.radios[0].opclasses[0].num_channel = k;
+			}
+		}
+	}
+
+	cmdu = cntlr_gen_channel_scan_request(c, agent, &sreq);
+	if (!cmdu)
+		return -1;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(scanresults)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_SCANRESULTS];
+	uint8_t radios[MAX_NUM_RADIO][6] = {0};
+	char agentstr[18] = {0};
+	uint8_t agent[6] = {0};
+	struct node *n = NULL;
+	int num_radio = 0;
+	void *b;
+	int ret;
+
+
+	ret = controller_command_parse("scanresults", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	strncpy(agentstr, blobmsg_data(tb[SCANRESULTS_ATTR_AGENT]), sizeof(agentstr) - 1);
+	if (!hwaddr_aton(agentstr, agent))
+		return -EINVAL;
+
+	n = cntlr_find_node(c, agent);
+	if (!n)
+		return -EINVAL;
+
+	if (tb[SCANRESULTS_ATTR_BAND]) {
+		int num_band = blobmsg_check_array(tb[SCANRESULTS_ATTR_BAND], BLOBMSG_TYPE_ARRAY);
+		if (num_band > 0) {
+			struct blob_attr *cur;
+			int rem = 0;
+			int k = 0;
+
+			blobmsg_for_each_attr(cur, tb[SCANRESULTS_ATTR_BAND], rem) {
+				int band = blobmsg_get_u32(cur);
+				struct netif_radio *r;
+				bool found = false;
+				int k = 0;
+
+				if (band != 2 && band != 5 && band != 6)
+					return -EINVAL;
+
+				list_for_each_entry(r, &n->radiolist, list) {
+					if ((band == 2 && r->radio_el->band == BAND_2) ||
+					    (band == 5 && r->radio_el->band == BAND_5) ||
+					    (band == 6 && r->radio_el->band == BAND_6)) {
+
+						memcpy(radios[k++], r->radio_el->macaddr, 6);
+						found = true;
+					}
+				}
+
+				if (!found) {
+					dbg("radio for band %d not found in Agent\n", band);
+						return -EINVAL;
+				}
+
+				if (k == MAX_NUM_RADIO)
+					break;
+			}
+			num_radio = k;
+		}
+	} else if (tb[SCANRESULTS_ATTR_RADIO]) {
+		num_radio = blobmsg_check_array(tb[SCANRESULTS_ATTR_RADIO], BLOBMSG_TYPE_ARRAY);
+		if (num_radio > 0) {
+			struct blob_attr *cur;
+			int rem = 0;
+			int k = 0;
+
+			blobmsg_for_each_attr(cur, tb[SCANRESULTS_ATTR_RADIO], rem) {
+				char radiostr[18] = {0};
+				uint8_t radio[6] = {0};
+				struct netif_radio *r;
+				bool found = false;
+
+				strncpy(radiostr, blobmsg_data(tb[SCANRESULTS_ATTR_RADIO]), sizeof(radiostr) - 1);
+				if (!hwaddr_aton(radiostr, radio))
+					return -EINVAL;
+
+				list_for_each_entry(r, &n->radiolist, list) {
+					if (!memcmp(r->radio_el->macaddr, radio, 6)) {
+						memcpy(radios[k++], radio, 6);
+						found = true;
+						break;
+					}
+				}
+
+				if (!found) {
+					dbg("Radio " MACFMT " not found in Agent\n", MAC2STR(radio));
+					return -EINVAL;
+				}
+
+				if (k == MAX_NUM_RADIO)
+					break;
+			}
+			num_radio = k;
+		}
+	}
+
+	/* dump scanresults */
+	b = blobmsg_open_array(bb, "radios");
+	list_for_each_entry(n, &c->nodelist, list) {
+		struct netif_radio *p = NULL;
+
+		list_for_each_entry(p, &n->radiolist, list) {
+			struct wifi_scanres_element *el = NULL;
+			char macaddrstr[18] = {0};
+			void *t1, *t2;
+			int i;
+
+			for (i = 0; i < num_radio; i++) {
+				if (!memcmp(p->radio_el->macaddr, radios[i], 6))
+					break;
+			}
+
+			if (num_radio > 0 && i == num_radio)
+				continue;	/* not queried */
+
+			t1 = blobmsg_open_table(bb, "");
+			hwaddr_ntoa(p->radio_el->macaddr, macaddrstr);
+			blobmsg_add_string(bb, "radio", macaddrstr);
+			blobmsg_add_u32(bb, "num_scanresult", p->radio_el->num_scanresult);
+
+			t2 = blobmsg_open_array(bb, "scanlist");
+			list_for_each_entry(el, &p->radio_el->scanlist, list) {
+				struct wifi_scanres_opclass_element *op = NULL;
+				void *tt1, *tt2;
+
+				tt1 = blobmsg_open_table(bb, "");
+				blobmsg_add_string(bb, "tsp", el->tsp);
+				blobmsg_add_u32(bb, "num_opclass_scanned", el->num_opclass_scanned);
+
+				tt2 = blobmsg_open_array(bb, "opclasses");
+				list_for_each_entry(op, &el->opclass_scanlist, list) {
+					struct wifi_scanres_channel_element *ch = NULL;
+					void *ttt1, *ttt2;
+
+					ttt1 = blobmsg_open_table(bb, "");
+					blobmsg_add_u32(bb, "opclass", op->opclass);
+
+					ttt2 = blobmsg_open_array(bb, "channels");
+					list_for_each_entry(ch, &op->channel_scanlist, list) {
+						struct wifi_scanres_neighbor_element *nbr = NULL;
+						void *tttt1, *tttt2;
+						char bssstr[18] = {0};
+
+						tttt1 = blobmsg_open_table(bb, "");
+						blobmsg_add_string(bb, "tsp", ch->tsp);
+						blobmsg_add_u32(bb, "channel", ch->channel);
+						blobmsg_add_u32(bb, "utilization", ch->utilization);
+						blobmsg_add_u32(bb, "anpi", ch->anpi);
+						blobmsg_add_u32(bb, "num_neighbors", ch->num_neighbors);
+
+						tttt2 = blobmsg_open_array(bb, "nbrlist");
+						list_for_each_entry(nbr, &ch->nbrlist, list) {
+							void *ttttt;
+
+							if (!ch->num_neighbors)
+								break;
+
+							ttttt = blobmsg_open_table(bb, "");
+
+							hwaddr_ntoa(nbr->bssid, bssstr);
+							blobmsg_add_string(bb, "bssid", bssstr);
+							blobmsg_add_string(bb, "ssid", nbr->ssid);
+							blobmsg_add_u32(bb, "rssi", nbr->rssi);
+							blobmsg_add_u32(bb, "bw", nbr->bw);
+							blobmsg_add_u32(bb, "utilization", nbr->utilization);
+							blobmsg_add_u32(bb, "num_stations", nbr->num_stations);
+
+							blobmsg_close_table(bb, ttttt);
+						}
+						blobmsg_close_table(bb, tttt2);
+						blobmsg_close_table(bb, tttt1);
+					}
+					blobmsg_close_table(bb, ttt2);
+					blobmsg_close_table(bb, ttt1);
+				}
+				blobmsg_close_table(bb, tt2);
+				blobmsg_close_table(bb, tt1);
+			}
+			blobmsg_close_array(bb, t2);
+			blobmsg_close_table(bb, t1);
+		}
+	}
+	blobmsg_close_array(bb, b);
+
+	return 0;
+}
+
+int COMMAND(cac_start)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_CAC_REQUEST];
+	struct cac_data *cac_data = NULL;
+	char agent_macstr[18] = {0};
+	char radiostr[18] = {0};
+	uint8_t agent[6] = {0};
+	uint8_t radio[6] = {0};
+	uint8_t opclass = 0;
+	uint8_t channel = 0;
+	uint8_t method = 0xff;
+	uint8_t action = 0xff;
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	int num_data = 0;
+	void *tmp = NULL;
+	int idx = 0;
+	int ret;
+
+	ret = controller_command_parse("cac_start", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	strncpy(agent_macstr, blobmsg_data(tb[CAC_START_ATTR_AGENT]), sizeof(agent_macstr) - 1);
+	if (!hwaddr_aton(agent_macstr, agent))
+		return -EINVAL;
+
+	if (tb[CAC_START_ATTR_RADIO]) {
+		strncpy(radiostr, blobmsg_data(tb[CAC_START_ATTR_RADIO]), sizeof(radiostr) - 1);
+		if (!hwaddr_aton(radiostr, radio))
+			return -EINVAL;
+	} else
+		err("%s: radio is not provided\n", __func__);
+
+	if (tb[CAC_START_ATTR_OPCLASS])
+		opclass = (uint8_t)blobmsg_get_u32(tb[CAC_START_ATTR_OPCLASS]);
+
+	if (tb[CAC_START_ATTR_CHANNEL])
+		channel = (uint8_t)blobmsg_get_u32(tb[CAC_START_ATTR_CHANNEL]);
+
+	if (tb[CAC_START_ATTR_METHOD]) {
+		method  = (uint8_t)blobmsg_get_u32(tb[CAC_START_ATTR_METHOD]);
+		if (method > 3)
+			return -EINVAL;
+	}
+
+	if (tb[CAC_START_ATTR_ACTION]) {
+		action = (uint8_t)blobmsg_get_u32(tb[CAC_START_ATTR_ACTION]);
+		if (action > 1)
+			return -EINVAL;
+	}
+
+	/* TODO:
+	 * for opclass bandwidth > 20MHz, if passed channel != cntlr-channel
+	 * but the center-channel, then build CAC request for all 20MHz
+	 * ctrl-channels within the opclass.
+	 */
+	do {
+		tmp = realloc((void *)cac_data, (num_data + 1) * sizeof(struct cac_data));
+		if (!tmp) {
+			dbg("%s:%d -ENOMEM\n", __func__, __LINE__);
+			if (cac_data)
+				free(cac_data);
+
+			return -ENOMEM;
+		}
+
+		cac_data = tmp;
+		idx = num_data;
+		memcpy(cac_data[idx].radio, radio, 6);
+		cac_data[idx].opclass = opclass;
+		cac_data[idx].channel = channel;
+		cac_data[idx].cac_method = method;
+		cac_data[idx].cac_action = action;
+		num_data++;
+	} while (0);
+
+	if (!cac_data)
+		return -EINVAL;
+
+	cmdu = cntlr_gen_cac_req(c, agent, num_data, cac_data);
+	if (!cmdu) {
+		free(cac_data);
+		return -1;
+	}
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+	free(cac_data);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(cac_stop)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_CAC_TERMINATE];
+	struct cac_data *cac_data = NULL;
+	char agent_macstr[18] = {0};
+	char radiostr[18] = {0};
+	uint8_t agent[6] = {0};
+	uint8_t radio[6] = {0};
+	uint8_t opclass = 0;
+	uint8_t channel = 0;
+	uint8_t method = 0xff;
+	uint8_t action = 0xff;
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	int num_data = 0;
+	void *tmp = NULL;
+	int idx = 0;
+	int ret;
+
+	ret = controller_command_parse("cac_stop", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	strncpy(agent_macstr, blobmsg_data(tb[CAC_TERMINATE_ATTR_AGENT]), sizeof(agent_macstr) - 1);
+	if (!hwaddr_aton(agent_macstr, agent))
+		return -EINVAL;
+
+	if (tb[CAC_TERMINATE_ATTR_RADIO]) {
+		strncpy(radiostr, blobmsg_data(tb[CAC_TERMINATE_ATTR_RADIO]), sizeof(radiostr) - 1);
+		if (!hwaddr_aton(radiostr, radio))
+			return -EINVAL;
+	}
+
+	if (tb[CAC_TERMINATE_ATTR_OPCLASS]) {
+		opclass = (uint8_t)blobmsg_get_u32(tb[CAC_TERMINATE_ATTR_OPCLASS]);
+		dbg("%s: opclass = %d\n", __func__, opclass);
+	}
+
+	if (tb[CAC_TERMINATE_ATTR_CHANNEL]) {
+		channel = (uint8_t)blobmsg_get_u32(tb[CAC_TERMINATE_ATTR_CHANNEL]);
+		dbg("%s: channel = %d\n", __func__, channel);
+	}
+
+	/* TODO:
+	 * for opclass bandwidth > 20MHz, if passed channel != cntlr-channel
+	 * but the center-channel, then build CAC terminate request for all 20MHz
+	 * ctrl-channels within the opclass.
+	 */
+	do {
+		tmp = realloc((void *)cac_data, (num_data + 1) * sizeof(*cac_data));
+		if (!tmp) {
+			dbg("%s:%d -ENOMEM\n", __func__, __LINE__);
+			if (cac_data)
+				free(cac_data);
+
+			return -ENOMEM;
+		}
+
+		cac_data = tmp;
+		idx = num_data;
+		memcpy(cac_data[idx].radio, radio, 6);
+		cac_data[idx].opclass = opclass;
+		cac_data[idx].channel = channel;
+		cac_data[idx].cac_method = method;
+		cac_data[idx].cac_action = action;
+		num_data++;
+	} while (0);
+
+	if (!cac_data)
+		return -EINVAL;
+
+	cmdu = cntlr_gen_cac_term(c, agent, num_data, cac_data);
+	if (!cmdu) {
+		free(cac_data);
+		return -1;
+	}
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+	free(cac_data);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(send_combined_metrics)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_COMBINED_METRICS];
+	uint8_t agent_mac[6] = { 0 };
+	uint8_t bssid[6] = { 0 };
+	char agent[18] = { 0 };
+	char bssid_str[18] = { 0 };
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	int ret;
+
+	ret = controller_command_parse("send_combined_metrics", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	strncpy(agent, blobmsg_data(tb[COMBINED_METRICS_ATTR_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return -EINVAL;
+
+	if (tb[COMBINED_METRICS_ATTR_BSSID]) {
+		strncpy(bssid_str, blobmsg_data(tb[COMBINED_METRICS_ATTR_BSSID]), sizeof(bssid_str) - 1);
+		if (!hwaddr_aton(bssid_str, bssid))
+			return -EINVAL;
+	} else {
+		/* TODO: send for all BSSs */
+	}
+
+	cmdu = cntlr_gen_comb_infra_metrics_query(c, agent_mac, bssid);
+	if (!cmdu)
+		return -1;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(send_hld)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_HLD];
+	uint8_t agent_mac[6] = { 0 };
+	char agent[18] = { 0 };
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	uint8_t *data = NULL;
+	char *datastr = NULL;
+	uint8_t proto = 0;
+	int len = 0;
+	int tmp;
+	int ret;
+
+	ret = controller_command_parse("send_hld", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	strncpy(agent, blobmsg_data(tb[HLD_ATTR_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return -EINVAL;
+
+	tmp = blobmsg_get_u32(tb[HLD_ATTR_PROTOCOL]);
+	if (tmp < 0 || tmp > 255) {
+		dbg("%s(): HLD protocol invalid; not in 0-255 range.\n", __func__);
+		return -EINVAL;
+	}
+	proto = (uint8_t)tmp;
+
+	if (tb[HLD_ATTR_DATA]) {
+		datastr = blobmsg_get_string(tb[HLD_ATTR_DATA]);
+		len = blobmsg_data_len(tb[HLD_ATTR_DATA]);
+		if (len > 0 && len % 2 != 1) {
+			/* expect n*2 hex digits + '\0' termination character  */
+			dbg("%s(): HLD payload length (%d) invalid.\n", __func__, len);
+			return -EINVAL;
+		}
+
+		if (len > 0) {
+			len = len / 2;
+			data = calloc(len, sizeof(uint8_t));
+			if (!data) {
+				dbg("%s(): alloc failure!\n", __func__);
+				return -ENOMEM;
+			}
+
+			if (strtob(datastr, len, data) == NULL) {
+				dbg("%s(): HLD payload data is invalid\n", __func__);
+				free(data);
+				return -EINVAL;
+			}
+		}
+	} else {
+		dbg("%s(): HLD payload empty.\n", __func__);
+	}
+
+	cmdu = cntlr_gen_higher_layer_data(c, agent_mac, proto, data, len);
+	if (!cmdu) {
+		if (data)
+			free(data);
+
+		return -EINVAL;
+	}
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_CHANNEL_SEL];
+	uint8_t agent_mac[6] = { 0 };
+	char agent[18] = { 0 };
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	int ret;
+
+	ret = controller_command_parse("send_channel_sel", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	strncpy(agent, blobmsg_data(tb[CHANNEL_SEL_ATTR_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return -EINVAL;
+
+#if 0	//TODO
+	cmdu = cntlr_gen_channel_sel_request(c, agent_mac, ...);
+	if (!cmdu)
+		return -1;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+#endif
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(trigger_channel_clearing)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_CHANNEL_CLEARING];
+	uint8_t agent_mac[6] = { 0 };
+	char agent[18] = { 0 };
+	struct node *node = NULL;
+	int ret;
+
+	ret = controller_command_parse("trigger_channel_clearing", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	strncpy(agent, blobmsg_data(tb[CHANNEL_CLEARING_ATTR_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return -EINVAL;
+
+	list_for_each_entry(node, &c->nodelist, list) {
+		if (!hwaddr_is_zero(agent_mac) && memcmp(agent_mac, node->alid, 6))
+			continue;
+
+		/* Action here */
+		cntlr_dfs_node_cleanup(node);
+	}
+
+	/* reply with status ok */
+	blobmsg_add_string(bb, "status", "ok");
+	return 0;
+}
+
+int COMMAND(steer)(void *priv, void *args, void *out)
+{
+#define MAXNUM_STA_IN_STEER_REQ		18
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_STEER];
+	bool btm_disassoc_imminent = false;
+	struct cmdu_buff *cmdu = NULL;
+	uint32_t btm_disassoc_tmo = 0;
+	uint16_t steer_op_window = 0;
+	uint8_t target_agent[6] = {0};
+	uint8_t target_bssid[6] = {0};
+	bool btm_abridged = false;
+	char tbssidstr[18] = {0};
+	char tagentstr[18] = {0};
+	char agentstr[18] = {0};
+	uint8_t agent[6] = {0};
+	uint8_t bssid[6] = {0};
+	uint8_t mbo_reason = 0;
+	char stastr[18] = {0};
+	uint16_t mid = 0xffff;
+	uint8_t sta[6] = {0};
+	int ret;
+
+	ret = controller_command_parse("steer", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	strncpy(agentstr, blobmsg_data(tb[STEER_ATTR_AGENT]), sizeof(agentstr) - 1);
+	if (!hwaddr_aton(agentstr, agent))
+		return -EINVAL;
+
+	if (!tb[STEER_ATTR_TARGET_BSSID] && !tb[STEER_ATTR_TARGET_AGENT]) {
+		return -EINVAL;
+	}
+
+	if (tb[STEER_ATTR_TARGET_BSSID]) {
+		strncpy(tbssidstr, blobmsg_data(tb[STEER_ATTR_TARGET_BSSID]), sizeof(tbssidstr) - 1);
+		if (!hwaddr_aton(tbssidstr, target_bssid))
+			return -EINVAL;
+	}
+
+	if (tb[STEER_ATTR_TARGET_AGENT]) {
+		strncpy(tagentstr, blobmsg_data(tb[STEER_ATTR_TARGET_AGENT]), sizeof(tagentstr) - 1);
+		if (!hwaddr_aton(tagentstr, target_agent))
+			return -EINVAL;
+	}
+
+	if (tb[STEER_ATTR_STA]) {
+		strncpy(stastr, blobmsg_data(tb[STEER_ATTR_STA]), sizeof(stastr) - 1);
+		if (!hwaddr_aton(stastr, sta))
+			return -EINVAL;
+	}
+
+	if (tb[STEER_ATTR_BTM_ABRIDGED])
+		btm_abridged = blobmsg_get_bool(tb[STEER_ATTR_BTM_ABRIDGED]);
+
+	if (tb[STEER_ATTR_DISASSOC_TIMEOUT]) {
+		btm_disassoc_tmo = (int)blobmsg_get_u32(tb[STEER_ATTR_DISASSOC_TIMEOUT]);
+		if (btm_disassoc_tmo > 0)
+			btm_disassoc_imminent = true;
+	}
+
+	if (tb[STEER_ATTR_MBO_REASON])
+		mbo_reason = (uint8_t)blobmsg_get_u32(tb[STEER_ATTR_MBO_REASON]);
+
+
+	if (!hwaddr_is_zero(target_bssid)) {
+		if (!hwaddr_is_zero(sta)) {
+			uint8_t stas[1][6] = {0};
+			uint8_t tbssid[1][6] = {0};
+			struct sta *s = cntlr_find_sta(c, sta);
+
+			if (!s)
+				return -EINVAL;
+
+			memcpy(stas[0], sta, 6);
+			memcpy(tbssid[0], target_bssid, 6);
+
+			/* prepare Client Steer Request */
+			cmdu = cmdu_alloc_simple(CMDU_CLIENT_STEERING_REQUEST, &mid);
+			if (!cmdu) {
+				dbg("%s: -ENOMEM\n", __func__);
+				return -1;
+			}
+
+			ret = cntlr_gen_tlv_steer_request(c, cmdu,
+							  MAP_TLV_STEERING_REQUEST,
+							  s->bssid,
+							  steer_op_window,
+							  1, stas,
+							  1, tbssid,
+							  btm_abridged,
+							  btm_disassoc_imminent,
+							  btm_disassoc_tmo,
+							  mbo_reason,
+							  1);
+		} else {
+			/* select all STAs of Agent in the same band as target_bssid */
+			struct netif_iface *tfbss = cntlr_iterate_fbss(c, target_bssid);
+
+			if (tfbss) {
+				//tfbss->band;
+				//TODO
+			}
+		}
+	} else if (!hwaddr_is_zero(target_agent)) {
+		if (!hwaddr_is_zero(sta)) {
+			/* find sta band and get target_bssid from target_agent */
+		} else {
+			/* wildcard sta + wildcard target_bssid => steer all
+			 * STAs from Agent node to respective target BSSIDs of
+			 * target_agent. This combination is not supported now.
+			 */
+			return -EINVAL;
+		}
+	} else {
+		/* wildcard target_agent + wildcard target_bssid */
+		return -EINVAL;
+	}
+
+	if (cmdu) {
+		mid = send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
+	}
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(steer_op)(void *priv, void *args, void *out)
+{
+#define MAXNUM_STA_IN_STEER_REQ		18
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_STEER_OP];
+	bool btm_disassoc_imminent = false;
+	uint32_t btm_disassoc_tmo = 0;
+	uint16_t steer_op_window = 0;
+	struct cmdu_buff *cmdu = NULL;
+	bool btm_abridged = false;
+	char bssidstr[18] = {0};
+	char agentstr[18] = {0};
+	uint8_t mbo_reason = 0;
+	uint8_t agent[6] = {0};
+	uint8_t bssid[6] = {0};
+	char stastr[18] = {0};
+	uint16_t mid = 0xffff;
+	uint8_t sta[6] = {0};
+	int ret;
+
+	ret = controller_command_parse("steer_op", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	strncpy(agentstr, blobmsg_data(tb[STEER_OP_ATTR_AGENT]), sizeof(agentstr) - 1);
+	if (!hwaddr_aton(agentstr, agent))
+		return -EINVAL;
+
+	steer_op_window = (uint16_t)blobmsg_get_u32(tb[STEER_OP_ATTR_WINDOW]);
+
+	if (tb[STEER_OP_ATTR_FROM_BSSID]) {
+		strncpy(bssidstr, blobmsg_data(tb[STEER_OP_ATTR_FROM_BSSID]), sizeof(bssidstr) - 1);
+		if (!hwaddr_aton(bssidstr, bssid))
+			return -EINVAL;
+	}
+
+	if (tb[STEER_OP_ATTR_STA]) {
+		strncpy(stastr, blobmsg_data(tb[STEER_OP_ATTR_STA]), sizeof(stastr) - 1);
+		if (!hwaddr_aton(stastr, sta))
+			return -EINVAL;
+	}
+
+	if (tb[STEER_OP_ATTR_BTM_ABRIDGED])
+		btm_abridged = blobmsg_get_bool(tb[STEER_OP_ATTR_BTM_ABRIDGED]);
+
+	if (tb[STEER_OP_ATTR_DISASSOC_TIMEOUT]) {
+		btm_disassoc_tmo = (int)blobmsg_get_u32(tb[STEER_OP_ATTR_DISASSOC_TIMEOUT]);
+		if (btm_disassoc_tmo > 0)
+			btm_disassoc_imminent = true;
+	}
+
+	if (tb[STEER_OP_ATTR_MBO_REASON])
+		mbo_reason = (uint8_t)blobmsg_get_u32(tb[STEER_OP_ATTR_MBO_REASON]);
+
+	if (!hwaddr_is_zero(sta)) {
+		uint8_t stas[1][6] = {0};
+		struct sta *s = cntlr_find_sta(c, sta);
+
+		if (!s)
+			return -EINVAL;
+
+		memcpy(stas[0], sta, 6);
+
+		/* prepare Client Steer Request */
+		cmdu = cmdu_alloc_simple(CMDU_CLIENT_STEERING_REQUEST, &mid);
+		if (!cmdu) {
+			dbg("%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		ret = cntlr_gen_tlv_steer_request(c, cmdu,
+						  MAP_TLV_STEERING_REQUEST,
+						  hwaddr_is_zero(bssid) ? s->bssid : bssid,
+						  steer_op_window,
+						  1, stas,
+						  0, NULL,
+						  btm_abridged,
+						  btm_disassoc_imminent,
+						  btm_disassoc_tmo,
+						  mbo_reason,
+						  0);
+	} else if (!hwaddr_is_zero(bssid)) {
+		/* select all STAs of this bssid */
+		//TODO
+	} else {
+		/* wildcard from-bssid + wildcard sta */
+		return -EINVAL;
+	}
+
+	if (cmdu) {
+		mid = send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
+	}
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(assoc_control)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_ASSOC_CONTROL];
+	struct cmdu_buff *cmdu = NULL;
+	uint32_t validity_period = 0;
+	uint8_t *stalist = NULL;
+	char bssidstr[18] = {0};
+	char agentstr[18] = {0};
+	uint8_t agent[6] = {0};
+	uint8_t bssid[6] = {0};
+	uint16_t mid = 0xffff;
+	int num_sta = 0;
+	int mode = 0;
+	int ret;
+
+
+	ret = controller_command_parse("assoc_control", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	strncpy(agentstr, blobmsg_data(tb[ASSOC_CONTROL_ATTR_AGENT]), sizeof(agentstr) - 1);
+	if (!hwaddr_aton(agentstr, agent))
+		return -EINVAL;
+
+	if (tb[ASSOC_CONTROL_ATTR_BSSID]) {
+		strncpy(bssidstr, blobmsg_data(tb[ASSOC_CONTROL_ATTR_BSSID]), sizeof(bssidstr) - 1);
+		if (!hwaddr_aton(bssidstr, bssid))
+			return -EINVAL;
+	}
+
+	if (tb[ASSOC_CONTROL_ATTR_MODE]) {
+		mode = (int)blobmsg_get_u32(tb[ASSOC_CONTROL_ATTR_MODE]);
+		if (mode != 0 && mode != 1)
+			return -EINVAL;
+	}
+
+	if (tb[ASSOC_CONTROL_ATTR_VALIDITY_TIME])
+		validity_period = (int)blobmsg_get_u32(tb[ASSOC_CONTROL_ATTR_VALIDITY_TIME]);
+
+
+	if (tb[ASSOC_CONTROL_ATTR_STA]) {
+		char stastr[18] = {0};
+		struct blob_attr *cur;
+		int rem = 0, l = 0;
+
+		num_sta = blobmsg_check_array(tb[ASSOC_CONTROL_ATTR_STA], BLOBMSG_TYPE_STRING);
+		if (num_sta > 0) {
+			stalist = calloc(num_sta, 6 * sizeof(uint8_t));
+			if (!stalist)
+				return -ENOMEM;
+		}
+
+		blobmsg_for_each_attr(cur, tb[ASSOC_CONTROL_ATTR_STA], rem) {
+			strncpy(stastr, blobmsg_get_string(cur), sizeof(stastr) - 1);
+			hwaddr_aton(stastr, &stalist[l * 6]);
+			l++;
+		}
+
+		/* no valid sta data */
+		if (l == 0)
+			goto error;
+	}
+
+	if (!hwaddr_is_zero(bssid)) {
+		/* prepare Assoc Control Request */
+		cmdu = cmdu_alloc_simple(CMDU_CLIENT_ASSOC_CONTROL_REQUEST, &mid);
+		if (!cmdu) {
+			dbg("%s: -ENOMEM\n", __func__);
+			ret = -ENOMEM;
+			goto error;
+		}
+
+		ret = cntlr_gen_tlv_assoc_ctrl_request(c, cmdu,
+						       bssid,
+						       mode,
+						       validity_period,
+						       num_sta, stalist);
+		if (ret) {
+			cmdu_free(cmdu);
+			goto error;
+		}
+	} else {
+		/* apply stalist for all BSSs in Agent */
+		//TODO
+	}
+
+	if (cmdu) {
+		mid = send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
+	}
+
+error:
+	free(stalist);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_BSTA_STEER];
+	struct netif_iface *tbss = NULL;
+	struct cmdu_buff *cmdu = NULL;
+	uint32_t timeout = 0;
+	char tbssidstr[18] = {0};
+	char agentstr[18] = {0};
+	char bstastr[18] = {0};
+	uint8_t tbssid[6] = {0};
+	uint8_t agent[6] = {0};
+	uint8_t bsta[6] = {0};
+	uint16_t mid = 0xffff;
+	int ret;
+
+
+	ret = controller_command_parse("steer_backhaul", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	strncpy(agentstr, blobmsg_data(tb[BSTA_STEER_ATTR_AGENT]), sizeof(agentstr) - 1);
+	if (!hwaddr_aton(agentstr, agent))
+		return -EINVAL;
+
+	if (tb[BSTA_STEER_ATTR_TARGET_BSSID]) {
+		strncpy(tbssidstr, blobmsg_data(tb[BSTA_STEER_ATTR_TARGET_BSSID]), sizeof(tbssidstr) - 1);
+		if (!hwaddr_aton(tbssidstr, tbssid))
+			return -EINVAL;
+
+		tbss = cntlr_iterate_fbss(c, tbssid);
+		if (!tbss)
+			return -EINVAL;
+	}
+
+	if (tb[BSTA_STEER_ATTR_TIMEOUT])
+		timeout = (int)blobmsg_get_u32(tb[BSTA_STEER_ATTR_TIMEOUT]);
+
+	if (tb[BSTA_STEER_ATTR_BSTA]) {
+		strncpy(bstastr, blobmsg_data(tb[BSTA_STEER_ATTR_BSTA]), sizeof(bstastr) - 1);
+		if (!hwaddr_aton(bstastr, bsta))
+			return -EINVAL;
+	}
+
+	if (!hwaddr_is_zero(tbssid) && !hwaddr_is_zero(bsta)) {
+		uint8_t opclass = 0;	//TODO
+		uint8_t channel = 0;	//TODO
+		/* TODO: find opclass and channel from target bssid. */
+
+		/* prepare Backhaul-Steer request */
+		cmdu = cmdu_alloc_simple(CMDU_BACKHAUL_STEER_REQUEST, &mid);
+		if (!cmdu) {
+			dbg("%s: -ENOMEM\n", __func__);
+			return -ENOMEM;
+		}
+
+		ret = cntlr_gen_backhaul_steer_req(c, cmdu,
+						   bsta,
+						   tbssid,
+						   opclass,
+						   channel);
+		if (ret) {
+			cmdu_free(cmdu);
+			goto error;
+		}
+	}
+
+	//TODO: other cases
+
+	if (cmdu) {
+		mid = send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
+	}
+
+error:
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(query_ap_caps)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_AP_CAPS];
+	uint8_t agent_alid[6] = {0};
+	char agent_alstr[18] = {0};
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	int ret;
+
+	ret = controller_command_parse("query_ap_caps", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	strncpy(agent_alstr, blobmsg_data(tb[AP_CAPS_ATTR_AGENT]), sizeof(agent_alstr) - 1);
+	if (!hwaddr_aton(agent_alstr, agent_alid))
+		return -EINVAL;
+
+	cmdu = cntlr_gen_ap_capability_query(c, agent_alid);
+	if (!cmdu)
+		return -EINVAL;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(query_sta_caps)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_STA_CAPS];
+	struct cmdu_buff *cmdu;
+	uint8_t agent[6] = {0};
+	uint8_t bssid[6] = {0};
+	uint16_t mid = 0xffff;
+	uint8_t sta[6] = {0};
+	char mac[18];
+	int ret;
+
+	ret = controller_command_parse("query_sta_caps", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	memset(mac, 0, sizeof(mac));
+	strncpy(mac, blobmsg_data(tb[STA_CAPS_ATTR_AGENT]), sizeof(mac) - 1);
+	if (!hwaddr_aton(mac, agent))
+		return -EINVAL;
+
+	memset(mac, 0, sizeof(mac));
+	strncpy(mac, blobmsg_data(tb[STA_CAPS_ATTR_STA]), sizeof(mac) - 1);
+	if (!hwaddr_aton(mac, sta))
+		return -EINVAL;
+
+	memset(mac, 0, sizeof(mac));
+	strncpy(mac, blobmsg_data(tb[STA_CAPS_ATTR_BSSID]), sizeof(mac) - 1);
+	if (!hwaddr_aton(mac, bssid))
+		return -EINVAL;
+
+	cmdu = cntlr_gen_client_caps_query(c, agent, sta, bssid);
+	if (!cmdu)
+		return -1;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(query_bsta_caps)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_BSTA_CAPS];
+	uint8_t agent_mac[6] = { 0 };
+	char agent[18] = { 0 };
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	int ret;
+
+	ret = controller_command_parse("query_bsta_caps", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	memset(agent, 0, sizeof(agent));
+	strncpy(agent, blobmsg_data(tb[BSTA_CAPS_ATTR_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return -EINVAL;
+
+	cmdu = cntlr_gen_bk_caps_query(c, agent_mac);
+	if (!cmdu)
+		return -1;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(query_ap_metrics)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_AP_METRICS];
+	int num_bss = 0, num_radio = 0;
+	struct blob_attr *attr = NULL;
+	uint8_t agent_mac[6] = { 0 };
+	uint8_t *radiolist = NULL;
+	uint8_t *new_data = NULL;
+	uint8_t *bsslist = NULL;
+	struct cmdu_buff *cmdu;
+	char agent[18] = { 0 };
+	uint16_t mid = 0xffff;
+	int rem, index;
+	int ret;
+
+	ret = controller_command_parse("query_ap_metrics", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	strncpy(agent, blobmsg_data(tb[AP_METRICS_ATTR_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return -EINVAL;
+
+	/* fetch bsslist */
+	blobmsg_for_each_attr(attr, tb[AP_METRICS_ATTR_BSSIDS], rem) {
+		uint8_t bssid[6] = {0};
+		char bss[18] = {0};
+
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+			continue;
+
+		strncpy(bss, blobmsg_data(attr), sizeof(bss) - 1);
+		if (!hwaddr_aton(bss, bssid)) {
+			dbg("%s: provide bssid in format 11:22:33...\n", __func__);
+			if (bsslist)
+				free(bsslist);
+
+			return -EINVAL;
+		}
+
+		num_bss++;
+		new_data = (uint8_t *)realloc(bsslist, 6 * num_bss * sizeof(uint8_t));
+		if (!new_data) {
+			if (bsslist)
+				free(bsslist);
+
+			return -ENOMEM;
+		} else
+			bsslist = new_data;
+
+		index = (num_bss - 1) * 6;
+		memcpy(bsslist + index, bssid, 6);
+	}
+
+	if (num_bss == 0)
+		return -EINVAL;
+
+	/* fetch radio id's */
+	blobmsg_for_each_attr(attr, tb[AP_METRICS_ATTR_RADIOS], rem) {
+		uint8_t radioid[6] = {0};
+		char radio[18] = {0};
+
+		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+			continue;
+
+		memset(radio, 0, sizeof(radio));
+		strncpy(radio, blobmsg_data(attr), sizeof(radio)-1);
+		if (!hwaddr_aton(radio, radioid)) {
+			dbg("%s: provide radio-id in format 11:22:33...\n", __func__);
+			goto fail_parsing;
+		}
+
+		num_radio++;
+		new_data = (uint8_t *)realloc(radiolist, 6 * num_radio * sizeof(uint8_t));
+		if (!new_data)
+			goto fail_parsing;
+		else
+			radiolist = new_data;
+
+		index = (num_radio - 1) * 6;
+		memcpy(radiolist + index, radioid, 6);
+	}
+
+	cmdu = cntlr_gen_ap_metrics_query(c, agent_mac, num_bss,
+					  bsslist, num_radio, radiolist);
+	if (!cmdu)
+		goto fail_parsing;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+	if (radiolist)
+		free(radiolist);
+
+	free(bsslist);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+
+fail_parsing:
+	if (radiolist)
+		free(radiolist);
+
+	free(bsslist);
+	blobmsg_add_string(bb, "status", "fail");
+	return -1;
+}
+
+int COMMAND(query_sta_metrics)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_STA_METRICS];
+	uint8_t agent_mac[6] = { 0 };
+	uint8_t sta[6] = { 0 };
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	char mac_str[18];
+	int ret;
+
+	ret = controller_command_parse("query_sta_metrics", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	memset(mac_str, 0, sizeof(mac_str));
+	strncpy(mac_str, blobmsg_data(tb[STA_METRICS_ATTR_AGENT]), sizeof(mac_str) - 1);
+	if (!hwaddr_aton(mac_str, agent_mac))
+		return -EINVAL;
+
+	memset(mac_str, 0, sizeof(mac_str));
+	strncpy(mac_str, blobmsg_data(tb[STA_METRICS_ATTR_STA]), sizeof(mac_str) - 1);
+	if (!hwaddr_aton(mac_str, sta))
+		return -EINVAL;
+
+	cmdu = cntlr_gen_sta_metric_query(c, agent_mac, sta);
+	if (!cmdu)
+		return -1;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+static const char *steer_method2str(enum steer_method type)
+{
+	switch (type) {
+	case STEER_METHOD_ASSOC_CTL:
+		return "assoc_ctl";
+	case STEER_METHOD_BTM_REQ:
+		return "btm";
+	case STEER_METHOD_ASYNC_BTM:
+		return "async_btm";
+	default:
+		return "unknown";
+	}
+}
+
+static const char *steer_trigger2str(enum steer_trigger type)
+{
+	switch (type) {
+	case STEER_TRIGGER_UNKNOWN:
+		return "unknown";
+	case STEER_TRIGGER_UTIL:
+		return "channel_util";
+	case STEER_TRIGGER_LINK_QUALITY:
+		return "link_quality";
+	case STEER_TRIGGER_BK_UTIL:
+		return "bk_link_util";
+	}
+	return "unknown";
+}
+
+int COMMAND(dump_steer_summary)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_STEER_SUMMARY];
+	char sta_macstr[18] = {0};
+	uint8_t sta[6] = {0};
+	int ret;
+
+	ret = controller_command_parse("dump_steer_summary", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	if (tb[STEER_SUMMARY_ATTR_STA]) {
+		strncpy(sta_macstr, blobmsg_data(tb[STEER_SUMMARY_ATTR_STA]), sizeof(sta_macstr) - 1);
+		if (!hwaddr_aton(sta_macstr, sta))
+			return -EINVAL;
+	}
+
+	if (!hwaddr_is_zero(sta)) {
+		struct sta *s = NULL;
+
+		s = cntlr_find_sta(c, sta);
+		if (!s) {
+			dbg("%s: STA " MACFMT " not found\n", __func__, MAC2STR(sta));
+			return -EINVAL;
+		}
+
+		blobmsg_add_string(bb, "macaddr", sta_macstr);
+		blobmsg_add_u64(bb, "fail_no_candidate",
+				s->de_sta->mapsta.stats.no_candidate_cnt);
+		blobmsg_add_u64(bb, "assoc_cntlr_attempts",
+				s->de_sta->mapsta.stats.blacklist_attempt_cnt);
+		blobmsg_add_u64(bb, "assoc_cntlr_success",
+				s->de_sta->mapsta.stats.blacklist_success_cnt);
+		blobmsg_add_u64(bb, "assoc_cntlr_fail",
+				s->de_sta->mapsta.stats.blacklist_failure_cnt);
+		blobmsg_add_u64(bb, "btm_attempts",
+				s->de_sta->mapsta.stats.btm_attempt_cnt);
+		blobmsg_add_u64(bb, "btm_success",
+				s->de_sta->mapsta.stats.btm_success_cnt);
+		blobmsg_add_u64(bb, "btm_fail",
+				s->de_sta->mapsta.stats.btm_failure_cnt);
+		blobmsg_add_u64(bb, "btm_query_resp",
+				s->de_sta->mapsta.stats.btm_query_resp_cnt);
+		blobmsg_add_u32(bb, "time_since_steer_attempt",
+				timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_attempt_tsp));
+		blobmsg_add_u32(bb, "time_since_steer",
+				timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_steer_tsp));
+	} else {
+		/* Combined steer summary of all STAs in the network */
+		blobmsg_add_u64(bb, "fail_no_candidate",
+				c->dlem.network.steer_summary.no_candidate_cnt);
+		blobmsg_add_u64(bb, "assoc_cntlr_attempts",
+				c->dlem.network.steer_summary.blacklist_attempt_cnt);
+		blobmsg_add_u64(bb, "assoc_cntlr_success",
+				c->dlem.network.steer_summary.blacklist_success_cnt);
+		blobmsg_add_u64(bb, "assoc_cntlr_fail",
+				c->dlem.network.steer_summary.blacklist_failure_cnt);
+		blobmsg_add_u64(bb, "btm_attempts",
+				c->dlem.network.steer_summary.btm_attempt_cnt);
+		blobmsg_add_u64(bb, "btm_success",
+				c->dlem.network.steer_summary.btm_success_cnt);
+		blobmsg_add_u64(bb, "btm_fail",
+				c->dlem.network.steer_summary.btm_failure_cnt);
+		blobmsg_add_u64(bb, "btm_query_resp",
+				c->dlem.network.steer_summary.btm_query_resp_cnt);
+	}
+
+	return 0;
+}
+
+int COMMAND(dump_steer_history)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_STEER_HISTORY];
+	char sta_macstr[18] = {0};
+	uint8_t sta[6] = {0};
+	struct sta *s = NULL;
+	void *arr;
+	int ret;
+
+	ret = controller_command_parse("dump_steer_history", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	if (tb[STEER_HISTORY_ATTR_STA]) {
+		strncpy(sta_macstr, blobmsg_data(tb[STEER_HISTORY_ATTR_STA]), sizeof(sta_macstr) - 1);
+		if (!hwaddr_aton(sta_macstr, sta))
+			return -EINVAL;
+	}
+
+	arr = blobmsg_open_array(bb, "sta");
+	list_for_each_entry(s, &c->stalist, list) {
+		void *ttt, *tttt, *t;
+		char macstr[18] = {0};
+		char str_tm[32] = {0};
+		uint8_t num_attempts;
+		struct tm *info;
+		time_t tmp_t;
+		int size;
+		int i;
+
+		if (!hwaddr_is_zero(sta) && memcmp(s->de_sta->macaddr, sta, 6))
+			continue;
+
+		t = blobmsg_open_table(bb, "");
+		hwaddr_ntoa(s->de_sta->macaddr, macstr);
+
+		ttt = blobmsg_open_array(bb, macstr);
+		num_attempts = s->de_sta->mapsta.num_steer_hist;
+		size = num_attempts < MAX_STEER_HISTORY ? num_attempts : MAX_STEER_HISTORY;
+		for (i = 0; i < size; i++) {
+			struct wifi_apsta_steer_history *attempt =
+					&s->de_sta->mapsta.steer_history[i];
+
+			tttt = blobmsg_open_table(bb, "");
+			/* TODO: fix dummy values */
+
+			tmp_t = attempt->time.tv_sec;
+			info = localtime(&tmp_t);
+			strftime(str_tm, sizeof(str_tm), "%Y-%m-%dT%H:%M:%SZ", info);
+			blobmsg_add_string(bb, "time", str_tm);
+			hwaddr_ntoa(attempt->src_bssid, macstr);
+			blobmsg_add_string(bb, "ap", macstr);
+			blobmsg_add_string(bb, "trigger", steer_trigger2str(attempt->trigger));
+			blobmsg_add_string(bb, "method", steer_method2str(attempt->method));
+			hwaddr_ntoa(attempt->dst_bssid, macstr);
+			blobmsg_add_string(bb, "target_ap", macstr);
+			blobmsg_add_u32(bb, "duration", attempt->duration);
+			blobmsg_close_table(bb, tttt);
+		}
+		blobmsg_close_array(bb, ttt);
+		blobmsg_close_table(bb, t);
+	}
+	blobmsg_close_array(bb, arr);
+	return 0;
+}
+
+int COMMAND(dump_unassoc_sta_metrics)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_UNASSOC_STA_METRICS_DUMP];
+	char sta_macstr[18] = {0};
+	uint8_t sta[6] = {0};
+	struct sta *s = NULL;
+	void *arr;
+	int ret;
+
+	ret = controller_command_parse("dump_unassoc_sta_metrics", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	if (tb[UNASSOC_STA_METRICS_DUMP_ATTR_STA]) {
+		strncpy(sta_macstr, blobmsg_data(tb[UNASSOC_STA_METRICS_DUMP_ATTR_STA]), sizeof(sta_macstr) - 1);
+		if (!hwaddr_aton(sta_macstr, sta))
+			return -EINVAL;
+	}
+
+	arr = blobmsg_open_array(bb, "stations");
+	list_for_each_entry(s, &c->stalist, list) {
+		struct una_sta_metrics *usm = NULL;
+		char alid_str[18] = {0};
+		char stastr[18] = {0};
+		void *t, *tt;
+
+		if (!hwaddr_is_zero(sta) && memcmp(s->de_sta->macaddr, sta, 6))
+			continue;
+
+		hwaddr_ntoa(s->de_sta->macaddr, stastr);
+
+		t = blobmsg_open_table(bb, "");
+		blobmsg_add_string(bb, "macaddr", stastr);
+		tt = blobmsg_open_array(bb, "unassociated_metrics");
+		list_for_each_entry(usm, &s->umetriclist, list) {
+			void *ttt;
+
+			ttt = blobmsg_open_table(bb, "");
+			if (WARN_ON(!usm->agent))
+				continue;
+
+			hwaddr_ntoa(usm->agent->alid, alid_str);
+			blobmsg_add_string(bb, "alid", alid_str);
+			blobmsg_add_u16(bb, "channel", usm->channel);
+			blobmsg_add_u16(bb, "ul_rcpi", usm->ul_rcpi);
+			blobmsg_add_u64(bb, "time_delta", usm->time_delta);
+			blobmsg_close_table(bb, ttt);
+		}
+		blobmsg_close_array(bb, tt);
+		blobmsg_close_table(bb, t);
+	}
+	blobmsg_close_array(bb, arr);
+	return 0;
+}
+
+int COMMAND(query_unassoc_sta_metrics)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_UNASSOC_STA_METRICS];
+	struct unassoc_sta_metric *metrics = NULL;
+	uint8_t agent_mac[6] = { 0 };
+	struct cmdu_buff *cmdu;
+	uint8_t opclass = 0;
+	int num_metrics = 0;
+	char mac_str[18] = {0};
+	uint16_t mid = 0xffff;
+	int ret;
+
+
+	ret = controller_command_parse("query_unassoc_sta_metrics", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	strncpy(mac_str, blobmsg_data(tb[UNASSOC_STA_METRICS_ATTR_AGENT]), sizeof(mac_str) - 1);
+	if (!hwaddr_aton(mac_str, agent_mac))
+		return -EINVAL;
+
+	if (tb[UNASSOC_STA_METRICS_ATTR_OPCLASS])
+		opclass = (int) blobmsg_get_u32(tb[UNASSOC_STA_METRICS_ATTR_OPCLASS]);
+
+	if (!opclass) {
+		dbg("%s: missing opclass\n", __func__);
+		return -EINVAL;
+	}
+
+	/* Example usage:
+	 * unassoc_sta_lm_query '{"agent": "44:d4:37:42:47:b9", "opclass":81,
+	 * "metrics": [{"channel":11, "stamacs": ["44:d4:37:42:3a:c6", "44:d4:37:42:47:be"]}]}'
+	 *
+	 * unassoc_sta_lm_query '{"agent": "44:d4:37:42:47:b9", "opclass":128,
+	 * "metrics":[{"channel":36,"stamacs: ["e0:d4:e8:79:c4:ef"]}]}'
+	 */
+
+	//FIXME FIXME - simplify
+#if 0
+	if (tb[UNASSOC_STA_LM_QUERY_METRICS]) {
+		struct blob_attr *cur;
+		static const struct blobmsg_policy supp_attrs[2] = {
+				[0] = { .name = "channel",
+						.type = BLOBMSG_TYPE_INT32 },
+				[1] = { .name = "stamacs",
+						.type = BLOBMSG_TYPE_ARRAY },
+		};
+		int rem, i = 0;
+
+		num_metrics = blobmsg_check_array(tb[UNASSOC_STA_LM_QUERY_METRICS],
+				BLOBMSG_TYPE_TABLE);
+		if (!num_metrics) {
+			fprintf(stderr, "unassoc_sta_lm_query: missing metrics\n");
+			return UBUS_STATUS_INVALID_ARGUMENT;
+		}
+
+		/* TODO: consider dynamic allocation for number of STAs on the list */
+		metrics = calloc(num_metrics, sizeof(struct unassoc_sta_metric));
+		if (!metrics) {
+			ret = UBUS_STATUS_UNKNOWN_ERROR;
+			goto out;
+		}
+
+		blobmsg_for_each_attr(cur, tb[UNASSOC_STA_LM_QUERY_METRICS], rem) {
+			int remm, j = 0;
+			struct blob_attr *data[2], *attr;
+			char mac[18];
+
+			blobmsg_parse(supp_attrs, 2, data, blobmsg_data(cur),
+					blobmsg_data_len(cur));
+
+			if (!data[0] || !data[1])
+				continue;
+
+			metrics[i].channel = (uint8_t) blobmsg_get_u32(data[0]);
+			metrics[i].num_sta = blobmsg_check_array(
+					data[1], BLOBMSG_TYPE_STRING);
+
+			if (!metrics[i].channel) {
+				fprintf(stderr, "unassoc_sta_lm_query: missing channel \
+						for metrics [%d]\n", i);
+				ret = UBUS_STATUS_INVALID_ARGUMENT;
+				goto out;
+			}
+
+			if (!metrics[i].num_sta) {
+				fprintf(stderr, "unassoc_sta_lm_query: no stations for \
+						channel %d\n", metrics[i].channel);
+				ret = UBUS_STATUS_INVALID_ARGUMENT;
+				goto out;
+			}
+
+			if (metrics[i].num_sta > MAX_UNASSOC_STAMACS) {
+				fprintf(stderr, "unassoc_sta_lm_query: max 10 stations \
+						allowed per channel!\n");
+				ret = UBUS_STATUS_INVALID_ARGUMENT;
+				goto out;
+			}
+
+			/* Iterate through all metrics of given channel */
+			blobmsg_for_each_attr(attr, data[1], remm) {
+				if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+					continue;
+
+				/* STA list */
+				strncpy(mac, blobmsg_get_string(attr), sizeof(mac) - 1);
+				hwaddr_aton(mac, metrics[i].sta[j].macaddr);
+
+				j++;
+			}
+
+			if (metrics[i].num_sta != j) {
+				dbg("%s(): invalid metric [%d]!\n", __func__, i);
+				ret = UBUS_STATUS_INVALID_ARGUMENT;
+				goto out;
+			}
+
+			i++;
+		}
+
+		if (num_metrics != i) {
+			dbg("%s(): invalid metrics!\n", __func__);
+			ret = -1;
+			goto out;
+		}
+	}
+
+	cmdu = cntlr_gen_unassoc_sta_metric_query(c, agent_mac,
+						  opclass, num_metrics,
+						  metrics);
+	if (!cmdu) {
+		ret = -1;
+		goto out;
+	}
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+out:
+	if (metrics)
+		free(metrics);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+#endif	//FIXME FIXME
+	return mid != 0xffff ? 0 : -1;
+}
+
+int COMMAND(query_channel_pref)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_CHANNEL_PREF];
+	uint8_t agent_mac[6] = { 0 };
+	char agent[18] = { 0 };
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	int ret;
+
+	ret = controller_command_parse("query_channel_pref", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	if (tb[CHANNEL_PREF_ATTR_AGENT]) {
+		strncpy(agent, blobmsg_data(tb[CHANNEL_PREF_ATTR_AGENT]), sizeof(agent) - 1);
+		if (!hwaddr_aton(agent, agent_mac))
+			return -EINVAL;
+	}
+
+	if (hwaddr_is_zero(agent_mac)) {
+		struct node *n;
+
+		list_for_each_entry(n, &c->nodelist, list) {
+			cmdu = cntlr_gen_channel_preference_query(c, n->alid);
+			if (!cmdu)
+				continue;
+
+			mid = send_cmdu(c, cmdu);
+			cmdu_free(cmdu);
+		}
+	} else {
+		cmdu = cntlr_gen_channel_preference_query(c, agent_mac);
+		if (!cmdu)
+			goto err_out;
+
+		mid = send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
+	}
+
+err_out:
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+static void add_array_meas_reportlist(struct blob_buf *bb, struct sta *s)
+{
+	struct wifi_sta_meas_report *bcn;
+	char bssstr[18] = {0};
+	void *t;
+
+	t = blobmsg_open_array(bb, "meas_reportlist");
+	list_for_each_entry(bcn, &s->de_sta->meas_reportlist, list) {
+		void *tt;
+
+		tt = blobmsg_open_table(bb, "");
+		blobmsg_add_u16(bb, "channel", bcn->channel);
+		blobmsg_add_u16(bb, "opclass", bcn->opclass);
+		blobmsg_add_u16(bb, "rcpi", bcn->rcpi);
+		blobmsg_add_u16(bb, "rsni", bcn->rsni);
+		hwaddr_ntoa(bcn->bssid, bssstr);
+		blobmsg_add_string(bb, "bssid", bssstr);
+		blobmsg_add_u32(bb, "requested", bcn->requested);
+		blobmsg_add_u32(bb, "stale", bcn->stale);
+		blobmsg_add_u64(bb, "meas_start_time", bcn->meas_start_time);
+		blobmsg_close_table(bb, tt);
+	}
+
+	blobmsg_close_array(bb, t);
+}
+
+int COMMAND(dump_beacon_metrics)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_BCN_METRICS_DUMP];
+	char sta_macstr[18] = {0};
+	uint8_t sta[6] = {0};
+	struct sta *s = NULL;
+	void *arr;
+	int ret;
+
+	ret = controller_command_parse("dump_beacon_metrics", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	if (tb[BCN_METRICS_DUMP_ATTR_STA]) {
+		strncpy(sta_macstr, blobmsg_data(tb[BCN_METRICS_DUMP_ATTR_STA]), sizeof(sta_macstr) - 1);
+		if (!hwaddr_aton(sta_macstr, sta))
+			return -EINVAL;
+	}
+
+	arr = blobmsg_open_array(bb, "stations");
+	list_for_each_entry(s, &c->stalist, list) {
+		char stastr[18] = {0};
+		void *ttt;
+
+		if (!hwaddr_is_zero(sta) && memcmp(s->de_sta->macaddr, sta, 6))
+			continue;
+
+		hwaddr_ntoa(s->de_sta->macaddr, stastr);
+
+		ttt = blobmsg_open_table(bb, "");
+		blobmsg_add_string(bb, "macaddr", stastr);
+		add_array_meas_reportlist(bb, s);
+		blobmsg_close_table(bb, ttt);
+	}
+	blobmsg_close_array(bb, arr);
+
+	return 0;
+}
+
+int COMMAND(query_beacon_metrics)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_BCN_METRICS];
+	struct sta_channel_report *reports = NULL;
+	uint8_t reporting_detail = 0;
+	uint8_t agent_mac[6] = {0};
+	uint8_t bssid_mac[6] = {0};
+	uint8_t sta_mac[6] = {0};
+	struct cmdu_buff *cmdu;
+	uint8_t num_element = 0;
+	uint8_t *element = NULL;
+	uint8_t num_report = 0;
+	uint16_t mid = 0xffff;
+	char agent[18] = {0};
+	char bssid[18] = {0};
+	uint8_t opclass = 0;
+	uint8_t channel = 0;
+	char ssid[33] = {0};
+	char sta[18] = {0};
+	int ret;
+
+
+	ret = controller_command_parse("query_beacon_metrics", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return ret;
+	}
+
+	strncpy(agent, blobmsg_data(tb[BCN_METRICS_ATTR_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac))
+		return -EINVAL;
+
+	strncpy(sta, blobmsg_data(tb[BCN_METRICS_ATTR_STA]), sizeof(sta) - 1);
+	if (!hwaddr_aton(sta, sta_mac))
+		return -EINVAL;
+
+	if (tb[BCN_METRICS_ATTR_BSSID]) {
+		strncpy(bssid, blobmsg_data(tb[BCN_METRICS_ATTR_BSSID]), sizeof(bssid) - 1);
+		if (!hwaddr_aton(bssid, bssid_mac))
+			return -EINVAL;
+	}
+
+	if (tb[BCN_METRICS_ATTR_OPCLASS])
+		opclass = (int) blobmsg_get_u32(tb[BCN_METRICS_ATTR_OPCLASS]);
+
+	if (tb[BCN_METRICS_ATTR_CHANNEL])
+		channel = (int) blobmsg_get_u32(tb[BCN_METRICS_ATTR_CHANNEL]);
+
+	if (tb[BCN_METRICS_ATTR_REPORTING_DETAIL])
+		reporting_detail = (int) blobmsg_get_u32(tb[BCN_METRICS_ATTR_REPORTING_DETAIL]);
+
+	if (tb[BCN_METRICS_ATTR_SSID])
+		strncpy(ssid, blobmsg_data(tb[BCN_METRICS_ATTR_SSID]), sizeof(ssid) - 1);
+
+	/* Example ubus call:
+	 * ubus call map.controller query_beacon_metrics '{"agent":
+	 * "44:d4:37:42:47:b9", "sta":"44:d4:37:4d:84:83",
+	 * "bssid":"44:d4:37:42:47:bf", "ssid":"MAP-$BASEMAC-5GHz",
+	 * "channel_report":[{"opclass":81,"channels": [1, 6, 13]},
+	 * {"opclass":82, "channels": [1, 6, 13]}],
+	 * "reporting_detail":1, "request_element": [7, 33]}'
+	 */
+
+	if (tb[BCN_METRICS_ATTR_CHAN_REPORT]) {
+		static const struct blobmsg_policy supp_attrs[2] = {
+				[0] = { .name = "opclass",
+					.type = BLOBMSG_TYPE_INT32 },
+				[1] = { .name = "channels",
+					.type = BLOBMSG_TYPE_ARRAY },
+		};
+		struct blob_attr *cur;
+		int rem, i = 0;
+
+		num_report = blobmsg_check_array(tb[BCN_METRICS_ATTR_CHAN_REPORT],
+						 BLOBMSG_TYPE_TABLE);
+
+		reports = calloc(num_report, sizeof(struct sta_channel_report));
+		if (!reports) {
+			ret = -ENOMEM;
+			goto out;
+		}
+
+		blobmsg_for_each_attr(cur, tb[BCN_METRICS_ATTR_CHAN_REPORT], rem) {
+			struct blob_attr *data[2], *attr;
+			int remm, j = 0;
+
+			blobmsg_parse(supp_attrs, 2, data, blobmsg_data(cur), blobmsg_data_len(cur));
+
+			if (!data[0] || !data[1])
+				continue;
+
+			reports[i].opclass = (uint8_t)blobmsg_get_u32(data[0]);
+			reports[i].num_channel = blobmsg_check_array(data[1], BLOBMSG_TYPE_INT32);
+
+			// Iterate through all channels of the opclass
+			blobmsg_for_each_attr(attr, data[1], remm) {
+				if (blobmsg_type(attr) != BLOBMSG_TYPE_INT32)
+					continue;
+
+				/* Channel List */
+				reports[i].channel[j++] = (uint8_t) blobmsg_get_u32(attr);
+			}
+
+			if (reports[i].num_channel != j) {
+				dbg("%s(): invalid channel!\n", __func__);
+				ret = -EINVAL;
+				goto out;
+			}
+
+			i++;
+		}
+
+		if (num_report != i) {
+			dbg("%s(): invalid report!\n", __func__);
+			ret = -EINVAL;
+			goto out;
+		}
+	}
+
+	/* TODO: consider overriding reporting_detail */
+	if (tb[BCN_METRICS_ATTR_ELEMENT_IDS] && reporting_detail == 1) {
+		struct blob_attr *attr_id;
+		int rem_id, k = 0;
+
+		num_element = blobmsg_check_array(tb[BCN_METRICS_ATTR_ELEMENT_IDS], BLOBMSG_TYPE_INT32);
+
+		element = calloc(num_element, sizeof(uint8_t));
+		if (!element) {
+			ret = -ENOMEM;
+			goto out;
+		}
+
+		blobmsg_for_each_attr(attr_id, tb[BCN_METRICS_ATTR_ELEMENT_IDS], rem_id) {
+			if (blobmsg_type(attr_id) != BLOBMSG_TYPE_INT32)
+				continue;
+
+			element[k] = (uint8_t)blobmsg_get_u32(attr_id);
+			k++;
+		}
+
+		if (k != num_element) {
+			dbg("%s(): invalid element ID!\n", __func__);
+			ret = -EINVAL;
+			goto out;
+		}
+	}
+
+	cmdu = cntlr_gen_beacon_metrics_query(c, agent_mac,
+					      sta_mac, opclass, channel,
+					      bssid_mac, reporting_detail,
+					      ssid, num_report, reports,
+					      num_element, element);
+	if (!cmdu) {
+		ret = -EINVAL;
+		goto out;
+	}
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+out:
+	if (element)
+		free(element);
+
+	if (reports)
+		free(reports);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+
+static char *cntrl_status_channel_pref_reason(uint8_t reason)
+{
+	switch (reason) {
+	case CHANNEL_PREF_REASON_UNSPEC:
+		return "none";
+	case CHANNEL_PREF_REASON_NON11_INTERFERENCE:
+		return "non11-interference";
+	case CHANNEL_PREF_REASON_INT_OBSS_INTERFERENCE:
+		return "int-obss-interference";
+	case CHANNEL_PREF_REASON_EXT_OBSS_INTERFERENCE:
+		return "ext-obss-interference";
+	case CHANNEL_PREF_REASON_REDUCED_COVERAGE:
+		return "reduced-coverage";
+	case CHANNEL_PREF_REASON_REDUCED_THROUGHPUT:
+		return "reduced-throughput";
+	case CHANNEL_PREF_REASON_IN_DEVICE_INTERFERENCE:
+		return "in-device-interference";
+	case CHANNEL_PREF_REASON_DFS_NOP:
+		return "dfs-nop";
+	case CHANNEL_PREF_REASON_SHARED_BHAUL_PREVENT:
+		return "shared-bhaul-prevent";
+	case CHANNEL_PREF_REASON_DFS_USABLE:
+		return "dfs-usable";
+	case CHANNEL_PREF_REASON_DFS_AVAILABLE:
+		return "dfs-available";
+	case CHANNEL_PREF_REASON_REG_DISALLOWED:
+		return "reg-disallowed";
+	default:
+		break;
+	}
+
+	return "unknown";
+}
+
+void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *opclass,
+			      const char *name, int opclass_id)
+{
+	char age[64];
+	void *a, *aa, *t, *tt;
+	uint8_t reas, pref;
+	int j, k;
+
+	/* Add age */
+	snprintf(age, sizeof(age), "%s_age", name);
+	blobmsg_add_u32(bb, age, (uint32_t) timestamp_elapsed_sec(&opclass->entry_time));
+
+	a = blobmsg_open_array(bb, name);
+	for (j = 0; j < opclass->num_opclass; j++) {
+		if (opclass_id && opclass->opclass[j].id != opclass_id)
+			continue;
+		t = blobmsg_open_table(bb, "");
+		blobmsg_add_u32(bb, "opclass", opclass->opclass[j].id);
+		blobmsg_add_u32(bb, "bandwidth", opclass->opclass[j].bandwidth);
+		if (strstr(name, "cur"))
+			blobmsg_add_u32(bb, "txpower", opclass->opclass[j].max_txpower);
+		aa = blobmsg_open_array(bb, "channels");
+		for (k = 0; k < opclass->opclass[j].num_channel; k++) {
+			tt = blobmsg_open_table(bb, "");
+			blobmsg_add_u32(bb, "channel", opclass->opclass[j].channel[k].channel);
+			if (!strstr(name, "cur")) {
+				pref = (opclass->opclass[j].channel[k].preference & CHANNEL_PREF_MASK) >> 4;
+				reas = opclass->opclass[j].channel[k].preference & CHANNEL_PREF_REASON;
+				blobmsg_add_u32(bb, "preference", pref);
+				blobmsg_add_string(bb, "reason", cntrl_status_channel_pref_reason(reas));
+			}
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, aa);
+		blobmsg_close_table(bb, t);
+	}
+	blobmsg_close_array(bb, a);
+}
+
+static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
+{
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct node *n;
+	struct sta *s;
+	uint8_t cur_opclass_id;
+	void *a, *b;
+
+
+	blobmsg_add_u32(bb, "num_nodes", c->num_nodes);
+	//blobmsg_add_u32(bb, "num_nodes", list_num_entries(&c->nodelist));
+	a = blobmsg_open_array(bb, "node");
+	list_for_each_entry(n, &c->nodelist, list) {
+		void *t, *tt;
+		char hwaddrstr[18] = {0};
+		struct netif_radio *p = NULL;
+
+		hwaddr_ntoa(n->alid, hwaddrstr);
+		t = blobmsg_open_table(bb, "");
+		blobmsg_add_string(bb, "ieee1905id", hwaddrstr);
+		blobmsg_add_u32(bb, "profile", n->map_profile);
+
+
+		b = blobmsg_open_array(bb, "radios");
+		list_for_each_entry(p, &n->radiolist, list) {
+			char macaddrstr[18] = {0};
+			char bssidstr[18] = {0};
+			void *tttt, *ttttt;
+			struct netif_iface *fh = NULL;
+
+			hwaddr_ntoa(p->radio_el->macaddr, macaddrstr);
+			tt = blobmsg_open_table(bb, "");
+			blobmsg_add_string(bb, "macaddr", macaddrstr);
+
+			/* Show current/prefered opclasses */
+			cntlr_status_add_opclass(bb, &p->radio_el->cur_opclass, "cur_opclass", 0);
+
+			/* Limit opclass output if possible */
+			if (p->radio_el->cur_opclass.num_opclass)
+				cur_opclass_id = p->radio_el->cur_opclass.opclass[0].id;
+			else
+				cur_opclass_id = 0;
+
+			if (full) {
+				cur_opclass_id = 0;
+				cntlr_status_add_opclass(bb, &p->radio_el->supp_opclass, "supp_opclass", cur_opclass_id);
+			}
+
+			cntlr_status_add_opclass(bb, &p->radio_el->pref_opclass, "pref_opclass", cur_opclass_id);
+
+			tttt = blobmsg_open_array(bb, "interfaces");
+			list_for_each_entry(fh, &p->iflist, list) {
+				char type[32] = {0};
+
+				if (!fh->bss->enabled)
+					continue;
+
+				memset(bssidstr, 0, sizeof(bssidstr));
+				hwaddr_ntoa(fh->bss->bssid, bssidstr);
+				ttttt = blobmsg_open_table(bb, "");
+				if (fh->bss->is_fbss) {
+					blobmsg_add_string(bb, "bssid", bssidstr);
+					strcpy(type, "fronthaul");
+					blobmsg_add_string(bb, "ssid", fh->bss->ssid);
+				} else if (fh->bss->is_bbss) {
+					blobmsg_add_string(bb, "bssid", bssidstr);
+					strcpy(type, "backhaul");
+					blobmsg_add_string(bb, "ssid", fh->bss->ssid);
+				} else {
+					blobmsg_add_string(bb, "macaddr", bssidstr);
+					strcpy(type, "station");
+				}
+				blobmsg_add_string(bb, "type", type);
+				if (!hwaddr_is_zero(fh->upstream_bssid)) {
+					hwaddr_ntoa(fh->upstream_bssid, bssidstr);
+					blobmsg_add_string(bb, "bssid", bssidstr);
+				}
+
+				blobmsg_close_table(bb, ttttt);
+			}
+
+			blobmsg_close_array(bb, tttt);
+			blobmsg_close_table(bb, tt);
+		}
+
+		blobmsg_close_array(bb, b);
+		blobmsg_close_table(bb, t);
+	}
+
+	blobmsg_close_array(bb, a);
+
+	a = blobmsg_open_array(bb, "stations");
+	list_for_each_entry(s, &c->stalist, list) {
+		void *ttt;
+		char stastr[18] = {0};
+		char bssstr[18] = {0};
+
+		hwaddr_ntoa(s->de_sta->macaddr, stastr);
+		hwaddr_ntoa(s->bssid, bssstr);
+
+		ttt = blobmsg_open_table(bb, "");
+
+		blobmsg_add_string(bb, "macaddr", stastr);
+		blobmsg_add_string(bb, "bssid", bssstr);
+		blobmsg_add_u16(bb, "conntime", s->de_sta->conn_time);
+		blobmsg_add_u32(bb, "time_delta", s->time_delta);
+		blobmsg_add_u32(bb, "dl_rate", s->de_sta->dl_rate);
+		blobmsg_add_u32(bb, "ul_rate", s->de_sta->ul_rate);
+		blobmsg_add_u32(bb, "dl_utilization", s->de_sta->dl_utilization);
+		blobmsg_add_u32(bb, "ul_utilization", s->de_sta->ul_utilization);
+		blobmsg_add_u32(bb, "dl_est_thput", s->de_sta->dl_est_thput);
+		blobmsg_add_u32(bb, "ul_est_thput", s->de_sta->ul_est_thput);
+		blobmsg_add_u32(bb, "ul_rcpi", s->de_sta->rcpi);
+		//blobmsg_add_u32(bb, "last_steer_time", s->stats.last_steer_time);
+		blobmsg_add_u32(bb, "failed_steer_attempts", s->de_sta->mapsta.stats.failed_steer_attempts);
+
+		add_array_meas_reportlist(bb, s);
+		blobmsg_close_table(bb, ttt);
+	}
+
+	blobmsg_close_array(bb, a);
+	return 0;
+}
+
+int COMMAND(status)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+
+	return _cntlr_status(c, args, out, false);
+}
+
+int COMMAND(status_full)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+
+	return _cntlr_status(c, args, out, true);
+}
+
+int COMMAND(timers)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	void *t;
+
+	t = blobmsg_open_table(bb, "channel_planning");
+	blobmsg_add_u32(bb, "channel_plan", timer_remaining_ms(&c->acs));
+	blobmsg_add_u32(bb, "allow_bgdfs", timer_remaining_ms(&c->dfs_cleanup));
+	blobmsg_close_table(bb, t);
+
+	return 0;
+}
+
+#if 0
+int controller_init_apis()
+{
+	controller_register_api(help, "Show usage")
+	controller_register_api(query_ap_caps, "Send AP-Capability Query to Agent(s)"),
+	controller_register_api(query_sta_caps, "Send STA Capability Query to Agent(s)"),
+	controller_register_api(query_bsta_caps, "Send BSTA Capability Query to Agent(s)"),
+	controller_register_api(query_ap_metrics, "Send AP Metrics Query to Agent(s)"),
+	controller_register_api(query_sta_metrics, "Send STA/bSTA Link Metrics Query to Agent"),
+	controller_register_api(query_unassoc_sta_metrics, "Send Unassociated STA Link Metrics Query to Agent(s)"),
+	controller_register_api(query_channel_pref, "Send Channel Preference Query to Agent(s)"),
+	controller_register_api(query_beacon_metrics, "Send Beacon Metrics Query to Agent"),
+	controller_register_api(send_channel_sel, "Send Channel Selection Request to Agent"),
+	controller_register_api(trigger_channel_clearing, "Trigger CAC Request in Agent for clearing DFS channels"),
+	controller_register_api(steer, "Send STA steering request to Agent"),
+	controller_register_api(steer_op, "Send STA steering Opportunity request to Agent"),
+	controller_register_api(assoc_control, "Send STA/bSTA association control request to Agent"),
+	controller_register_api(steer_backhaul, "Send bSTA Steering Request to Agent"),
+	//controller_register_api(set_policy, "Set Controller Policy in Agent(s)"),
+	controller_register_api(dump_beacon_metrics, "Dump collected beacon metrices"),
+	controller_register_api(scan, "Send Scanning Request to Agent"),
+	controller_register_api(scanresults, "Dump collected scanresults from Agent(s)"),
+	controller_register_api(cac_start, "Send CAC Request to Agent"),
+	controller_register_api(cac_stop, "Send CAC Terminate Request to Agent"),
+	controller_register_api(send_hld, "Send Higher Layer Data to Agent"),
+	controller_register_api(send_combined_metrics, "Send Combined Infrastructure Metrics to Agent"),
+	controller_register_api(send_topology_query, "Send Topology Query to Agent"),
+	controller_register_api(dump_steer_summary, "Dump STA steering summary"),
+	controller_register_api(dump_steer_history, "Dump STA steering history"),
+	controller_register_api(dump_unassoc_sta_metrics, "Dump Unassociated STA link metrics"),
+	controller_register_api(status, "Show status"),
+	controller_register_api(status_full, "Show verbose status"),
+	controller_register_api(timers, "Show timers (for debugging)"),
+}
+#endif
+
+
