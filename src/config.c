@@ -836,7 +836,7 @@ static int cntlr_config_get_steer_params(struct controller_config *cc,
 	};
 	struct uci_option *tb[NUM_STEER_ATTRS];
 	struct steer_control_config *sc;
-	char name[64];
+	char name[64] = {0};
 
 	uci_parse_section(s, opts, NUM_STEER_ATTRS, tb);
 
