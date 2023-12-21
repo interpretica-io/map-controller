@@ -79,6 +79,20 @@
                     "required": "no",
                     "default": false,
                     "description": "Trigger a channel scan upon receiving initial radio scan capabilities."
+                },
+                {
+                    "name": "profile",
+                    "type": "integer",
+                    "required": "no",
+                    "default": "passed EASYMESH_VERSION CFLAG",
+                    "description": "EasyMesh profile reported and used by map-controller."
+                },
+                {
+                    "name": "max_node_bh_hops",
+                    "type": "integer",
+                    "required": "no",
+                    "default": 0,
+                    "description": "Limit the max number of Wi-Fi backhaul links that are allowed in daisy-chained topology"
                 }
             ]
         },
@@ -93,6 +107,12 @@
                 "required": "no",
                 "default": false,
                 "description": "Enable this STA steering section, only one may be active at any given time. If multiple are enabled, the first section will take affect."
+            }, {
+                "name": "steer_module",
+                "type": "string",
+                "required": "yes",
+                "default": "",
+                "description": "Unique name of the steering module. Should be same name as the library to be loaded, excluding .so affix"
             }, {
                 "name": "enable_sta_steer",
                 "type": "boolean",
@@ -129,6 +149,42 @@
                 "required": "no",
                 "default": "8",
                 "description": "RCPI improvement towards new AP required in order to trigger steering decision."
+            }, {
+                "name": "rcpi_threshold_2g",
+                "type": "integer",
+                "required": "no",
+                "default": 70,
+                "description": "Default RCPI threshold to be set for 2.4GHz band."
+            }, {
+                "name": "rcpi_threshold_5g",
+                "type": "integer",
+                "required": "no",
+                "default": 86,
+                "description": "Default RCPI threshold to be set for 5GHz band."
+            }, {
+                "name": "rcpi_threshold_6g",
+                "type": "integer",
+                "required": "no",
+                "default": 86,
+                "description": "Default RCPI threshold to be set for 6GHz band."
+            }, {
+                "name": "report_rcpi_threshold_2g",
+                "type": "integer",
+                "required": "no",
+                "default": 80,
+                "description": "Default reporting RCPI threshold to be set for 2.4GHz band."
+            }, {
+                "name": "report_rcpi_threshold_5g",
+                "type": "integer",
+                "required": "no",
+                "default": 96,
+                "description": "Default reporting RCPI threshold to be set for 5GHz band."
+            }, {
+                "name": "report_rcpi_threshold_6g",
+                "type": "integer",
+                "required": "no",
+                "default": 96,
+                "description": "Default reporting RCPI threshold to be set for 6GHz band."
             }]
         },
         {
@@ -179,10 +235,10 @@
                     "description": "VLAN ID of the configured interface"
                 },
                 {
-                    "name": "disallow_bsta",
+                    "name": "disallow_bsta_profile",
                     "type": "list",
                     "required": "no",
-                    "default": "0",
+                    "default": "",
                     "description": "List of profiles to disallow connection over the interface"
                 },
                 {
@@ -207,13 +263,12 @@
             "multi": false,
             "required": "yes",
             "options": [{
-                    "name": "enabled",
-                    "type": "boolean",
-                    "required": "no",
-                    "default": false,
-                    "description": "Enable QoS or not"
-                }
-            ]
+                "name": "enabled",
+                "type": "boolean",
+                "required": "no",
+                "default": false,
+                "description": "Enable QoS or not"
+            }]
         },
         {
             "section": "qos_rule",
@@ -358,14 +413,14 @@
                     "type": "integer",
                     "required": "no",
                     "default": "1",
-                    "description": "Primary VID used for VLAN segregation"
+                    "description": "Currently not used and overriden by global option."
                 },
                 {
                     "name": "primary_pcp",
                     "type": "integer",
                     "required": "no",
                     "default": "0",
-                    "description": "Default PCP used"
+                    "description": "Currently not used and overriden by global option."
                 },
                 {
                     "name": "steer_disallow",
@@ -386,7 +441,7 @@
                     "type": "boolean",
                     "required": "no",
                     "default": false,
-                    "description": "Enable traffic separation on this node. OPTION NOT YET IMPLEMENTED"
+                    "description": "Currently not used and overriden by global option."
                 }
             ]
         },
