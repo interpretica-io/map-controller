@@ -42,16 +42,6 @@ unsigned char *hwaddr_aton(const char *macstr, unsigned char *mac);
 char *hwaddr_ntoa(const unsigned char *mac, char *macstr);
 int hwaddr_from_ip(char *ifname, char *ipstr, unsigned char *hw);
 
-void timestamp_reset(struct timespec *ts);
-void timestamp_update(struct timespec *ts);
-int timestamp_invalid(struct timespec *ts);
-uint32_t timestamp_elapsed_sec(const struct timespec *ts);
-int timestamp_expired(struct timespec *a, unsigned int tmo_ms);
-char *time_to_timestamp(const time_t *t, char *tsp);
-time_t timestamp_to_time(const char *tsp);
-struct timespec time_to_timespec(time_t *t);
-struct timespec timestamp_to_timespec(const char *tsp, bool adj_rtime);
-
 /* bytes from-to hexstring helper functions */
 int hex2byte(const char *hex);
 unsigned char *strtob(char *str, int len, unsigned char *bytes);
