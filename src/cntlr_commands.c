@@ -79,7 +79,7 @@ DEFINE_ATTR(query_sta_caps) = {
 			.name = "bssid",
 			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "BSSID in Agent. If not passed, assume all BSSIDs in Agent",
+		.help = "BSSID in Agent to which the STA is associated.",
 	},
 };
 

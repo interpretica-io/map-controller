@@ -1402,11 +1402,13 @@ int COMMAND(query_sta_caps)(void *priv, void *args, void *out)
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct blob_attr *tb[NUM_ATTRS_STA_CAPS];
 	struct cmdu_buff *cmdu;
+	char agentstr[18] = {0};
+	char bssidstr[18] = {0};
 	uint8_t agent[6] = {0};
 	uint8_t bssid[6] = {0};
 	uint16_t mid = 0xffff;
+	char stastr[18] = {0};
 	uint8_t sta[6] = {0};
-	char mac[18];
 	int ret;
 
 	ret = controller_command_parse("query_sta_caps", args, tb);
@@ -1415,20 +1417,32 @@ int COMMAND(query_sta_caps)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	memset(mac, 0, sizeof(mac));
-	strncpy(mac, blobmsg_data(tb[STA_CAPS_ATTR_AGENT]), sizeof(mac) - 1);
-	if (!hwaddr_aton(mac, agent))
+	strncpy(agentstr, blobmsg_data(tb[STA_CAPS_ATTR_AGENT]), sizeof(agentstr) - 1);
+	if (!hwaddr_aton(agentstr, agent))
 		return -EINVAL;
 
-	memset(mac, 0, sizeof(mac));
-	strncpy(mac, blobmsg_data(tb[STA_CAPS_ATTR_STA]), sizeof(mac) - 1);
-	if (!hwaddr_aton(mac, sta))
+	strncpy(stastr, blobmsg_data(tb[STA_CAPS_ATTR_STA]), sizeof(stastr) - 1);
+	if (!hwaddr_aton(stastr, sta))
 		return -EINVAL;
 
-	memset(mac, 0, sizeof(mac));
-	strncpy(mac, blobmsg_data(tb[STA_CAPS_ATTR_BSSID]), sizeof(mac) - 1);
-	if (!hwaddr_aton(mac, bssid))
+	if (hwaddr_is_zero(sta))
 		return -EINVAL;
+
+	if (tb[STA_CAPS_ATTR_BSSID]) {
+		strncpy(bssidstr, blobmsg_data(tb[STA_CAPS_ATTR_BSSID]), sizeof(bssidstr) - 1);
+		if (!hwaddr_aton(bssidstr, bssid))
+			return -EINVAL;
+	} else {
+		struct sta *s = NULL;
+
+		s = cntlr_find_sta(c, sta);
+		if (!s) {
+			dbg("%s: STA " MACFMT " not found\n", __func__, MAC2STR(sta));
+			return -EINVAL;
+		}
+
+		memcpy(bssid, s->bssid, 6);
+	}
 
 	cmdu = cntlr_gen_client_caps_query(c, agent, sta, bssid);
 	if (!cmdu)
