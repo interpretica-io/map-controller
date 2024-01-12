@@ -213,7 +213,9 @@ struct netif_link {
 	struct list_head list;
 };
 
-#define MAX_NUM_RADIO 8
+#define MAX_NUM_RADIO	8	/* maximum number of radios per node */
+#define MAX_NUM_BSSID	16	/* maximum number of BSSs per radio */
+
 /* TODO - fill this structure */
 struct netif_radio {
 	char name[16];

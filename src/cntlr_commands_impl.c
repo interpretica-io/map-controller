@@ -1501,16 +1501,14 @@ int COMMAND(query_ap_metrics)(void *priv, void *args, void *out)
 	struct controller *c = (struct controller *)priv;
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct blob_attr *tb[NUM_ATTRS_AP_METRICS];
+	uint8_t radiolist[6 * MAX_NUM_RADIO] = {0};
+	uint8_t bsslist[6* MAX_NUM_BSSID] = {0};
 	int num_bss = 0, num_radio = 0;
 	struct blob_attr *attr = NULL;
-	uint8_t agent_mac[6] = { 0 };
-	uint8_t *radiolist = NULL;
-	uint8_t *new_data = NULL;
-	uint8_t *bsslist = NULL;
+	char agentstr[18] = { 0 };
+	uint8_t agent[6] = { 0 };
 	struct cmdu_buff *cmdu;
-	char agent[18] = { 0 };
 	uint16_t mid = 0xffff;
-	int rem, index;
 	int ret;
 
 	ret = controller_command_parse("query_ap_metrics", args, tb);
@@ -1519,81 +1517,103 @@ int COMMAND(query_ap_metrics)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	strncpy(agent, blobmsg_data(tb[AP_METRICS_ATTR_AGENT]), sizeof(agent) - 1);
-	if (!hwaddr_aton(agent, agent_mac))
+	strncpy(agentstr, blobmsg_data(tb[AP_METRICS_ATTR_AGENT]), sizeof(agentstr) - 1);
+	if (!hwaddr_aton(agentstr, agent))
 		return -EINVAL;
 
 	/* fetch bsslist */
-	blobmsg_for_each_attr(attr, tb[AP_METRICS_ATTR_BSSIDS], rem) {
-		uint8_t bssid[6] = {0};
-		char bss[18] = {0};
+	if (tb[AP_METRICS_ATTR_BSSIDS]) {
+		int rem, num;
 
-		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
-			continue;
+		num = blobmsg_check_array(tb[AP_METRICS_ATTR_BSSIDS], BLOBMSG_TYPE_ARRAY);
 
-		strncpy(bss, blobmsg_data(attr), sizeof(bss) - 1);
-		if (!hwaddr_aton(bss, bssid)) {
-			dbg("%s: provide bssid in format 11:22:33...\n", __func__);
-			if (bsslist)
-				free(bsslist);
+		blobmsg_for_each_attr(attr, tb[AP_METRICS_ATTR_BSSIDS], rem) {
+			uint8_t bssid[6] = {0};
+			char bss[18] = {0};
 
-			return -EINVAL;
+			if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+				continue;
+
+			strncpy(bss, blobmsg_data(attr), sizeof(bss) - 1);
+			if (!hwaddr_aton(bss, bssid))
+				return -EINVAL;
+
+			memcpy(&bsslist[num_bss * 6], bssid, 6);
+			num_bss++;
 		}
 
-		num_bss++;
-		new_data = (uint8_t *)realloc(bsslist, 6 * num_bss * sizeof(uint8_t));
-		if (!new_data) {
-			if (bsslist)
-				free(bsslist);
+		if (num != num_bss)
+			return -EINVAL;
 
-			return -ENOMEM;
-		} else
-			bsslist = new_data;
+	} else {
+		struct netif_iface *iface;
+		struct netif_radio *r;
+		struct node *n;
 
-		index = (num_bss - 1) * 6;
-		memcpy(bsslist + index, bssid, 6);
+		n = cntlr_find_node(c, agent);
+		if (!n)
+			return -EINVAL;
+
+		/* include all BSSs of node in request */
+		list_for_each_entry(r, &n->radiolist, list) {
+			list_for_each_entry(iface, &r->iflist, list) {
+				if (!iface->bss->is_fbss && !iface->bss->is_bbss)
+					continue;
+
+				memcpy(&bsslist[num_bss * 6], iface->bss->bssid, 6);
+				num_bss++;
+			}
+		}
 	}
 
 	if (num_bss == 0)
 		return -EINVAL;
 
 	/* fetch radio id's */
-	blobmsg_for_each_attr(attr, tb[AP_METRICS_ATTR_RADIOS], rem) {
-		uint8_t radioid[6] = {0};
-		char radio[18] = {0};
+	if (tb[AP_METRICS_ATTR_RADIOS]) {
+		int rem, num;
 
-		if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
-			continue;
+		num = blobmsg_check_array(tb[AP_METRICS_ATTR_RADIOS], BLOBMSG_TYPE_ARRAY);
+		blobmsg_for_each_attr(attr, tb[AP_METRICS_ATTR_RADIOS], rem) {
+			uint8_t radioid[6] = {0};
+			char radio[18] = {0};
 
-		memset(radio, 0, sizeof(radio));
-		strncpy(radio, blobmsg_data(attr), sizeof(radio)-1);
-		if (!hwaddr_aton(radio, radioid)) {
-			dbg("%s: provide radio-id in format 11:22:33...\n", __func__);
-			goto fail_parsing;
+			if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+				continue;
+
+			strncpy(radio, blobmsg_data(attr), sizeof(radio)-1);
+			if (!hwaddr_aton(radio, radioid))
+				return -EINVAL;
+
+			memcpy(&radiolist[num_radio * 6], radioid, 6);
+			num_radio++;
 		}
 
-		num_radio++;
-		new_data = (uint8_t *)realloc(radiolist, 6 * num_radio * sizeof(uint8_t));
-		if (!new_data)
-			goto fail_parsing;
-		else
-			radiolist = new_data;
+		if (num != num_radio)
+			return -EINVAL;
 
-		index = (num_radio - 1) * 6;
-		memcpy(radiolist + index, radioid, 6);
+	} else {
+		struct netif_radio *r;
+		struct node *n;
+
+		n = cntlr_find_node(c, agent);
+		if (!n)
+			return -EINVAL;
+
+		/* include all Radio-IDs of node in the request */
+		list_for_each_entry(r, &n->radiolist, list) {
+			memcpy(&radiolist[num_radio * 6], r->radio_el->macaddr, 6);
+			num_radio++;
+		}
 	}
 
-	cmdu = cntlr_gen_ap_metrics_query(c, agent_mac, num_bss,
-					  bsslist, num_radio, radiolist);
+	cmdu = cntlr_gen_ap_metrics_query(c, agent, num_bss, bsslist,
+					  num_radio, radiolist);
 	if (!cmdu)
-		goto fail_parsing;
+		return -1;
 
 	mid = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
-	if (radiolist)
-		free(radiolist);
-
-	free(bsslist);
 
 	/* reply with mid */
 	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
@@ -1601,14 +1621,6 @@ int COMMAND(query_ap_metrics)(void *priv, void *args, void *out)
 		blobmsg_add_u32(bb, "mid", mid);
 
 	return mid != 0xffff ? 0 : -1;
-
-fail_parsing:
-	if (radiolist)
-		free(radiolist);
-
-	free(bsslist);
-	blobmsg_add_string(bb, "status", "fail");
-	return -1;
 }
 
 int COMMAND(query_sta_metrics)(void *priv, void *args, void *out)
