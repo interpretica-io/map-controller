@@ -34,12 +34,10 @@ enum help_attrs {
  *
  * @ingroup cmdattrs
  * @AP_CAPS_ATTR_AGENT: macaddress of Agent.
- * @AP_CAPS_ATTR_BSSID: BSSID of AP interface in Agent.
  * @NUM_ATTRS_AP_CAPS: Number of AP caps attributes.
  */
 enum query_ap_caps_attrs {
 	AP_CAPS_ATTR_AGENT,
-	AP_CAPS_ATTR_BSSID,
 	NUM_ATTRS_AP_CAPS
 };
 

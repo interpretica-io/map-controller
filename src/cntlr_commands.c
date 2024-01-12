@@ -54,14 +54,6 @@ DEFINE_ATTR(query_ap_caps) = {
 		},
 		.help = "AL-address of Agent to which AP-Capability Query is to be sent",
 	},
-	[AP_CAPS_ATTR_BSSID] = {
-		.optional = 1,
-		.pol = {
-			.name = "bssid",
-			.type = BLOBMSG_TYPE_STRING,
-		},
-		.help = "BSSID in Agent. If not passed, assume all BSSIDs in Agent",
-	},
 };
 
 DEFINE_ATTR(query_sta_caps) = {
