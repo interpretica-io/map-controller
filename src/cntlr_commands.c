@@ -203,6 +203,54 @@ DEFINE_ATTR(send_channel_sel) = {
 		},
 		.help = "Whether to consider or skip DFS channels during channel selection process",
 	},
+	[CHANNEL_SEL_ATTR_EXCLUDE_OPCLASS] = {
+		.optional = 1,
+		.pol = {
+			.name = "exclude_opclass",
+			.type = BLOBMSG_TYPE_ARRAY,
+		},
+		.help = "Array of opclasses to exclude from channel selection",
+	},
+	[CHANNEL_SEL_ATTR_EXCLUDE_CHANNELS] = {
+		.optional = 1,
+		.pol = {
+			.name = "exclude_channels",
+			.type = BLOBMSG_TYPE_ARRAY,
+		},
+		.help = "Array of channels to exclude from channel selection",
+	},
+	[CHANNEL_SEL_ATTR_EXCLUDE_BANDWIDTH] = {
+		.optional = 1,
+		.pol = {
+			.name = "exclude_bandwidth",
+			.type = BLOBMSG_TYPE_ARRAY,
+		},
+		.help = "Array of channel bandwidths to exclude from channel selection",
+	},
+	[CHANNEL_SEL_ATTR_OPCLASS] = {
+		.optional = 1,
+		.pol = {
+			.name = "opclass",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "Opclass",
+	},
+	[CHANNEL_SEL_ATTR_CHANNELS] = {
+		.optional = 1,
+		.pol = {
+			.name = "channels",
+			.type = BLOBMSG_TYPE_ARRAY,
+		},
+		.help = "Channels",
+	},
+	[CHANNEL_SEL_ATTR_PREF] = {
+		.optional = 1,
+		.pol = {
+			.name = "pref",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "Channel preference value; 0 = exclude channel, else 1 - 14 with 1 being least preferred",
+	},
 };
 
 DEFINE_ATTR(trigger_channel_clearing) = {

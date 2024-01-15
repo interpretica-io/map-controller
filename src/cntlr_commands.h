@@ -170,11 +170,23 @@ enum query_beacon_metrics_attrs {
  * @ingroup cmdattrs
  * @CHANNEL_SEL_ATTR_AGENT: Agent's AL-address.
  * @CHANNEL_SEL_ATTR_SKIP_DFS: Skip DFS channels or not.
+ * @CHANNEL_SEL_ATTR_EXCLUDE_OPCLASS: Array of opclasses to exclude from channel selection.
+ * @CHANNEL_SEL_ATTR_EXCLUDE_CHANNELS: Array of channels to exclude.
+ * @CHANNEL_SEL_ATTR_EXCLUDE_BANDWIDTH: Array of channel bandwidths to exclude.
+ * @CHANNEL_SEL_ATTR_OPCLASS: Opclass.
+ * @CHANNEL_SEL_ATTR_CHANNELS: Array of channels in opclass.
+ * @CHANNEL_SEL_ATTR_PREF: Preference value (0-15) for channels. 0 = exclude.
  * @NUM_ATTRS_CHANNEL_SEL: Number of Channel Selection request attributes.
  */
 enum channel_sel_attrs {
 	CHANNEL_SEL_ATTR_AGENT,
 	CHANNEL_SEL_ATTR_SKIP_DFS,
+	CHANNEL_SEL_ATTR_EXCLUDE_OPCLASS,
+	CHANNEL_SEL_ATTR_EXCLUDE_CHANNELS,
+	CHANNEL_SEL_ATTR_EXCLUDE_BANDWIDTH,
+	CHANNEL_SEL_ATTR_OPCLASS,
+	CHANNEL_SEL_ATTR_CHANNELS,
+	CHANNEL_SEL_ATTR_PREF,
 	NUM_ATTRS_CHANNEL_SEL
 };
 
