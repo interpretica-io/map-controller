@@ -62,6 +62,7 @@ int COMMAND(help)(void *priv, void *args, void *out)
 	struct blob_attr *tb[NUM_ATTRS_HELP];
 	struct controller_command *cmd;
 	const char *command = NULL;
+	void *a, *t;
 	int ret;
 
 
@@ -79,7 +80,7 @@ int COMMAND(help)(void *priv, void *args, void *out)
 
 		aa = blobmsg_open_array(bb, "commands");
 		controller_for_each_command(cmd) {
-			void *a, *t, *tt;
+			void *tt;
 
 			tt = blobmsg_open_table(bb, "");
 			blobmsg_add_string(bb, "command", cmd->command);
@@ -101,27 +102,24 @@ int COMMAND(help)(void *priv, void *args, void *out)
 		return 0;
 	}
 
-	if (command) {
-		void *a, *t;
 
-		cmd = controller_command_lookup(command);
-		if (!cmd)
-			return -EINVAL;
+	cmd = controller_command_lookup(command);
+	if (!cmd)
+		return -EINVAL;
 
-		blobmsg_add_string(bb, "command", cmd->command);
-		blobmsg_add_string(bb, "help", cmd->help);
+	blobmsg_add_string(bb, "command", cmd->command);
+	blobmsg_add_string(bb, "help", cmd->help);
 
-		a = blobmsg_open_array(bb, "args");
-		for (int i = 0; i < cmd->num_attrs; i++)  {
-			t = blobmsg_open_table(bb, "");
-			blobmsg_add_string(bb, "attr", cmd->attrs[i].pol.name);
-			blobmsg_add_string(bb, "type", blobmsg_type2str(cmd->attrs[i].pol.type));
-			blobmsg_add_u8(bb, "optional", cmd->attrs[i].optional ? true : false);
-			blobmsg_add_string(bb, "help", cmd->attrs[i].help);
-			blobmsg_close_table(bb, t);
-		}
-		blobmsg_close_array(bb, a);
+	a = blobmsg_open_array(bb, "args");
+	for (int i = 0; i < cmd->num_attrs; i++)  {
+		t = blobmsg_open_table(bb, "");
+		blobmsg_add_string(bb, "attr", cmd->attrs[i].pol.name);
+		blobmsg_add_string(bb, "type", blobmsg_type2str(cmd->attrs[i].pol.type));
+		blobmsg_add_u8(bb, "optional", cmd->attrs[i].optional ? true : false);
+		blobmsg_add_string(bb, "help", cmd->attrs[i].help);
+		blobmsg_close_table(bb, t);
 	}
+	blobmsg_close_array(bb, a);
 
 	return 0;
 }
@@ -215,7 +213,7 @@ int COMMAND(scan)(void *priv, void *args, void *out)
 
 	if (tb[SCAN_ATTR_BAND]) {
 		int band = blobmsg_get_u32(tb[SCAN_ATTR_BAND]);
-		struct netif_radio *r;
+		struct netif_radio *r = NULL;
 		bool found = false;
 
 		if (band != 2 && band != 5 && band != 6)
@@ -245,7 +243,7 @@ int COMMAND(scan)(void *priv, void *args, void *out)
 		sreq.num_radio = 1;
 
 	} else if (tb[SCAN_ATTR_RADIO]) {
-		struct netif_radio *r;
+		struct netif_radio *r = NULL;
 		bool found = false;
 
 		strncpy(radiostr, blobmsg_data(tb[SCAN_ATTR_RADIO]), sizeof(radiostr) - 1);
@@ -381,9 +379,8 @@ int COMMAND(scanresults)(void *priv, void *args, void *out)
 
 			blobmsg_for_each_attr(cur, tb[SCANRESULTS_ATTR_BAND], rem) {
 				int band = blobmsg_get_u32(cur);
-				struct netif_radio *r;
+				struct netif_radio *r = NULL;
 				bool found = false;
-				int k = 0;
 
 				if (band != 2 && band != 5 && band != 6)
 					return -EINVAL;
@@ -416,9 +413,9 @@ int COMMAND(scanresults)(void *priv, void *args, void *out)
 			int k = 0;
 
 			blobmsg_for_each_attr(cur, tb[SCANRESULTS_ATTR_RADIO], rem) {
+				struct netif_radio *r = NULL;
 				char radiostr[18] = {0};
 				uint8_t radio[6] = {0};
-				struct netif_radio *r;
 				bool found = false;
 
 				strncpy(radiostr, blobmsg_data(tb[SCANRESULTS_ATTR_RADIO]), sizeof(radiostr) - 1);
@@ -617,9 +614,6 @@ int COMMAND(cac_start)(void *priv, void *args, void *out)
 		num_data++;
 	} while (0);
 
-	if (!cac_data)
-		return -EINVAL;
-
 	cmdu = cntlr_gen_cac_req(c, agent, num_data, cac_data);
 	if (!cmdu) {
 		free(cac_data);
@@ -709,9 +703,6 @@ int COMMAND(cac_stop)(void *priv, void *args, void *out)
 		cac_data[idx].cac_action = action;
 		num_data++;
 	} while (0);
-
-	if (!cac_data)
-		return -EINVAL;
 
 	cmdu = cntlr_gen_cac_term(c, agent, num_data, cac_data);
 	if (!cmdu) {
@@ -1546,8 +1537,8 @@ int COMMAND(query_ap_metrics)(void *priv, void *args, void *out)
 			return -EINVAL;
 
 	} else {
-		struct netif_iface *iface;
-		struct netif_radio *r;
+		struct netif_iface *iface = NULL;
+		struct netif_radio *r = NULL;
 		struct node *n;
 
 		n = cntlr_find_node(c, agent);
@@ -1593,7 +1584,7 @@ int COMMAND(query_ap_metrics)(void *priv, void *args, void *out)
 			return -EINVAL;
 
 	} else {
-		struct netif_radio *r;
+		struct netif_radio *r = NULL;
 		struct node *n;
 
 		n = cntlr_find_node(c, agent);
