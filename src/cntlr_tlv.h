@@ -181,4 +181,8 @@ uint8_t *cntlr_gen_qos_mgmt_elem_desc(struct controller *c,
                                       uint32_t *out_len);
 #endif
 
+struct cmdu_buff * cntrl_gen_channel_sel_request(struct controller *c,
+						uint8_t *agent,
+						uint8_t *radio_id,
+						struct wifi_radio_opclass *opclass);
 #endif /* CNTLR_TLV_GEN_H */

@@ -1477,6 +1477,99 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 	return 0;
 }
 
+struct cmdu_buff * cntrl_gen_channel_sel_request(struct controller *c,
+						uint8_t *agent,
+						uint8_t *radio_id,
+						struct wifi_radio_opclass *opclass)
+{
+	struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass_channel *channel;
+	int ret, offset = 0;
+	struct cmdu_buff *cmdu;
+	struct netif_radio *radio;
+	int opclass_num_offset;
+	int opclass_num;
+	uint16_t mid = 0;
+	struct tlv *t;
+	int i, j;
+
+	/* Find radio and supported opclasses */
+	radio = find_radio_by_mac(c, radio_id);
+	if (!radio)
+		return NULL;
+
+	if (!radio->radio_el)
+		return NULL;
+
+	cmdu = cmdu_alloc_simple(CMDU_CHANNEL_SELECTION_REQ, &mid);
+	if (!cmdu)
+		return NULL;
+
+	memcpy(cmdu->origin, agent, 6);
+
+	t = cmdu_reserve_tlv(cmdu, 1024);
+	if (!t) {
+		cmdu_free(cmdu);
+		return NULL;
+	}
+
+	t->type = MAP_TLV_CHANNEL_PREFERENCE;
+
+	memcpy(&t->data[offset], radio_id, 6);	/* radio id */
+	offset += 6;
+
+	/* Now update prefered */
+        opclass_num_offset = offset;
+        t->data[offset++] = 0;                                                  /* m */
+
+	opclass_num = 0;
+        for (i = 0; i < opclass->num_opclass; i++) {
+                entry = &opclass->opclass[i];
+                uint8_t preference;
+		int channel_offset;
+		int channel_num = 0;
+
+                if (wifi_opclass_id_same_preference(opclass, entry->id, &preference)) {
+                        t->data[offset++] = entry->id;
+                        t->data[offset++] = 0;                                  /* k */
+                        t->data[offset++] = preference;
+                        opclass_num++;
+                        continue;
+                }
+
+		/* Group disabled channels - assume other with pref=15 */
+                t->data[offset++] = entry->id;
+                channel_offset = offset;
+                t->data[offset++] = 0;                                  /* k */
+
+                for (j = 0; j < entry->num_channel; j++) {
+                        channel = &entry->channel[j];
+
+			if (((channel->preference & CHANNEL_PREF_MASK) >> 4) != 0)
+				continue;
+
+                        t->data[offset++] = channel->channel;
+			channel_num++;
+                }
+
+                t->data[offset++] = 0;
+                t->data[channel_offset] = channel_num;
+                opclass_num++;
+        }
+
+        t->data[opclass_num_offset] = opclass_num;                              /* m */
+	t->len = offset;
+	ret = cmdu_put_tlv(cmdu, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(cmdu);
+		return NULL;
+	}
+
+	cmdu_put_eom(cmdu);
+	return cmdu;
+}
+
 int cntlr_gen_channel_pref(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *radio_id, uint8_t class_id, uint8_t channel_nr,
 		const uint8_t *chanlist, uint8_t pref)

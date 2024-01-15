@@ -855,10 +855,15 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 	struct controller *c = (struct controller *)priv;
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct blob_attr *tb[NUM_ATTRS_CHANNEL_SEL];
+	struct wifi_radio_opclass opclass = {};
 	uint8_t agent_mac[6] = { 0 };
 	char agent[18] = { 0 };
+	uint8_t radio_mac[6] = { 0 };
+	char radio[18] = { 0 };
 	struct cmdu_buff *cmdu;
 	uint16_t mid = 0xffff;
+	uint32_t channel, bandwidth;
+	struct netif_radio *r;
 	int ret;
 
 	ret = controller_command_parse("send_channel_sel", args, tb);
@@ -867,18 +872,43 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
+	/* Get agent */
 	strncpy(agent, blobmsg_data(tb[CHANNEL_SEL_ATTR_AGENT]), sizeof(agent) - 1);
 	if (!hwaddr_aton(agent, agent_mac))
 		return -EINVAL;
 
-#if 0	//TODO
-	cmdu = cntlr_gen_channel_sel_request(c, agent_mac, ...);
+	/* Get radio */
+	strncpy(radio, blobmsg_data(tb[CHANNEL_SEL_ATTR_RADIO]), sizeof(radio) - 1);
+	if (!hwaddr_aton(radio, radio_mac))
+		return -EINVAL;
+
+	r = find_radio_by_mac(c, radio_mac);
+	if (!r)
+		return -EINVAL;
+
+	/* Get channel/bandwidth */
+	channel = blobmsg_get_u32(tb[CHANNEL_SEL_ATTR_CHANNEL]);
+
+	if (tb[CHANNEL_SEL_ATTR_BANDWIDTH])
+		bandwidth = blobmsg_get_u32(tb[CHANNEL_SEL_ATTR_BANDWIDTH]);
+	else
+		bandwidth = 0;
+
+	/* Build opclass we would like to send */
+	memcpy(&opclass, &r->radio_el->supp_opclass, sizeof(opclass));
+	wifi_opclass_set_preferences(&opclass, 0x0);
+
+	if (wifi_radio_opclass_update_channel(&opclass, r->radio_el->band, channel, bandwidth, 15 << 4))
+		return -EINVAL;
+
+	wifi_opclass_dump(&opclass);
+
+	cmdu = cntrl_gen_channel_sel_request(c, agent_mac, radio_mac, &opclass);
 	if (!cmdu)
 		return -1;
 
 	mid = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
-#endif
 
 	/* reply with mid */
 	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
