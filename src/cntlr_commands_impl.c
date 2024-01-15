@@ -1900,16 +1900,15 @@ int COMMAND(dump_unassoc_sta_metrics)(void *priv, void *args, void *out)
 
 int COMMAND(query_unassoc_sta_metrics)(void *priv, void *args, void *out)
 {
+	struct blob_attr *tb[NUM_ATTRS_UNASSOC_STA_METRICS];
 	struct controller *c = (struct controller *)priv;
 	struct blob_buf *bb = (struct blob_buf *)out;
-	struct blob_attr *tb[NUM_ATTRS_UNASSOC_STA_METRICS];
-	struct unassoc_sta_metric *metrics = NULL;
-	uint8_t agent_mac[6] = { 0 };
+	struct unassoc_sta_metric metrics = {0};
+	char agentstr[18] = {0};
+	uint8_t agent[6] = {0};
 	struct cmdu_buff *cmdu;
-	uint8_t opclass = 0;
-	int num_metrics = 0;
-	char mac_str[18] = {0};
 	uint16_t mid = 0xffff;
+	uint8_t opclass = 0;
 	int ret;
 
 
@@ -1919,119 +1918,56 @@ int COMMAND(query_unassoc_sta_metrics)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	strncpy(mac_str, blobmsg_data(tb[UNASSOC_STA_METRICS_ATTR_AGENT]), sizeof(mac_str) - 1);
-	if (!hwaddr_aton(mac_str, agent_mac))
+	strncpy(agentstr, blobmsg_data(tb[UNASSOC_STA_METRICS_ATTR_AGENT]), sizeof(agentstr) - 1);
+	if (!hwaddr_aton(agentstr, agent))
 		return -EINVAL;
 
-	if (tb[UNASSOC_STA_METRICS_ATTR_OPCLASS])
-		opclass = (int) blobmsg_get_u32(tb[UNASSOC_STA_METRICS_ATTR_OPCLASS]);
-
+	opclass = (int)blobmsg_get_u32(tb[UNASSOC_STA_METRICS_ATTR_OPCLASS]);
 	if (!opclass) {
-		dbg("%s: missing opclass\n", __func__);
+		dbg("%s: invalid opclass\n", __func__);
 		return -EINVAL;
 	}
 
-	/* Example usage:
-	 * unassoc_sta_lm_query '{"agent": "44:d4:37:42:47:b9", "opclass":81,
-	 * "metrics": [{"channel":11, "stamacs": ["44:d4:37:42:3a:c6", "44:d4:37:42:47:be"]}]}'
-	 *
-	 * unassoc_sta_lm_query '{"agent": "44:d4:37:42:47:b9", "opclass":128,
-	 * "metrics":[{"channel":36,"stamacs: ["e0:d4:e8:79:c4:ef"]}]}'
-	 */
+	if (tb[UNASSOC_STA_METRICS_ATTR_CHANNEL]) {
+		metrics.channel = (uint8_t)blobmsg_get_u32(tb[UNASSOC_STA_METRICS_ATTR_CHANNEL]);
 
-	//FIXME FIXME - simplify
-#if 0
-	if (tb[UNASSOC_STA_LM_QUERY_METRICS]) {
-		struct blob_attr *cur;
-		static const struct blobmsg_policy supp_attrs[2] = {
-				[0] = { .name = "channel",
-						.type = BLOBMSG_TYPE_INT32 },
-				[1] = { .name = "stamacs",
-						.type = BLOBMSG_TYPE_ARRAY },
-		};
-		int rem, i = 0;
+		if (metrics.channel == 0)
+			return -EINVAL;
 
-		num_metrics = blobmsg_check_array(tb[UNASSOC_STA_LM_QUERY_METRICS],
-				BLOBMSG_TYPE_TABLE);
-		if (!num_metrics) {
-			fprintf(stderr, "unassoc_sta_lm_query: missing metrics\n");
-			return UBUS_STATUS_INVALID_ARGUMENT;
-		}
+		//TODO: verify channel in opclass
+	}
 
-		/* TODO: consider dynamic allocation for number of STAs on the list */
-		metrics = calloc(num_metrics, sizeof(struct unassoc_sta_metric));
-		if (!metrics) {
-			ret = UBUS_STATUS_UNKNOWN_ERROR;
-			goto out;
-		}
+	if (tb[UNASSOC_STA_METRICS_ATTR_STALIST]) {
+		struct blob_attr *attr;
+		int num_sta = 0;
+		int rem, num;
 
-		blobmsg_for_each_attr(cur, tb[UNASSOC_STA_LM_QUERY_METRICS], rem) {
-			int remm, j = 0;
-			struct blob_attr *data[2], *attr;
-			char mac[18];
+		num = blobmsg_check_array(tb[UNASSOC_STA_METRICS_ATTR_STALIST], BLOBMSG_TYPE_ARRAY);
+		blobmsg_for_each_attr(attr, tb[UNASSOC_STA_METRICS_ATTR_STALIST], rem) {
+			char stastr[18] = {0};
+			uint8_t sta[6] = {0};
 
-			blobmsg_parse(supp_attrs, 2, data, blobmsg_data(cur),
-					blobmsg_data_len(cur));
-
-			if (!data[0] || !data[1])
+			if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
 				continue;
 
-			metrics[i].channel = (uint8_t) blobmsg_get_u32(data[0]);
-			metrics[i].num_sta = blobmsg_check_array(
-					data[1], BLOBMSG_TYPE_STRING);
+			strncpy(stastr, blobmsg_data(attr), sizeof(stastr) - 1);
+			if (!hwaddr_aton(stastr, sta))
+				return -EINVAL;
 
-			if (!metrics[i].channel) {
-				fprintf(stderr, "unassoc_sta_lm_query: missing channel \
-						for metrics [%d]\n", i);
-				ret = UBUS_STATUS_INVALID_ARGUMENT;
-				goto out;
-			}
+			memcpy(metrics.sta[num_sta].macaddr, sta, 6);
+			num_sta++;
 
-			if (!metrics[i].num_sta) {
-				fprintf(stderr, "unassoc_sta_lm_query: no stations for \
-						channel %d\n", metrics[i].channel);
-				ret = UBUS_STATUS_INVALID_ARGUMENT;
-				goto out;
-			}
-
-			if (metrics[i].num_sta > MAX_UNASSOC_STAMACS) {
-				fprintf(stderr, "unassoc_sta_lm_query: max 10 stations \
-						allowed per channel!\n");
-				ret = UBUS_STATUS_INVALID_ARGUMENT;
-				goto out;
-			}
-
-			/* Iterate through all metrics of given channel */
-			blobmsg_for_each_attr(attr, data[1], remm) {
-				if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
-					continue;
-
-				/* STA list */
-				strncpy(mac, blobmsg_get_string(attr), sizeof(mac) - 1);
-				hwaddr_aton(mac, metrics[i].sta[j].macaddr);
-
-				j++;
-			}
-
-			if (metrics[i].num_sta != j) {
-				dbg("%s(): invalid metric [%d]!\n", __func__, i);
-				ret = UBUS_STATUS_INVALID_ARGUMENT;
-				goto out;
-			}
-
-			i++;
+			if (num_sta == MAX_UNASSOC_STAMACS)
+				break;
 		}
 
-		if (num_metrics != i) {
-			dbg("%s(): invalid metrics!\n", __func__);
-			ret = -1;
-			goto out;
-		}
+		if (num != num_sta)
+			return -EINVAL;
+
+		metrics.num_sta = num_sta;
 	}
 
-	cmdu = cntlr_gen_unassoc_sta_metric_query(c, agent_mac,
-						  opclass, num_metrics,
-						  metrics);
+	cmdu = cntlr_gen_unassoc_sta_metric_query(c, agent, opclass, 1, &metrics);
 	if (!cmdu) {
 		ret = -1;
 		goto out;
@@ -2040,15 +1976,11 @@ int COMMAND(query_unassoc_sta_metrics)(void *priv, void *args, void *out)
 	mid = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 out:
-	if (metrics)
-		free(metrics);
-
 	/* reply with mid */
 	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
 	if (mid != 0xffff)
 		blobmsg_add_u32(bb, "mid", mid);
 
-#endif	//FIXME FIXME
 	return mid != 0xffff ? 0 : -1;
 }
 

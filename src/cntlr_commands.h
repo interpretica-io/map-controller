@@ -109,8 +109,8 @@ enum query_sta_metrics_attrs {
  * @ingroup cmdattrs
  * @UNASSOC_STA_METRICS_ATTR_AGENT: Agent's AL-address.
  * @UNASSOC_STA_METRICS_ATTR_OPCLASS: Opclass where to measure unassociated sta.
- * @UNASSOC_STA_METRICS_ATTR_CHANNEL: Channel where to measure unassociated sta.
- * @UNASSOC_STA_METRICS_ATTR_STALIST: array of unassociated STA macaddresses.
+ * @UNASSOC_STA_METRICS_ATTR_CHANNEL: Channel in opclass.
+ * @UNASSOC_STA_METRICS_ATTR_STALIST: array of STA macaddresses.
  * @NUM_ATTRS_UNASSOC_STA_METRICS: number of unassociated-sta metrics attributes.
  */
 enum unassoc_sta_metrics_attrs {

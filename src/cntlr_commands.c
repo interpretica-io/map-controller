@@ -150,7 +150,7 @@ DEFINE_ATTR(query_unassoc_sta_metrics) = {
 		.help = "AL-address of Agent to which Unassociated STA Metrics Query is to be sent",
 	},
 	[UNASSOC_STA_METRICS_ATTR_OPCLASS] = {
-		.optional = 1,
+		.optional = 0,
 		.pol = {
 			.name = "opclass",
 			.type = BLOBMSG_TYPE_INT32,
@@ -163,7 +163,7 @@ DEFINE_ATTR(query_unassoc_sta_metrics) = {
 			.name = "channel",
 			.type = BLOBMSG_TYPE_INT32,
 		},
-		.help = "Channel where unassociated sta metrics is to be measured",
+		.help = "Channel in opclass where unassociated sta metrics is to be measured",
 	},
 	[UNASSOC_STA_METRICS_ATTR_STALIST] = {
 		.optional = 1,
