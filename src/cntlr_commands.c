@@ -195,61 +195,29 @@ DEFINE_ATTR(send_channel_sel) = {
 		},
 		.help = "AL-address of Agent to which Channel Selection Request is to be sent",
 	},
-	[CHANNEL_SEL_ATTR_SKIP_DFS] = {
-		.optional = 1,
+	[CHANNEL_SEL_ATTR_RADIO] = {
+		.optional = 0,
 		.pol = {
-			.name = "skip_dfs",
-			.type = BLOBMSG_TYPE_BOOL,
+			.name = "radioid",
+			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "Whether to consider or skip DFS channels during channel selection process",
+		.help = "Radio-ID or radio macaddress in Agent for which the CAC request is made",
 	},
-	[CHANNEL_SEL_ATTR_EXCLUDE_OPCLASS] = {
-		.optional = 1,
+	[CHANNEL_SEL_ATTR_CHANNEL] = {
+		.optional = 0,
 		.pol = {
-			.name = "exclude_opclass",
-			.type = BLOBMSG_TYPE_ARRAY,
-		},
-		.help = "Array of opclasses to exclude from channel selection",
-	},
-	[CHANNEL_SEL_ATTR_EXCLUDE_CHANNELS] = {
-		.optional = 1,
-		.pol = {
-			.name = "exclude_channels",
-			.type = BLOBMSG_TYPE_ARRAY,
-		},
-		.help = "Array of channels to exclude from channel selection",
-	},
-	[CHANNEL_SEL_ATTR_EXCLUDE_BANDWIDTH] = {
-		.optional = 1,
-		.pol = {
-			.name = "exclude_bandwidth",
-			.type = BLOBMSG_TYPE_ARRAY,
-		},
-		.help = "Array of channel bandwidths to exclude from channel selection",
-	},
-	[CHANNEL_SEL_ATTR_OPCLASS] = {
-		.optional = 1,
-		.pol = {
-			.name = "opclass",
+			.name = "channel",
 			.type = BLOBMSG_TYPE_INT32,
 		},
-		.help = "Opclass",
+		.help = "Control channel Agent should switch",
 	},
-	[CHANNEL_SEL_ATTR_CHANNELS] = {
+	[CHANNEL_SEL_ATTR_BANDWIDTH] = {
 		.optional = 1,
 		.pol = {
-			.name = "channels",
-			.type = BLOBMSG_TYPE_ARRAY,
-		},
-		.help = "Channels",
-	},
-	[CHANNEL_SEL_ATTR_PREF] = {
-		.optional = 1,
-		.pol = {
-			.name = "pref",
+			.name = "bandwidth",
 			.type = BLOBMSG_TYPE_INT32,
 		},
-		.help = "Channel preference value; 0 = exclude channel, else 1 - 14 with 1 being least preferred",
+		.help = "Bandwidth Agent should switch",
 	},
 };
 
