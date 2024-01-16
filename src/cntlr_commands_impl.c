@@ -1933,7 +1933,7 @@ int COMMAND(query_unassoc_sta_metrics)(void *priv, void *args, void *out)
 		int num_sta = 0;
 		int rem, num;
 
-		num = blobmsg_check_array(tb[UNASSOC_STA_METRICS_ATTR_STALIST], BLOBMSG_TYPE_ARRAY);
+		num = blobmsg_check_array(tb[UNASSOC_STA_METRICS_ATTR_STALIST], BLOBMSG_TYPE_STRING);
 		blobmsg_for_each_attr(attr, tb[UNASSOC_STA_METRICS_ATTR_STALIST], rem) {
 			char stastr[18] = {0};
 			uint8_t sta[6] = {0};
