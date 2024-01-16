@@ -73,7 +73,9 @@ struct cmdu_buff *cntlr_gen_higher_layer_data(struct controller *c,
 struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 		uint8_t *origin, uint8_t *bssid, uint32_t steer_timeout,
 		uint32_t sta_nr, uint8_t stas[][6], uint32_t bssid_nr,
-		uint8_t target_bssid[][6], uint32_t request_mode);
+		uint8_t target_bssid[][6], bool btm_abridged,
+		bool btm_disassoc_imminent, uint32_t btm_disassoc_timeout,
+		uint8_t mbo_reason, bool is_mandate);
 struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c,
 		uint8_t *origin, uint8_t *bssid_mac);
 int cntrl_send_channel_preference_query(struct controller *c, uint8_t *agent);
