@@ -55,6 +55,7 @@ struct wifi_radio_opclass_channel {
 struct wifi_radio_opclass_entry {
 	uint8_t id;                       /**< opclass id */
 	int bandwidth;
+	int band;
 	int max_txpower;                  /**< max allowed Tx power in dBm */
 	int num_channel;
 	struct wifi_radio_opclass_channel channel[64];  /**< channel list */

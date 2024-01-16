@@ -57,4 +57,6 @@ void wifi_opclass_mark_unsupported(struct wifi_radio_opclass *out, struct wifi_r
 enum wifi_band wifi_opclass_get_band(int opclass);
 int wifi_opclass_get_bw(int op_class);
 struct wifi_radio_opclass_channel *wifi_opclass_get_channel(struct wifi_radio_opclass *opclass, uint8_t id, uint8_t channel);
+int wifi_radio_opclass_update_channel(struct wifi_radio_opclass *opclass, uint8_t band,
+				      uint32_t channel, uint32_t bw, uint32_t pref);
 #endif /* _WIFI_RADIO_OPCLASS_H_ */
