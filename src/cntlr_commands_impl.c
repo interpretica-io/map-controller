@@ -1227,20 +1227,15 @@ int COMMAND(assoc_control)(void *priv, void *args, void *out)
 
 	if (!hwaddr_is_zero(bssid)) {
 		/* prepare Assoc Control Request */
-		cmdu = cmdu_alloc_simple(CMDU_CLIENT_ASSOC_CONTROL_REQUEST, &mid);
+		cmdu = cntlr_gen_client_assoc_ctrl_request(c, agent,
+							   bssid,
+							   mode,
+							   validity_period,
+							   num_sta, stalist);
 		if (!cmdu) {
-			dbg("%s: -ENOMEM\n", __func__);
-			ret = -ENOMEM;
-			goto error;
-		}
-
-		ret = cntlr_gen_tlv_assoc_ctrl_request(c, cmdu,
-						       bssid,
-						       mode,
-						       validity_period,
-						       num_sta, stalist);
-		if (ret) {
-			cmdu_free(cmdu);
+			dbg("%s: Error generating CMDU\n",
+				__func__);
+			ret = -EINVAL;
 			goto error;
 		}
 	} else {
