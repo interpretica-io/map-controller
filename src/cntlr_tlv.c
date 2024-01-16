@@ -814,6 +814,7 @@ int cntlr_gen_tlv_steer_request(struct controller *c,
 
 	st->sta.num = (uint8_t)num_sta;
 	memcpy(st->sta.sta, stas, num_sta * 6);
+	offset++; /* num_sta */
 	offset += (num_sta * 6);
 
 	tbss = (struct steer_target_bss *)&t->data[offset];
