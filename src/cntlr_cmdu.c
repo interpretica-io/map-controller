@@ -421,6 +421,9 @@ struct cmdu_buff *cntlr_gen_unassoc_sta_metric_query(struct controller *c,
 	 * Metrics in the AP Capability TLV.
 	 */
 	n = cntlr_find_node(c, origin);
+	if (!n)
+		return NULL;
+
 	dbg("%s %d ap_cap = 0x%02x\n", __func__, __LINE__, n->ap_cap);
 	if (!(n->ap_cap & (UNASSOC_STA_REPORTING_ONCHAN | UNASSOC_STA_REPORTING_OFFCHAN))) {
 		dbg("%s: Unassoc STA metric not supported by " MACFMT "\n",
