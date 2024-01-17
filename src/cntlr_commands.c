@@ -650,7 +650,7 @@ DEFINE_ATTR(cac_start) = {
 	[CAC_START_ATTR_RADIO] = {
 		.optional = 1,
 		.pol = {
-			.name = "radioid",
+			.name = "radio",
 			.type = BLOBMSG_TYPE_STRING,
 		},
 		.help = "Radio-ID or radio macaddress in Agent for which the CAC request is made",
@@ -680,7 +680,7 @@ DEFINE_ATTR(cac_start) = {
 		.help = "CAC method. One of { 0 = continuous-CAC, 1 = continuous-CAC with dedicated radio, 2 = MIMO dimension reduced, 3 = Time sliced }",
 	},
 	[CAC_START_ATTR_ACTION] = {
-		.optional = 1,
+		.optional = 0,
 		.pol = {
 			.name = "action",
 			.type = BLOBMSG_TYPE_INT32,
