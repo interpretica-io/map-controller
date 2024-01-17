@@ -1123,23 +1123,21 @@ int COMMAND(steer_op)(void *priv, void *args, void *out)
 		memcpy(stas[0], sta, 6);
 
 		/* prepare Client Steer Request */
-		cmdu = cmdu_alloc_simple(CMDU_CLIENT_STEERING_REQUEST, &mid);
+		cmdu = cntlr_gen_client_steer_request(c, agent,
+						      hwaddr_is_zero(bssid) ? s->bssid : bssid,
+						      steer_op_window,
+						      1, stas,
+						      0, NULL,
+						      btm_abridged,
+						      btm_disassoc_imminent,
+						      btm_disassoc_tmo,
+						      mbo_reason,
+						      0);
 		if (!cmdu) {
-			dbg("%s: -ENOMEM\n", __func__);
+			dbg("%s: Error generating steer CMDU\n",
+				__func__);
 			return -1;
 		}
-
-		ret = cntlr_gen_tlv_steer_request(c, cmdu,
-						  MAP_TLV_STEERING_REQUEST,
-						  hwaddr_is_zero(bssid) ? s->bssid : bssid,
-						  steer_op_window,
-						  1, stas,
-						  0, NULL,
-						  btm_abridged,
-						  btm_disassoc_imminent,
-						  btm_disassoc_tmo,
-						  mbo_reason,
-						  0);
 	} else if (!hwaddr_is_zero(bssid)) {
 		/* select all STAs of this bssid */
 		//TODO
