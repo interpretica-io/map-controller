@@ -829,7 +829,7 @@ int cntlr_ubus_send_combined_metrics(struct ubus_context *ctx,
 	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
 
-	ret = COMMAND(send_hld)(c, msg, &bb);
+	ret = COMMAND(send_combined_metrics)(c, msg, &bb);
 	if (ret) {
 		if (ret == -EINVAL)
 			ret = UBUS_STATUS_INVALID_ARGUMENT;
