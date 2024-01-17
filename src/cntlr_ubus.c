@@ -843,6 +843,64 @@ out:
 	return ret;
 }
 
+#if (EASYMESH_VERSION > 2)
+int cntlr_ubus_dpp_enrollee_uri(struct ubus_context *ctx,
+				     struct ubus_object *obj,
+				     struct ubus_request_data *req,
+				     const char *method,
+				     struct blob_attr *msg)
+{
+	//TRACE_ENTER();
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb;
+	int ret;
+
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	ret = COMMAND(dpp_enrollee_uri)(c, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
+
+		goto out;
+	}
+
+out:
+	blob_buf_free(&bb);
+	return ret;
+}
+
+#ifdef USE_LIBDPP
+int cntlr_ubus_dpp_enrollee_uri_eth(struct ubus_context *ctx,
+				     struct ubus_object *obj,
+				     struct ubus_request_data *req,
+				     const char *method,
+				     struct blob_attr *msg)
+{
+	//TRACE_ENTER();
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb;
+	int ret;
+
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	ret = COMMAND(dpp_enrollee_uri_eth)(c, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
+
+		goto out;
+	}
+
+out:
+	blob_buf_free(&bb);
+	return ret;
+}
+#endif
+#endif
+
 
 static int attach_ubus_method(const char *cmdname, struct ubus_method *out)
 {
@@ -880,6 +938,12 @@ static int attach_ubus_method(const char *cmdname, struct ubus_method *out)
 		{ "dump_beacon_metrics", cntlr_ubus_dump_beacon_metrics },
 		{ "dump_steer_summary", cntlr_ubus_dump_steer_summary },
 		{ "dump_steer_history", cntlr_ubus_dump_steer_history },
+#if (EASYMESH_VERSION > 2)
+		{ "dpp_enrollee_uri", cntlr_ubus_dpp_enrollee_uri },
+#ifdef USE_LIBDPP
+		{ "dpp_enrollee_uri_eth", cntlr_ubus_dpp_enrollee_uri_eth },
+#endif
+#endif
 	};
 
 	for (int i = 0; i < ARRAY_SIZE(m); i++) {
@@ -958,6 +1022,12 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		{ "dump_beacon_metrics", cntlr_ubus_dump_beacon_metrics },
 		{ "dump_steer_summary", cntlr_ubus_dump_steer_summary },
 		{ "dump_steer_history", cntlr_ubus_dump_steer_history },
+#if (EASYMESH_VERSION > 2)
+		{ "dpp_enrollee_uri", cntlr_ubus_dpp_enrollee_uri },
+#ifdef USE_LIBDPP
+		{ "dpp_enrollee_uri_eth", cntlr_ubus_dpp_enrollee_uri_eth },
+#endif
+#endif
 	};
 	int num_methods = ARRAY_SIZE(methods);
 	//struct controller_command *cmd;

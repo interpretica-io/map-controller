@@ -52,5 +52,11 @@ DECLARE_COMMAND(dump_beacon_metrics);
 DECLARE_COMMAND(status);
 DECLARE_COMMAND(status_full);
 DECLARE_COMMAND(timers);
+#if (EASYMESH_VERSION > 2)
+DECLARE_COMMAND(dpp_enrollee_uri);
+#ifdef USE_LIBDPP
+DECLARE_COMMAND(dpp_enrollee_uri_eth);
+#endif
+#endif
 
 #endif /* CONTROLLER_COMMAND_IMPL_H */

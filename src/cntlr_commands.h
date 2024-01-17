@@ -478,6 +478,41 @@ enum dump_beacon_metrics_attrs {
 	NUM_ATTRS_BCN_METRICS_DUMP,
 };
 
+#if (EASYMESH_VERSION > 2)
+/**
+ * @enum dpp_enrollee_uri_attrs
+ * @brief Provide a DPP enrollee bootstrapping information URI for Wi-F onboarding
+ *
+ * @ingroup cmdattrs
+ * @DPP_ENROLLEE_URI_ATTR_URI: DPP enrollee bootstrapping information URI.
+ * @DPP_ENROLLEE_URI_ATTR_TYPE: DPP bootstrapping information URI type.
+ * @NUM_ATTRS_DPP_ENROLLEE_URI: Number of dpp enrollee uri attributes.
+
+ */
+enum dpp_enrollee_uri_attrs {
+	DPP_ENROLLEE_URI_ATTR_URI,
+	DPP_ENROLLEE_URI_ATTR_TYPE,
+	NUM_ATTRS_DPP_ENROLLEE_URI,
+};
+
+#ifdef USE_LIBDPP
+/**
+ * @enum dpp_enrollee_uri_eth_attrs
+ * @brief Provide a DPP enrollee bootstrapping information URI for Ethernet onboarding
+ *
+ * @ingroup cmdattrs
+ * @DPP_ENROLLEE_URI_ETH_ATTR_URI: DPP enrollee bootstrapping information URI.
+ * @DPP_ENROLLEE_URI_ATTR_ETH_TYPE: DPP bootstrapping information URI type.
+ * @NUM_ATTRS_DPP_ENROLLEE_URI_ETH: Number of dpp enrollee uri attributes.
+
+ */
+enum dpp_enrollee_uri_eth_attrs {
+	DPP_ENROLLEE_URI_ETH_ATTR_URI,
+	DPP_ENROLLEE_URI_ETH_ATTR_TYPE,
+	NUM_ATTRS_DPP_ENROLLEE_URI_ETH,
+};
+#endif
+#endif
 /**
  * Parse command with optional JSON arguments.
  * @param[in] command command name

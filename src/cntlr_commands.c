@@ -834,6 +834,46 @@ DEFINE_ATTR(status_full) = {
 DEFINE_ATTR(timers) = {
 };
 
+#if (EASYMESH_VERSION > 2)
+DEFINE_ATTR(dpp_enrollee_uri) = {
+	[DPP_ENROLLEE_URI_ATTR_URI] = {
+		.optional = 0,
+		.pol = {
+			.name = "uri",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "DPP enrollee bootstrapping URI",
+	},
+	[DPP_ENROLLEE_URI_ATTR_TYPE] = {
+		.optional = 1,
+		.pol = {
+			.name = "type",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "DPP enrollee bootstrapping URI format type. One of {qrcode (default), nfc, ble}",
+	}
+};
+#ifdef USE_LIBDPP
+DEFINE_ATTR(dpp_enrollee_uri_eth) = {
+	[DPP_ENROLLEE_URI_ETH_ATTR_URI] = {
+		.optional = 0,
+		.pol = {
+			.name = "uri",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "DPP enrollee bootstrapping URI",
+	},
+	[DPP_ENROLLEE_URI_ETH_ATTR_TYPE] = {
+		.optional = 1,
+		.pol = {
+			.name = "type",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "DPP enrollee bootstrapping URI format type. One of {qrcode (default), nfc, ble}",
+	}
+};
+#endif
+#endif
 
 /**
  * @ingroup cmdlist
@@ -869,6 +909,8 @@ DEFINE_ATTR(timers) = {
  * @status: Show controller status information.
  * @status_full: Show verbose controller status information.
  * @timers: Show status of timers in controller (for debug).
+ * @dpp_enrollee_uri: Provide a DPP URI to be used for Wi-Fi based onboarding,
+ * @dpp_enrollee_uri_eth: Provide a DPP URI to be used for Eth based onboarding,
  */
 static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(help, "Show usage"),
@@ -901,6 +943,12 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(status, "Show status"),
 	CNTLR_CMD(status_full, "Show verbose status"),
 	CNTLR_CMD(timers, "Show timers (for debugging)"),
+#if (EASYMESH_VERSION > 2)
+	CNTLR_CMD(dpp_enrollee_uri, "Provide a DPP URI to be used for Wi-Fi based onboarding"),
+#ifdef USE_LIBDPP
+	CNTLR_CMD(dpp_enrollee_uri_eth, "Provide a DPP URI to be used for Eth based onboarding"),
+#endif
+#endif
 	CNTLR_CMD(null_command, ""),
 };
 

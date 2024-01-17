@@ -2484,6 +2484,95 @@ int COMMAND(timers)(void *priv, void *args, void *out)
 	return 0;
 }
 
+#if (EASYMESH_VERSION > 2)
+int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_attr *tb[NUM_ATTRS_DPP_ENROLLEE_URI];
+	struct dpp_enrollee *e;
+	char *uri;
+	int ret;
+
+/*
+DPP:C:81/1;M:b0dd74001c32;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgACtPpZTi2FPf1eMeu6hvPHVMmxam4iHPvmekZXnACsqNA=;;
+*/
+
+	ret = controller_command_parse("dpp_enrollee_uri", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	if (blobmsg_data_len(tb[DPP_ENROLLEE_URI_ATTR_URI]) > 127) {
+		dbg("|%s:%d| URI too long!\n", __func__, __LINE__);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	uri = blobmsg_data(tb[DPP_ENROLLEE_URI_ATTR_URI]);
+	if (!uri)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	e = dpp_process_new_uri(c, uri);
+	if (!e)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	/* TODO: parse correctly */
+	if (tb[DPP_ENROLLEE_URI_ATTR_TYPE])
+		e->type = DPP_BOOTSTRAP_QR_CODE_WIFI;
+	else
+		e->type = DPP_BOOTSTRAP_QR_CODE_WIFI;
+
+	dbg("|%s:%d| MAC "MACFMT" has URI %s\n", __func__, __LINE__, MAC2STR(e->mac), e->uri);
+
+	dpp_append_uri_file(c, e->uri);
+	return 0;
+}
+
+#ifdef USE_LIBDPP
+int COMMAND(dpp_enrollee_uri_eth)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_attr *tb[NUM_ATTRS_DPP_ENROLLEE_URI_ETH];
+	struct dpp_bootstrap_info *enrollee_bi;
+	char *uri;
+	int ret;
+
+	ret = controller_command_parse("dpp_enrollee_uri_eth", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	uri = blobmsg_data(tb[DPP_ENROLLEE_URI_ETH_ATTR_URI]);
+	if (!uri)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+
+	enrollee_bi = calloc(1, sizeof(*enrollee_bi));
+	if (!enrollee_bi) {
+		fprintf(stderr, "Failed to allocate enrollee_bi\n");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	ret = dpp_build_bootstrap_info_from_uri(uri, enrollee_bi);
+	if (ret) {
+		fprintf(stderr, "Failed to build bootstrap info\n");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	ret = dpp_bootstrap_add(c->dpp, enrollee_bi);
+	if (ret) {
+		fprintf(stderr, "Failed to add bootstrap\n");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	//dpp_append_uri_file(c, uri);
+
+	return 0;
+}
+#endif
+#endif
+
 #if 0
 int controller_init_apis()
 {
