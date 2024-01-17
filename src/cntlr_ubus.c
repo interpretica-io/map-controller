@@ -311,7 +311,7 @@ out:
 	return ret;
 }
 
-int cntlr_ubus_query_channel_perf(struct ubus_context *ctx,
+int cntlr_ubus_query_channel_pref(struct ubus_context *ctx,
 				  struct ubus_object *obj,
 				  struct ubus_request_data *req,
 				  const char *method,
@@ -860,7 +860,7 @@ static int attach_ubus_method(const char *cmdname, struct ubus_method *out)
 		{ "query_ap_metrics", cntlr_ubus_query_ap_metrics },
 		{ "query_sta_metrics", cntlr_ubus_query_sta_metrics },
 		{ "query_unassoc_sta_metrics", cntlr_ubus_query_unassoc_sta_metrics },
-		{ "query_channel_pref", cntlr_ubus_query_channel_perf },
+		{ "query_channel_pref", cntlr_ubus_query_channel_pref },
 		{ "query_beacon_metrics", cntlr_ubus_query_beacon_metrics },
 		{ "send_channel_sel", cntlr_ubus_send_channel_sel },
 		{ "trigger_channel_clearing", cntlr_ubus_trigger_channel_clearing },
@@ -938,7 +938,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		{ "query_ap_metrics", cntlr_ubus_query_ap_metrics },
 		{ "query_sta_metrics", cntlr_ubus_query_sta_metrics },
 		{ "query_unassoc_sta_metrics", cntlr_ubus_query_unassoc_sta_metrics },
-		{ "query_channel_pref", cntlr_ubus_query_channel_perf },
+		{ "query_channel_pref", cntlr_ubus_query_channel_pref },
 		{ "query_beacon_metrics", cntlr_ubus_query_beacon_metrics },
 		{ "send_channel_sel", cntlr_ubus_send_channel_sel },
 		{ "trigger_channel_clearing", cntlr_ubus_trigger_channel_clearing },

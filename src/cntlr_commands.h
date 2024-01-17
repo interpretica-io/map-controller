@@ -122,14 +122,14 @@ enum unassoc_sta_metrics_attrs {
 };
 
 /**
- * @enum channel_perf_attrs
+ * @enum channel_pref_attrs
  * @brief Channel Preference Query attributes
  *
  * @ingroup cmdattrs
  * @CHANNEL_PREF_ATTR_AGENT: Agent's AL-address.
  * @NUM_ATTRS_CHANNEL_PREF: Number of Channel preference attributes.
  */
-enum channel_perf_attrs {
+enum channel_pref_attrs {
 	CHANNEL_PREF_ATTR_AGENT,
 	NUM_ATTRS_CHANNEL_PREF,
 };
