@@ -1358,7 +1358,6 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 		cmdu_free(cmdu);
 	}
 
-error:
 	/* reply with mid */
 	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
 	if (mid != 0xffff)
