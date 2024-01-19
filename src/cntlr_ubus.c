@@ -901,7 +901,7 @@ out:
 #endif
 #endif
 
-
+#if 0
 static int attach_ubus_method(const char *cmdname, struct ubus_method *out)
 {
 	struct ubus_method_handlers {
@@ -957,6 +957,7 @@ static int attach_ubus_method(const char *cmdname, struct ubus_method *out)
 
 	return -1;
 }
+#endif
 
 static int create_ubus_method(struct ubus_method *m)
 {

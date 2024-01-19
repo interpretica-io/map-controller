@@ -1018,7 +1018,7 @@ int controller_command_get_policy(const char *command,
 int controller_command_parse(const char *command, void *args, struct blob_attr **tb)
 {
 	struct controller_command *cmd = NULL;
-	struct blob_buf bi = {0};
+	//struct blob_buf bi = {0};
 	struct blob_attr *msg;
 	int ret;
 

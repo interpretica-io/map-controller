@@ -777,7 +777,6 @@ int cntlr_gen_tlv_steer_request(struct controller *c,
 {
 	struct tlv_steer_request *st;
 	struct steer_target_bss *tbss;
-	uint8_t mode = 0x00;
 	int offset = 0;
 	struct tlv *t;
 	int ret;

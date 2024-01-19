@@ -968,7 +968,7 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 	char tagentstr[18] = {0};
 	char agentstr[18] = {0};
 	uint8_t agent[6] = {0};
-	uint8_t bssid[6] = {0};
+	//uint8_t bssid[6] = {0};
 	uint8_t mbo_reason = 0;
 	char stastr[18] = {0};
 	uint16_t mid = 0xffff;
@@ -1307,6 +1307,7 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 	uint16_t mid = 0xffff;
 	int ret;
 
+	UNUSED(timeout);
 
 	ret = controller_command_parse("steer_backhaul", args, tb);
 	if (ret) {
