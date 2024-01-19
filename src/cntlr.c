@@ -224,6 +224,19 @@ struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid)
 	return NULL;
 }
 
+struct netif_radio *find_radio_by_band(struct controller *c, struct node *n,
+				       enum wifi_band band)
+{
+	struct netif_radio *r = NULL;
+
+	list_for_each_entry(r, &n->radiolist, list) {
+		if (r->radio_el->band == band)
+			return r;
+	}
+
+	return NULL;
+}
+
 /* find link by macaddress */
 struct netif_link *find_link_by_mac(struct controller *c, uint8_t *upstream, uint8_t *downstream)
 {

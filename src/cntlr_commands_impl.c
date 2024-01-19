@@ -1359,16 +1359,55 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 		tbss = cntlr_iterate_fbss(c, tbssid);
 		if (!tbss)
 			return -EINVAL;
-	}
+	} else if (tb[BSTA_STEER_ATTR_TARGET_BAND] && tb[BSTA_STEER_ATTR_TARGET_AGENT]) {
+		struct node *n;
+		struct netif_radio *r;
+		enum wifi_band band;
+		int b;
+		uint8_t tagent[6] = {0};
 
-	if (tb[BSTA_STEER_ATTR_TIMEOUT])
-		timeout = (int)blobmsg_get_u32(tb[BSTA_STEER_ATTR_TIMEOUT]);
+		strncpy(agentstr, blobmsg_data(tb[BSTA_STEER_ATTR_TARGET_AGENT]), sizeof(agentstr) - 1);
+		if (!hwaddr_aton(agentstr, tagent))
+			return -EINVAL;
+
+		n = cntlr_find_node(c, tagent);
+		if (!n)
+			return -EINVAL;
+
+		b = (int)blobmsg_get_u32(tb[BSTA_STEER_ATTR_TARGET_BAND]);
+
+		if (b == 2)
+			band = BAND_2;
+		else if (b == 5)
+			band = BAND_5;
+		else if (b == 6)
+			band = BAND_6;
+		else
+			return -EINVAL;
+
+		r = find_radio_by_band(c, n, band);
+		if (!r)
+			return -EINVAL;
+
+		list_for_each_entry(tbss, &r->iflist, list) {
+			if (tbss->bss->is_bbss) {
+				memcpy(tbssid, tbss->bss->bssid, 6);
+				break;
+			}
+		}
+
+		if (hwaddr_is_zero(tbssid))
+			return -EINVAL;
+	}
 
 	if (tb[BSTA_STEER_ATTR_BSTA]) {
 		strncpy(bstastr, blobmsg_data(tb[BSTA_STEER_ATTR_BSTA]), sizeof(bstastr) - 1);
 		if (!hwaddr_aton(bstastr, bsta))
 			return -EINVAL;
 	}
+
+	if (tb[BSTA_STEER_ATTR_TIMEOUT])
+		timeout = (int)blobmsg_get_u32(tb[BSTA_STEER_ATTR_TIMEOUT]);
 
 	if (!hwaddr_is_zero(tbssid) && !hwaddr_is_zero(bsta)) {
 		uint8_t opclass = 0;	//TODO

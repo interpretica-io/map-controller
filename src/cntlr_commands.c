@@ -460,7 +460,7 @@ DEFINE_ATTR(steer_backhaul) = {
 		.help = "radio band in the target Agent. Valid values: 2, 5, 6",
 	},
 	[BSTA_STEER_ATTR_TARGET_BSSID] = {
-		.optional = 0,
+		.optional = 1,
 		.pol = {
 			.name = "target_bssid",
 			.type = BLOBMSG_TYPE_STRING,

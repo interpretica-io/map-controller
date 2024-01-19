@@ -376,6 +376,8 @@ struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
 		uint8_t *radio);
 struct netif_radio *find_radio_by_mac(struct controller *c, uint8_t *mac);
 struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid);
+struct netif_radio *find_radio_by_band(struct controller *c, struct node *n,
+				       enum wifi_band band);
 struct node *cntlr_find_node(struct controller *c, uint8_t *mac);
 struct node *cntlr_find_node_by_iface(struct controller *c, uint8_t *bssid);
 struct netif_iface *find_interface_by_mac(struct controller *c,
