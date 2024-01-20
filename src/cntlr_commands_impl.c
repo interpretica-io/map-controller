@@ -850,6 +850,22 @@ int COMMAND(send_hld)(void *priv, void *args, void *out)
 	return mid != 0xffff ? 0 : -1;
 }
 
+static uint8_t wifi_band_to_band(enum wifi_band band)
+{
+	switch (band) {
+	case BAND_2:
+		return 2;
+	case BAND_5:
+		return 5;
+	case BAND_6:
+		return 6;
+	default:
+		break;
+	}
+
+	return 0;
+}
+
 int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
@@ -862,29 +878,35 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 	char radio[18] = { 0 };
 	struct cmdu_buff *cmdu;
 	uint16_t mid = 0xffff;
-	uint32_t channel, bandwidth;
+	uint32_t band, channel, bandwidth;
 	struct netif_radio *r;
 	int ret;
 
 	ret = controller_command_parse("send_channel_sel", args, tb);
 	if (ret) {
-		err("%s: Error (ret = %d)\n", __func__, ret);
+		err("%s: parse error (ret = %d)\n", __func__, ret);
 		return -EINVAL;
 	}
 
 	/* Get agent */
 	strncpy(agent, blobmsg_data(tb[CHANNEL_SEL_ATTR_AGENT]), sizeof(agent) - 1);
-	if (!hwaddr_aton(agent, agent_mac))
+	if (!hwaddr_aton(agent, agent_mac)) {
+		err("%s: agent_mac error\n", __func__);
 		return -EINVAL;
+	}
 
 	/* Get radio */
 	strncpy(radio, blobmsg_data(tb[CHANNEL_SEL_ATTR_RADIO]), sizeof(radio) - 1);
-	if (!hwaddr_aton(radio, radio_mac))
+	if (!hwaddr_aton(radio, radio_mac)) {
+		err("%s: radio_mac error\n", __func__);
 		return -EINVAL;
+	}
 
 	r = find_radio_by_mac(c, radio_mac);
-	if (!r)
+	if (!r) {
+		err("%s: find radio (%s) error\n", __func__, radio);
 		return -EINVAL;
+	}
 
 	/* Get channel/bandwidth */
 	channel = blobmsg_get_u32(tb[CHANNEL_SEL_ATTR_CHANNEL]);
@@ -898,14 +920,24 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 	memcpy(&opclass, &r->radio_el->supp_opclass, sizeof(opclass));
 	wifi_opclass_set_preferences(&opclass, 0x0);
 
-	if (wifi_radio_opclass_update_channel(&opclass, r->radio_el->band, channel, bandwidth, 15 << 4))
+	band = wifi_band_to_band(r->radio_el->band);
+	if (!band) {
+		err("%s unknown band %u\n", __func__, r->radio_el->band);
 		return -EINVAL;
+	}
+
+	if (wifi_radio_opclass_update_channel(&opclass, band, channel, bandwidth, 15 << 4)) {
+		err("%s: opclass_update_channel(%u, %u, %u) error\n", __func__, band, channel, bandwidth);
+		return -EINVAL;
+	}
 
 	wifi_opclass_dump(&opclass);
 
 	cmdu = cntrl_gen_channel_sel_request(c, agent_mac, radio_mac, &opclass);
-	if (!cmdu)
+	if (!cmdu) {
+		err("%s: gen_channel_sel_request() error\n", __func__);
 		return -1;
+	}
 
 	mid = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);

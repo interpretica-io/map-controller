@@ -1619,6 +1619,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 
 			entry->id = e4_entry->id;
 			entry->bandwidth = e4_entry->bandwidth;
+			entry->band = e4_entry->band;
 			entry->max_txpower = op->max_txpower;
 
 			for (j = 0; j < e4_entry->num_channel; j++) {
@@ -1844,6 +1845,8 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 
 		/* setup band */
 		band = wifi_opclass_get_band(r->radio_el->cur_opclass.opclass[0].id);
+		r->radio_el->band = band;
+
 		list_for_each_entry(fh, &r->iflist, list) {
 			fh->band = band;
 		}

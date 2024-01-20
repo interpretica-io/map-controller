@@ -563,6 +563,7 @@ int wifi_opclass_add_entry(struct wifi_radio_opclass *opclass, struct wifi_radio
 
 	entry->id = new->id;
 	entry->bandwidth = new->bandwidth;
+	entry->band = new->band;
 	entry->max_txpower = new->max_txpower;
 
 	for (i = 0; i < new->num_channel; i++)
