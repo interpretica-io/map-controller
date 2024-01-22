@@ -1850,7 +1850,7 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		list_for_each_entry(fh, &r->iflist, list) {
 			fh->band = band;
 		}
-
+		r->radio_el->band = band;
 		cntlr_radio_cur_opclass_dump(r->radio_el);
 	}
 
