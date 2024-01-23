@@ -468,7 +468,7 @@ DEFINE_ATTR(steer_backhaul) = {
 		.help = "target BSSID",
 	},
 	[BSTA_STEER_ATTR_BSTA] = {
-		.optional = 0,
+		.optional = 1,
 		.pol = {
 			.name = "bsta",
 			.type = BLOBMSG_TYPE_STRING,
