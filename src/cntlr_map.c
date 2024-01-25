@@ -2439,8 +2439,13 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			}
 
 			/* Get bcn metrics */
-			if (scc->use_bcn_metrics)
-				cntlr_get_bcn_metrics(c,s);
+			if (scc->use_bcn_metrics) {
+				/* check that if only one agent and bandsteer disabled
+				 * then dont send request for bcn metrics
+				 */
+				if (c->num_nodes > 1 || scc->bandsteer)
+					cntlr_get_bcn_metrics(c,s);
+			}
 
 			/* Get usta metrics for each agent in mesh */
 			if (scc->use_usta_metrics) {
@@ -4069,6 +4074,10 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 		    cmdutype != CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH)
 			return -1;
 	}
+
+	/*update the timestamp of the node*/
+	if (n)
+		timestamp_update(&n->last_tsp_seen);
 
 	cmdu = cmdu_alloc_custom(cmdutype, &mid, rxif, src, tlvs, len);
 	if (!cmdu) {

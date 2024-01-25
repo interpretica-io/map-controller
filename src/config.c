@@ -347,6 +347,68 @@ struct uci_section *config_get_section(struct uci_context *ctx,
 	return NULL;
 }
 
+int cntlr_config_del_node(uint8_t *almac)
+{
+	struct uci_context *ctx = NULL;
+	struct uci_package *pkg;
+	struct uci_section *section;
+	struct uci_ptr ptr = {0};
+	int ret = -1;
+	char mac_str[18] = {0};
+
+	if (!hwaddr_ntoa(almac, mac_str))
+		return ret;
+
+	pkg = uci_load_pkg(&ctx, "mapcontroller");
+	if (!pkg)
+		return ret;
+
+	section = config_get_section(ctx, pkg, "node", "agent_id", mac_str);
+	if (!section)
+		goto out_pkg;
+
+	ptr.p = pkg;
+	ptr.s = section;
+
+	uci_delete(ctx, &ptr);
+	uci_commit(ctx, &pkg, false);
+out_pkg:
+	uci_unload(ctx, pkg);
+	uci_free_context(ctx);
+	return 0;
+}
+
+int cntlr_config_del_radio(uint8_t *almac)
+{
+	struct uci_context *ctx = NULL;
+	struct uci_package *pkg;
+	struct uci_section *section;
+	struct uci_ptr ptr = {0};
+	int ret = -1;
+	char mac_str[18] = {0};
+
+	if (!hwaddr_ntoa(almac, mac_str))
+		return ret;
+
+	pkg = uci_load_pkg(&ctx, "mapcontroller");
+	if (!pkg)
+		return ret;
+
+	section = config_get_section(ctx, pkg, "radio", "agent_id", mac_str);
+	if (!section)
+		goto out_pkg;
+
+	ptr.p = pkg;
+	ptr.s = section;
+
+	uci_delete(ctx, &ptr);
+	uci_commit(ctx, &pkg, false);
+out_pkg:
+	uci_unload(ctx, pkg);
+	uci_free_context(ctx);
+	return 0;
+}
+
 int cntlr_config_add_node(struct controller_config *c, char *al_mac)
 {
 	struct uci_context *ctx = NULL;

@@ -65,6 +65,8 @@
 
 extern bool waitext;
 
+static void cntlr_clean_stalist_from_bssid(struct controller *c, uint8_t *bssid);
+
 /* deprecated */
 struct netif_iface *_find_interface_by_mac(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr)
@@ -493,6 +495,10 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almac)
 		dbg("|%s:%d| resync config\n", __func__, __LINE__);
 		cntlr_resync_config(c, true);
 	}
+
+	/* update the timestamp of the node */
+	if (n)
+		timestamp_update(&n->last_tsp_seen);
 
 #ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 	if (!hwaddr_equal(c->almac, almac))
@@ -1380,16 +1386,29 @@ void node_clean_linklist(struct controller *c)
         }
 }
 
-static void radio_clean_iflist(struct netif_radio *r)
+static void radio_clean_iflist(struct controller *c, struct netif_radio *r)
 {
 	struct netif_iface *ni = NULL, *tmp;
+	struct netif_link *l = NULL, *temp;
 
 	list_for_each_entry_safe(ni, tmp, &r->iflist, list) {
+
+		/* Here we need to clean the linklist */
+		list_for_each_entry_safe(l, temp, &c->linklist, list) {
+			if (l->upstream == ni || l->downstream == ni) {
+				free(l->metrics);
+				list_del(&l->list);
+				free(l);
+			}
+		}
+		cntlr_clean_stalist_from_bssid(c, ni->bss->bssid);
+		allmac_clean_entry(&c->mac_table, ni->bss->bssid, MAC_ENTRY_FBSS);
 		free(ni->bss);
 		list_del(&ni->list);
 		free(ni);
 	}
 }
+
 
 int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el)
 {
@@ -1429,14 +1448,15 @@ static void radio_clean_radio_el(struct netif_radio *r)
 	free(r->radio_el);
 }
 
-static void node_clean_radiolist(struct node *n)
+static void node_clean_radiolist(struct controller *c, struct node *n)
 {
 	struct netif_radio *r = NULL, *tmp;
 
 	list_for_each_entry_safe(r, tmp, &n->radiolist, list) {
+		radio_clean_iflist(c, r);
+		allmac_clean_entry(&c->mac_table, r->radio_el->macaddr, MAC_ENTRY_RADIO);
 		radio_clean_radio_el(r);
 		list_del(&r->list);
-		radio_clean_iflist(r);
 		free(r);
 	}
 }
@@ -1451,7 +1471,7 @@ static void cntlr_clean_nodelist(struct controller *c)
 	struct node *n = NULL, *tmp;
 
 	list_for_each_entry_safe(n, tmp, &c->nodelist, list) {
-		node_clean_radiolist(n);
+		node_clean_radiolist(c, n);
 		list_del(&n->list);
 		free(n);
 	}
@@ -1465,6 +1485,20 @@ void free_bcn_metrics(struct controller *c, struct sta *s)
 		list_del(&b->list);
 		free(b);
 		s->de_sta->num_meas_reports--;
+	}
+}
+
+static void cntlr_clean_stalist_from_bssid(struct controller *c, uint8_t *bssid)
+{
+	struct sta *s = NULL, *tmp;
+
+	list_for_each_entry_safe(s, tmp, &c->stalist, list) {
+		if (!(memcmp(s->bssid, bssid, 6))) {
+			free_bcn_metrics(c, s);
+			free(s->de_sta);
+			list_del(&s->list);
+			free(s);
+		}
 	}
 }
 
@@ -1821,6 +1855,34 @@ static void cntlr_signal_periodic_run(atimer_t *t)
 	timer_set(&c->signal_handler, 1 * 1000);
 }
 
+static void cntlr_ageout_nodes(struct controller *c)
+{
+	struct node *n = NULL, *tmp;
+	struct netif_radio *r = NULL, *temp;
+
+	trace("%s: --->\n", __func__);
+
+	/* Here we need to see that all nodes in nodelist */
+	/* and check there timestamp */
+	list_for_each_entry_safe(n, tmp, &c->nodelist, list) {
+		if (timestamp_expired(&n->last_tsp_seen, NODE_EXPIRE_TIME * 1000)) {
+
+			list_for_each_entry_safe(r, temp, &n->radiolist, list) {
+				cntlr_config_del_radio(n->alid);
+			}
+
+			cntlr_config_del_node(n->alid);
+			remove_bh_topology_device(n->alid);
+			node_clean_radiolist(c, n);
+			allmac_clean_entry(&c->mac_table, n->alid, MAC_ENTRY_ALID);
+			list_del(&n->list);
+			free(n);
+			if (c->num_nodes > 0)
+				c->num_nodes--;
+		}
+	}
+}
+
 
 static void combined_link_metric_periodic_collection(struct controller *c)
 {
@@ -1915,9 +1977,8 @@ error:
 		free(bsslist);
 }
 
-static void cntlr_periodic_run(atimer_t *t)
+static void cntlr_metric_collection(struct controller *c)
 {
-	struct controller *c = container_of(t, struct controller, heartbeat);
 
 	cntlr_log_nodes(c);
 
@@ -1934,8 +1995,8 @@ static void cntlr_periodic_run(atimer_t *t)
 	/* Call AP metrics query and 1905 link metrics query for data collection */
 	combined_link_metric_periodic_collection(c);
 
-	timer_set(&c->heartbeat, 10 * 1000);
 }
+
 
 static void cntlr_acs_run(atimer_t *t)
 {
@@ -2178,6 +2239,20 @@ static void cntlr_event_handler(struct ubus_context *ctx,
 	free(str);
 }
 
+static void cntlr_periodic_run(atimer_t *t)
+{
+	struct controller *c = container_of(t, struct controller, heartbeat);
+
+	c->uptime += 1;
+
+	trace("|%s:%d| periodic time (elapsed:%"PRIu64")\n", __func__, __LINE__, c->uptime);
+
+	if ((c->uptime % METRIC_REP_INTERVAL) == 0)
+		cntlr_metric_collection(c);
+
+	cntlr_ageout_nodes(c);
+	timer_set(&c->heartbeat, 1 * 1000);
+}
 
 void run_controller(void)
 {
@@ -2292,7 +2367,7 @@ void run_controller(void)
 	timer_init(&c->acs, cntlr_acs_run);
 	timer_init(&c->dfs_cleanup, cntlr_dfs_cleanup_run);
 
-	timer_set(&c->heartbeat, 5 * 1000);
+	timer_set(&c->heartbeat, 1 * 1000);
 	timer_set(&c->discovery_timer, 0);
 	timer_set(&c->start_timer, waitext ? 5 * 1000 : 0);
 	timer_set(&c->signal_handler, 5 * 1000);

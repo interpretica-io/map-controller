@@ -36,6 +36,9 @@
 #define EASYMESH_VENDOR_EXT_OUI_DEFAULT		0xB456FA  /* IOPSYS OUI */
 #endif
 
+#define NODE_EXPIRE_TIME 65
+#define METRIC_REP_INTERVAL 10
+
 extern const char *ubus_socket;
 
 typedef uint32_t object_t;
@@ -279,6 +282,7 @@ struct node {
 	struct node_policy *np;
 	uint8_t ap_cap;
 	uint8_t map_profile;		   /** profile info of agent node */
+	struct timespec last_tsp_seen;               /** last seen tsp */
 	struct list_head radiolist;        /** list of netif_radio */
 	struct list_head stalist;
 	struct list_head list;
@@ -293,6 +297,7 @@ enum cntlr_state {
 };
 
 struct controller {
+	uint64_t uptime; /* uptime in seconds */
 	enum cntlr_state state;
 	unsigned char almac[6];
 	void *comm;

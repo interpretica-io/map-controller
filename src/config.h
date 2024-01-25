@@ -257,6 +257,8 @@ uint8_t cntlr_config_reload(struct controller_config *cfg);
 int cntlr_config_defaults(struct controller *c, struct controller_config *cfg);
 void cntlr_config_dump(struct controller_config *cfg);
 int cntlr_config_clean(struct controller_config *cfg);
+int cntlr_config_del_node(uint8_t *almac);
+int cntlr_config_del_radio(uint8_t *almac);
 
 #if (EASYMESH_VERSION > 2)
 /* QoS functions */
