@@ -836,12 +836,34 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 	void *cookie = NULL;
 	const int resend_num = a->cfg.resend_num;
 	uint16_t msgid, old_mid;
+	struct node *n = NULL;
+	enum cmdu_frag_scheme frag_scheme = CMDU_FRAG_SCHEME_UNKNOWN;
 
 	if (hwaddr_is_ucast(cmdu->origin)) {
 		resp_type = cntlr_cmdu_expect_response(a, cmdu_get_type(cmdu));
 		if (resp_type != CMDU_TYPE_NONE)
 			cookie = cmdu_clone(cmdu);
 	}
+
+	n = cntlr_find_node(a, cmdu->origin);
+	if (n != NULL) {
+		switch (n->map_profile) {
+			case 3:
+			case 4:
+			case 5:
+			case 6:
+				frag_scheme = CMDU_FRAG_SCHEME_TRUNCATE;
+				break;
+			case 0:
+			case 1:
+			case 2:
+			default:
+				frag_scheme = CMDU_FRAG_SCHEME_TLV_BOUNDARY;
+				break;
+		}
+	}
+
+	cmdu_set_frag_scheme(cmdu->origin, frag_scheme);
 
 	ret = send_cmdu_ubus(a, cmdu);
 	if (ret < 0) {
