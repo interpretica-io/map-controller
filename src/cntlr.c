@@ -298,7 +298,7 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 {
 	struct map_macaddr_entry *entry = NULL;
 
-	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_ALID);
+	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_BSTA);
 
 	if (WARN_ON(!entry))
 		/* fall back to old find - TODO: deprecate */
