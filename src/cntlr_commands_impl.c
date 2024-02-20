@@ -1912,8 +1912,8 @@ int COMMAND(dump_steer_history)(void *priv, void *args, void *out)
 
 		t = blobmsg_open_table(bb, "");
 		hwaddr_ntoa(s->de_sta->macaddr, macstr);
-
-		ttt = blobmsg_open_array(bb, macstr);
+		blobmsg_add_string(bb, "macaddr", macstr);
+		ttt = blobmsg_open_array(bb, "history");
 		num_attempts = s->de_sta->mapsta.num_steer_hist;
 		size = num_attempts < MAX_STEER_HISTORY ? num_attempts : MAX_STEER_HISTORY;
 		for (i = 0; i < size; i++) {
