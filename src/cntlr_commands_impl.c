@@ -2041,7 +2041,7 @@ int COMMAND(dump_steer_history)(void *priv, void *args, void *out)
 			tttt = blobmsg_open_table(bb, "");
 			/* TODO: fix dummy values */
 
-			tmp_t = attempt->time.tv_sec;
+			tmp_t = attempt->steer_time;
 			info = localtime(&tmp_t);
 			strftime(str_tm, sizeof(str_tm), "%Y-%m-%dT%H:%M:%SZ", info);
 			blobmsg_add_string(bb, "time", str_tm);

@@ -238,6 +238,7 @@ enum steer_method {
 struct wifi_apsta_steer_history {
 	struct list_head list;
 	struct timespec time;
+	time_t steer_time;
 	uint8_t src_bssid[6];
 	enum steer_trigger trigger;
 	enum steer_method method;

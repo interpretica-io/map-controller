@@ -690,6 +690,7 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 
 	/* Update SteeringHistory */
 	timestamp_update(&a->time);
+	time(&a->steer_time);
 
 	if (src_bssid)
 		memcpy(a->src_bssid, src_bssid, 6);
