@@ -300,6 +300,10 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 
 	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_BSTA);
 
+	if (!entry) {
+		entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_STA);
+	}
+
 	if (WARN_ON(!entry))
 		/* fall back to old find - TODO: deprecate */
 		return _cntlr_find_sta(c, mac);
@@ -1058,7 +1062,8 @@ struct wifi_sta_element *cntlr_wifi_alloc_sta(struct controller *c,
 	return wse;
 }
 
-struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
+struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
+		bool is_bsta)
 {
 	struct sta *s;
 
@@ -1081,7 +1086,9 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr)
 		return NULL;
 	}
 
-	allmac_insert(&c->mac_table, macaddr, MAC_ENTRY_BSTA, (void *)s);
+	allmac_insert(&c->mac_table, macaddr,
+		is_bsta ? MAC_ENTRY_BSTA : MAC_ENTRY_STA,
+		(void *)s);
 
 	cntlr_init_sta_steer_counters(s);
 

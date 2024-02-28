@@ -610,7 +610,9 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 				offset += 2; /* conntime */
 
-				s = cntlr_add_sta(c, macaddr);
+				bsta = cntlr_iterate_fbss(c, macaddr);
+
+				s = cntlr_add_sta(c, macaddr, bsta != NULL);
 				if (!s)
 					continue;
 
@@ -618,7 +620,6 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				s->fh = fh;
 				s->de_sta->conn_time = conntime;
 
-				bsta = cntlr_iterate_fbss(c, macaddr);
 				if (bsta) {
 					/* The client is an agent and the iface is a bSTA */
 					memcpy(bsta->upstream_bssid, bssid, 6);
