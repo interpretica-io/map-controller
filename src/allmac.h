@@ -17,6 +17,7 @@ enum allmac_type {
 	MAC_ENTRY_BSTA,				/**< backhaul STA MAC */
 	MAC_ENTRY_ALID,				/**< node alid MAC */
 	MAC_ENTRY_RADIO,			/**< radio MAC */
+	MAC_ENTRY_STA,				/**< normal STA MAC */
 	_MAC_ENTRY_MAX
 };
 

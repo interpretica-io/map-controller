@@ -44,6 +44,8 @@ const char *allmac_type2str(enum allmac_type type)
 		return "alid";
 	case MAC_ENTRY_RADIO:
 		return "radio";
+	case MAC_ENTRY_STA:
+		return "sta";
 	case MAC_ENTRY_UNKNOWN:
 	default:
 		return "unknown";
