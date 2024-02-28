@@ -1103,6 +1103,15 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_SEC]) {
 		const char *sec = tb[CRED_SEC]->v.string;
 
+		if (cred->band == BAND_6 &&
+		    strcmp(sec, "sae") && strcmp(sec, "dpp") &&
+		    strcmp(sec, "dpp+sae") && strcmp(sec, "sae+dpp")) {
+			dbg("|%s:%d| cred:%s sec:%s is not valid\n", __func__,
+				__LINE__, cred->ssid, sec);
+			free(cred);
+			return -1;
+		}
+
 		if (!strncmp(sec, "sae-mixed", 9)) {
 			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK);
 			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK_T);
