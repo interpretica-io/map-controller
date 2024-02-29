@@ -298,11 +298,21 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 {
 	struct map_macaddr_entry *entry = NULL;
 
-	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_BSTA);
+	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_STA);
 
-	if (!entry) {
-		entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_STA);
-	}
+	if (WARN_ON(!entry))
+		/* fall back to old find - TODO: deprecate */
+		return _cntlr_find_sta(c, mac);
+
+	return (struct sta*)entry->data;
+}
+
+/* find bsta by macaddress */
+struct sta *cntlr_find_bsta(struct controller *c, uint8_t *mac)
+{
+	struct map_macaddr_entry *entry = NULL;
+
+	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_BSTA);
 
 	if (WARN_ON(!entry))
 		/* fall back to old find - TODO: deprecate */
@@ -1067,7 +1077,8 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
 {
 	struct sta *s;
 
-	s = cntlr_find_sta(c, macaddr);
+	s = is_bsta ? cntlr_find_bsta(c, macaddr)
+	            : cntlr_find_sta(c, macaddr);
 	if (s)
 		return s;
 

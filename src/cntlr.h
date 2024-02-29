@@ -398,6 +398,7 @@ void cntlr_notify_client_steer_result(struct controller *c,
 struct steer_control_config *get_steer_control_config(struct controller *c);
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr, bool is_bsta);
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
+struct sta *cntlr_find_bsta(struct controller *c, uint8_t *mac);
 
 int cntlr_get_node_assoclist(struct controller *c, uint8_t *node_alid,
 			     int *num_sta, uint8_t *sta_macaddrs);
