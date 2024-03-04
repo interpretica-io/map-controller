@@ -667,12 +667,9 @@ static int cntlr_config_get_base(struct controller_config *c,
 
 	if (tb[CNTLR_PROFILE]) {
 		c->map_profile = atoi(tb[CNTLR_PROFILE]->v.string);
-		if (c->map_profile < MULTIAP_PROFILE_1)
-			c->map_profile = MULTIAP_PROFILE_1;
-		else if (c->map_profile > EASYMESH_VERSION)
-			c->map_profile = EASYMESH_VERSION;
-	} else
-		c->map_profile = EASYMESH_VERSION;
+	} else {
+		c->map_profile = DEFAULT_MULTIAP_PROFILE;
+	}
 
 	if (tb[CNTLR_ENABLED]) {
 		const char *val = tb[CNTLR_ENABLED]->v.string;
