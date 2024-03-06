@@ -2131,7 +2131,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 	uint8_t opclass = 0;
 	uint8_t channel = 255; /* use channel report by default */
-	struct sta_channel_report reports[STA_CHANNEL_REPORT_MAX_NUM];
+	struct sta_channel_report reports[STA_CHANNEL_REPORT_MAX_NUM] = {0};
 	uint8_t num_report = 0;
 
 	trace("%s: --->\n", __func__);
