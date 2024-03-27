@@ -844,6 +844,35 @@ DEFINE_ATTR(dpp_advertise_cce) = {
 #endif
 #endif
 
+#ifdef EASYMESH_VENDOR_EXT
+DEFINE_ATTR(disassociate_sta) = {
+	[DISASSOCIATE_STA_ATTR_AGENT] = {
+		.optional = 0,
+		.pol = {
+			.name = "agent",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "AL-address of Agent to which the disassociate STA CMDU is to be sent",
+	},
+	[DISASSOCIATE_STA_ATTR_STA] = {
+		.optional = 0,
+		.pol = {
+			.name = "sta",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "STA's macaddress.",
+	},
+	[DISASSOCIATE_STA_ATTR_REASON] = {
+		.optional = 1,
+		.pol = {
+			.name = "reason",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "Reason code for the disassociation.",
+	}
+};
+#endif
+
 /**
  * @ingroup cmdlist
  * @brief List of Controller APIs
@@ -921,6 +950,9 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(dpp_enrollee_uri, "Provide a DPP URI to be used for Eth based onboarding"),
 	CNTLR_CMD(dpp_advertise_cce, "Inform an agent to start or stop advertising CCE"),
 #endif
+#endif
+#ifdef EASYMESH_VENDOR_EXT
+	CNTLR_CMD(disassociate_sta, "Tell an agent to disassociate a STA."),
 #endif
 	CNTLR_CMD(null_command, ""),
 };

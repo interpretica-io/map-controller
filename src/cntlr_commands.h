@@ -505,6 +505,26 @@ enum dpp_advertise_cce_attrs {
 };
 #endif
 #endif
+
+#ifdef EASYMESH_VENDOR_EXT
+/**
+ * @enum disassociate_sta_attrs
+ * @brief Disassociate STA attributes
+ *
+ * @ingroup cmdattrs
+ * @DISASSOCIATE_STA_ATTR_AGENT: Agent's AL-address.
+ * @DISASSOCIATE_STA_ATTR_STA: STA macaddress.
+ * @DISASSOCIATE_STA_ATTR_REASON: Disassociate reason.
+ * @NUM_ATTRS_DISASSOCIATE_STA: Number of disassociate STA attributes.
+ */
+enum disassociate_sta_attrs {
+	DISASSOCIATE_STA_ATTR_AGENT,
+	DISASSOCIATE_STA_ATTR_STA,
+	DISASSOCIATE_STA_ATTR_REASON,
+	NUM_ATTRS_DISASSOCIATE_STA,
+};
+#endif
+
 /**
  * Parse command with optional JSON arguments.
  * @param[in] command command name

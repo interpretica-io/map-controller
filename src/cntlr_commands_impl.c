@@ -2741,6 +2741,58 @@ int COMMAND(dpp_advertise_cce)(void *priv, void *args, void *out)
 #endif
 #endif
 
+#ifdef EASYMESH_VENDOR_EXT
+int COMMAND(disassociate_sta)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_DISASSOCIATE_STA];
+	struct cmdu_buff *cmdu;
+	uint8_t agent[6] = {0};
+	char agentstr[18] = {0};
+	char sta_macstr[18] = {0};
+	uint8_t sta[6] = {0};
+	uint16_t reason = 0;
+	uint16_t mid = 0xffff;
+	int ret;
+
+	ret = controller_command_parse("disassociate_sta", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	strncpy(agentstr, blobmsg_data(tb[DISASSOCIATE_STA_ATTR_AGENT]), sizeof(agentstr) - 1);
+	if (!hwaddr_aton(agentstr, agent))
+		return -EINVAL;
+
+
+	strncpy(sta_macstr, blobmsg_data(tb[DISASSOCIATE_STA_ATTR_STA]), sizeof(sta_macstr) - 1);
+	if (!hwaddr_aton(sta_macstr, sta))
+		return -EINVAL;
+
+
+	if (tb[DISASSOCIATE_STA_ATTR_REASON])
+		reason = (uint16_t) blobmsg_get_u32(tb[DISASSOCIATE_STA_ATTR_REASON]);
+
+	cmdu = cntlr_gen_vendor_specific_disassociate_sta(c, sta, reason);
+	if (!cmdu)
+		return -1;
+
+	memcpy(cmdu->origin, agent, 6);
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
+#endif
+
 #if 0
 int controller_init_apis()
 {

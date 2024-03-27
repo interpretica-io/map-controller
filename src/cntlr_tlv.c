@@ -2051,3 +2051,49 @@ int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_
 	return 0;
 }
 #endif /* EASYMESH_VERSION > 2 */
+
+#ifdef EASYMESH_VENDOR_EXT
+int cntlr_gen_vendor_specific_disassociate_sta_tlv(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *sta, uint16_t reason)
+{
+	struct tlv *t;
+	struct tlv_vendor_disassociate_sta *data;
+	int ret;
+	const uint8_t vendor_oui[4] = {0};
+	uint8_t oui2[3];
+	uint32_t oui = 0;
+
+	BUF_PUT_BE24(vendor_oui, EASYMESH_VENDOR_EXT_OUI_DEFAULT);
+#ifdef EASYMESH_VENDOR_EXT_OUI
+	oui = EASYMESH_VENDOR_EXT_OUI;
+	BUF_PUT_BE24(vendor_oui, oui);
+#endif
+
+	/* prepare TLVs */
+	t = cmdu_reserve_tlv(frm, 32);
+	if (!t) {
+		dbg("%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t->type = TLV_TYPE_VENDOR_SPECIFIC;
+	t->len = 11;
+	data = (struct tlv_vendor_disassociate_sta *)t->data;
+
+	memcpy(oui2, vendor_oui, 3);
+	/* TODO: use the same vendor oui-type instead of a new oui2 here */
+	oui2[2] += 2;
+
+	memcpy(data->oui, oui2, 3);
+	memcpy(data->macaddr, sta, 6);
+	BUF_PUT_BE16(data->reason, reason);
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		err("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
+#endif

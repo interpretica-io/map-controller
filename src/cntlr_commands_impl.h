@@ -58,5 +58,7 @@ DECLARE_COMMAND(dpp_enrollee_uri);
 DECLARE_COMMAND(dpp_advertise_cce);
 #endif
 #endif
-
+#ifdef EASYMESH_VENDOR_EXT
+DECLARE_COMMAND(disassociate_sta);
+#endif
 #endif /* CONTROLLER_COMMAND_IMPL_H */

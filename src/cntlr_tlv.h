@@ -22,6 +22,12 @@ struct tlv_vendor_bbss {
 		} bbss[];
 	} radios[];
 } __attribute__((packed));
+
+struct tlv_vendor_disassociate_sta {
+	uint8_t oui[3];
+	uint8_t macaddr[6];
+	uint16_t reason;
+} __attribute__((packed));
 #endif
 
 uint8_t *extract_tlv_by_type(struct cmdu_buff *cmdu, uint8_t tlv_type);
@@ -185,4 +191,9 @@ struct cmdu_buff * cntrl_gen_channel_sel_request(struct controller *c,
 						uint8_t *agent,
 						uint8_t *radio_id,
 						struct wifi_radio_opclass *opclass);
+
+#ifdef EASYMESH_VENDOR_EXT
+int cntlr_gen_vendor_specific_disassociate_sta_tlv(struct controller *c,
+		struct cmdu_buff *frm, uint8_t *sta, uint16_t reason);
+#endif
 #endif /* CNTLR_TLV_GEN_H */
