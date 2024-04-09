@@ -101,4 +101,11 @@ bool validate_early_ap_caps_report(struct cmdu_buff *cmdu,
 				   struct tlv *tlvs[][TLV_MAXNUM],
 				   size_t tlvs_size, uint8_t profile);
 #endif
+
+#ifdef EASYMESH_VENDOR_EXT
+bool validate_vendor_specific(struct cmdu_buff *cmdu,
+	struct tlv *tlvs[][TLV_MAXNUM], size_t tlvs_size,
+	uint8_t profile);
+#endif
+
 #endif /* CMDU_VALIDATE */

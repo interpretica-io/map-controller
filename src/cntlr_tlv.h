@@ -11,6 +11,19 @@
 #define CNTLR_TLV_GEN_H
 
 #ifdef EASYMESH_VENDOR_EXT
+
+/* Vendor TLV types supported by our implementation */
+enum tlv_vendor_type_impl {
+	TLV_VENDOR_TYPE_IMPL_UNSPEC = 0,
+	TLV_VENDOR_TYPE_IMPL_PROBE_REQ = 1, /* Probe Requests */
+};
+
+/* Vendor TLV structure for our implementation */
+struct tlv_vendor_impl {
+	struct tlv_vendor_specific vendor;
+	uint8_t vendor_type; /* Belongs to tlv_vendor_type_impl enumeration */
+} __attribute__((packed));
+
 struct tlv_vendor_bbss {
 	uint8_t oui[3];
 	uint8_t num_radios;
@@ -28,6 +41,13 @@ struct tlv_vendor_disassociate_sta {
 	uint8_t macaddr[6];
 	uint16_t reason;
 } __attribute__((packed));
+
+struct tlv_vendor_probe_req {
+	struct tlv_vendor_impl vendor_impl;
+	uint8_t macaddr[6];
+	uint8_t rcpi;
+} __attribute__((packed));
+
 #endif
 
 uint8_t *extract_tlv_by_type(struct cmdu_buff *cmdu, uint8_t tlv_type);

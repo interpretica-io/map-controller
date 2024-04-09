@@ -189,6 +189,12 @@ int debug_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	return 0;
 }
 
+int debug_vendor_specific(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
+{
+	trace("%s: --->\n", __func__);
+	return 0;
+}
+
 int debug_ap_autoconfig_search(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
