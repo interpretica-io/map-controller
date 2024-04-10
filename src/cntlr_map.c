@@ -3488,20 +3488,16 @@ int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu,
 	if (tv[0][0]) {
 		struct tlv_sta_mac *p = (struct tlv_sta_mac *)tv[0][0]->data;
 		struct sta *s = NULL;
-		struct bcnreq *br = NULL, *tmp;
 
 		s = cntlr_find_sta(c, p->macaddr);
 		if (!s)
 			return -1;
 
-		list_for_each_entry_safe(br, tmp, &c->bcnreqlist, list) {
-			if (!memcmp(br->sta_mac, s->de_sta->macaddr, 6)) {
-				dbg("%s found bcnreq for sta:" MACFMT ", remove it\n", __func__, MAC2STR(br->sta_mac));
-				list_del(&br->list);
-				free(br);
-			}
-		}
+		/* Remove all measurements */
 		free_bcn_metrics(c, s);
+
+		/* Clean measurement request list */
+		cntlr_clean_bcnreqlist_sta(c, s);
 	}
 
 	return 0;

@@ -1373,6 +1373,7 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almac)
 
 void cntlr_clean_stalist(struct controller *c)
 {
+	dbg("%s: --->\n", __func__);
 	struct sta *s = NULL, *tmp;
 
 	list_for_each_entry_safe(s, tmp, &c->stalist, list) {
@@ -1386,6 +1387,7 @@ void cntlr_clean_stalist(struct controller *c)
 
 void cntlr_clean_bcnreqlist(struct controller *c)
 {
+	dbg("%s: --->\n", __func__);
 	struct bcnreq *b = NULL, *tmp;
 
 	list_for_each_entry_safe(b, tmp, &c->bcnreqlist, list) {
@@ -1393,6 +1395,22 @@ void cntlr_clean_bcnreqlist(struct controller *c)
 		free(b);
 	}
 }
+
+void cntlr_clean_bcnreqlist_sta(struct controller *c, struct sta *s)
+{
+	dbg("%s: --->\n", __func__);
+	struct bcnreq *b = NULL, *tmp;
+
+	list_for_each_entry_safe(b, tmp, &c->bcnreqlist, list) {
+		if (!memcmp(b->sta_mac, s->de_sta->macaddr, 6)) {
+			dbg("%s found bcnreq for sta:" MACFMT ", remove it\n",
+			    __func__, MAC2STR(b->sta_mac));
+			list_del(&b->list);
+			free(b);
+		}
+	}
+}
+
 void node_clean_linklist(struct controller *c)
 {
         struct netif_link *l = NULL, *tmp;
@@ -1497,7 +1515,13 @@ static void cntlr_clean_nodelist(struct controller *c)
 
 void free_bcn_metrics(struct controller *c, struct sta *s)
 {
+	dbg("%s: --->\n", __func__);
 	struct wifi_sta_meas_report *b = NULL, *tmp;
+
+	if (!s || !s->de_sta) {
+		dbg("%s: Unexpected empty STA reference!\n", __func__);
+		return;
+	}
 
 	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
 		list_del(&b->list);
@@ -1508,6 +1532,7 @@ void free_bcn_metrics(struct controller *c, struct sta *s)
 
 static void cntlr_clean_stalist_from_bssid(struct controller *c, uint8_t *bssid)
 {
+	dbg("%s: --->\n", __func__);
 	struct sta *s = NULL, *tmp;
 
 	list_for_each_entry_safe(s, tmp, &c->stalist, list) {
