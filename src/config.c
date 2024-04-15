@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/random.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
@@ -631,6 +632,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 {
 	enum {
 		CNTLR_ENABLED,
+		CNTLR_ID,		/* 1905 AL-macaddress of the controller */
+		CNTLR_NETWORK_ID,	/* UUID of the Multi-AP network */
 		CNTLR_REGISTRAR,
 		CNTLR_DEBUG,
 		CNTLR_RESEND_NUM,
@@ -648,6 +651,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 	};
 	const struct uci_parse_option opts[NUM_CNTLR_ATTRS] = {
 		[CNTLR_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING },
+		[CNTLR_ID] = { .name = "id", .type = UCI_TYPE_STRING },
+		[CNTLR_NETWORK_ID] = { .name = "network_id", .type = UCI_TYPE_STRING },
 		[CNTLR_REGISTRAR] = { .name = "registrar", .type = UCI_TYPE_STRING },
 		[CNTLR_DEBUG] = { .name = "debug", .type = UCI_TYPE_STRING },
 		[CNTLR_RESEND_NUM] = { .name = "resend_num", .type = UCI_TYPE_STRING },
@@ -662,6 +667,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		[CNTRL_MAX_NODE_BH_HOPS] = { .name = "max_node_bh_hops", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
+	char uuidstr[37] = {0};
 
 	uci_parse_section(s, opts, NUM_CNTLR_ATTRS, tb);
 
@@ -675,6 +681,31 @@ static int cntlr_config_get_base(struct controller_config *c,
 		const char *val = tb[CNTLR_ENABLED]->v.string;
 
 		c->enabled = atoi(val) == 1 ? true : false;
+	}
+
+	if (tb[CNTLR_ID]) {
+		const char *val = tb[CNTLR_ID]->v.string;
+
+		if (strlen(val) != 17)
+			return -1;
+
+		hwaddr_aton(val, c->id);
+	}
+
+	if (tb[CNTLR_NETWORK_ID]) {
+		char *val = tb[CNTLR_NETWORK_ID]->v.string;
+
+		if (strlen(val) == 36) {
+			strncpy(uuidstr, val, sizeof(uuidstr));
+			uuid_strtob(uuidstr, c->network_id);
+		}
+	} else {
+		c->update_config = true;
+		chrCmd(uuidstr, sizeof(uuidstr), "uuidgen -t 2>/dev/null");
+		if (uuidstr[0] != '\0' && strlen(uuidstr) == 36)
+			uuid_strtob(uuidstr, c->network_id);
+		else
+			getrandom(c->network_id, 16, GRND_NONBLOCK);
 	}
 
 	if (tb[CNTLR_REGISTRAR]) {
@@ -1861,6 +1892,24 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 	clean_qos_policy_list(&old.qos.policy.mscs_disallowed);
 	clean_qos_policy_list(&old.qos.policy.scs_disallowed);
 #endif
+
+	if (cfg->update_config) {
+		struct uci_section *s;
+
+		s = uci_lookup_section(ctx, pkg, "controller");
+		if (s) {
+			char network_id[37] = {0};
+			int ret;
+
+			uuid_btostr(cfg->network_id, network_id);
+			ret = set_value(ctx, pkg, s, "network_id", network_id, UCI_TYPE_STRING);
+			if (!ret) {
+				uci_commit(ctx, &pkg, false);
+				cfg->update_config = false;
+			}
+		}
+	}
+
 	uci_free_context(ctx);
 
 	return diff;

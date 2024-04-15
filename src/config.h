@@ -210,6 +210,9 @@ struct dpp_controller_cfg {
 
 struct controller_config {
 	bool enabled;
+	bool update_config;       /* true if writeback to config is pending */
+	uint8_t id[6];            /* 1905 AL-macaddress of this Controller */
+	uint8_t network_id[16];   /* UUID of the Multi-AP network */
 	bool has_registrar_6g;
 	bool has_registrar_5g;
 	bool has_registrar_2g;

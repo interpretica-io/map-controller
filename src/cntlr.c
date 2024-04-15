@@ -2402,6 +2402,8 @@ void run_controller(void)
 	if (ret)
 		goto out_exit;
 
+	memcpy(c->cfg.id, c->almac, 6);
+
 	cntlr_resync_config(c, false);
 
 	if (!c->cfg.enabled)
