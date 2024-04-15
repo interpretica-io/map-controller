@@ -127,7 +127,7 @@ struct active_sta *as_insert(struct hlist_head *as_table, unsigned char *hwaddr,
 
 void as_print(struct hlist_head *as_table)
 {
-	struct active_sta *as;
+	struct active_sta *as = NULL;
 	int i;
 
 	dbg("Currently active STAs:\n");

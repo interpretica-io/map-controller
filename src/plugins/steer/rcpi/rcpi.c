@@ -55,7 +55,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	trace("%s: --------->\n", __func__);
 
 	struct rcpi_steer_control *sctrl = (struct rcpi_steer_control *)priv;
-	struct wifi_sta_meas_report *b;
+	struct wifi_sta_meas_report *b = NULL;
 	uint8_t current_bss_rcpi = s->sta->rcpi;
 
 	s->verdict = STEER_VERDICT_UNDECIDED;

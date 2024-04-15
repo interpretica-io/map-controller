@@ -317,7 +317,7 @@ int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 		switch (frametype) {
 		case DPP_PA_AUTHENTICATION_REQ: {
 			if (proxy) {
-				struct node *n;
+				struct node *n = NULL;
 
 				list_for_each_entry(n, &c->nodelist, list) {
 					memcpy(resp->origin, n->alid, 6);

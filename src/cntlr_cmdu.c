@@ -1307,7 +1307,7 @@ out:
 int send_agent_list_to_all_nodes(struct controller *c)
 {
 	struct cmdu_buff *cmdu;
-	struct node *node;
+	struct node *node = NULL;
 	int ret;
 
 	dbg("%s: --->\n", __func__);

@@ -172,7 +172,7 @@ static int cntlr_dbg_clear_steer_summary(struct ubus_context *ctx, struct ubus_o
 static struct wifi_radio_opclass *
 cntrl_dbg_get_cur_opclass_by_bssid(struct controller *c, const unsigned char *bssid)
 {
-	struct node *node;
+	struct node *node = NULL;
 
 	list_for_each_entry(node, &c->nodelist, list) {
 		struct netif_radio *radio = NULL;
@@ -224,7 +224,7 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 				      const char *method, struct blob_attr *msg)
 {
 	struct controller *c = container_of(obj, struct controller, obj_dbg);
-	struct node *node;
+	struct node *node = NULL;
 	struct blob_buf bb = { 0 };
 	char macaddrstr[18] = { 0 };
 

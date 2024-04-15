@@ -2112,7 +2112,7 @@ int COMMAND(query_channel_pref)(void *priv, void *args, void *out)
 	}
 
 	if (hwaddr_is_zero(agent_mac)) {
-		struct node *n;
+		struct node *n = NULL;
 
 		list_for_each_entry(n, &c->nodelist, list) {
 			cmdu = cntlr_gen_channel_preference_query(c, n->alid);
@@ -2142,7 +2142,7 @@ err_out:
 
 static void add_array_meas_reportlist(struct blob_buf *bb, struct sta *s)
 {
-	struct wifi_sta_meas_report *bcn;
+	struct wifi_sta_meas_report *bcn = NULL;
 	char bssstr[18] = {0};
 	void *t;
 
@@ -2462,8 +2462,8 @@ void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *op
 static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 {
 	struct blob_buf *bb = (struct blob_buf *)out;
-	struct node *n;
-	struct sta *s;
+	struct node *n = NULL;
+	struct sta *s = NULL;
 	uint8_t cur_opclass_id;
 	void *a, *b;
 

@@ -55,7 +55,7 @@ static int clean_agentlist(struct node_policy *p)
 struct dpp_controller_cfg *get_dpp_controller_by_band(struct controller_config *c,
 		enum wifi_band band)
 {
-	struct dpp_controller_cfg *p;
+	struct dpp_controller_cfg *p = NULL;
 
 	list_for_each_entry(p, &c->dpp_cntlrlist, list) {
 		if (band == p->band)

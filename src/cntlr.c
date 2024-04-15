@@ -398,7 +398,7 @@ struct node *cntlr_find_node_by_iface(struct controller *c, uint8_t *bssid)
 	struct node *n = NULL;
 
 	list_for_each_entry(n, &c->nodelist, list) {
-		struct netif_radio *r;
+		struct netif_radio *r = NULL;
 
 		list_for_each_entry(r, &n->radiolist, list) {
 			struct netif_iface *p = NULL;
@@ -530,7 +530,7 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almac)
 
 static void cntlr_log_nodes(struct controller *c)
 {
-	struct node *n;
+	struct node *n = NULL;
 	int i = 0;
 
 	list_for_each_entry(n, &c->nodelist, list) {
@@ -550,7 +550,7 @@ static int forall_node_update_neighbors(struct controller *c)
 
 void cntrl_send_max_wifi_bh_hops_policy(struct controller *c)
 {
-	struct node *node;
+	struct node *node = NULL;
 
 	if (c->cfg.max_node_bh_hops == 0)
 		return;
@@ -566,7 +566,7 @@ void cntrl_send_max_wifi_bh_hops_policy(struct controller *c)
 		} bh_control = UNBLOCK;
 		struct bh_topology_dev *bh_topo_dev =
 			find_bh_topology_device(node->alid);
-		struct netif_radio *radio;
+		struct netif_radio *radio = NULL;
 
 		if (!bh_topo_dev) {
 			err("%s: device not found in bh topo model, logical error.\n", __func__);
@@ -1700,7 +1700,7 @@ static void cntlr_ieee1905_cmdu_event_handler(void *cntlr,
 static void cntlr_query_nodes(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, query_nodes);
-	struct node *n;
+	struct node *n = NULL;
 
 	list_for_each_entry(n, &c->nodelist, list) {
 		struct cmdu_buff *cmdu;
@@ -1743,7 +1743,7 @@ bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 			reloaded = true;
 		}
 	} else if (diff & (CONFIG_DIFF_AGENT_POLICY | CONFIG_DIFF_AGENT_POLICY_CNT)) {
-		struct node_policy *p;
+		struct node_policy *p = NULL;
 		struct node *n = NULL;
 
 
@@ -1825,7 +1825,7 @@ bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 #ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent)
 {
-	struct node *n;
+	struct node *n = NULL;
 	uint8_t proto = 0xab;
 	struct cmdu_buff *cmdu;
 
@@ -1957,7 +1957,7 @@ static void renew_nodes_configuration(struct controller *c)
 static void combined_link_metric_periodic_collection(struct controller *c)
 {
 	trace("%s: --->\n", __func__);
-	struct node *p;
+	struct node *p = NULL;
 	uint8_t *radiolist = NULL, *bsslist = NULL;
 
 	/* AP metrics query for each agent */
@@ -1966,7 +1966,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		uint8_t *new_radiolist;
 		struct node *n;
 		struct cmdu_buff *cmdu;
-		struct netif_radio *r;
+		struct netif_radio *r = NULL;
 		int num_bss = 0, num_radio = 0;
 		uint8_t hwaddr[6];
 
@@ -1975,7 +1975,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		memcpy(hwaddr, p->alid, 6);
 		/* For each radio */
 		list_for_each_entry(r, &p->radiolist, list) {
-			struct netif_iface *bss;
+			struct netif_iface *bss = NULL;
 			int radio_index;
 
 			/* Building a radiolist of all radios */
@@ -2412,7 +2412,7 @@ void run_controller(void)
 	{
 		/* TODO: diff always 1 after first round, will cause failures on
 		 * first reload */
-		struct node_policy *np;
+		struct node_policy *np = NULL;
 
 		list_for_each_entry(np, &c->cfg.nodelist, list) {
 			struct node *n;

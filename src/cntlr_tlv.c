@@ -566,7 +566,7 @@ int cntlr_gen_steering_policy(struct controller *c, struct node_policy *a,
 	int ret, i;
 	int offset = 0;
 	struct tlv *t;
-	struct stax *x;
+	struct stax *ex = NULL, *btex = NULL;
 	uint8_t sta_mac[6] = {0};
 	uint8_t num_nosteer_index = 0;
 	uint8_t num_nobtmsteer_index = 0;
@@ -580,18 +580,18 @@ int cntlr_gen_steering_policy(struct controller *c, struct node_policy *a,
 	t->type = MAP_TLV_STEERING_POLICY;
 
 	num_nosteer_index = offset++;
-	list_for_each_entry(x, &a->steer_exlist, list) {
+	list_for_each_entry(ex, &a->steer_exlist, list) {
 		num_nosteer++;
-		hwaddr_aton(x->macstring, sta_mac);
+		hwaddr_aton(ex->macstring, sta_mac);
 		memcpy(t->data + offset, sta_mac, 6);
 		offset += 6;
 	}
 	t->data[num_nosteer_index] = num_nosteer;
 
 	num_nobtmsteer_index = offset++;
-	list_for_each_entry(x, &a->btmsteer_exlist, list) {
+	list_for_each_entry(btex, &a->btmsteer_exlist, list) {
 		num_nobtmsteer++;
-		hwaddr_aton(x->macstring, sta_mac);
+		hwaddr_aton(btex->macstring, sta_mac);
 		memcpy(t->data + offset, sta_mac, 6);
 		offset += 6;
 	}
@@ -2001,7 +2001,7 @@ int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_
 	int ret;
 	struct tlv *t;
 	struct tlv_agent_list *tlv_data;
-	struct node *n;
+	struct node *n = NULL;
 	int i;
 	const uint16_t max_tlv_len = 512;
 

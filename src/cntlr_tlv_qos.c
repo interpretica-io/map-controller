@@ -172,7 +172,7 @@ static int _cntlr_gen_qos_management_policy_tlv(struct controller *c,
 int cntlr_gen_qos_management_policy_tlv(struct controller *c,
                                         struct cmdu_buff *frm)
 {
-	struct qos_mgmt_policy_elem *elem;
+	struct qos_mgmt_policy_elem *elem = NULL;
 	uint8_t **mscs_data = NULL;
 	uint32_t mscs_num = 0;
 	uint8_t **scs_data = NULL;
