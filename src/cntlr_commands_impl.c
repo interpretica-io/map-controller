@@ -200,10 +200,18 @@ int COMMAND(scan)(void *priv, void *args, void *out)
 	sreq.is_fresh_scan = fresh_scan;
 
 	if (!tb[SCAN_ATTR_BAND] && !tb[SCAN_ATTR_RADIO] &&
-	    !tb[SCAN_ATTR_OPCLASS] && tb[SCAN_ATTR_CHANNEL]) {
+	    !tb[SCAN_ATTR_OPCLASS] && !tb[SCAN_ATTR_CHANNEL]) {
+		struct netif_radio *r = NULL;
+		int ri = 0;
+
 		wildcard_scan = true;
-		//TODO: include all radios and their supported opclasses in the
-		// scan request.
+
+		/* Include all radios in the scan request */
+
+		list_for_each_entry(r, &n->radiolist, list) {
+			memcpy(sreq.radios[ri++].radio_mac, r->radio_el->macaddr, 6);
+			sreq.num_radio++;
+		}
 	}
 
 	if (!wildcard_scan && fresh_scan && !tb[SCAN_ATTR_BAND] && !tb[SCAN_ATTR_RADIO]) {
@@ -250,7 +258,6 @@ int COMMAND(scan)(void *priv, void *args, void *out)
 		if (!hwaddr_aton(radiostr, radio))
 			return -EINVAL;
 
-
 		list_for_each_entry(r, &n->radiolist, list) {
 			if (!memcmp(r->radio_el->macaddr, radio, 6)) {
 				memcpy(sreq.radios[0].radio_mac, radio, 6);
@@ -266,14 +273,51 @@ int COMMAND(scan)(void *priv, void *args, void *out)
 	}
 
 	if (tb[SCAN_ATTR_OPCLASS])
-		num_opclass = blobmsg_check_array(tb[SCAN_ATTR_OPCLASS], BLOBMSG_TYPE_ARRAY);
+		num_opclass = blobmsg_check_array(tb[SCAN_ATTR_OPCLASS], BLOBMSG_TYPE_INT32);
 
 	if (tb[SCAN_ATTR_CHANNEL])
-		num_channel = blobmsg_check_array(tb[SCAN_ATTR_CHANNEL], BLOBMSG_TYPE_ARRAY);
+		num_channel = blobmsg_check_array(tb[SCAN_ATTR_CHANNEL], BLOBMSG_TYPE_INT32);
+
 
 	if (num_opclass > 0 && num_channel > 0) {
-		dbg("Only one opclass is allowed when channel list is provided\n");
+		dbg("Either opclass or channel list is allowed\n");
 		return -EINVAL;
+	}
+
+	if (num_opclass == 0 && num_channel == 0) {
+		int i;
+
+		/* Include all opclasses for requested radios */
+
+		for (i = 0; i < sreq.num_radio; i++) {
+			struct wifi_radio_opclass *supp_opclass = NULL;
+			struct netif_radio *r = NULL;
+			int j;
+
+			r = find_radio_by_mac(c, sreq.radios[i].radio_mac);
+			if (!r || !r->radio_el)
+				continue;
+
+			supp_opclass = &r->radio_el->supp_opclass;
+
+			for (j = 0; j < supp_opclass->num_opclass; j++) {
+				struct wifi_radio_opclass_entry *e = NULL;
+				int io = 0;
+
+				e = &supp_opclass->opclass[j];
+				if (wifi_opclass_id_supported(supp_opclass, e->id)
+						&& wifi_opclass_get_bw(e->id) == 20) {
+
+					io = sreq.radios[i].num_opclass;
+					if (io >= SCAN_REQ_MAX_NUM_OPCLASS) {
+						dbg("skip skan of opclass %d - max number exceeded\n", e->id);
+						break;
+					}
+					sreq.radios[i].opclasses[io].classid = e->id;
+					sreq.radios[i].num_opclass++;
+				}
+			}
+		}
 	}
 
 	if (num_opclass > 0) {
@@ -282,47 +326,119 @@ int COMMAND(scan)(void *priv, void *args, void *out)
 			sreq.radios[0].num_opclass = 0;
 		} else {
 			struct blob_attr *cur;
-			int m = 0;
 			int rem;
+			int i;
 
 			blobmsg_for_each_attr(cur, tb[SCAN_ATTR_OPCLASS], rem) {
 				uint8_t opclass = (uint8_t)blobmsg_get_u32(cur);
+				struct netif_radio *r = NULL;
+				struct wifi_radio_opclass_entry *e = NULL;
+				bool supported = false;
+				int io;
 
-				// TODO: verify that opclass is in band/radio
-				// and corresponds to 20MHz.
-				sreq.radios[0].opclasses[m++].classid = opclass;
-				if (m == SCAN_REQ_MAX_NUM_OPCLASS)
-					break;
-			}
-			sreq.radios[0].num_opclass = m;
+				/* Verify opclass is in band/radio and corresponds to 20MHz. */
 
-			if (num_channel == 0) {
-				/* include all channels in this opclass */
-				//TODO
+				for (i = 0; i < sreq.num_radio; i++) {
+					r = find_radio_by_mac(c, sreq.radios[i].radio_mac);
+					if (!r || !r->radio_el)
+						continue;
+					supported = wifi_opclass_id_supported(&r->radio_el->supp_opclass, opclass);
+					if (supported)
+						/* Opclass number can correspond to one radio only
+							i - contains index of radio in sreq for given opclass
+							r - contains pointer to radio for given opclass
+						 */
+						break;
+				}
+
+				if (!supported) {
+					dbg("skip skan of opclass %d - unsuported\n", opclass);
+					continue;
+				}
+
+				if (sreq.radios[i].num_opclass >= SCAN_REQ_MAX_NUM_OPCLASS) {
+					dbg("skip skan of opclass %d - maximum number exceeded\n", opclass);
+					continue;
+				}
+
+				if (wifi_opclass_get_bw(opclass) != 20) {
+					dbg("skip skan of opclass %d - not a 20MHz one\n", opclass);
+					continue;
+				}
+
+				e = wifi_opclass_find_entry(&r->radio_el->supp_opclass, opclass);
+				if (!e)
+					continue;
+
+				io = sreq.radios[i].num_opclass;
+				sreq.radios[i].opclasses[io].classid = opclass;
+				sreq.radios[i].num_opclass++;
 			}
 		}
 	}
 
-	if (tb[SCAN_ATTR_CHANNEL]) {
-		num_channel = blobmsg_check_array(tb[SCAN_ATTR_CHANNEL], BLOBMSG_TYPE_ARRAY);
-		if (num_channel > 0) {
-			if (!fresh_scan) {
-				dbg("channel entries ignored for non-fresh-scan\n");
-				sreq.radios[0].opclasses[0].num_channel = 0;
-			} else {
-				struct blob_attr *cur;
-				int k = 0;
-				int rem;
+	if (num_channel > 0) {
+		if (!fresh_scan) {
+			dbg("channel entries ignored for non-fresh-scan\n");
+			sreq.radios[0].opclasses[0].num_channel = 0;
+		} else {
+			struct blob_attr *cur;
+			int rem;
 
-				blobmsg_for_each_attr(cur, tb[SCAN_ATTR_CHANNEL], rem) {
-					uint8_t channel = (uint8_t)blobmsg_get_u32(cur);
+			blobmsg_for_each_attr(cur, tb[SCAN_ATTR_CHANNEL], rem) {
+				uint8_t channel = (uint8_t)blobmsg_get_u32(cur);
+				uint8_t opclass = 0;
+				bool opclass_found = false;
+				int i, j;
+				int io = 0, ic = 0;
 
-					// TODO: verify channel is 20Mhz and is in band/radio.
-					sreq.radios[0].opclasses[0].channels[k] = channel;
-					if (k == SCAN_REQ_MAX_NUM_OPCLASS)
-						break;
+				for (i = 0; i < sreq.num_radio; i++) {
+					struct netif_radio *r = NULL;
+
+					r = find_radio_by_mac(c, sreq.radios[i].radio_mac);
+					if (!r || !r->radio_el)
+						continue;
+
+					/* Find 20MHz opclass for channel provided in any band/radio */
+					opclass = wifi_opclass_get_id(&r->radio_el->supp_opclass, channel, 20);
+					if (opclass > 0)
+						break; /* no need to check other radios */
 				}
-				sreq.radios[0].opclasses[0].num_channel = k;
+
+				if (!opclass) {
+					dbg("skip skan of channel %d - no matching 20MHz opclass\n", channel);
+					continue;
+				}
+
+				/* Lookup opclass for given channel in current request */
+
+				for (j = 0; j < sreq.radios[i].num_opclass; j++) {
+					if (sreq.radios[i].opclasses[j].classid == opclass) {
+						opclass_found = true;
+						io = j;
+						break;
+					}
+				}
+
+				if (!opclass_found) {
+					/* Must add a new 20MHz opclass to the request */
+					if (sreq.radios[i].num_opclass >= SCAN_REQ_MAX_NUM_OPCLASS) {
+						dbg("skip skan - max num opclass exceeded\n");
+						continue;
+					}
+
+					io = sreq.radios[i].num_opclass;
+					sreq.radios[i].opclasses[io].classid = opclass;
+					sreq.radios[i].num_opclass++;
+				}
+
+				ic = sreq.radios[i].opclasses[io].num_channel;
+				if (ic >= SCAN_REQ_MAX_NUM_CHAN) {
+					dbg("skip skan - max num channel exceeded\n");
+					break;
+				}
+				sreq.radios[i].opclasses[io].channels[ic] = channel;
+				sreq.radios[i].opclasses[io].num_channel++;
 			}
 		}
 	}
@@ -371,7 +487,7 @@ int COMMAND(scanresults)(void *priv, void *args, void *out)
 		return -EINVAL;
 
 	if (tb[SCANRESULTS_ATTR_BAND]) {
-		int num_band = blobmsg_check_array(tb[SCANRESULTS_ATTR_BAND], BLOBMSG_TYPE_ARRAY);
+		int num_band = blobmsg_check_array(tb[SCANRESULTS_ATTR_BAND], BLOBMSG_TYPE_INT32);
 		if (num_band > 0) {
 			struct blob_attr *cur;
 			int rem = 0;
@@ -406,7 +522,7 @@ int COMMAND(scanresults)(void *priv, void *args, void *out)
 			num_radio = k;
 		}
 	} else if (tb[SCANRESULTS_ATTR_RADIO]) {
-		num_radio = blobmsg_check_array(tb[SCANRESULTS_ATTR_RADIO], BLOBMSG_TYPE_ARRAY);
+		num_radio = blobmsg_check_array(tb[SCANRESULTS_ATTR_RADIO], BLOBMSG_TYPE_STRING);
 		if (num_radio > 0) {
 			struct blob_attr *cur;
 			int rem = 0;
@@ -418,7 +534,7 @@ int COMMAND(scanresults)(void *priv, void *args, void *out)
 				uint8_t radio[6] = {0};
 				bool found = false;
 
-				strncpy(radiostr, blobmsg_data(tb[SCANRESULTS_ATTR_RADIO]), sizeof(radiostr) - 1);
+				strncpy(radiostr, blobmsg_get_string(cur), sizeof(radiostr) - 1);
 				if (!hwaddr_aton(radiostr, radio))
 					return -EINVAL;
 

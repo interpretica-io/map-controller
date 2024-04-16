@@ -625,25 +625,6 @@ uint8_t wifi_opclass_get_id(struct wifi_radio_opclass *opclass, uint8_t channel,
 	return 0; /* Not found */
 }
 
-bool wifi_opclass_supported(struct wifi_radio_opclass *opclass, uint8_t id)
-{
-	struct wifi_radio_opclass_entry *entry;
-	uint8_t pref;
-	int i;
-
-	entry = wifi_opclass_find_entry(opclass, id);
-	if (!entry)
-		return false;
-
-	for (i = 0; i < entry->num_channel; i++) {
-		pref = (entry->channel[i].preference & CHANNEL_PREF_MASK) >> 4;
-		if (pref)
-			return true;
-	}
-
-	return false;
-}
-
 void wifi_opclass_set_preferences(struct wifi_radio_opclass *opclass, uint8_t preference)
 {
 	struct wifi_radio_opclass_entry *entry;
