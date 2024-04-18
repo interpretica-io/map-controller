@@ -24,6 +24,10 @@ and explain some features of map-controller:
 
 ## UCI Configuration
 
+For a detailed view of the available map-controller UCI configuration options,
+see [UCI docs](https://dev.iopsys.eu/multi-ap/map-controller/-/blob/devel/docs/api/mapcontroller.md?ref_type=heads).
+
+
 A default configuration file which will propagate one fronthaul and one backhaul
 interface for the 5GHz and 2.4GHz bands respectively may look as such:
 
