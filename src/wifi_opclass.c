@@ -1272,6 +1272,7 @@ enum wifi_band wifi_opclass_get_band(int opclass)
 	case 134:
 	case 135:
 	case 136:
+	case 137:
 		return BAND_6;
 	default:
 		return BAND_UNKNOWN;
