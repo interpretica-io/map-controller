@@ -682,9 +682,17 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 
 	/* TODO: this section can probably be put in a better place */
 	r = cntlr_node_add_radio(c, n, radio_id);
-	if (r && r->radio_el)
-		r->radio_el->band = e_band;
+	if (!r)
+		goto out_send;
 
+	r->radio_el->band = e_band;
+#if (EASYMESH_VERSION >= 6)
+	if (r->wifi7_caps.ap.str_support || r->wifi7_caps.ap.nstr_support
+	    || r->wifi7_caps.ap.emlsr_support || r->wifi7_caps.ap.emlmr_support)
+		cntlr_gen_ap_mld_config(c, resp, n, r);
+#endif
+
+out_send:
 	memcpy(resp->origin, rx_cmdu->origin, 6);
 	cmdu_put_eom(resp);
 	return resp;

@@ -187,6 +187,10 @@ uint8_t *cntlr_gen_qos_mgmt_elem_desc(struct controller *c,
                                       uint32_t *out_len);
 #endif
 
+#if (EASYMESH_VERSION >= 6)
+int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
+			    struct node *n, struct netif_radio *r);
+#endif
 struct cmdu_buff * cntrl_gen_channel_sel_request(struct controller *c,
 						uint8_t *agent,
 						uint8_t *radio_id,

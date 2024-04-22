@@ -53,7 +53,6 @@ struct iface_credential {
 	uint8_t ssid[33];
 	uint16_t vlanid;
 	uint8_t multi_ap;
-	enum wifi_bsstype mode;
 	uint8_t disallow_bsta;
 	bool enabled;
 	struct list_head list;
@@ -67,7 +66,24 @@ struct iface_credential {
 	char model_number[33];
 	char serial_number[33];
 	uint8_t device_type[8];
+#if (EASYMESH_VERSION >= 6)
+	uint8_t mld_id; /* set to non-zero if iface belongs to an MLD section */
+#endif
 };
+
+#if (EASYMESH_VERSION >= 6)
+struct mld_credential {
+	uint8_t id;
+	enum wifi_security sec;
+	uint8_t key[65];
+	char ssid[33];
+	uint16_t vlanid;
+	uint8_t multi_ap;
+	bool enabled;
+	uint8_t num_affiliated_aps;
+	struct list_head list;
+};
+#endif
 
 enum agent_steer_policy {
 	AGENT_STEER_DISALLOW,                /* agent shall not steer based on rcpi */
@@ -233,10 +249,16 @@ struct controller_config {
 #if (EASYMESH_VERSION > 2)
 	char *dpp_uri_file;
 #endif
+#if (EASYMESH_VERSION >= 6)
+	int num_mlds;
+#endif
 	struct list_head nodelist;
 	struct list_head aplist;
 	struct list_head radiolist;
 	struct list_head scclist;		/* list of steer_control_config */
+#if (EASYMESH_VERSION >= 6)
+	struct list_head mldlist;
+#endif
 #if (EASYMESH_VERSION > 2)
 	struct list_head dpp_cntlrlist;
 	struct qos_control_config qos;

@@ -1190,7 +1190,6 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	struct netif_radio *r;
 
 	r = find_radio_by_node(c, n, radio);
-	// trace("-------------------> %s : raadio added "MACFMT"\n", MAC2STR(r->hwaddr));
 	if (r)
 		return r;
 
@@ -1198,14 +1197,16 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	if (!r)
 		return NULL;
 
-	INIT_LIST_HEAD(&r->iflist);
-	list_add(&r->list, &n->radiolist);
-	r->agent = n;
 	r->radio_el = cntlr_create_wifi_radio(c);
 	if (!r->radio_el) {
 		free(r);
 		return NULL;
 	}
+
+	INIT_LIST_HEAD(&r->iflist);
+	list_add(&r->list, &n->radiolist);
+	r->agent = n;
+
 	memcpy(r->radio_el->macaddr, radio, 6);
 
 	allmac_insert(&c->mac_table, radio, MAC_ENTRY_RADIO, (void *)r);
@@ -2200,7 +2201,7 @@ static int controller_subscribe_for_cmdus(struct controller *c)
 			CMDU_DPP_BOOTSTRAPING_URI,
 #endif
 #if (EASYMESH_VERSION > 5)
-			CMDU_EARLY_AP_CAPABILITY_REPORT
+			CMDU_EARLY_AP_CAPABILITY_REPORT,
 #endif
 			-1);
 	memcpy(c->cmdu_mask, cmdu_mask, sizeof(c->cmdu_mask));

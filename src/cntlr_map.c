@@ -3915,17 +3915,97 @@ int handle_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu,
 	return 0;
 }
 
-#if (EASYMESH_VERSION > 5)
-int handle_early_ap_cap_report(void *agent, struct cmdu_buff *cmdu, struct node *n)
+#if (EASYMESH_VERSION >= 6)
+int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s:--->\n", __func__);
+	struct controller *c = (struct controller *) cntlr;
+	struct tlv *tv[15][TLV_MAXNUM] = {0};
 
-	struct tlv *tv[1][TLV_MAXNUM] = {0};
-
-	if (!validate_early_ap_caps_report(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("cmdu validation: [AGENT LIST] failed\n");
+	if (!validate_early_ap_caps_report(cmdu, tv, 15, n->map_profile)) {
+		dbg("cmdu validation: [EARLY AP CAPABILITY REPORT] failed\n");
 		return -1;
 	}
+
+	if (tv[7][0]) {
+		struct tlv_wifi7_agent_caps *agnt_caps = (struct tlv_wifi7_agent_caps *)tv[7][0]->data;
+		int offset = 0;
+		int i;
+
+		n->max_mld_num = agnt_caps->max_mldnum;
+		n->max_aplink_num = agnt_caps->max_linknum & WIFI7_AP_MAX_LINKNUM_MASK;
+		n->max_bstalink_num = agnt_caps->max_linknum & WIFI7_BSTA_MAX_LINKNUM_MASK;
+		n->tid_link_caps = agnt_caps->flag;
+		offset += 17;
+
+		for (i = 0; i < agnt_caps->num_radio; i++) {
+			struct wifi7_agent_radio_caps *agnt_rad_caps = (struct wifi7_agent_radio_caps *)&tv[7][0]->data[offset];
+			struct wifi7_radio_capabilities *rad_caps;
+			struct wifi7_radio_cap *cap;
+			struct netif_radio *r;
+			uint8_t *mlo_freqsep = NULL;
+			int cap_iter;
+			int j;
+
+			r = cntlr_node_add_radio(c, n, agnt_rad_caps->ruid);
+			if (!r) {
+				warn("%s: failed to add radio:"MACFMT"\n",
+				     __func__, MAC2STR(agnt_rad_caps->ruid));
+				return -1;
+			}
+
+			rad_caps = &r->wifi7_caps;
+			rad_caps->sta_non_mlo_support = agnt_rad_caps->sta_non_mlo & WIFI7_AP_STA_NON_MLO_SUPPORTED;
+
+			rad_caps->ap.str_support = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_STR_SUPPORTED;
+			rad_caps->ap.nstr_support = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_NSTR_SUPPORTED;
+			rad_caps->ap.emlsr_support = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_EMLSR_SUPPORTED;
+			rad_caps->ap.emlmr_support = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_EMLMR_SUPPORTED;
+
+			rad_caps->bsta.str_support = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_STR_SUPPORTED;
+			rad_caps->bsta.nstr_support = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_NSTR_SUPPORTED;
+			rad_caps->bsta.emlsr_support = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_EMLSR_SUPPORTED;
+			rad_caps->bsta.emlmr_support = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_EMLMR_SUPPORTED;
+			offset += 32;
+
+#define NUM_MLO_MODES 6
+			for (cap_iter = 0; cap_iter < NUM_MLO_MODES; cap_iter++) {
+				cap = (struct wifi7_radio_cap *)&tv[7][0]->data[offset];
+				offset++;
+
+				for (j = 0; j < cap->num; j++) {
+					struct wifi7_radio_cap_record *cap_record = (struct wifi7_radio_cap_record *)&tv[7][0]->data[offset];
+					struct netif_radio *subr;
+
+					subr = find_radio_by_node(c, n, cap_record->ruid);
+					if (!subr) {
+						warn("|%s:%d| did not find subradio:"MACFMT"\n", __func__, __LINE__, MAC2STR(cap_record->ruid));
+						return -1;
+					}
+
+					if (cap_iter == 0)
+						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.ap.str_freqsep;
+					else if (cap_iter == 1)
+						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.ap.emlsr_freqsep;
+					else if (cap_iter == 2)
+						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.ap.emlmr_freqsep;
+					else if (cap_iter == 3)
+						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.bsta.str_freqsep;
+					else if (cap_iter == 4)
+						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.bsta.emlsr_freqsep;
+					else if (cap_iter == 5)
+						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.bsta.emlmr_freqsep;
+					else {
+						err("|%s:%d| cap_iter:%d out of bounds!!\n", __func__, __LINE__, cap_iter);
+						return -1;
+					}
+					*mlo_freqsep = (cap_record->freqsep & WIFI7_RADIO_FREQSEP_MASK);
+					offset += 7;
+				}
+			}
+		}
+	}
+#undef NUM_MLO_MODES
 
 	return 0;
 }
@@ -3936,7 +4016,13 @@ int handle_early_ap_cap_report(void *agent, struct cmdu_buff *cmdu, struct node 
 
 
 #define CMDU_TYPE_MAP_START	0x8000
+#if (EASYMESH_VERSION >= 6)
+#define CMDU_TYPE_MAP_END	0x8047
+#elif (EASYMESH_VERSION >= 3)
+#define CMDU_TYPE_MAP_END	0x8037
+#else
 #define CMDU_TYPE_MAP_END	0x8033
+#endif
 
 /* mind the holes in the following two tables */
 static const struct map_cmdu_calltable_t i1905ftable[] = {

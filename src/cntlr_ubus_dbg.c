@@ -290,76 +290,6 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 	return UBUS_STATUS_OK;
 }
 
-#if (EASYMESH_VERSION > 2)
-#if 0
-static int cntlr_dbg_list_uris(struct ubus_context *ctx, struct ubus_object *obj,
-			struct ubus_request_data *req, const char *method,
-			struct blob_attr *msg)
-{
-	struct controller *c = container_of(obj, struct controller, obj_dbg);
-	struct dpp_enrollee *e = NULL;
-	struct blob_buf bb = {0};
-	char macaddrstr[18] = {0};
-	void *t, *tt, *ttt;
-	void *a;
-
-	memset(&bb, 0, sizeof(bb));
-	blob_buf_init(&bb, 0);
-	t = blobmsg_open_array(&bb, "uris");
-
-	list_for_each_entry(e, &c->dpp_ctx.enrolleelist, list) {
-		struct dpp_frame *frame;
-		char *buf;
-
-		tt = blobmsg_open_table(&bb, "");
-
-		hwaddr_ntoa(e->mac, macaddrstr);
-		blobmsg_add_string(&bb, "macadr", macaddrstr);
-		blobmsg_add_string(&bb, "type", dpp_type2str(e->type));
-		blobmsg_add_string(&bb, "uri", e->uri);
-
-		blobmsg_add_u32(&bb, "hashlen", 32);
-		if (e->chirp) {
-			struct dpp_chirp *c = e->chirp;
-
-			buf = calloc(1, 32 * 2 + 1);
-			if (buf) {
-				btostr(c->hash, 32, buf);
-				blobmsg_add_string(&bb, "hash", buf);
-				free(buf);
-			}
-		}
-
-		a = blobmsg_open_array(&bb, "frames");
-		list_for_each_entry(frame, &e->framelist, list) {
-			ttt = blobmsg_open_table(&bb, "");
-
-			blobmsg_add_u32(&bb, "type_numerical", frame->type);
-			blobmsg_add_string(&bb, "type", dpp_frame_type2str(frame->type));
-			blobmsg_add_u32(&bb, "len", frame->len);
-
-			buf = calloc(1, frame->len * 2 + 1);
-			if (buf) {
-				btostr(frame->data, frame->len, buf);
-				blobmsg_add_string(&bb, "data", buf);
-				free(buf);
-			}
-
-			blobmsg_close_table(&bb, ttt);
-		}
-		blobmsg_close_array(&bb, a);
-		blobmsg_close_table(&bb, tt);
-	}
-
-	blobmsg_close_table(&bb, t);
-	ubus_send_reply(ctx, req, bb.head);
-	blob_buf_free(&bb);
-
-	return UBUS_STATUS_OK;
-}
-#endif
-#endif
-
 int cntlr_publish_dbg_object(struct controller *c, const char *objname)
 {
 	struct ubus_object *obj;
@@ -371,11 +301,6 @@ int cntlr_publish_dbg_object(struct controller *c, const char *objname)
 			clr_steer_summary_params),
 		UBUS_METHOD_NOARG("bh_topology_dump", cntrl_dbg_bh_topology_dump),
 		UBUS_METHOD_NOARG("csr", cntrl_dbg_csr),
-#if (EASYMESH_VERSION > 2)
-#if 0
-		UBUS_METHOD_NOARG("list_uris", cntlr_dbg_list_uris),
-#endif
-#endif
 	};
 	int num_methods = ARRAY_SIZE(m);
 	int ret;

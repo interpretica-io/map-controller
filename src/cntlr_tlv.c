@@ -2052,6 +2052,92 @@ int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_
 }
 #endif /* EASYMESH_VERSION > 2 */
 
+#if (EASYMESH_VERSION >= 6)
+int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
+			    struct node *n, struct netif_radio *r)
+{
+	int ret;
+	struct tlv *t;
+	struct tlv_ap_mld_config *tlv_data;
+	struct mld_credential *cred = NULL;
+	int len = 0;
+
+	trace("%s: --->\n", __func__);
+	t = cmdu_reserve_tlv(frm, 1024);
+	if (!t)
+		return -1;
+
+	tlv_data = (struct tlv_ap_mld_config *)t->data;
+
+	t->type = MAP_TLV_AP_MLD_CONFIG;
+	t->len = 0;
+
+	tlv_data->num_mlds = c->cfg.num_mlds;
+	len++;
+
+	list_for_each_entry(cred, &c->cfg.mldlist, list) {
+		uint8_t ssidlen;
+		struct iface_credential *ifcred = NULL;
+		uint8_t *affiliated_aps;
+		uint8_t caps_flag = 0;
+
+		ssidlen = strlen((char *)cred->ssid);
+
+		t->data[len++] = 0; /* AP_MLD_MAC_Addr_Valid */
+		t->data[len++] = ssidlen;
+		memcpy(&t->data[len], (char *)cred->ssid, ssidlen);
+		len += ssidlen;
+		len += 6; /* skip AP_MLD_MAC_Addr */
+
+		if (r->wifi7_caps.ap.str_support)
+			caps_flag |= AP_MLD_CONFIG_STR;
+		if (r->wifi7_caps.ap.nstr_support)
+			caps_flag |= AP_MLD_CONFIG_NSTR;
+		if (r->wifi7_caps.ap.emlsr_support)
+			caps_flag |= AP_MLD_CONFIG_EMLSR;
+		if (r->wifi7_caps.ap.emlmr_support)
+			caps_flag |= AP_MLD_CONFIG_EMLMR;
+		t->data[len++] = caps_flag; /* TODO: base on pair rather than radio */
+
+		len += 20; /* reserved */
+
+		affiliated_aps = &t->data[len++];
+		*affiliated_aps = 0;
+		list_for_each_entry(ifcred, &c->cfg.aplist, list) {
+			struct netif_radio *r2;
+
+			if (ifcred->mld_id != cred->id)
+				continue;
+
+			r2 = find_radio_by_band(c, n, ifcred->band);
+			if (!r2) {
+				dbg("%s: radio for band:%d not known\n",
+				     __func__, ifcred->band);
+				continue;
+			}
+			t->data[len++] = 0; /* Affiliated_AP_MAC_Addr_Valid */
+			memcpy(&t->data[len], r2->radio_el->macaddr, 6);
+
+			len += 6;
+			/* skip Affiliated_AP_MAC_Addr */
+			len += 6;
+			t->data[len++] = cred->id; /* link ID */
+			len += 18; /* reserved */
+			(*affiliated_aps)++;
+		}
+	}
+
+	t->len = len;
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
+#endif
+
 #ifdef EASYMESH_VENDOR_EXT
 int cntlr_gen_vendor_specific_disassociate_sta_tlv(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *sta, uint16_t reason)

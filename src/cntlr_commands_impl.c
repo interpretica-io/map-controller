@@ -2856,6 +2856,85 @@ int COMMAND(dpp_advertise_cce)(void *priv, void *args, void *out)
 }
 #endif
 #endif
+#if (EASYMESH_VERSION >= 6)
+int COMMAND(dump_mlo_caps)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_MLO_CAPS_DUMP];
+	uint8_t agent_mac[6] = { 0 };
+	char agent[18] = { 0 };
+	struct node *n;
+	void *a;
+	int ret;
+
+	ret = controller_command_parse("dump_mlo_caps", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	if (tb[MLO_CAPABILITIES_ATTR_AGENT]) {
+		strncpy(agent, blobmsg_data(tb[MLO_CAPABILITIES_ATTR_AGENT]), sizeof(agent) - 1);
+		if (!hwaddr_aton(agent, agent_mac))
+			return -EINVAL;
+	}
+
+	a = blobmsg_open_array(bb, "node");
+
+	list_for_each_entry(n, &c->nodelist, list) {
+		char macaddrstr[18] = { 0 };
+		struct netif_radio *r;
+		void *ttt;
+		void *tt;
+		void *t;
+
+		if (tb[MLO_CAPABILITIES_ATTR_AGENT] && memcmp(n->alid, agent_mac, 6))
+			continue;
+
+		hwaddr_ntoa(n->alid, macaddrstr);
+		t = blobmsg_open_table(bb, "");
+
+		blobmsg_add_string(bb, "alid", macaddrstr);
+		tt = blobmsg_open_array(bb, "radio");
+
+		list_for_each_entry(r, &n->radiolist, list) {
+			void *tttt;
+
+			ttt = blobmsg_open_table(bb, "");
+			hwaddr_ntoa(r->radio_el->macaddr, macaddrstr);
+			blobmsg_add_string(bb, "ruid", macaddrstr);
+
+			blobmsg_add_u32(bb, "sta_non_mlo_support", r->wifi7_caps.sta_non_mlo_support);
+			tttt = blobmsg_open_table(bb, "ap_caps");
+			blobmsg_add_u32(bb, "str_support", r->wifi7_caps.ap.str_support);
+			blobmsg_add_u32(bb, "nstr_support", r->wifi7_caps.ap.nstr_support);
+			blobmsg_add_u32(bb, "emlsr_support", r->wifi7_caps.ap.emlsr_support);
+			blobmsg_add_u32(bb, "emlmr_support", r->wifi7_caps.ap.emlmr_support);
+			blobmsg_add_u32(bb, "str_freqsep", r->wifi7_caps.ap.str_freqsep);
+			blobmsg_add_u32(bb, "emlsr_freqsep", r->wifi7_caps.ap.emlsr_freqsep);
+			blobmsg_add_u32(bb, "emlmr_freqsep", r->wifi7_caps.ap.emlmr_freqsep);
+			blobmsg_close_table(bb, tttt);
+			tttt = blobmsg_open_table(bb, "bsta_caps");
+			blobmsg_add_u32(bb, "str_support", r->wifi7_caps.bsta.str_support);
+			blobmsg_add_u32(bb, "nstr_support", r->wifi7_caps.bsta.nstr_support);
+			blobmsg_add_u32(bb, "emlsr_support", r->wifi7_caps.bsta.emlsr_support);
+			blobmsg_add_u32(bb, "emlmr_support", r->wifi7_caps.bsta.emlmr_support);
+			blobmsg_add_u32(bb, "str_freqsep", r->wifi7_caps.bsta.str_freqsep);
+			blobmsg_add_u32(bb, "emlsr_freqsep", r->wifi7_caps.bsta.emlsr_freqsep);
+			blobmsg_add_u32(bb, "emlmr_freqsep", r->wifi7_caps.bsta.emlmr_freqsep);
+			blobmsg_close_table(bb, tttt);
+			blobmsg_close_table(bb, ttt);
+		}
+		blobmsg_close_array(bb, tt);
+		blobmsg_close_table(bb, t);
+
+	}
+	blobmsg_close_array(bb, a);
+	return 0;
+}
+#endif
+
 
 #ifdef EASYMESH_VENDOR_EXT
 int COMMAND(disassociate_sta)(void *priv, void *args, void *out)

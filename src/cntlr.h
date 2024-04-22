@@ -207,6 +207,36 @@ struct netif_link {
 #define MAX_NUM_RADIO	8	/* maximum number of radios per node */
 #define MAX_NUM_BSSID	16	/* maximum number of BSSs per radio */
 
+#if (EASYMESH_VERSION >= 6)
+struct wifi7_radio_capabilities {
+	bool sta_non_mlo_support;
+	struct {
+		bool str_support;
+		bool nstr_support;
+		bool emlsr_support;
+		bool emlmr_support;
+
+		int str_freqsep;
+		int emlsr_freqsep;
+		int emlmr_freqsep;
+
+	} ap;
+
+	struct {
+		bool str_support;
+		bool nstr_support;
+		bool emlsr_support;
+		bool emlmr_support;
+
+
+		int str_freqsep;
+		int emlsr_freqsep;
+		int emlmr_freqsep;
+	} bsta;
+
+};
+#endif
+
 /* TODO - fill this structure */
 struct netif_radio {
 	char name[16];
@@ -214,6 +244,9 @@ struct netif_radio {
 	struct node *agent;
 	struct list_head iflist; /** list of netif_iface */
 
+#if (EASYMESH_VERSION >= 6)
+	struct wifi7_radio_capabilities wifi7_caps;
+#endif
 	struct wifi_radio_element *radio_el;
 
 	struct list_head list;
@@ -270,6 +303,14 @@ struct node {
 	struct node_policy *np;
 	uint8_t ap_cap;
 	uint8_t map_profile;		   /** profile info of agent node */
+
+#if (EASYMESH_VERSION >= 6)
+	int max_mld_num;
+	int max_aplink_num;
+	int max_bstalink_num;
+	int tid_link_caps;
+#endif
+
 	struct timespec last_tsp_seen;               /** last seen tsp */
 	struct timespec	last_config;       /** timestamp of most-recent config sent to agent */
 	struct timespec last_cmdu;         /** timestamp of last CMDU received from agent */

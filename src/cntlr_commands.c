@@ -793,6 +793,19 @@ DEFINE_ATTR(dump_beacon_metrics) = {
 	},
 };
 
+#if (EASYMESH_VERSION >= 6)
+DEFINE_ATTR(dump_mlo_caps) = {
+	[MLO_CAPABILITIES_ATTR_AGENT] = {
+		.optional = 1,
+		.pol = {
+			.name = "agent",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "AL-address of Agent of which MLO capabilities are to be displayed",
+	},
+};
+#endif
+
 DEFINE_ATTR(status) = {
 };
 
@@ -904,6 +917,7 @@ DEFINE_ATTR(disassociate_sta) = {
  * @dump_steer_history: Show STA steering history.
  * @dump_unassoc_sta_metrics: Show collected Unassociated STA link metrics Responses.
  * @dump_beacon_metrics: Show collected Beacon metrics from STAs.
+ * @dump_mlo_caps: Show verbose controller status information.
  * @status: Show controller status information.
  * @status_full: Show verbose controller status information.
  * @timers: Show status of timers in controller (for debug).
@@ -939,6 +953,9 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(dump_steer_history, "Dump STA steering history"),
 	CNTLR_CMD(dump_unassoc_sta_metrics, "Dump Unassociated STA link metrics"),
 	CNTLR_CMD(dump_beacon_metrics, "Dump Beacon metrics from STA"),
+#if (EASYMESH_VERSION >= 6)
+	CNTLR_CMD(dump_mlo_caps, "Dump MLO caps from Agents in the network"),
+#endif
 	CNTLR_CMD(status, "Show status"),
 	CNTLR_CMD(status_full, "Show verbose status"),
 	CNTLR_CMD(timers, "Show timers (for debugging)"),

@@ -135,6 +135,44 @@ int clean_radio_list(struct list_head *radiolist)
 	return 0;
 }
 
+#if (EASYMESH_VERSION >= 6)
+int clean_mld_list(struct list_head *mldlist)
+{
+	struct mld_credential *p = NULL, *tmp;
+
+	list_for_each_entry_safe(p, tmp, mldlist, list) {
+		list_del(&p->list);
+		free(p);
+	}
+
+	return 0;
+}
+
+struct mld_credential *cntlr_config_get_mld_by_id(struct controller_config *cfg, uint8_t id)
+{
+	struct mld_credential *p = NULL;
+
+	list_for_each_entry(p, &cfg->mldlist, list) {
+		if (p->id == id)
+			return p;
+	}
+
+	return NULL;
+}
+
+struct mld_credential *cntlr_config_get_mld_by_ssid(struct controller_config *cfg, char *ssid)
+{
+	struct mld_credential *p = NULL;
+
+	list_for_each_entry(p, &cfg->mldlist, list) {
+		if (!memcmp(p->ssid, ssid, strlen(ssid)))
+			return p;
+	}
+
+	return NULL;
+}
+#endif
+
 int clean_agent_policies(struct controller_config *cfg)
 {
 	struct node_policy *p = NULL, *tmp;
@@ -619,10 +657,12 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 	INIT_LIST_HEAD(&cfg->aplist);
 	INIT_LIST_HEAD(&cfg->scclist);
 #if (EASYMESH_VERSION > 2)
-	INIT_LIST_HEAD(&cfg->dpp_cntlrlist);
 	INIT_LIST_HEAD(&cfg->qos.rule);
 	INIT_LIST_HEAD(&cfg->qos.policy.mscs_disallowed);
 	INIT_LIST_HEAD(&cfg->qos.policy.scs_disallowed);
+#endif
+#if (EASYMESH_VERSION >= 6)
+	INIT_LIST_HEAD(&cfg->mldlist);
 #endif
 	return 0;
 }
@@ -1079,6 +1119,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		CRED_D_BSTA,
 		CRED_ENABLED,
 		CRED_VENDOR_IE,
+#if (EASYMESH_VERSION >= 6)
+		CRED_MLD_ID,
+#endif
 		NUM_CREDS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -1090,7 +1133,10 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		[CRED_TYPE] = { .name = "type", .type = UCI_TYPE_STRING },
 		[CRED_D_BSTA] = { .name = "disallow_bsta_profile", .type = UCI_TYPE_LIST },
 		[CRED_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING },
-		[CRED_VENDOR_IE] = { .name = "vendor_ie", .type = UCI_TYPE_LIST }
+		[CRED_VENDOR_IE] = { .name = "vendor_ie", .type = UCI_TYPE_LIST },
+#if (EASYMESH_VERSION >= 6)
+		[CRED_MLD_ID] = { .name = "mld_id", .type = UCI_TYPE_STRING },
+#endif
 	};
 	struct uci_option *tb[NUM_CREDS];
 	struct iface_credential *cred;
@@ -1203,20 +1249,16 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 		if (!strcmp(type, "backhaul")) {
 			cred->multi_ap = 1;
-			cred->mode = AP_WIFI_BBSS;
 		} else if (!strcmp(type, "fronthaul")) {
 			cred->multi_ap = 2;
-			cred->mode = AP_WIFI_FBSS;
 		} else if (!strcmp(type, "combined")) {
 			cred->multi_ap = 3;
-			cred->mode = AP_WIFI_COMBINED;
 		} else {
 			free(cred);
 			return -1;
 		}
 	} else {
 		cred->multi_ap = 2; /* default to fhbss */
-		cred->mode = AP_WIFI_FBSS;
 	}
 
 	if (use_default_security)
@@ -1350,6 +1392,10 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 				      cred->band);
 	}
 #endif
+#endif
+#if (EASYMESH_VERSION >= 6)
+	if (tb[CRED_MLD_ID])
+		cred->mld_id = atoi(tb[CRED_MLD_ID]->v.string);
 #endif
 	return 0;
 }
@@ -1649,6 +1695,192 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 	return 0;
 }
 
+#if (EASYMESH_VERSION >= 6)
+/*
+config mld
+	option id '1'
+	option ssid 'unique-ssid1'
+	option encryption 'sae'
+	option key '1234567890'
+#	option vid '1'
+	option type 'fronthaul'
+*/
+int cntlr_config_get_mld(struct controller_config *c,
+			 struct uci_section *s)
+{
+	enum {
+		MLD_ENABLED,
+		MLD_ID,
+		MLD_SSID,
+		MLD_KEY,
+		MLD_SEC,
+		MLD_VLAN,
+		MLD_TYPE,
+		NUM_MLD_ATTRS
+	};
+	const struct uci_parse_option opts[] = {
+		[MLD_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING },
+		[MLD_ID] = { .name = "id", .type = UCI_TYPE_STRING },
+		[MLD_SSID] = { .name = "ssid", .type = UCI_TYPE_STRING },
+		[MLD_KEY] = { .name = "key", .type = UCI_TYPE_STRING },
+		[MLD_SEC] = { .name = "encryption", .type = UCI_TYPE_STRING },
+		[MLD_VLAN] = { .name = "vid", .type = UCI_TYPE_STRING },
+		[MLD_TYPE] = { .name = "type", .type = UCI_TYPE_STRING },
+	};
+	struct uci_option *tb[NUM_MLD_ATTRS];
+	struct mld_credential *cred;
+	bool use_default_security = false;
+
+	if (c->num_mlds >= 32)
+		return -1;
+
+	cred = calloc(1, sizeof(*cred));
+	if (!cred)
+		return -1;
+
+	uci_parse_section(s, opts, NUM_MLD_ATTRS, tb);
+
+	if (tb[MLD_ENABLED]) {
+		const char *val = tb[MLD_ENABLED]->v.string;
+
+		cred->enabled = atoi(val);
+		if (cred->enabled == false) {
+			free(cred);
+			return -1;
+		}
+	} else {
+		cred->enabled = true;
+	}
+
+	if (tb[MLD_ID]) {
+		const char *val = tb[MLD_ID]->v.string;
+
+		cred->id = atoi(val);
+	} else {
+		warn("%s: MLD section must ID must be defined\n", __func__);
+		free(cred);
+		return -1;
+	}
+
+	if (tb[MLD_SSID])
+		strncpy((char *) cred->ssid, tb[MLD_SSID]->v.string, 32);
+
+	if (tb[MLD_SEC]) {
+		const char *sec = tb[MLD_SEC]->v.string;
+
+		if (!strncmp(sec, "sae-mixed", 9)) {
+			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK);
+			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK_T);
+		} else if (!strncmp(sec, "sae", 3)
+#if (EASYMESH_VERSION > 2)
+			   || !strncmp(sec, "dpp", 3) ||
+			   !strncmp(sec, "dpp+sae", 3) ||
+			   !strncmp(sec, "sae+dpp", 3)
+#endif
+			   ) {
+			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK); /* TODO: how do we properly transfer DPP encryption */
+		} else if (!strncmp(sec, "psk-mixed", 9)) {
+			cred->sec |= BIT(WIFI_SECURITY_WPAPSK);
+			cred->sec |= BIT(WIFI_SECURITY_WPA2PSK);
+		} else if (!strncmp(sec, "psk2", 4)) {
+			cred->sec |= BIT(WIFI_SECURITY_WPA2PSK);
+		} else if (!strncmp(sec, "psk", 3)) {
+			cred->sec |= BIT(WIFI_SECURITY_WPAPSK);
+		} else if (!strncmp(sec, "wpa-mixed", 9)) {
+			cred->sec |= BIT(WIFI_SECURITY_WPA);
+			cred->sec |= BIT(WIFI_SECURITY_WPA2);
+		} else if (!strncmp(sec, "wpa2", 4)) {
+			cred->sec |= BIT(WIFI_SECURITY_WPA2);
+		} else if (!strncmp(sec, "wpa", 3)) {
+			cred->sec |= BIT(WIFI_SECURITY_WPA);
+		} else if (!strncmp(sec, "none", 4)) {
+			cred->sec |= BIT(WIFI_SECURITY_NONE);
+		} else if (!strncmp(sec, "open", 4)) {
+			cred->sec |= BIT(WIFI_SECURITY_NONE);
+		} else {
+			free(cred);
+			return -1;
+		}
+
+		//TODO: ciphers (if any)
+	} else {
+		use_default_security = true;
+	}
+
+	if (tb[MLD_KEY])
+		strncpy((char *) cred->key, tb[MLD_KEY]->v.string, 64);
+
+	if (tb[MLD_VLAN]) {
+		cred->vlanid = (uint16_t) atoi(tb[MLD_VLAN]->v.string);
+		if (!is_vid_valid(cred->vlanid)) {
+			warn("|%s:%d| cred:%s vid:%d is not valid\n", __func__,
+			     __LINE__, cred->ssid, cred->vlanid);
+			free(cred);
+			return -1;
+		}
+	} else {
+		/* if missing option vid in ap section use 1 as default */
+		cred->vlanid = 1;
+	}
+
+	if (tb[MLD_TYPE]) {
+		const char *type = tb[MLD_TYPE]->v.string;
+
+		if (!strcmp(type, "backhaul")) {
+			cred->multi_ap = 1;
+		} else if (!strcmp(type, "fronthaul")) {
+			cred->multi_ap = 2;
+		} else if (!strcmp(type, "combined")) {
+			cred->multi_ap = 3;
+		} else {
+			free(cred);
+			return -1;
+		}
+	} else {
+		cred->multi_ap = 2; /* default to fhbss */
+	}
+
+	if (use_default_security)
+		cred->sec |= BIT(WIFI_SECURITY_NONE);
+
+	if (cntlr_config_get_mld_by_id(c, cred->id) ||
+	    cntlr_config_get_mld_by_ssid(c, cred->ssid)) {
+		warn("%s: MLD ssid:%s or id:%d is not unique, dropping\n",
+		     __func__, cred->ssid, cred->id);
+		free(cred);
+		return -1;
+	}
+
+	c->num_mlds++;
+	list_add(&cred->list, &c->mldlist);
+
+	return 0;
+}
+
+static void config_map_ap_to_mld(struct controller_config *cfg)
+{
+	struct iface_credential *cred = NULL;
+
+	list_for_each_entry(cred, &cfg->aplist, list) {
+		struct mld_credential *mld;
+
+		mld = cntlr_config_get_mld_by_id(cfg, cred->mld_id);
+		if (mld) {
+			mld->num_affiliated_aps++;
+			/* overwrite ap creds with that of the MLD */
+			memset(cred->ssid, 0, sizeof(cred->ssid));
+			memcpy(cred->ssid, mld->ssid, strlen(mld->ssid));
+			cred->sec = mld->sec;
+			memset(cred->key, 0, sizeof(cred->key));
+			memcpy(cred->key, mld->key, strlen((char *)mld->key));
+		} else
+			cred->mld_id = 0;
+	}
+}
+
+
+#endif
+
 static void config_map_radios_to_node(struct controller_config *cfg)
 {
 	struct radio_policy *r = NULL, *tmp;
@@ -1741,13 +1973,27 @@ uint8_t cntlr_creds_diff(struct controller_config *cfg,
 		dbg("|%s:%d| number of credentials differed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_CREDENTIALS;
 	} else if (list_memcmp(&prev->aplist, &cfg->aplist,
-				struct iface_credential,
-				(sizeof(struct iface_credential) -
-				offsetof(struct iface_credential, list))
+			       struct iface_credential,
+			       (sizeof(struct iface_credential) -
+			       offsetof(struct iface_credential, list))
 			)) {
 		dbg("|%s:%d| bss credentials have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_CREDENTIALS;
-	} else {
+	}
+#if (EASYMESH_VERSION >= 6)
+	else if (prev->num_mlds != cfg->num_mlds) {
+		dbg("|%s:%d| number of MLD credentials differed\n", __func__, __LINE__);
+		diff |= CONFIG_DIFF_CREDENTIALS;
+	} else if (list_memcmp(&prev->mldlist, &cfg->mldlist,
+			       struct mld_credential,
+			       (sizeof(struct mld_credential) -
+			       offsetof(struct mld_credential, list))
+			)) {
+		dbg("|%s:%d| MLD credentials have changed\n", __func__, __LINE__);
+		diff |= CONFIG_DIFF_CREDENTIALS;
+	}
+#endif
+	else {
 		/* compare vendor ie list */
 		diff |= cntlr_vendor_ies_diff(&prev->aplist, &cfg->aplist);
 	}
@@ -1814,6 +2060,9 @@ void config_copy_cntlr_config(struct controller_config *curr,
 	INIT_LIST_HEAD(&old->qos.policy.mscs_disallowed);
 	INIT_LIST_HEAD(&old->qos.policy.scs_disallowed);
 #endif
+#if (EASYMESH_VERSION >= 6)
+	INIT_LIST_HEAD(&old->mldlist);
+#endif
 	memcpy(old, curr, offsetof(struct controller_config, nodelist));
 
 	list_copy(&curr->radiolist, &old->radiolist, struct radio_policy);
@@ -1829,6 +2078,11 @@ void config_copy_cntlr_config(struct controller_config *curr,
 	list_copy(&curr->qos.policy.scs_disallowed,
 			  &old->qos.policy.scs_disallowed,
 			  struct qos_mgmt_policy_elem);
+#endif
+#if (EASYMESH_VERSION >= 6)
+	list_copy(&curr->mldlist,
+		  &old->mldlist,
+		  struct mld_credential);
 #endif
 }
 
@@ -1853,6 +2107,9 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 
 	/* reset counters */
 	cfg->num_bss = cfg->num_apolicy = 0;
+#if (EASYMESH_VERSION >= 6)
+	cfg->num_mlds = 0;
+#endif
 
 	uci_foreach_element(&pkg->sections, e) {
 		struct uci_section *s = uci_to_section(e);
@@ -1872,8 +2129,15 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 			cntlr_config_get_qos(cfg, s);
 		}
 #endif
+#if (EASYMESH_VERSION >= 6)
+		else if (!strcmp(s->type, "mld")) {
+			cntlr_config_get_mld(cfg, s);
+		}
+#endif
 	}
-
+#if (EASYMESH_VERSION >= 6)
+	config_map_ap_to_mld(cfg);
+#endif
 	config_map_radios_to_node(cfg);
 
 	/* get bitmap of what sections changed */
@@ -1910,6 +2174,9 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 		}
 	}
 
+#if (EASYMESH_VERSION >= 6)
+	clean_mld_list(&old.mldlist);
+#endif
 	uci_free_context(ctx);
 
 	return diff;
@@ -1925,6 +2192,9 @@ int cntlr_config_clean(struct controller_config *cfg)
 	clean_qos_rule_list(&cfg->qos.rule);
 	clean_qos_policy_list(&cfg->qos.policy.mscs_disallowed);
 	clean_qos_policy_list(&cfg->qos.policy.scs_disallowed);
+#endif
+#if (EASYMESH_VERSION >= 6)
+	clean_mld_list(&cfg->mldlist);
 #endif
 	return 0;
 }

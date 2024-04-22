@@ -470,6 +470,22 @@ enum dump_beacon_metrics_attrs {
 	NUM_ATTRS_BCN_METRICS_DUMP,
 };
 
+#if (EASYMESH_VERSION >= 6)
+/**
+ * @enum dump_mlo_caps_attrs
+ * @brief Dump agent Wi-Fi 7 capabilities
+ *
+ * @ingroup cmdattrs
+ * @MLO_CAPABILITIES_ATTR_AGENT: Agent's AL-address.
+ * @NUM_ATTRS_MLO_CAPS_DUMP: Number of Beacon metrics dump attributes.
+ */
+enum dump_mlo_caps_attrs {
+	MLO_CAPABILITIES_ATTR_AGENT,
+	NUM_ATTRS_MLO_CAPS_DUMP,
+};
+
+#endif
+
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 /**
