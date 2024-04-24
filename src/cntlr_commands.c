@@ -549,7 +549,7 @@ DEFINE_ATTR(scan) = {
 		.optional = 1,
 		.pol = {
 			.name = "radio",
-			.type = BLOBMSG_TYPE_INT32,
+			.type = BLOBMSG_TYPE_STRING,
 		},
 		.help = "Radio-ID or radio macaddress in Agent",
 	},
