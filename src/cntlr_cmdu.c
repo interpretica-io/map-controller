@@ -652,19 +652,6 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	if (ret)
 		goto out;
 
-	ret = 1;
-	list_for_each_entry(cred, &c->cfg.aplist, list) {
-		if (cred->band != e_band)
-			continue;
-
-		/* Will return non-zero if band did not match OR on failure */
-		ret = cntlr_gen_wsc(c, resp, cred, msg, msglen, e_band, e_auth);
-	}
-
-	/*This means that none of the ap in the radio is enabled so set a tear down bit for this*/
-	if (ret == 1)
-		cntlr_gen_wsc(c, resp, NULL, msg, msglen, e_band, e_auth);
-
 	hwaddr_ntoa(radio_id, macstr);
 	hwaddr_ntoa(rx_cmdu->origin, alidstr);
 	if (e_band == BAND_2)
@@ -680,19 +667,40 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		cntlr_resync_config(c, true);
 	}
 
-	/* TODO: this section can probably be put in a better place */
 	r = cntlr_node_add_radio(c, n, radio_id);
 	if (!r)
-		goto out_send;
+		goto out;
 
 	r->radio_el->band = e_band;
+
 #if (EASYMESH_VERSION >= 6)
 	if (r->wifi7_caps.ap.str_support || r->wifi7_caps.ap.nstr_support
 	    || r->wifi7_caps.ap.emlsr_support || r->wifi7_caps.ap.emlmr_support)
 		cntlr_gen_ap_mld_config(c, resp, n, r);
 #endif
 
-out_send:
+	ret = 1;
+	list_for_each_entry(cred, &c->cfg.aplist, list) {
+		if (cred->band != e_band)
+			continue;
+
+#if (EASYMESH_VERSION >= 6)
+		/* don't add MLD interface if agent does not support MLD */
+		if (!(r->wifi7_caps.ap.str_support ||
+		      r->wifi7_caps.ap.nstr_support ||
+		      r->wifi7_caps.ap.emlsr_support ||
+		      r->wifi7_caps.ap.emlmr_support) &&
+		    cred->mld_id && cntlr_config_get_mld_by_id(&c->cfg, cred->mld_id))
+			continue;
+#endif
+		/* Will return non-zero if band did not match OR on failure */
+		ret = cntlr_gen_wsc(c, resp, cred, msg, msglen, e_band, e_auth);
+	}
+
+	/* This means that none of the ap in the radio is enabled so set a tear down bit for this */
+	if (ret == 1)
+		cntlr_gen_wsc(c, resp, NULL, msg, msglen, e_band, e_auth);
+
 	memcpy(resp->origin, rx_cmdu->origin, 6);
 	cmdu_put_eom(resp);
 	return resp;

@@ -303,4 +303,9 @@ int cntlr_config_get_qos(struct controller_config *cc,
                          struct uci_section *s);
 #endif
 
+#if (EASYMESH_VERSION >= 6)
+struct mld_credential *cntlr_config_get_mld_by_id(struct controller_config *cfg,
+						  uint8_t id);
+#endif
+
 #endif
