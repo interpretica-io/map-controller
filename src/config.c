@@ -1866,6 +1866,13 @@ static void config_map_ap_to_mld(struct controller_config *cfg)
 
 		mld = cntlr_config_get_mld_by_id(cfg, cred->mld_id);
 		if (mld) {
+			if (cred->band == BAND_6 &&
+			    mld->sec != BIT(WIFI_SECURITY_WPA3PSK)) {
+				warn("%s: MLD does not use SAE encryption,"\
+				     " excluding 6GHz AP from mld:%u\n",
+				     __func__, mld->id);
+				continue;
+			}
 			mld->num_affiliated_aps++;
 			/* overwrite ap creds with that of the MLD */
 			memset(cred->ssid, 0, sizeof(cred->ssid));
