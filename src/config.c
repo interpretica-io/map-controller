@@ -1859,10 +1859,13 @@ int cntlr_config_get_mld(struct controller_config *c,
 
 static void config_map_ap_to_mld(struct controller_config *cfg)
 {
-	struct iface_credential *cred = NULL;
+	struct iface_credential *cred = NULL, *tmp = NULL;
 
-	list_for_each_entry(cred, &cfg->aplist, list) {
+	list_for_each_entry_safe(cred, tmp, &cfg->aplist, list) {
 		struct mld_credential *mld;
+
+		if (cred->mld_id == 0)
+			continue;
 
 		mld = cntlr_config_get_mld_by_id(cfg, cred->mld_id);
 		if (mld) {
@@ -1880,8 +1883,10 @@ static void config_map_ap_to_mld(struct controller_config *cfg)
 			cred->sec = mld->sec;
 			memset(cred->key, 0, sizeof(cred->key));
 			memcpy(cred->key, mld->key, strlen((char *)mld->key));
-		} else
-			cred->mld_id = 0;
+		} else {
+			list_del(&cred->list);
+			free(cred);
+		}
 	}
 }
 
