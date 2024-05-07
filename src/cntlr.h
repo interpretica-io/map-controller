@@ -115,6 +115,10 @@ struct una_sta_metrics {
 struct sta {
 	uint8_t bssid[6];
 
+	int associated;
+	time_t assoc_time;
+	time_t disassoc_time;
+
 	uint32_t time_delta;
 
 	struct list_head umetriclist;

@@ -190,8 +190,8 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 	uint8_t almac[6] = {0};
 	struct tlv *tv[2][TLV_MAXNUM] = {0};
 	struct controller *c = (struct controller *) cntlr;
-	struct tlv_aladdr *aladdr;
 	struct tlv *t;
+	struct tlv_aladdr *aladdr;
 	trace("%s: --->\n", __func__);
 
 	t = map_cmdu_get_tlv(cmdu, TLV_TYPE_AL_MAC_ADDRESS_TYPE);
@@ -222,6 +222,50 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 	if (!validate_topology_notification(cmdu, tv, n->map_profile)) {
 		dbg("cmdu validation: [TOPOLOGY_NOTIFICATION] failed\n");
 		return -1;
+	}
+
+	if (tv[1][0]) {
+		struct tlv_client_assoc_event *assoc_event;
+		bool associated;
+		struct sta *s;
+
+		assoc_event = (struct tlv_client_assoc_event *) tv[1][0]->data;
+		associated = ((assoc_event->event >> 7) & 1) != 0;
+
+		s = cntlr_find_sta(c, assoc_event->macaddr);
+		if (!s) {
+			struct netif_iface *fh;
+			bool is_bsta;
+
+			fh = cntlr_iterate_fbss(c, assoc_event->bssid);
+			if (!fh) {
+				dbg("%s: ignore STA "
+					MACFMT " %sassociation event on bssid " MACFMT " because "
+					"it is not known\n",
+					__func__,
+					MAC2STR(assoc_event->macaddr),
+					associated ? "" : "dis",
+					MAC2STR(assoc_event->bssid));
+				return -1;
+			}
+
+			is_bsta = cntlr_iterate_fbss(c, assoc_event->macaddr) != NULL;
+			s = cntlr_add_sta(c, assoc_event->macaddr, is_bsta);
+			if (!s) {
+				dbg("%s: failed to add STA for " MACFMT "\n", __func__,
+					MAC2STR(assoc_event->macaddr));
+				return -1;
+			}
+
+			s->fh = fh;
+		}
+
+		s->associated = associated;
+		if (s->associated) {
+			time(&s->assoc_time);
+		} else {
+			time(&s->disassoc_time);
+		}
 	}
 
 	return 0;
@@ -615,6 +659,12 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				memcpy(s->bssid, bssid, 6);
 				s->fh = fh;
 				s->de_sta->conn_time = conntime;
+				s->associated = conntime != 0;
+				if (s->associated) {
+					time(&s->assoc_time);
+				} else {
+					time(&s->disassoc_time);
+				}
 
 				if (bsta) {
 					/* The client is an agent and the iface is a bSTA */
