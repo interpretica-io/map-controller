@@ -1372,17 +1372,29 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almac)
 	return n;
 }
 
+static void cntlr_remove_sta(struct controller *c, struct sta *s)
+{
+	uint8_t macaddr[6];
+
+	memcpy(macaddr, s->de_sta->macaddr, 6);
+	/* FIXME: del s->de_sta->list */
+	free_bcn_metrics(c, s);
+	free(s->de_sta);
+	list_del(&s->list);
+	free(s);
+
+	/* remove STA/BSTA MAC addr from hash table */
+	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_STA);
+	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_BSTA);
+}
+
 void cntlr_clean_stalist(struct controller *c)
 {
 	dbg("%s: --->\n", __func__);
 	struct sta *s = NULL, *tmp;
 
 	list_for_each_entry_safe(s, tmp, &c->stalist, list) {
-		/* FIXME: del s->de_sta->list */
-		free_bcn_metrics(c, s);
-		free(s->de_sta);
-		list_del(&s->list);
-		free(s);
+		cntlr_remove_sta(c, s);
 	}
 }
 
@@ -1537,12 +1549,8 @@ static void cntlr_clean_stalist_from_bssid(struct controller *c, uint8_t *bssid)
 	struct sta *s = NULL, *tmp;
 
 	list_for_each_entry_safe(s, tmp, &c->stalist, list) {
-		if (!(memcmp(s->bssid, bssid, 6))) {
-			free_bcn_metrics(c, s);
-			free(s->de_sta);
-			list_del(&s->list);
-			free(s);
-		}
+		if (!(memcmp(s->bssid, bssid, 6)))
+			cntlr_remove_sta(c, s);
 	}
 }
 
