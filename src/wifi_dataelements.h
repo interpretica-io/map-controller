@@ -257,7 +257,7 @@ struct wifi_multiap_sta {
 };
 
 struct wifi_sta_element {
-	struct list_head list;
+	//struct list_head list;
 	int invalidate;
 	time_t tsp;
 	uint8_t macaddr[6];

@@ -1377,7 +1377,6 @@ static void cntlr_remove_sta(struct controller *c, struct sta *s)
 	uint8_t macaddr[6];
 
 	memcpy(macaddr, s->de_sta->macaddr, 6);
-	/* FIXME: del s->de_sta->list */
 	free_bcn_metrics(c, s);
 	free(s->de_sta);
 	list_del(&s->list);
