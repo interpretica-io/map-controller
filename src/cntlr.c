@@ -1378,6 +1378,7 @@ static void cntlr_remove_sta(struct controller *c, struct sta *s)
 
 	memcpy(macaddr, s->de_sta->macaddr, 6);
 	free_bcn_metrics(c, s);
+	cntlr_clean_bcnreqlist_sta(c, s);
 	free(s->de_sta);
 	list_del(&s->list);
 	free(s);
