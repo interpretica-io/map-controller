@@ -685,25 +685,34 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 
 	ret = 1;
 	list_for_each_entry(cred, &c->cfg.aplist, list) {
+		struct wps_credential *wcred = &cred->cred;
+
 		if (cred->band != e_band)
 			continue;
 
 #if (EASYMESH_VERSION >= 6)
 		/* don't add MLD interface if agent does not support MLD */
-		if (!(r->wifi7_caps.ap.str_support ||
-		      r->wifi7_caps.ap.nstr_support ||
-		      r->wifi7_caps.ap.emlsr_support ||
-		      r->wifi7_caps.ap.emlmr_support) &&
-		    cred->mld_id && cntlr_config_get_mld_by_id(&c->cfg, cred->mld_id))
-			continue;
+		if ((r->wifi7_caps.ap.str_support ||
+		    r->wifi7_caps.ap.nstr_support ||
+		    r->wifi7_caps.ap.emlsr_support ||
+		    r->wifi7_caps.ap.emlmr_support) &&
+		    cred->mld_id) {
+			struct mld_credential *mld;
+
+			mld = cntlr_config_get_mld_by_id(&c->cfg, cred->mld_id);
+			if (mld)
+				wcred = &mld->cred;
+		}
 #endif
 		/* Will return non-zero if band did not match OR on failure */
-		ret = cntlr_gen_wsc(c, resp, cred, msg, msglen, e_band, e_auth);
+		ret = cntlr_gen_wsc_new(c, resp, &cred->cred, cred, msg, msglen, e_band, e_auth);
+		//ret = cntlr_gen_wsc(c, resp, cred, msg, msglen, e_band, e_auth);
 	}
 
 	/* This means that none of the ap in the radio is enabled so set a tear down bit for this */
 	if (ret == 1)
-		cntlr_gen_wsc(c, resp, NULL, msg, msglen, e_band, e_auth);
+		cntlr_gen_wsc_new(c, resp, NULL, NULL, msg, msglen, e_band, e_auth);
+		//cntlr_gen_wsc(c, resp, NULL, msg, msglen, e_band, e_auth);
 
 	memcpy(resp->origin, rx_cmdu->origin, 6);
 	cmdu_put_eom(resp);

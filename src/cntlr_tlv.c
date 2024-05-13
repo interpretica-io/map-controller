@@ -57,7 +57,7 @@
  * TODO: move to appropriate utils file
  * Convert wifi_security format to WSC format
  */
-uint16_t wifi_sec_to_auth_types(enum wifi_security sec)
+static uint16_t wifi_sec_to_auth_types(enum wifi_security sec)
 {
 	uint16_t auth_type = 0;
 
@@ -159,7 +159,7 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 		int i;
 		bool found = false;
 
-		len = strlen((char *)cred->ssid);
+		len = strlen((char *)cred->cred.ssid);
 
 		/**
 		 * Don't add duplicate SSIDs.
@@ -181,7 +181,7 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 			if (len != info->len)
 				continue;
 
-			if (memcmp(cred->ssid, info->ssid, len))
+			if (memcmp(cred->cred.ssid, info->ssid, len))
 				continue;
 
 			found = true;
@@ -197,7 +197,7 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 		ptr++;
 
 		t->len += len; /* ssid */
-		memcpy(ptr, cred->ssid, len);
+		memcpy(ptr, cred->cred.ssid, len);
 		ptr += len;
 
 		t->len += 2; /* vid */
@@ -216,15 +216,78 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 	return 0;
 }
 
-int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
+
+int cntlr_gen_wsc_new(struct controller *c, struct cmdu_buff *frm, struct wps_credential *cred,
 		struct iface_credential *iface_cred, uint8_t *msg, uint16_t msglen,
 		uint8_t band, uint16_t m1_auth)
 {
 	struct tlv *t;
-	struct wps_credential cred = {0};
-	uint8_t *m2;
 	uint16_t m2_size;
+	uint8_t *m2;
+	int ret;
+
+#define ATTR_ENABLED (0x4C) /* IOPSYS m2 vendor extension */
+
+	t = cmdu_reserve_tlv(frm, 1000);
+	if (!t)
+		return -1;
+
+	t->type = TLV_TYPE_WSC;
+
+	if (iface_cred == NULL) {
+		cred->mapie |= 1 << 4;
+		warn("|%s:%d| setting teardown bit as all ap in radio is disabled\n", __func__, __LINE__);
+		ret = wsc_build_m2(msg, msglen, cred, NULL, 0, &m2, &m2_size);
+		cred->mapie &= ~(1 << 4);
+		if (ret) {
+			dbg("Error building m2!\n");
+			return ret;
+		}
+	} else {
+		/* if m1 does not support cred auth or cred auth is strictly higher,
+		* reject and teardown
+		*/
+		if ((cred->auth_type & m1_auth) != cred->auth_type) {
+			cred->mapie |= 1 << 4;
+			warn("|%s:%d| setting teardown bit (m1 auth:%04x "\
+				"creds auth:%04x)\n", __func__, __LINE__,
+				m1_auth, cred->auth_type);
+		}
+
+		ret = wsc_build_m2(msg, msglen, cred,
+				(struct wsc_vendor_ie *) iface_cred->ven_ies,
+				iface_cred->num_ven_ies, &m2, &m2_size);
+		cred->mapie &= ~(1 << 4);
+		if (ret) {
+			dbg("Error building m2!\n");
+			return ret;
+		}
+	}
+
+	t->len = m2_size;
+
+	memcpy(t->data, m2, m2_size);
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		err("%s: error: cmdu_put_tlv()\n", __func__);
+		free(m2);
+		return -1;
+	}
+
+	free(m2);
+	return 0;
+}
+
+#if 0
+int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm, //struct wps_credential *cred,
+		struct iface_credential *iface_cred, uint8_t *msg, uint16_t msglen,
+		uint8_t band, uint16_t m1_auth)
+{
+	struct wps_credential cred = {0};
 	uint16_t cred_auth;
+	struct tlv *t;
+	uint16_t m2_size;
+	uint8_t *m2;
 	int ret;
 
 #define ATTR_ENABLED (0x4C) /* IOPSYS m2 vendor extension */
@@ -246,9 +309,8 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 			return ret;
 		}
 	} else {
-
 		memcpy(cred.ssid, (char *)iface_cred->ssid, strlen((char *)iface_cred->ssid));
-		cred.ssidlen = strlen((char *)iface_cred->ssid);
+		cred.ssidlen = strlen((char *)iface_cred.
 		cred.auth_type = wifi_sec_to_auth_types(iface_cred->sec);
 		if (cred.auth_type == WPS_AUTH_OPEN)
 			cred.enc_type = WPS_ENCR_NONE;
@@ -306,6 +368,7 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	free(m2);
 	return 0;
 }
+#endif
 
 int cntlr_gen_ap_radio_identifier(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *hwaddr)
@@ -2081,11 +2144,11 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *affiliated_aps;
 		uint8_t caps_flag = 0;
 
-		ssidlen = strlen((char *)cred->ssid);
+		ssidlen = strlen((char *)cred->cred.ssid);
 
 		t->data[len++] = 0; /* AP_MLD_MAC_Addr_Valid */
 		t->data[len++] = ssidlen;
-		memcpy(&t->data[len], (char *)cred->ssid, ssidlen);
+		memcpy(&t->data[len], (char *)cred->cred.ssid, ssidlen);
 		len += ssidlen;
 		len += 6; /* skip AP_MLD_MAC_Addr */
 
@@ -2153,7 +2216,7 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 	if (!t)
 		return -1;
 
-	tlv_data = (struct tlv_ap_mld_config *)t->data;
+	tlv_data = (struct tlv_bsta_mld_config *)t->data;
 
 	t->type = MAP_TLV_BACKHAUL_STA_MLD_CONFIG;
 	t->len = 0;

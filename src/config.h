@@ -48,24 +48,26 @@ struct agent {
 struct iface_credential {
 	enum wifi_band band;
 	enum wifi_security sec;
-	uint8_t key[65];
-	uint8_t bssid[6];
-	uint8_t ssid[33];
+	struct wps_credential cred;
+	//uint8_t key[65];
+	//uint8_t bssid[6];
+	//uint8_t ssid[33];
 	uint16_t vlanid;
 	uint8_t multi_ap;
 	uint8_t disallow_bsta;
 	bool enabled;
 	struct list_head list;
+	//struct wps_credential cred;
 #define VEN_IES_MAX 16
 	uint8_t num_ven_ies;
 	struct wsc_vendor_ie ven_ies[VEN_IES_MAX];
-	/* wps attributes */
-	char manufacturer[65];
-	char model_name[33];
-	char device_name[33];
-	char model_number[33];
-	char serial_number[33];
-	uint8_t device_type[8];
+	///* wps attributes */
+	//char manufacturer[65];
+	//char model_name[33];
+	//char device_name[33];
+	//char model_number[33];
+	//char serial_number[33];
+	//uint8_t device_type[8];
 #if (EASYMESH_VERSION >= 6)
 	uint8_t mld_id; /* set to non-zero if iface belongs to an MLD section */
 #endif
@@ -75,8 +77,10 @@ struct iface_credential {
 struct mld_credential {
 	uint8_t id;
 	enum wifi_security sec;
-	uint8_t key[65];
-	char ssid[33];
+	struct wps_credential cred;
+	//uint8_t key[65];
+	//char ssid[33];
+	uint8_t disallow_bsta;
 	uint16_t vlanid;
 	uint8_t multi_ap;
 	bool enabled;
