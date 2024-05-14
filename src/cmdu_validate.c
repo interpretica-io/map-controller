@@ -1058,7 +1058,6 @@ static int validate_topology_response_vext(struct tlv *tv[TLV_MAXNUM])
 		uint16_t tlv_len = 0;
 		struct tlv_vendor_bbss *tlv;
 		int i, offset = 0;
-		uint8_t oui2[3];  /* TODO: use the same vendor oui-type */
 
 		tlv_len = tlv_length(tv[num]);
 		if (!tlv_len)
@@ -1068,18 +1067,17 @@ static int validate_topology_response_vext(struct tlv *tv[TLV_MAXNUM])
 		if (!tlv)
 			return -1;
 
-		/* oui (3 bytes) */
-		if (offset + 3 > tlv_len)
+		/* vendor header */
+		if (offset + sizeof(struct tlv_vendor_impl) > tlv_len)
 			return -1;
 
-		memcpy(oui2, vendor_oui, 3);
-		oui2[2]++;
-		if (memcmp(tlv->oui, oui2, 3)) {
+		if (memcmp(tlv->vendor_impl.vendor.oui, vendor_oui, 3) ||
+			tlv->vendor_impl.vendor_type != TLV_VENDOR_TYPE_IMPL_BBSS) {
 			num++;
 			continue;
 		}
 
-		offset += 3;
+		offset += sizeof(struct tlv_vendor_impl);
 
 		/* num_radios (1 byte) */
 		if (offset + 1 > tlv_len)

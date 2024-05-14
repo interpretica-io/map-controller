@@ -257,22 +257,18 @@ static int topology_response_vext(struct controller *c, struct node *n, struct t
 	while (num < TLV_MAXNUM && tv[num]) {
 		struct tlv_vendor_bbss *tlv;
 		int i, offset = 0;
-		uint8_t oui2[3];  /* TODO: use the same vendor oui-type */
 
 		tlv = (struct tlv_vendor_bbss *)tv[num]->data;
 		if (!tlv)
 			return -1;
 
-		/* oui (3 bytes) */
-		memcpy(oui2, vendor_oui, 3);
-		oui2[2]++;
-
-		if (memcmp(tlv->oui, oui2, 3)) {
+		if (memcmp(tlv->vendor_impl.vendor.oui, vendor_oui, 3) ||
+			tlv->vendor_impl.vendor_type != TLV_VENDOR_TYPE_IMPL_BBSS) {
 			num++;
 			continue;
 		}
 
-		offset += 3; /* oui */
+		offset += sizeof(struct tlv_vendor_impl); /* vendor header */
 
 		offset += 1; /* num_radios */
 
@@ -660,6 +656,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 #ifdef EASYMESH_VENDOR_EXT
 #ifdef PROPAGATE_PROBE_REQ
+
 int handle_vendor_specific_probe_req(void *cntlr,
     struct tlv_vendor_probe_req *tlv)
 {

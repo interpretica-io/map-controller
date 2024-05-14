@@ -2146,7 +2146,6 @@ int cntlr_gen_vendor_specific_disassociate_sta_tlv(struct controller *c,
 	struct tlv_vendor_disassociate_sta *data;
 	int ret;
 	const uint8_t vendor_oui[4] = {0};
-	uint8_t oui2[3];
 	uint32_t oui = 0;
 
 	BUF_PUT_BE24(vendor_oui, EASYMESH_VENDOR_EXT_OUI_DEFAULT);
@@ -2163,14 +2162,12 @@ int cntlr_gen_vendor_specific_disassociate_sta_tlv(struct controller *c,
 	}
 
 	t->type = TLV_TYPE_VENDOR_SPECIFIC;
-	t->len = 11;
+	t->len = sizeof(struct tlv_vendor_disassociate_sta);
 	data = (struct tlv_vendor_disassociate_sta *)t->data;
 
-	memcpy(oui2, vendor_oui, 3);
-	/* TODO: use the same vendor oui-type instead of a new oui2 here */
-	oui2[2] += 2;
+	memcpy(data->vendor_impl.vendor.oui, vendor_oui, 3);
+	data->vendor_impl.vendor_type = TLV_VENDOR_TYPE_IMPL_DISASSOCIATE_STA;
 
-	memcpy(data->oui, oui2, 3);
 	memcpy(data->macaddr, sta, 6);
 	BUF_PUT_BE16(data->reason, reason);
 
