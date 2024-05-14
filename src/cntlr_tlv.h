@@ -47,6 +47,7 @@ struct tlv_vendor_disassociate_sta {
 struct tlv_vendor_probe_req {
 	struct tlv_vendor_impl vendor_impl;
 	uint8_t macaddr[6];
+	uint8_t bssid[6];
 	uint8_t rcpi;
 } __attribute__((packed));
 

@@ -657,17 +657,23 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 #ifdef EASYMESH_VENDOR_EXT
 #ifdef PROPAGATE_PROBE_REQ
 
-int handle_vendor_specific_probe_req(void *cntlr,
+int handle_vendor_specific_probe_req(void *cntlr, struct cmdu_buff *rx_cmdu,
     struct tlv_vendor_probe_req *tlv)
 {
 	struct controller *c = (struct controller *) cntlr;
-	char evt_data[50];
+	char evt_data[120];
 
 	/* process probe request from agent */
 	/* { "map.controller": {"event":"<ev_type>","data":{<ev_data>}} } */
 	snprintf(evt_data, sizeof(evt_data),
-	    "{\"macaddr\":\"" MACFMT "\", \"rcpi\":%" PRIu8 "}",
-	    MAC2STR(tlv->macaddr), tlv->rcpi);
+	    "{\"macaddr\":\"" MACFMT "\", "
+	    "\"almac\":\"" MACFMT "\", "
+	    "\"bssid\":\"" MACFMT "\", "
+	    "\"rcpi\":%" PRIu8 "}",
+	    MAC2STR(tlv->macaddr),
+	    MAC2STR(rx_cmdu->origin),
+	    MAC2STR(tlv->bssid),
+	    tlv->rcpi);
 	cntlr_notify_event(c, "probe-req", evt_data);
 }
 
@@ -723,7 +729,7 @@ int handle_vendor_specific(void *cntlr, struct cmdu_buff *rx_cmdu,
 				return -1;
 			}
 			return handle_vendor_specific_probe_req(cntlr,
-				(struct tlv_vendor_probe_req *)tlv_impl);
+				rx_cmdu, (struct tlv_vendor_probe_req *)tlv_impl);
 #endif
 		default:
 			warn("%s: unknown type of vendor TLV\n", __func__);
