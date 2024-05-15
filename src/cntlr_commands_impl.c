@@ -1375,7 +1375,7 @@ int COMMAND(assoc_control)(void *priv, void *args, void *out)
 
 	if (tb[ASSOC_CONTROL_ATTR_MODE]) {
 		mode = (int)blobmsg_get_u32(tb[ASSOC_CONTROL_ATTR_MODE]);
-		if (mode != 0 && mode != 1)
+		if (mode < 0 || mode > 3)
 			return -EINVAL;
 	}
 

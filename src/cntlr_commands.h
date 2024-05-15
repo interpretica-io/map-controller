@@ -255,7 +255,7 @@ enum steer_op_attrs {
  * @ASSOC_CONTROL_ATTR_AGENT: Agent's AL-address.
  * @ASSOC_CONTROL_ATTR_BSSID: BSSID in Agent to apply association control.
  * @ASSOC_CONTROL_ATTR_MODE: Mode of association control.
- * @ASSOC_CONTROL_ATTR_VALIDITY_TIME: Amount of time in milliseconds till association control applies.
+ * @ASSOC_CONTROL_ATTR_VALIDITY_TIME: Amount of time in seconds till association control applies.
  * @ASSOC_CONTROL_ATTR_STA: Array of STA macaddresses for association control.
  * @NUM_ATTRS_ASSOC_CONTROL: Number of Association Control request attributes.
  */

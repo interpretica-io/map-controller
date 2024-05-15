@@ -508,7 +508,7 @@ DEFINE_ATTR(assoc_control) = {
 			.name = "mode",
 			.type = BLOBMSG_TYPE_INT32,
 		},
-		.help = "Association Control mode; 0 = block, 1 = unblock",
+		.help = "Association Control mode; 0 = block, 1 = unblock, 2 = timed, 3 = indefinite",
 	},
 	[ASSOC_CONTROL_ATTR_VALIDITY_TIME] = {
 		.optional = 1,
