@@ -1380,6 +1380,7 @@ static void cntlr_remove_sta(struct controller *c, struct sta *s)
 	free_bcn_metrics(c, s);
 	cntlr_clean_bcnreqlist_sta(c, s);
 	free(s->de_sta);
+	timer_del(&s->bcn_metrics_timer);
 	list_del(&s->list);
 	free(s);
 
