@@ -2091,12 +2091,12 @@ uint8_t cntlr_policy_exlist_diff(struct list_head *prev_policylist,
 			curr->is_policy_diff = 1;
 			diff |= CONFIG_DIFF_AGENT_POLICY;
 		} else if (list_memcmp(&prev->steer_exlist, &curr->steer_exlist,
-					struct stax, sizeof(struct list_head))) {
+					struct stax, offsetof(struct stax, list))) {
 			trace("steer_exlist differ\n");
 			curr->is_policy_diff = 1;
 			diff |= CONFIG_DIFF_AGENT_POLICY;
 		} else if (list_memcmp(&prev->btmsteer_exlist, &curr->btmsteer_exlist,
-					struct stax, sizeof(struct list_head))) {
+					struct stax, offsetof(struct stax, list))) {
 			trace("btmsteer_exlist differ\n");
 			curr->is_policy_diff = 1;
 			diff |= CONFIG_DIFF_AGENT_POLICY;
@@ -2152,8 +2152,7 @@ uint8_t cntlr_creds_diff(struct controller_config *cfg,
 		diff |= CONFIG_DIFF_CREDENTIALS;
 	} else if (list_memcmp(&prev->aplist, &cfg->aplist,
 			       struct iface_credential,
-			       (sizeof(struct iface_credential) -
-			       offsetof(struct iface_credential, list))
+			       offsetof(struct iface_credential, list)
 			)) {
 		dbg("|%s:%d| bss credentials have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_CREDENTIALS;
@@ -2163,10 +2162,8 @@ uint8_t cntlr_creds_diff(struct controller_config *cfg,
 		dbg("|%s:%d| number of MLD credentials differed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_CREDENTIALS;
 	} else if (list_memcmp(&prev->mldlist, &cfg->mldlist,
-			       struct mld_credential,
-			       (sizeof(struct mld_credential) -
-			       offsetof(struct mld_credential, list))
-			)) {
+		   struct mld_credential,
+		   offsetof(struct mld_credential, list))) {
 		dbg("|%s:%d| MLD credentials have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_CREDENTIALS;
 	}

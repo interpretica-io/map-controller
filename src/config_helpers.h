@@ -15,10 +15,10 @@
 #define list_memcmp(a, b, type, offset)                                      \
 	({                                                                   \
 		int z = 0;                                                   \
-		typeof(type *) ____ptr, ____p;                               \
+		typeof(type *) ____ptr = NULL, ____p;                        \
 		____p = list_first_entry(a, type, list);                     \
 		list_for_each_entry(____ptr, b, list) {                      \
-			if (memcmp(____p, ____ptr, sizeof(type) - offset)) { \
+			if (!____p || memcmp(____p, ____ptr, offset)) {	     \
 				z = 1;                                       \
 				break;                                       \
 			}                                                    \
@@ -41,8 +41,7 @@
 			} else {                                             \
 				if (list_memcmp(&____d->radiolist,           \
 				    &____c->radiolist, struct radio_policy,  \
-				    (sizeof(struct radio_policy) -           \
-				    offsetof(struct radio_policy, list)))) { \
+				    offsetof(struct radio_policy, list)))  { \
 					z = 1;                               \
 					____d->is_policy_diff = 1;           \
 				}                                            \

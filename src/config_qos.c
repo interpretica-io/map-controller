@@ -87,8 +87,8 @@ uint8_t cntlr_qos_rule_diff(struct controller_config *cfg,
 	uint8_t diff = 0;
 
 	if (list_memcmp(&prev->qos.rule, &cfg->qos.rule,
-	                struct qos_rule,
-	                sizeof(struct list_head))) {
+			struct qos_rule,
+			offsetof(struct qos_rule, list))) {
 		dbg("|%s:%d| qos rules have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_QOS;
 	}
@@ -103,11 +103,11 @@ uint8_t cntlr_qos_mgmt_policy_diff(struct controller_config *cfg,
 	uint8_t diff = 0;
 
 	if (list_memcmp(mscs ? &prev->qos.policy.mscs_disallowed
-	                     : &prev->qos.policy.scs_disallowed,
-	                mscs ? &cfg->qos.policy.mscs_disallowed
-	                     : &cfg->qos.policy.scs_disallowed,
-	                struct qos_mgmt_policy_elem,
-	                sizeof(struct list_head))) {
+			     : &prev->qos.policy.scs_disallowed,
+			mscs ? &cfg->qos.policy.mscs_disallowed
+			     : &cfg->qos.policy.scs_disallowed,
+			struct qos_mgmt_policy_elem,
+			offsetof(struct qos_mgmt_policy_elem, list))) {
 		dbg("|%s:%d| qos mgmt policies have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_QOS;
 	}
