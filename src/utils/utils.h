@@ -13,6 +13,8 @@
 #include <stdbool.h>
 #include <json-c/json.h>
 #include <libubox/list.h>
+#include <easy/easy.h>
+#include <wifidefs.h>
 
 #ifndef BIT
 #define BIT(x)  (1 << (x))
@@ -149,5 +151,6 @@ uint8_t rssi_to_rcpi(int rssi);
 int rcpi_to_rssi(uint8_t rcpi);
 
 bool is_vid_valid(uint16_t vid);
+uint16_t wifi_sec_to_auth_types(enum wifi_security sec);
 
 #endif /* UTILS_H */

@@ -22,7 +22,11 @@
 #include <libubox/list.h>
 #include <json-c/json.h>
 
+#include <i1905_wsc.h>
+
 #include "debug.h"
+#include "utils.h"
+
 
 bool match_oui0(const uint8_t *oui, const uint8_t *hwaddr, int ouis)
 {
@@ -538,4 +542,39 @@ int rcpi_to_rssi(uint8_t rcpi)
 bool is_vid_valid(uint16_t vid)
 {
 	return (vid < TS_VID_INVALID) && (vid > 0);
+}
+
+uint16_t wifi_sec_to_auth_types(enum wifi_security sec)
+{
+	uint16_t auth_type = 0;
+
+	if (sec >= BIT(WIFI_SECURITY_WPA)) {
+		if (sec == BIT(WIFI_SECURITY_WPA2)) {
+			auth_type = WPS_AUTH_WPA;
+		} else if (sec == BIT(WIFI_SECURITY_WPA)) {
+			auth_type = WPS_AUTH_WPA;
+		} else if ((sec & BIT(WIFI_SECURITY_WPA)) && (sec & BIT(WIFI_SECURITY_WPA2))) {
+			auth_type |= WPS_AUTH_WPA;
+			auth_type |= WPS_AUTH_WPA2;
+		}
+	} else if (sec >= BIT(WIFI_SECURITY_WPAPSK)) {
+		if (sec == BIT(WIFI_SECURITY_WPA3PSK)) {
+			auth_type = WPS_AUTH_SAE;
+		} else if (sec == BIT(WIFI_SECURITY_WPA3PSK_T)) {
+			auth_type = WPS_AUTH_WPA3_T;
+		} else if ((sec & BIT(WIFI_SECURITY_WPA3PSK)) && (sec & BIT(WIFI_SECURITY_WPA3PSK_T))) {
+			auth_type = WPS_AUTH_WPA3_T;
+		} else if (sec == BIT(WIFI_SECURITY_WPA2PSK)) {
+			auth_type = WPS_AUTH_WPA2PSK;
+		} else if (sec == BIT(WIFI_SECURITY_WPAPSK)) {
+			auth_type = WPS_AUTH_WPAPSK;
+		} else if ((sec & BIT(WIFI_SECURITY_WPAPSK)) && (sec & BIT(WIFI_SECURITY_WPA2PSK))) {
+			auth_type |= WPS_AUTH_WPAPSK;
+			auth_type |= WPS_AUTH_WPA2PSK;
+		}
+	} else if (sec == BIT(WIFI_SECURITY_NONE))
+		auth_type = WPS_AUTH_OPEN;
+	//TODO: ciphers (if any)
+
+	return auth_type;
 }

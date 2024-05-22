@@ -47,42 +47,6 @@
 #include "config_helpers.h"
 
 
-/* TODO: DUPLICATE FUNC MOVE TO UTILS */
-static uint16_t wifi_sec_to_auth_types(enum wifi_security sec)
-{
-	uint16_t auth_type = 0;
-
-	if (sec >= BIT(WIFI_SECURITY_WPA)) {
-		if (sec == BIT(WIFI_SECURITY_WPA2)) {
-			auth_type = WPS_AUTH_WPA;
-		} else if (sec == BIT(WIFI_SECURITY_WPA)) {
-			auth_type = WPS_AUTH_WPA;
-		} else if ((sec & BIT(WIFI_SECURITY_WPA)) && (sec & BIT(WIFI_SECURITY_WPA2))) {
-			auth_type |= WPS_AUTH_WPA;
-			auth_type |= WPS_AUTH_WPA2;
-		}
-	} else if (sec >= BIT(WIFI_SECURITY_WPAPSK)) {
-		if (sec == BIT(WIFI_SECURITY_WPA3PSK)) {
-			auth_type = WPS_AUTH_SAE;
-		} else if (sec == BIT(WIFI_SECURITY_WPA3PSK_T)) {
-			auth_type = WPS_AUTH_WPA3_T;
-		} else if ((sec & BIT(WIFI_SECURITY_WPA3PSK)) && (sec & BIT(WIFI_SECURITY_WPA3PSK_T))) {
-			auth_type = WPS_AUTH_WPA3_T;
-		} else if (sec == BIT(WIFI_SECURITY_WPA2PSK)) {
-			auth_type = WPS_AUTH_WPA2PSK;
-		} else if (sec == BIT(WIFI_SECURITY_WPAPSK)) {
-			auth_type = WPS_AUTH_WPAPSK;
-		} else if ((sec & BIT(WIFI_SECURITY_WPAPSK)) && (sec & BIT(WIFI_SECURITY_WPA2PSK))) {
-			auth_type |= WPS_AUTH_WPAPSK;
-			auth_type |= WPS_AUTH_WPA2PSK;
-		}
-	} else if (sec == BIT(WIFI_SECURITY_NONE))
-		auth_type = WPS_AUTH_OPEN;
-	//TODO: ciphers (if any)
-
-	return auth_type;
-}
-
 static int clean_agentlist(struct node_policy *p)
 {
 	return 0;
@@ -861,7 +825,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 	return 0;
 }
 
-static int cntlr_config_get_wsc_attributes_new(struct controller_config *cfg,
+static int cntlr_config_get_wsc_attributes(struct controller_config *cfg,
 					   struct wps_credential *cred)
 {
 	struct uci_context *ctx;
@@ -950,98 +914,6 @@ static int cntlr_config_get_wsc_attributes_new(struct controller_config *cfg,
 	uci_free_context(ctx);
 	return 0;
 }
-
-#if 0
-static int cntlr_config_get_wsc_attributes(struct controller_config *cfg,
-					   struct iface_credential *cred)
-{
-	struct uci_context *ctx;
-	struct uci_package *pkg;
-	struct uci_element *e;
-
-
-	ctx = uci_alloc_context();
-	if (!ctx)
-		return -1;
-
-	if (uci_load(ctx, "ieee1905", &pkg)) {
-		uci_free_context(ctx);
-		return -1;
-	}
-
-	uci_foreach_element(&pkg->sections, e) {
-		struct uci_section *s = uci_to_section(e);
-
-		if (!strcmp(s->type, "ap")) {
-			uint8_t default_dev_type[8] = { 0x00, 0x06, 0x00, 0x50, 0xf2, 0x04, 0x00, 0x01 }; /* default WPS oui */
-			const char *manufacturer, *model_name, *device_name;
-			const char *model_number, *serial_number, *device_type;
-			uint32_t freqband;
-			const char *band;
-
-			band = uci_lookup_option_string(ctx, s, "band");
-			if (!band || atoi(band) == 0)
-				continue;
-
-			if (atoi(band) == 5)
-				freqband = BAND_5;
-			else if (atoi(band) == 2)
-				freqband = BAND_2;
-			else if (atoi(band) == 6)
-				freqband = BAND_6;
-			else
-				continue;
-
-			if (cred->band != freqband)
-				continue;
-
-			manufacturer = uci_lookup_option_string(ctx, s, "manufacturer");
-			if (manufacturer)
-				strncpy(cred->manufacturer, manufacturer, 64);
-
-			model_name = uci_lookup_option_string(ctx, s, "model_name");
-			if (model_name)
-				strncpy(cred->model_name, model_name, 32);
-
-			device_name = uci_lookup_option_string(ctx, s, "device_name");
-			if (device_name)
-				strncpy(cred->device_name, device_name, 32);
-
-			model_number = uci_lookup_option_string(ctx, s, "model_number");
-			if (model_number)
-				strncpy(cred->model_number, model_number, 32);
-
-			serial_number = uci_lookup_option_string(ctx, s, "serial_number");
-			if (serial_number)
-				strncpy(cred->serial_number, serial_number, 32);
-
-			memcpy(cred->device_type, default_dev_type, 8);
-			device_type = uci_lookup_option_string(ctx, s, "device_type");
-			if (device_type) {
-				int ret;
-				uint8_t oui[4] = {0};
-				uint16_t category = 0, sub_category = 0;
-
-				ret = sscanf(device_type, "%02hu-%02hhx%02hhx%02hhx%02hhx-%02hu",
-					     &category,
-					     &oui[0], &oui[1], &oui[2], &oui[3],
-					     &sub_category);
-				if (ret == 6) {
-					buf_put_be16(&cred->device_type[0], category);
-					memcpy(&cred->device_type[2], oui, 4);
-					buf_put_be16(&cred->device_type[6], sub_category);
-				}
-			}
-
-			break;
-		}
-	}
-
-	uci_unload(ctx, pkg);
-	uci_free_context(ctx);
-	return 0;
-}
-#endif
 
 /* returns steer_control_config for given (plugin/section) name */
 static struct steer_control_config *find_steer_control_config(
@@ -1268,69 +1140,63 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 #endif
 	};
 	struct uci_option *tb[NUM_CREDS];
-	struct iface_credential *cred;
+	struct iface_credential *ap;
 	bool use_default_security = false;
 
 	if (c->num_bss >= 32)
 		return -1;
 
-	cred = calloc(1, sizeof(*cred));
-	if (!cred)
+	ap = calloc(1, sizeof(*ap));
+	if (!ap)
 		return -1;
 
 	uci_parse_section(s, opts, NUM_CREDS, tb);
 
-	cred->enabled = true;
+	ap->enabled = true;
 	if (tb[CRED_ENABLED])
-		cred->enabled = atoi(tb[CRED_ENABLED]->v.string);
+		ap->enabled = atoi(tb[CRED_ENABLED]->v.string);
 
 #ifndef EASYMESH_VENDOR_EXT
-        if (!(cred->enabled)) {
-		free(cred);
+	if (!(ap->enabled)) {
+		free(ap);
 		return -1;
 	}
 #endif
 
 	if (tb[CRED_BAND]) {
 		if (atoi(tb[CRED_BAND]->v.string) == 5) {
-			cred->band = BAND_5;
-			cred->cred.band = BAND_5;
+			ap->band = ap->cred.band = (uint8_t) BAND_5;
 		} else if (atoi(tb[CRED_BAND]->v.string) == 2) {
-			cred->band = BAND_2;
-			cred->cred.band = BAND_2;
+			ap->band = ap->cred.band = (uint8_t) BAND_2;
 		} else if (atoi(tb[CRED_BAND]->v.string) == 6) {
-			cred->band = BAND_6;
-			cred->cred.band = BAND_6;
+			ap->band = ap->cred.band = (uint8_t) BAND_6;
 		} else {
-			cred->band = BAND_UNKNOWN;
-			cred->cred.band = BAND_UNKNOWN;
+			ap->band = ap->cred.band = (uint8_t) BAND_UNKNOWN;
 		}
 	} else {
-		cred->band = BAND_UNKNOWN;
-		cred->cred.band = BAND_UNKNOWN;
+		ap->band = ap->cred.band = (uint8_t) BAND_UNKNOWN;
 	}
 
 	if (tb[CRED_SSID]) {
-		//strncpy((char *) cred->ssid, tb[CRED_SSID]->v.string, 32);
-		strncpy((char *) cred->cred.ssid, tb[CRED_SSID]->v.string, 32);
-		cred->cred.ssidlen = strlen((char *)cred->cred.ssid);
+		strncpy((char *) ap->cred.ssid, tb[CRED_SSID]->v.string, 32);
+		ap->cred.ssidlen = strlen((char *)ap->cred.ssid);
 	}
 
 	if (tb[CRED_SEC]) {
 		const char *sec = tb[CRED_SEC]->v.string;
 
-		if (cred->band == BAND_6 &&
+		if (ap->band == BAND_6 &&
 		    strcmp(sec, "sae") && strcmp(sec, "dpp") &&
 		    strcmp(sec, "dpp+sae") && strcmp(sec, "sae+dpp")) {
 			dbg("|%s:%d| cred:%s sec:%s is not valid\n", __func__,
-				__LINE__, cred->cred.ssid, sec);
-			free(cred);
+				__LINE__, ap->cred.ssid, sec);
+			free(ap);
 			return -1;
 		}
 
 		if (!strncmp(sec, "sae-mixed", 9)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK);
-			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK_T);
+			ap->sec |= BIT(WIFI_SECURITY_WPA3PSK);
+			ap->sec |= BIT(WIFI_SECURITY_WPA3PSK_T);
 		} else if (!strncmp(sec, "sae", 3)
 #if (EASYMESH_VERSION > 2)
 			   || !strncmp(sec, "dpp", 3) ||
@@ -1338,27 +1204,27 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			   !strncmp(sec, "sae+dpp", 3)
 #endif
 			   ) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK); /* TODO: how do we properly transfer DPP encryption */
+			ap->sec |= BIT(WIFI_SECURITY_WPA3PSK); /* TODO: how do we properly transfer DPP encryption */
 		} else if (!strncmp(sec, "psk-mixed", 9)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPAPSK);
-			cred->sec |= BIT(WIFI_SECURITY_WPA2PSK);
+			ap->sec |= BIT(WIFI_SECURITY_WPAPSK);
+			ap->sec |= BIT(WIFI_SECURITY_WPA2PSK);
 		} else if (!strncmp(sec, "psk2", 4)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA2PSK);
+			ap->sec |= BIT(WIFI_SECURITY_WPA2PSK);
 		} else if (!strncmp(sec, "psk", 3)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPAPSK);
+			ap->sec |= BIT(WIFI_SECURITY_WPAPSK);
 		} else if (!strncmp(sec, "wpa-mixed", 9)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA);
-			cred->sec |= BIT(WIFI_SECURITY_WPA2);
+			ap->sec |= BIT(WIFI_SECURITY_WPA);
+			ap->sec |= BIT(WIFI_SECURITY_WPA2);
 		} else if (!strncmp(sec, "wpa2", 4)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA2);
+			ap->sec |= BIT(WIFI_SECURITY_WPA2);
 		} else if (!strncmp(sec, "wpa", 3)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA);
+			ap->sec |= BIT(WIFI_SECURITY_WPA);
 		} else if (!strncmp(sec, "none", 4)) {
-			cred->sec |= BIT(WIFI_SECURITY_NONE);
+			ap->sec |= BIT(WIFI_SECURITY_NONE);
 		} else if (!strncmp(sec, "open", 4)) {
-			cred->sec |= BIT(WIFI_SECURITY_NONE);
+			ap->sec |= BIT(WIFI_SECURITY_NONE);
 		} else {
-			free(cred);
+			free(ap);
 			return -1;
 		}
 
@@ -1368,53 +1234,52 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	}
 
 	if (tb[CRED_KEY]) {
-		//strncpy((char *) cred->key, tb[CRED_KEY]->v.string, 64);
-		strncpy((char *) cred->cred.key, tb[CRED_KEY]->v.string, 64);
-		cred->cred.keylen = strlen((char *)cred->cred.key);
+		strncpy((char *) ap->cred.key, tb[CRED_KEY]->v.string, 64);
+		ap->cred.keylen = strlen((char *)ap->cred.key);
 	}
 
 	if (tb[CRED_VLAN]) {
-		cred->vlanid = (uint16_t) atoi(tb[CRED_VLAN]->v.string);
-		if (!is_vid_valid(cred->vlanid)) {
-			dbg("|%s:%d| cred:%s vid:%d is not valid\n", __func__,
-			     __LINE__, cred->cred.ssid, cred->vlanid);
-			free(cred);
+		ap->vlanid = (uint16_t) atoi(tb[CRED_VLAN]->v.string);
+		if (!is_vid_valid(ap->vlanid)) {
+			dbg("|%s:%d| ap:%s vid:%d is not valid\n", __func__,
+			     __LINE__, ap->cred.ssid, ap->vlanid);
+			free(ap);
 			return -1;
 		}
 	} else {
 		/* if missing option vid in ap section use 1 as default */
-		cred->vlanid = 1;
+		ap->vlanid = 1;
 	}
 
 	if (tb[CRED_TYPE]) {
 		const char *type = tb[CRED_TYPE]->v.string;
 
 		if (!strcmp(type, "backhaul")) {
-			cred->multi_ap = 1;
+			ap->multi_ap = 1;
 		} else if (!strcmp(type, "fronthaul")) {
-			cred->multi_ap = 2;
+			ap->multi_ap = 2;
 		} else if (!strcmp(type, "combined")) {
-			cred->multi_ap = 3;
+			ap->multi_ap = 3;
 		} else {
-			free(cred);
+			free(ap);
 			return -1;
 		}
 	} else {
-		cred->multi_ap = 2; /* default to fhbss */
+		ap->multi_ap = 2; /* default to fhbss */
 	}
 
-	cred->cred.mapie = (cred->multi_ap & 0x01) << 6;
-	cred->cred.mapie |= (cred->multi_ap & 0x02) << 4;
-	cred->cred.mapie |= (cred->disallow_bsta << 2);
+	ap->cred.mapie = (ap->multi_ap & 0x01) << 6;
+	ap->cred.mapie |= (ap->multi_ap & 0x02) << 4;
+	ap->cred.mapie |= (ap->disallow_bsta << 2);
 
 	if (use_default_security)
-		cred->sec |= BIT(WIFI_SECURITY_NONE);
+		ap->sec |= BIT(WIFI_SECURITY_NONE);
 
-	cred->cred.auth_type = wifi_sec_to_auth_types(cred->sec);
-	if (cred->cred.auth_type == WPS_AUTH_OPEN)
-		cred->cred.enc_type = WPS_ENCR_NONE;
-	//else /* by default use encryption type AES */
-		cred->cred.enc_type = WPS_ENCR_AES; /* TODO: TKIP? */
+	ap->cred.auth_type = wifi_sec_to_auth_types(ap->sec);
+	if (ap->cred.auth_type == WPS_AUTH_OPEN)
+		ap->cred.enc_type = WPS_ENCR_NONE;
+	else /* by default use encryption type AES */
+		ap->cred.enc_type = WPS_ENCR_AES; /* TODO: TKIP? */
 
 	if (tb[CRED_D_BSTA]) {
 		struct uci_element *x;
@@ -1426,14 +1291,14 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			if (profile > 2)
 				continue;
 
-			cred->disallow_bsta |= profile;
+			ap->disallow_bsta |= profile;
 		}
 	}
 
 
 #ifdef EASYMESH_VENDOR_EXT
 	do {
-		/* add iopsys vendor_ies for cred->enabled option */
+		/* add iopsys vendor_ies for ap->enabled option */
 		struct wsc_vendor_ie *ext;
 		uint8_t offset = 0;
 		uint8_t attr = 0x4c;
@@ -1447,7 +1312,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		oui = EASYMESH_VENDOR_EXT_OUI;
 		BUF_PUT_BE24(vendor_oui, oui);
 #endif
-		ext = &cred->ven_ies[0];
+		ext = &ap->ven_ies[0];
 
 		memcpy(ext->oui, vendor_oui, 3);
 		ext->len = 3;
@@ -1462,9 +1327,9 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		offset += 1;
 		memcpy(ext->payload + offset, &attr_len, 1); /* len */
 		offset += 1;
-		memcpy(ext->payload + offset, &cred->enabled, 1); /* val */
+		memcpy(ext->payload + offset, &ap->enabled, 1); /* val */
 
-		cred->num_ven_ies++;
+		ap->num_ven_ies++;
 	} while (0);
 #endif /*EASYMESH_VENDOR_EXT*/
 	if (tb[CRED_VENDOR_IE]) {
@@ -1477,7 +1342,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			uint8_t offset = 0;
 			uint8_t *buf;
 
-			if (cred->num_ven_ies >= VEN_IES_MAX) {
+			if (ap->num_ven_ies >= VEN_IES_MAX) {
 				dbg("at most %d vendor ies\n", VEN_IES_MAX);
 				break;
 			}
@@ -1498,7 +1363,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 			strtob(vendor_ie, len, buf);
 
-			ext = &cred->ven_ies[cred->num_ven_ies];
+			ext = &ap->ven_ies[ap->num_ven_ies];
 
 			memcpy(ext->oui, (uint8_t *) buf, 3);
 			offset += 3;
@@ -1516,20 +1381,19 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 				       ext->len);
 			}
 
-			cred->num_ven_ies++;
+			ap->num_ven_ies++;
 			free(buf);
 		}
 	}
 
-	//cntlr_config_get_wsc_attributes(c, cred);
-	cntlr_config_get_wsc_attributes_new(c, &cred->cred);
+	cntlr_config_get_wsc_attributes(c, &ap->cred);
 
 	c->num_bss++;
-	list_add_tail(&cred->list, &c->aplist);
+	list_add_tail(&ap->list, &c->aplist);
 
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
-	if (cred->multi_ap & 0x01) {
+	if (ap->multi_ap & 0x01) {
 		struct controller *cntlr = container_of(c, struct controller, cfg);
 		const char *sec;
 
@@ -1540,15 +1404,15 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 		dpp_set_configuration(cntlr->dpp, DPP_NETROLE_MAP_BH_STA,
 				      dpp_akm_from_str(sec),
-				      (char *) cred->cred.ssid,
-				      (char *) cred->cred.key,
-				      cred->band);
+				      (char *) ap->cred.ssid,
+				      (char *) ap->cred.key,
+				      ap->band);
 	}
 #endif
 #endif
 #if (EASYMESH_VERSION >= 6)
 	if (tb[CRED_MLD_ID])
-		cred->mld_id = atoi(tb[CRED_MLD_ID]->v.string);
+		ap->mld_id = atoi(tb[CRED_MLD_ID]->v.string);
 #endif
 	return 0;
 }
@@ -1881,14 +1745,14 @@ int cntlr_config_get_mld(struct controller_config *c,
 		[MLD_TYPE] = { .name = "type", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_MLD_ATTRS];
-	struct mld_credential *cred;
+	struct mld_credential *mld;
 	bool use_default_security = false;
 
 	if (c->num_mlds >= 32)
 		return -1;
 
-	cred = calloc(1, sizeof(*cred));
-	if (!cred)
+	mld = calloc(1, sizeof(*mld));
+	if (!mld)
 		return -1;
 
 	uci_parse_section(s, opts, NUM_MLD_ATTRS, tb);
@@ -1896,37 +1760,36 @@ int cntlr_config_get_mld(struct controller_config *c,
 	if (tb[MLD_ENABLED]) {
 		const char *val = tb[MLD_ENABLED]->v.string;
 
-		cred->enabled = atoi(val);
-		if (cred->enabled == false) {
-			free(cred);
+		mld->enabled = atoi(val);
+		if (mld->enabled == false) {
+			free(mld);
 			return -1;
 		}
 	} else {
-		cred->enabled = true;
+		mld->enabled = true;
 	}
 
 	if (tb[MLD_ID]) {
 		const char *val = tb[MLD_ID]->v.string;
 
-		cred->id = atoi(val);
+		mld->id = atoi(val);
 	} else {
 		warn("%s: MLD section must ID must be defined\n", __func__);
-		free(cred);
+		free(mld);
 		return -1;
 	}
 
 	if (tb[MLD_SSID]) {
-		//strncpy((char *) cred->ssid, tb[MLD_SSID]->v.string, 32);
-		strncpy((char *) cred->cred.ssid, tb[MLD_SSID]->v.string, 32);
-		cred->cred.ssidlen = strlen((char *)cred->cred.ssid);
+		strncpy((char *) mld->cred.ssid, tb[MLD_SSID]->v.string, 32);
+		mld->cred.ssidlen = strlen((char *)mld->cred.ssid);
 	}
 
 	if (tb[MLD_SEC]) {
 		const char *sec = tb[MLD_SEC]->v.string;
 
 		if (!strncmp(sec, "sae-mixed", 9)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK);
-			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK_T);
+			mld->sec |= BIT(WIFI_SECURITY_WPA3PSK);
+			mld->sec |= BIT(WIFI_SECURITY_WPA3PSK_T);
 		} else if (!strncmp(sec, "sae", 3)
 #if (EASYMESH_VERSION > 2)
 			   || !strncmp(sec, "dpp", 3) ||
@@ -1934,27 +1797,27 @@ int cntlr_config_get_mld(struct controller_config *c,
 			   !strncmp(sec, "sae+dpp", 3)
 #endif
 			   ) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA3PSK); /* TODO: how do we properly transfer DPP encryption */
+			mld->sec |= BIT(WIFI_SECURITY_WPA3PSK); /* TODO: how do we properly transfer DPP encryption */
 		} else if (!strncmp(sec, "psk-mixed", 9)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPAPSK);
-			cred->sec |= BIT(WIFI_SECURITY_WPA2PSK);
+			mld->sec |= BIT(WIFI_SECURITY_WPAPSK);
+			mld->sec |= BIT(WIFI_SECURITY_WPA2PSK);
 		} else if (!strncmp(sec, "psk2", 4)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA2PSK);
+			mld->sec |= BIT(WIFI_SECURITY_WPA2PSK);
 		} else if (!strncmp(sec, "psk", 3)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPAPSK);
+			mld->sec |= BIT(WIFI_SECURITY_WPAPSK);
 		} else if (!strncmp(sec, "wpa-mixed", 9)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA);
-			cred->sec |= BIT(WIFI_SECURITY_WPA2);
+			mld->sec |= BIT(WIFI_SECURITY_WPA);
+			mld->sec |= BIT(WIFI_SECURITY_WPA2);
 		} else if (!strncmp(sec, "wpa2", 4)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA2);
+			mld->sec |= BIT(WIFI_SECURITY_WPA2);
 		} else if (!strncmp(sec, "wpa", 3)) {
-			cred->sec |= BIT(WIFI_SECURITY_WPA);
+			mld->sec |= BIT(WIFI_SECURITY_WPA);
 		} else if (!strncmp(sec, "none", 4)) {
-			cred->sec |= BIT(WIFI_SECURITY_NONE);
+			mld->sec |= BIT(WIFI_SECURITY_NONE);
 		} else if (!strncmp(sec, "open", 4)) {
-			cred->sec |= BIT(WIFI_SECURITY_NONE);
+			mld->sec |= BIT(WIFI_SECURITY_NONE);
 		} else {
-			free(cred);
+			free(mld);
 			return -1;
 		}
 
@@ -1964,64 +1827,64 @@ int cntlr_config_get_mld(struct controller_config *c,
 	}
 
 	if (tb[MLD_KEY]) {
-		//strncpy((char *) cred->key, tb[MLD_KEY]->v.string, 64);
-		strncpy((char *) cred->cred.key, tb[MLD_KEY]->v.string, 64);
-		cred->cred.keylen = strlen((char *)cred->cred.key);
+		strncpy((char *) mld->cred.key, tb[MLD_KEY]->v.string, 64);
+		mld->cred.keylen = strlen((char *)mld->cred.key);
 	}
 
 	if (tb[MLD_VLAN]) {
-		cred->vlanid = (uint16_t) atoi(tb[MLD_VLAN]->v.string);
-		if (!is_vid_valid(cred->vlanid)) {
+		mld->vlanid = (uint16_t) atoi(tb[MLD_VLAN]->v.string);
+		if (!is_vid_valid(mld->vlanid)) {
 			warn("|%s:%d| cred:%s vid:%d is not valid\n", __func__,
-			     __LINE__, cred->cred.ssid, cred->vlanid);
-			free(cred);
+			     __LINE__, mld->cred.ssid, mld->vlanid);
+			free(mld);
 			return -1;
 		}
 	} else {
 		/* if missing option vid in ap section use 1 as default */
-		cred->vlanid = 1;
+		mld->vlanid = 1;
 	}
 
 	if (tb[MLD_TYPE]) {
 		const char *type = tb[MLD_TYPE]->v.string;
 
 		if (!strcmp(type, "backhaul")) {
-			cred->multi_ap = 1;
+			mld->multi_ap = 1;
 		} else if (!strcmp(type, "fronthaul")) {
-			cred->multi_ap = 2;
+			mld->multi_ap = 2;
 		} else if (!strcmp(type, "combined")) {
-			cred->multi_ap = 3;
+			mld->multi_ap = 3;
 		} else {
-			free(cred);
+			free(mld);
 			return -1;
 		}
 	} else {
-		cred->multi_ap = 2; /* default to fhbss */
+		mld->multi_ap = 2; /* default to fhbss */
 	}
 
 	if (use_default_security)
-		cred->sec |= BIT(WIFI_SECURITY_NONE);
+		mld->sec |= BIT(WIFI_SECURITY_NONE);
 
-	cred->cred.mapie = (cred->multi_ap & 0x01) << 6;
-	cred->cred.mapie |= (cred->multi_ap & 0x02) << 4;
-	//cred->cred.mapie |= (cred->disallow_bsta << 2);
+	mld->cred.mapie = (mld->multi_ap & 0x01) << 6;
+	mld->cred.mapie |= (mld->multi_ap & 0x02) << 4;
+	//mld->cred.mapie |= (mld->disallow_bsta << 2);
 
-	cred->cred.auth_type = wifi_sec_to_auth_types(cred->sec);
-	if (cred->cred.auth_type == WPS_AUTH_OPEN)
-		cred->cred.enc_type = WPS_ENCR_NONE;
+	mld->cred.auth_type = wifi_sec_to_auth_types(mld->sec);
+	if (mld->cred.auth_type == WPS_AUTH_OPEN)
+		mld->cred.enc_type = WPS_ENCR_NONE;
 	else /* by default use encryption type AES */
-		cred->cred.enc_type = WPS_ENCR_AES; /* TODO: TKIP? */
+		mld->cred.enc_type = WPS_ENCR_AES; /* TODO: TKIP? */
 
-	if (cntlr_config_get_mld_by_id(c, cred->id) ||
-	    cntlr_config_get_mld_by_ssid(c, cred->cred.ssid)) {
+	if (cntlr_config_get_mld_by_id(c, mld->id) ||
+	    cntlr_config_get_mld_by_ssid(c, (char *)mld->cred.ssid)) {
 		warn("%s: MLD ssid:%s or id:%d is not unique, dropping\n",
-		     __func__, cred->cred.ssid, cred->id);
-		free(cred);
+		     __func__, mld->cred.ssid, mld->id);
+		free(mld);
 		return -1;
 	}
 
+	cntlr_config_get_wsc_attributes(c, &mld->cred);
 	c->num_mlds++;
-	list_add(&cred->list, &c->mldlist);
+	list_add(&mld->list, &c->mldlist);
 
 	return 0;
 }
@@ -2046,12 +1909,6 @@ static void config_map_ap_to_mld(struct controller_config *cfg)
 				continue;
 			}
 			mld->num_affiliated_aps++;
-			/* overwrite ap creds with that of the MLD */
-			//memset(cred->cred.ssid, 0, sizeof(cred->cred.ssid));
-			//memcpy(cred->cred.ssid, mld->cred.ssid, strlen(mld->cred.ssid));
-			//cred->sec = mld->sec;
-			//memset(cred->cred.key, 0, sizeof(cred->cred.key));
-			//memcpy(cred->cred.key, mld->cred.key, strlen((char *)mld->cred.key));
 		}
 	}
 }
@@ -2255,9 +2112,7 @@ void config_copy_cntlr_config(struct controller_config *curr,
 			  struct qos_mgmt_policy_elem);
 #endif
 #if (EASYMESH_VERSION >= 6)
-	list_copy(&curr->mldlist,
-		  &old->mldlist,
-		  struct mld_credential);
+	list_copy(&curr->mldlist, &old->mldlist, struct mld_credential);
 #endif
 }
 

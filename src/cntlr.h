@@ -422,6 +422,12 @@ struct netif_iface *find_interface_by_mac_nor(struct controller *c,
 		uint8_t *hwaddr);
 struct node_policy *agent_find_policy(struct controller *c, uint8_t *agent);
 struct radio_policy *agent_find_radio_policy(struct controller *c, uint8_t *bssid);
+#if (EASYMESH_VERSION >= 6)
+bool cntlr_radio_support_ap_wifi7(struct controller *c,
+				   struct wifi7_radio_capabilities *wifi7_caps);
+bool cntlr_radio_support_bsta_wifi7(struct controller *c,
+				     struct wifi7_radio_capabilities *wifi7_caps);
+#endif
 struct node *cntlr_add_node(struct controller *c, uint8_t *almac);
 struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 		uint8_t *radio);

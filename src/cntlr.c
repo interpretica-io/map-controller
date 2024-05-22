@@ -483,6 +483,28 @@ struct node *get_node_by_bssid(struct controller *c, unsigned char *bssid)
 }
 #endif
 
+#if (EASYMESH_VERSION >= 6)
+bool cntlr_radio_support_ap_wifi7(struct controller *c,
+				   struct wifi7_radio_capabilities *wifi7_caps)
+{
+	if (wifi7_caps->ap.str_support || wifi7_caps->ap.nstr_support ||
+	    wifi7_caps->ap.emlsr_support || wifi7_caps->ap.emlmr_support)
+		return true;
+
+	return false;
+}
+
+bool cntlr_radio_support_bsta_wifi7(struct controller *c,
+				     struct wifi7_radio_capabilities *wifi7_caps)
+{
+	if (wifi7_caps->bsta.str_support || wifi7_caps->bsta.nstr_support ||
+	    wifi7_caps->bsta.emlsr_support || wifi7_caps->bsta.emlmr_support)
+		return true;
+
+	return false;
+}
+#endif
+
 struct node *cntlr_add_node(struct controller *c, uint8_t *almac)
 {
 	struct node *n;

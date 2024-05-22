@@ -53,61 +53,6 @@
 #include "cntlr_map_debug.h"
 #include "cntlr_tlv.h"
 
-/**
- * TODO: move to appropriate utils file
- * Convert wifi_security format to WSC format
- */
-static uint16_t wifi_sec_to_auth_types(enum wifi_security sec)
-{
-	uint16_t auth_type = 0;
-
-	if (sec >= BIT(WIFI_SECURITY_WPA)) {
-		if (sec == BIT(WIFI_SECURITY_WPA2)) {
-			auth_type = WPS_AUTH_WPA;
-		} else if (sec == BIT(WIFI_SECURITY_WPA)) {
-			auth_type = WPS_AUTH_WPA;
-		} else if ((sec & BIT(WIFI_SECURITY_WPA)) && (sec & BIT(WIFI_SECURITY_WPA2))) {
-			auth_type |= WPS_AUTH_WPA;
-			auth_type |= WPS_AUTH_WPA2;
-		}
-	} else if (sec >= BIT(WIFI_SECURITY_WPAPSK)) {
-		if (sec == BIT(WIFI_SECURITY_WPA3PSK)) {
-			auth_type = WPS_AUTH_SAE;
-		} else if (sec == BIT(WIFI_SECURITY_WPA3PSK_T)) {
-			auth_type = WPS_AUTH_WPA3_T;
-		} else if ((sec & BIT(WIFI_SECURITY_WPA3PSK)) && (sec & BIT(WIFI_SECURITY_WPA3PSK_T))) {
-			auth_type = WPS_AUTH_WPA3_T;
-		} else if (sec == BIT(WIFI_SECURITY_WPA2PSK)) {
-			auth_type = WPS_AUTH_WPA2PSK;
-		} else if (sec == BIT(WIFI_SECURITY_WPAPSK)) {
-			auth_type = WPS_AUTH_WPAPSK;
-		} else if ((sec & BIT(WIFI_SECURITY_WPAPSK)) && (sec & BIT(WIFI_SECURITY_WPA2PSK))) {
-			auth_type |= WPS_AUTH_WPAPSK;
-			auth_type |= WPS_AUTH_WPA2PSK;
-		}
-	} else if (sec == BIT(WIFI_SECURITY_NONE))
-		auth_type = WPS_AUTH_OPEN;
-	//TODO: ciphers (if any)
-
-	return auth_type;
-}
-
-
-uint8_t *extract_tlv_by_type(struct cmdu_buff *cmdu, uint8_t tlv_type)
-{
-	return NULL;
-//	uint8_t *tlv;
-//	int i;
-//
-//	for (i = 0; i < cmdu->num_tlvs; i++) {
-//		tlv = cmdu->tlvs[i];
-//		if (*tlv == tlv_type)
-//			return tlv;
-//	}
-//
-//	return NULL;
-//
-}
 
 int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm)
 {
@@ -140,7 +85,7 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 	struct tlv *t;
 	struct tlv_traffic_sep_policy *ts;
 	int ret;
-	struct iface_credential *cred = NULL;
+	struct iface_credential *ap = NULL;
 	uint8_t *ptr;
 
 	t = cmdu_reserve_tlv(frm, 512);
@@ -154,12 +99,12 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 	ts->num_ssid = 0;
 	ptr = (uint8_t *) ts + 1;
 
-	list_for_each_entry(cred, &c->cfg.aplist, list) {
+	list_for_each_entry(ap, &c->cfg.aplist, list) {
 		uint8_t len;
 		int i;
 		bool found = false;
 
-		len = strlen((char *)cred->cred.ssid);
+		len = strlen((char *)ap->cred.ssid);
 
 		/**
 		 * Don't add duplicate SSIDs.
@@ -181,7 +126,7 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 			if (len != info->len)
 				continue;
 
-			if (memcmp(cred->cred.ssid, info->ssid, len))
+			if (memcmp(ap->cred.ssid, info->ssid, len))
 				continue;
 
 			found = true;
@@ -197,11 +142,11 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 		ptr++;
 
 		t->len += len; /* ssid */
-		memcpy(ptr, cred->cred.ssid, len);
+		memcpy(ptr, ap->cred.ssid, len);
 		ptr += len;
 
 		t->len += 2; /* vid */
-		buf_put_be16(ptr, cred->vlanid);
+		buf_put_be16(ptr, ap->vlanid);
 		ptr += 2;
 
 		ts->num_ssid++;
@@ -217,9 +162,11 @@ int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm)
 }
 
 
-int cntlr_gen_wsc_new(struct controller *c, struct cmdu_buff *frm, struct wps_credential *cred,
-		struct iface_credential *iface_cred, uint8_t *msg, uint16_t msglen,
-		uint8_t band, uint16_t m1_auth)
+int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
+		  struct wps_credential *cred,
+		  struct iface_credential *ap,
+		  uint8_t *msg, uint16_t msglen,
+		  uint8_t band, uint16_t m1_auth)
 {
 	struct tlv *t;
 	uint16_t m2_size;
@@ -234,11 +181,13 @@ int cntlr_gen_wsc_new(struct controller *c, struct cmdu_buff *frm, struct wps_cr
 
 	t->type = TLV_TYPE_WSC;
 
-	if (iface_cred == NULL) {
-		cred->mapie |= 1 << 4;
+	if (ap == NULL || cred == NULL) {
+		struct wps_credential teardown_cred = {0};
+
+		teardown_cred.mapie = 1 << 4;
+		teardown_cred.band = band;
 		warn("|%s:%d| setting teardown bit as all ap in radio is disabled\n", __func__, __LINE__);
-		ret = wsc_build_m2(msg, msglen, cred, NULL, 0, &m2, &m2_size);
-		cred->mapie &= ~(1 << 4);
+		ret = wsc_build_m2(msg, msglen, &teardown_cred, NULL, 0, &m2, &m2_size);
 		if (ret) {
 			dbg("Error building m2!\n");
 			return ret;
@@ -255,8 +204,8 @@ int cntlr_gen_wsc_new(struct controller *c, struct cmdu_buff *frm, struct wps_cr
 		}
 
 		ret = wsc_build_m2(msg, msglen, cred,
-				(struct wsc_vendor_ie *) iface_cred->ven_ies,
-				iface_cred->num_ven_ies, &m2, &m2_size);
+				(struct wsc_vendor_ie *) ap->ven_ies,
+				ap->num_ven_ies, &m2, &m2_size);
 		cred->mapie &= ~(1 << 4);
 		if (ret) {
 			dbg("Error building m2!\n");
@@ -277,98 +226,6 @@ int cntlr_gen_wsc_new(struct controller *c, struct cmdu_buff *frm, struct wps_cr
 	free(m2);
 	return 0;
 }
-
-#if 0
-int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm, //struct wps_credential *cred,
-		struct iface_credential *iface_cred, uint8_t *msg, uint16_t msglen,
-		uint8_t band, uint16_t m1_auth)
-{
-	struct wps_credential cred = {0};
-	uint16_t cred_auth;
-	struct tlv *t;
-	uint16_t m2_size;
-	uint8_t *m2;
-	int ret;
-
-#define ATTR_ENABLED (0x4C) /* IOPSYS m2 vendor extension */
-
-	t = cmdu_reserve_tlv(frm, 1000);
-	if (!t)
-		return -1;
-
-	t->type = TLV_TYPE_WSC;
-	cred.band = band;
-
-	if (iface_cred == NULL) {
-		cred.mapie |= 1 << 4;
-		warn("|%s:%d| setting teardown bit as all ap in radio is disabled\n", __func__, __LINE__);
-		ret = wsc_build_m2(msg, msglen, &cred,
-			NULL, 0, &m2, &m2_size);
-		if (ret) {
-			dbg("Error building m2!\n");
-			return ret;
-		}
-	} else {
-		memcpy(cred.ssid, (char *)iface_cred->ssid, strlen((char *)iface_cred->ssid));
-		cred.ssidlen = strlen((char *)iface_cred.
-		cred.auth_type = wifi_sec_to_auth_types(iface_cred->sec);
-		if (cred.auth_type == WPS_AUTH_OPEN)
-			cred.enc_type = WPS_ENCR_NONE;
-		else /* by default use encryption type AES */
-			cred.enc_type = WPS_ENCR_AES; /* TODO: TKIP? */
-
-		memcpy(cred.key, (char *)iface_cred->key, strlen((char *)iface_cred->key));
-		cred.keylen = strlen((char *)iface_cred->key);
-
-		/* backhaul BSS */
-		cred.mapie |= (iface_cred->multi_ap & 0x01) << 6;
-		/* fronthaul BSS */
-		cred.mapie |= (iface_cred->multi_ap & 0x02) << 4;
-		/* backhaul STA */
-		cred.mapie |= (iface_cred->disallow_bsta << 2);
-		/* teardown bit */
-		cred_auth = wifi_sec_to_auth_types(iface_cred->sec);
-
-		/* if m1 does not support cred auth or cred auth is strictly higher,
-		* reject and teardown
-		*/
-		if ((cred_auth & m1_auth) != cred_auth) {
-			cred.mapie |= 1 << 4;
-			warn("|%s:%d| setting teardown bit (m1 auth:%04x "\
-				"creds auth:%04x)\n", __func__, __LINE__,
-				m1_auth, cred_auth);
-		}
-
-		strncpy(cred.manufacturer, iface_cred->manufacturer, 64);
-		strncpy(cred.model_name, iface_cred->model_name, 32);
-		strncpy(cred.device_name, iface_cred->device_name, 32);
-		memcpy(cred.model_number, iface_cred->model_number, 32);
-		memcpy(cred.serial_number, iface_cred->serial_number, 32);
-		memcpy(cred.device_type, iface_cred->device_type, 8);
-
-		ret = wsc_build_m2(msg, msglen, &cred,
-				(struct wsc_vendor_ie *) iface_cred->ven_ies,
-				iface_cred->num_ven_ies, &m2, &m2_size);
-		if (ret) {
-			dbg("Error building m2!\n");
-			return ret;
-		}
-	}
-
-	t->len = m2_size;
-
-	memcpy(t->data, m2, m2_size);
-	ret = cmdu_put_tlv(frm, t);
-	if (ret) {
-		err("%s: error: cmdu_put_tlv()\n", __func__);
-		free(m2);
-		return -1;
-	}
-
-	free(m2);
-	return 0;
-}
-#endif
 
 int cntlr_gen_ap_radio_identifier(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *hwaddr)
@@ -2122,7 +1979,7 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 	int ret;
 	struct tlv *t;
 	struct tlv_ap_mld_config *tlv_data;
-	struct mld_credential *cred = NULL;
+	struct mld_credential *mld = NULL;
 	int len = 0;
 
 	trace("%s: --->\n", __func__);
@@ -2138,17 +1995,17 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 	tlv_data->num_mlds = c->cfg.num_mlds;
 	len++;
 
-	list_for_each_entry(cred, &c->cfg.mldlist, list) {
+	list_for_each_entry(mld, &c->cfg.mldlist, list) {
 		uint8_t ssidlen;
-		struct iface_credential *ifcred = NULL;
+		struct iface_credential *ap = NULL;
 		uint8_t *affiliated_aps;
 		uint8_t caps_flag = 0;
 
-		ssidlen = strlen((char *)cred->cred.ssid);
+		ssidlen = strlen((char *)mld->cred.ssid);
 
 		t->data[len++] = 0; /* AP_MLD_MAC_Addr_Valid */
 		t->data[len++] = ssidlen;
-		memcpy(&t->data[len], (char *)cred->cred.ssid, ssidlen);
+		memcpy(&t->data[len], (char *)mld->cred.ssid, ssidlen);
 		len += ssidlen;
 		len += 6; /* skip AP_MLD_MAC_Addr */
 
@@ -2166,16 +2023,16 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 
 		affiliated_aps = &t->data[len++];
 		*affiliated_aps = 0;
-		list_for_each_entry(ifcred, &c->cfg.aplist, list) {
+		list_for_each_entry(ap, &c->cfg.aplist, list) {
 			struct netif_radio *r2;
 
-			if (ifcred->mld_id != cred->id)
+			if (ap->mld_id != mld->id)
 				continue;
 
-			r2 = find_radio_by_band(c, n, ifcred->band);
+			r2 = find_radio_by_band(c, n, ap->band);
 			if (!r2) {
 				dbg("%s: radio for band:%d not known\n",
-				     __func__, ifcred->band);
+				     __func__, ap->band);
 				continue;
 			}
 			t->data[len++] = 0; /* Affiliated_AP_MAC_Addr_Valid */
@@ -2184,7 +2041,7 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 			len += 6;
 			/* skip Affiliated_AP_MAC_Addr */
 			len += 6;
-			t->data[len++] = cred->id; /* link ID */
+			t->data[len++] = mld->id; /* link ID */
 			len += 18; /* reserved */
 			(*affiliated_aps)++;
 		}
@@ -2206,7 +2063,7 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 	int ret;
 	struct tlv *t;
 	struct tlv_bsta_mld_config *tlv_data;
-	struct mld_credential *cred = NULL;
+	struct mld_credential *mld = NULL;
 	int len = 0;
 	uint8_t caps_flag = 0;
 	uint8_t *affiliated_bstas;
@@ -2241,22 +2098,22 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 	affiliated_bstas = &t->data[len++];
 	*affiliated_bstas = 0;
 
-	list_for_each_entry(cred, &c->cfg.mldlist, list) {
-		struct iface_credential *ifcred = NULL;
+	list_for_each_entry(mld, &c->cfg.mldlist, list) {
+		struct iface_credential *ap = NULL;
 
-		if (!(cred->multi_ap & 0x01))
+		if (!(mld->multi_ap & 0x01))
 			continue;
 
-		list_for_each_entry(ifcred, &c->cfg.aplist, list) {
+		list_for_each_entry(ap, &c->cfg.aplist, list) {
 			struct netif_radio *r2;
 
-			if (ifcred->mld_id != cred->id)
+			if (ap->mld_id != mld->id)
 				continue;
 
-			r2 = find_radio_by_band(c, n, ifcred->band);
+			r2 = find_radio_by_band(c, n, ap->band);
 			if (!r2) {
 				dbg("%s: radio for band:%d not known\n",
-				     __func__, ifcred->band);
+				     __func__, ap->band);
 				continue;
 			}
 
