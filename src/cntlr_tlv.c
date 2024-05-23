@@ -2136,6 +2136,87 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 
 	return 0;
 }
+
+int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
+			    struct node *n, struct netif_radio *r)
+{
+	int ret;
+	struct tlv *t;
+	struct tlv_bsta_mld_config *tlv_data;
+	struct mld_credential *cred = NULL;
+	int len = 0;
+	uint8_t caps_flag = 0;
+	uint8_t *affiliated_bstas;
+
+	trace("%s: --->\n", __func__);
+	t = cmdu_reserve_tlv(frm, 1024);
+	if (!t)
+		return -1;
+
+	tlv_data = (struct tlv_ap_mld_config *)t->data;
+
+	t->type = MAP_TLV_BACKHAUL_STA_MLD_CONFIG;
+	t->len = 0;
+
+	tlv_data->flag = 0; /* bSTA/AP_MLD_MAC_Addr_Valid */
+	len++;
+
+	len += 6; /* bSTA_MLD_MAC_Addr_Valid */
+	len += 6; /* AP_MLD_MAC_Addr_Valid */
+	if (r->wifi7_caps.bsta.str_support)
+		caps_flag |= BSTA_MLD_CONFIG_STR;
+	if (r->wifi7_caps.bsta.nstr_support)
+		caps_flag |= BSTA_MLD_CONFIG_NSTR;
+	if (r->wifi7_caps.bsta.emlsr_support)
+		caps_flag |= BSTA_MLD_CONFIG_EMLSR;
+	if (r->wifi7_caps.bsta.emlmr_support)
+		caps_flag |= BSTA_MLD_CONFIG_EMLMR;
+	tlv_data->flag2 = caps_flag; /* TODO: base on pair rather than radio */
+	len++;
+
+	len += 17; /* reserved */
+	affiliated_bstas = &t->data[len++];
+	*affiliated_bstas = 0;
+
+	list_for_each_entry(cred, &c->cfg.mldlist, list) {
+		struct iface_credential *ifcred = NULL;
+
+		if (!(cred->multi_ap & 0x01))
+			continue;
+
+		list_for_each_entry(ifcred, &c->cfg.aplist, list) {
+			struct netif_radio *r2;
+
+			if (ifcred->mld_id != cred->id)
+				continue;
+
+			r2 = find_radio_by_band(c, n, ifcred->band);
+			if (!r2) {
+				dbg("%s: radio for band:%d not known\n",
+				     __func__, ifcred->band);
+				continue;
+			}
+
+			t->data[len++] = 0; /* Affiliated_bSTA_MAC_Addr_Valid */
+
+			memcpy(&t->data[len], r2->radio_el->macaddr, 6);
+			len += 6;
+
+			len += 6; /* skip Affilated_bSTA_MAC_Addr */
+			len += 19; /* reserved */
+			(*affiliated_bstas)++;
+		}
+	}
+
+	t->len = len;
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
 #endif
 
 #ifdef EASYMESH_VENDOR_EXT

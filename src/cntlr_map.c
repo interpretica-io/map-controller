@@ -675,6 +675,7 @@ int handle_vendor_specific_probe_req(void *cntlr, struct cmdu_buff *rx_cmdu,
 	    MAC2STR(tlv->bssid),
 	    tlv->rcpi);
 	cntlr_notify_event(c, "probe-req", evt_data);
+	return 0;
 }
 
 #endif

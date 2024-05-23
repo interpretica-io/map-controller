@@ -677,6 +677,10 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	if (r->wifi7_caps.ap.str_support || r->wifi7_caps.ap.nstr_support
 	    || r->wifi7_caps.ap.emlsr_support || r->wifi7_caps.ap.emlmr_support)
 		cntlr_gen_ap_mld_config(c, resp, n, r);
+
+	if (r->wifi7_caps.bsta.str_support || r->wifi7_caps.bsta.nstr_support
+	    || r->wifi7_caps.bsta.emlsr_support || r->wifi7_caps.bsta.emlmr_support)
+		cntlr_gen_bsta_mld_config(c, resp, n, r);
 #endif
 
 	ret = 1;
