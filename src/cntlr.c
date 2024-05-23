@@ -2048,14 +2048,18 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 				memcpy(bsslist + bss_index, bss->bss->bssid, 6);
 			}
 		}
-		cmdu = cntlr_gen_ap_metrics_query(c, hwaddr, num_bss, bsslist, num_radio, radiolist);
-		if (!cmdu) {
-			trace("cmdu_gen failed!\n");
-			goto error;
-		}
 
-		send_cmdu(c, cmdu);
-		cmdu_free(cmdu);
+		if (num_bss > 0) {
+			cmdu = cntlr_gen_ap_metrics_query(c, hwaddr, num_bss, bsslist, num_radio, radiolist);
+			if (!cmdu) {
+				trace("cmdu_gen failed!\n");
+				goto error;
+			}
+			send_cmdu(c, cmdu);
+			cmdu_free(cmdu);
+		} else {
+			dbg("Skip sending AP metrics query, no BSS to query\n");
+		}
 
 		/* query i1905d base CMDU */
 		cmdu = ieee1905_ubus_buildcmdu(c->ubus_ctx, CMDU_TYPE_LINK_METRIC_RESPONSE);
