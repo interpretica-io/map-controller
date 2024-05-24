@@ -683,13 +683,12 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 
 	ret = 1;
 	list_for_each_entry(ap, &c->cfg.aplist, list) {
-		struct wps_credential *cred = &ap->cred;
-#if (EASYMESH_VERSION >= 6)
-		struct mld_credential *mld = NULL;
-#endif
+		struct wps_credential cred = {0};
 
 		if (ap->band != e_band)
 			continue;
+
+		memcpy(&cred, &ap->cred, sizeof(cred));
 
 #if (EASYMESH_VERSION >= 6)
 		/* if agent supports MLD then send MLD credentials instead of
@@ -698,27 +697,25 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		if (ap->mld_id) {
 			if ((ap->multi_ap == 0x02 && cntlr_radio_support_ap_wifi7(c, &r->wifi7_caps)) ||
 			    (ap->multi_ap == 0x01 && cntlr_radio_support_bsta_wifi7(c, &r->wifi7_caps))) {
+				struct mld_credential *mld;
+
 				mld = cntlr_config_get_mld_by_id(&c->cfg, ap->mld_id);
 				if (mld) {
-					cred = &mld->cred;
+					memcpy(&cred, &mld->cred, sizeof(cred));
 					/* mld configs are not per-band
 					 * so must be set during usage
 					 */
-					cred->band = e_band;
+					cred.band = e_band;
+					if (mld->cred.auth_type == 0) {
+						cred.auth_type = ap->cred.auth_type;
+						cred.enc_type = ap->cred.enc_type;
+					}
 				}
 			}
 		}
 #endif
 		/* Will return non-zero if band did not match OR on failure */
-		ret = cntlr_gen_wsc(c, resp, cred, ap, msg, msglen, e_band, e_auth);
-#if (EASYMESH_VERSION >= 6)
-		if (mld) {
-			/* unset band for list comparison to determine if
-			 * ap-autoconfig renew is needed
-			 */
-			cred->band = 0;
-		}
-#endif
+		ret = cntlr_gen_wsc(c, resp, &cred, ap, msg, msglen, e_band, e_auth);
 	}
 
 	/* This means that none of the ap in the radio is enabled so set a tear down bit for this */

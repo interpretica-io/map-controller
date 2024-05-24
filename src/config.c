@@ -1746,7 +1746,6 @@ int cntlr_config_get_mld(struct controller_config *c,
 	};
 	struct uci_option *tb[NUM_MLD_ATTRS];
 	struct mld_credential *mld;
-	bool use_default_security = false;
 
 	if (c->num_mlds >= 32)
 		return -1;
@@ -1822,9 +1821,16 @@ int cntlr_config_get_mld(struct controller_config *c,
 		}
 
 		//TODO: ciphers (if any)
-	} else {
-		use_default_security = true;
+
+		mld->cred.auth_type = wifi_sec_to_auth_types(mld->sec);
+		if (mld->cred.auth_type == WPS_AUTH_OPEN)
+			mld->cred.enc_type = WPS_ENCR_NONE;
+		else /* by default use encryption type AES */
+			mld->cred.enc_type = WPS_ENCR_AES; /* TODO: TKIP? */
 	}
+	/* if encryption is not provided fallback to APs encryption
+	 * during wsc generation
+	 */
 
 	if (tb[MLD_KEY]) {
 		strncpy((char *) mld->cred.key, tb[MLD_KEY]->v.string, 64);
@@ -1861,18 +1867,11 @@ int cntlr_config_get_mld(struct controller_config *c,
 		mld->multi_ap = 2; /* default to fhbss */
 	}
 
-	if (use_default_security)
-		mld->sec |= BIT(WIFI_SECURITY_NONE);
-
 	mld->cred.mapie = (mld->multi_ap & 0x01) << 6;
 	mld->cred.mapie |= (mld->multi_ap & 0x02) << 4;
 	//mld->cred.mapie |= (mld->disallow_bsta << 2);
 
-	mld->cred.auth_type = wifi_sec_to_auth_types(mld->sec);
-	if (mld->cred.auth_type == WPS_AUTH_OPEN)
-		mld->cred.enc_type = WPS_ENCR_NONE;
-	else /* by default use encryption type AES */
-		mld->cred.enc_type = WPS_ENCR_AES; /* TODO: TKIP? */
+
 
 	if (cntlr_config_get_mld_by_id(c, mld->id) ||
 	    cntlr_config_get_mld_by_ssid(c, (char *)mld->cred.ssid)) {
