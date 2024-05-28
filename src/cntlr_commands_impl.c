@@ -2908,6 +2908,8 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 		void *ttt;
 		char stastr[18] = {0};
 		char bssstr[18] = {0};
+		struct tm *timeinfo;
+		char buffer[30];
 
 		hwaddr_ntoa(s->de_sta->macaddr, stastr);
 		hwaddr_ntoa(s->bssid, bssstr);
@@ -2916,6 +2918,25 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 
 		blobmsg_add_string(bb, "macaddr", stastr);
 		blobmsg_add_string(bb, "bssid", bssstr);
+		blobmsg_add_u8(bb, "associated", s->associated ? 1 : 0);
+
+		/* Add association/disassociation time in ISO8601 format */
+		if (s->assoc_time != 0) {
+			timeinfo = localtime(&s->assoc_time);
+			strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%S%z", timeinfo);
+		} else {
+			strcpy(buffer, "");
+		}
+		blobmsg_add_string(bb, "assoc_time", buffer);
+
+		if (s->disassoc_time != 0) {
+			timeinfo = localtime(&s->disassoc_time);
+			strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%S%z", timeinfo);
+		} else {
+			strcpy(buffer, "");
+		}
+		blobmsg_add_string(bb, "disassoc_time", buffer);
+
 		blobmsg_add_u16(bb, "conntime", s->de_sta->conn_time);
 		blobmsg_add_u32(bb, "time_delta", s->time_delta);
 		blobmsg_add_u32(bb, "dl_rate", s->de_sta->dl_rate);
