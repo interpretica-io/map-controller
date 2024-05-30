@@ -1542,6 +1542,8 @@ static int cntlr_config_get_agent_node(struct controller_config *c,
 	if (tb[NODE_RPT_SCAN]) {
 		a->report_scan =
 			atoi(tb[NODE_RPT_SCAN]->v.string) == 1 ? true : false;
+	} else {
+		a->report_scan = true;
 	}
 
 	if (tb[NODE_RPT_METRIC_PERIODIC])
