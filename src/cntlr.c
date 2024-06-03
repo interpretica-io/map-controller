@@ -2477,8 +2477,8 @@ void run_controller(void)
 	timer_init(&c->dfs_cleanup, cntlr_dfs_cleanup_run);
 
 	timer_set(&c->heartbeat, 1 * 1000);
-	timer_set(&c->discovery_timer, 0);
 	timer_set(&c->start_timer, waitext ? 5 * 1000 : 0);
+	timer_set(&c->discovery_timer, 0);
 	timer_set(&c->signal_handler, 5 * 1000);
 	timer_set(&c->query_nodes, 60 * 1000);
 
