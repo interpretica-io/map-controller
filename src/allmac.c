@@ -68,9 +68,10 @@ int allmac_clean_entry(void *htbl, unsigned char *macaddr, enum allmac_type type
 		return -1;
 
 	entry = allmac_lookup(htbl, macaddr, type);
-	if (!entry)
+	if (!entry) {
 		/* Already removed or absent */
 		return 0;
+	}
 
 	hidx = mac_hash(macaddr, type);
 	hlist_del(&entry->hlist, &htable->table[hidx]);
@@ -114,14 +115,16 @@ struct map_macaddr_entry *allmac_lookup(void *htbl,
 	if (type != MAC_ENTRY_UNKNOWN) {
 		/* For known type just lookup hashed row */
 		hidx = mac_hash(macaddr, type);
-		if (hlist_empty(&htable->table[hidx]))
+		if (hlist_empty(&htable->table[hidx])) {
 			/* row for this hash has no entries yet, lookup before insert ? */
 			return empty_entry_with_dbg(macaddr, type);
+		}
 
 		hlist_for_each_entry(entry, &htable->table[hidx], hlist) {
-			if (!memcmp(macaddr, entry->macaddr, 6))
+			if (!memcmp(macaddr, entry->macaddr, 6)) {
 				/* entry found */
 				return entry; /* SUCCESS */
+			}
 		}
 
 		/* entry of known type NOT found */
@@ -131,9 +134,10 @@ struct map_macaddr_entry *allmac_lookup(void *htbl,
 	/* For unknown type return first entry of ANY type with matching MAC */
 	for (hidx = 0; hidx < MAC_HTBL_SIZE; hidx++) {
 		/* search all non-empty rows */
-		if (hlist_empty(&htable->table[hidx]))
+		if (hlist_empty(&htable->table[hidx])) {
 			/* skip empty rows in hash array */
 			continue;
+		}
 
 		hlist_for_each_entry(entry, &htable->table[hidx], hlist) {
 			if (!memcmp(macaddr, entry->macaddr, 6))

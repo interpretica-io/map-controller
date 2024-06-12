@@ -2545,8 +2545,15 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		for (i = 0; i < p->num_bss; i++) {
 			struct assoc_sta_link_metrics_bss *b =
 				(struct assoc_sta_link_metrics_bss *)&tv_data[offset];
+			struct netif_iface *fh = NULL;
 
+			fh = cntlr_iterate_fbss(c, b->bssid);
+			if (!fh) {
+				offset += sizeof(*b);
+				continue;
+                        }
 			memcpy(s->bssid, b->bssid, 6);
+			s->fh = fh;
 			s->de_sta->dl_est_thput = BUF_GET_BE32(b->dl_thput);
 			s->de_sta->ul_est_thput = BUF_GET_BE32(b->ul_thput);
 			s->time_delta = BUF_GET_BE32(b->time_delta);
@@ -2637,7 +2644,14 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		for (i = 0; i < p->num_bss; i++) {
 			struct sta_ext_link_metric_bss *b =
 				(struct sta_ext_link_metric_bss *)&tv_data[offset];
+			struct netif_iface *fh;
 
+			fh = cntlr_iterate_fbss(c, b->bssid);
+			if (!fh) {
+				offset += sizeof(*b);
+				continue;
+			}
+			s->fh = fh;
 			memcpy(s->bssid, b->bssid, 6);
 
 			s->de_sta->dl_rate = BUF_GET_BE32(b->dl_rate);
