@@ -37,7 +37,9 @@
 #include "cntlr_tlv.h"
 #include "cntlr_acs.h"
 #include "wifi_opclass.h"
-
+#if (EASYMESH_VERSION > 2)
+#include "cntlr_qos.h"
+#endif
 #include "cntlr_commands.h"
 #include "cntlr_commands_impl.h"
 
@@ -2324,6 +2326,241 @@ int COMMAND(dump_beacon_metrics)(void *priv, void *args, void *out)
 
 	return 0;
 }
+
+static int dump_radiopolicy_list(struct blob_buf *bb,
+	struct list_head *radiolist, uint8_t *agent_id)
+{
+	struct radio_policy *rp = NULL;
+	void *arr;
+
+	arr = blobmsg_open_array(bb, "radio");
+	list_for_each_entry(rp, radiolist, list) {
+		void *t;
+		const char *band;
+		const char *policy;
+
+		if (agent_id != NULL && memcmp(agent_id, rp->agent_id, 6) != 0)
+			continue;
+
+		t = blobmsg_open_table(bb, "");
+
+		blobmsg_add_macaddr(bb, "macaddr", rp->macaddr);
+		blobmsg_add_macaddr(bb, "agent_id", rp->agent_id);
+
+		switch (rp->band) {
+#define RP_MAP_BAND(_name) \
+			case _name: \
+				band = # _name; \
+				break;
+			RP_MAP_BAND(BAND_2)
+			RP_MAP_BAND(BAND_5)
+			RP_MAP_BAND(BAND_DUAL)
+			RP_MAP_BAND(BAND_60)
+			RP_MAP_BAND(BAND_6)
+			RP_MAP_BAND(BAND_UNII_1)
+			RP_MAP_BAND(BAND_UNII_2)
+			RP_MAP_BAND(BAND_UNII_3)
+			RP_MAP_BAND(BAND_UNII_4)
+			RP_MAP_BAND(BAND_UNII_5)
+			RP_MAP_BAND(BAND_UNII_6)
+			RP_MAP_BAND(BAND_UNII_7)
+			RP_MAP_BAND(BAND_UNII_8)
+
+			RP_MAP_BAND(BAND_ANY)
+
+			RP_MAP_BAND(BAND_UNKNOWN)
+#undef RP_MAP_BAND
+			default:
+				band = "UNKNOWN";
+				break;
+		}
+
+		switch (rp->policy) {
+#define RP_MAP_POLICY(_name) \
+			case _name: \
+				policy = # _name; \
+				break;
+			RP_MAP_POLICY(AGENT_STEER_DISALLOW)
+			RP_MAP_POLICY(AGENT_STEER_RCPI_MANDATE)
+			RP_MAP_POLICY(AGENT_STEER_RCPI_ALLOW)
+#undef RP_MAP_POLICY
+			default:
+				policy = "UNKNOWN";
+				break;
+		}
+
+		blobmsg_add_string(bb, "band", band);
+		blobmsg_add_string(bb, "policy", policy);
+
+		blobmsg_add_u32(bb, "util_threshold", rp->util_threshold);
+		blobmsg_add_u32(bb, "rcpi_threshold", rp->rcpi_threshold);
+		blobmsg_add_u32(bb, "report_rcpi_threshold",
+			rp->report_rcpi_threshold);
+		blobmsg_add_u32(bb, "report_util_threshold",
+			rp->report_util_threshold);
+		blobmsg_add_u32(bb, "report_rcpi_hysteresis_margin",
+			rp->report_rcpi_hysteresis_margin);
+		blobmsg_add_u8(bb, "include_sta_stats",
+			rp->include_sta_stats ? 1 : 0);
+		blobmsg_add_u8(bb, "include_sta_metric",
+			rp->include_sta_metric ? 1 : 0);
+#if (EASYMESH_VERSION > 2)
+		blobmsg_add_u8(bb, "include_wifi6_sta_status",
+			rp->include_wifi6_sta_status ? 1 : 0);
+#endif
+
+		blobmsg_close_table(bb, t);
+	}
+	blobmsg_close_array(bb, arr);
+	return 0;
+}
+
+#if (EASYMESH_VERSION > 2)
+static int dump_qosrule_list(struct blob_buf *bb, struct list_head *qoslist)
+{
+	struct qos_rule *rule = NULL;
+	void *arr;
+
+	arr = blobmsg_open_array(bb, "qosrule");
+	list_for_each_entry(rule, qoslist, list) {
+		void *t;
+
+		t = blobmsg_open_table(bb, "");
+		blobmsg_add_u8(bb, "enabled", rule->enabled);
+
+		blobmsg_add_string(bb, "type", cntlr_qos_type2str(rule->type));
+		blobmsg_add_u32(bb, "output", rule->output);
+		blobmsg_add_u32(bb, "always_match", rule->always_match);
+
+		if (rule->type == QOS_RULE_TYPE_DSCP_PCP) {
+			int dscp_min;
+
+			for (dscp_min = 0;  dscp_min < sizeof(rule->dscp_pcp.dscp_pcp); dscp_min++) {
+				char fmt[64] = {0};
+				int pcp, dscp_max;
+
+				pcp = rule->dscp_pcp.dscp_pcp[dscp_min];
+				if (pcp <= 0 || pcp > 7)
+					continue;
+
+				for (dscp_max = dscp_min;
+				     dscp_max < sizeof(rule->dscp_pcp.dscp_pcp);
+				     dscp_max++) {
+					if (rule->dscp_pcp.dscp_pcp[dscp_max] != pcp)
+						break;
+				}
+				if (dscp_max != (dscp_min + 1)) {
+					snprintf(fmt, sizeof(fmt), "%d-%d,%d", dscp_min, dscp_max, pcp);
+					dscp_min = dscp_max;
+				} else
+					snprintf(fmt, sizeof(fmt), "%d,%d", dscp_min, pcp);
+				blobmsg_add_string(bb, "dscp_pcp", fmt);
+			}
+
+		}
+		blobmsg_close_table(bb, t);
+	}
+	blobmsg_close_array(bb, arr);
+
+	return 0;
+}
+#endif
+
+int COMMAND(dump_policy)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_DUMP_POLICY];
+	struct node_policy *np = NULL;
+	uint8_t agent_mac[6] = {0};
+	char agent[18] = {0};
+	void *arr;
+#if (EASYMESH_VERSION > 2)
+	void *obj;
+#endif
+	int ret;
+
+	ret = controller_command_parse("dump_policy", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	if (tb[DUMP_POLICY_AGENT]) {
+		strncpy(agent, blobmsg_data(tb[DUMP_POLICY_AGENT]), sizeof(agent) - 1);
+		if (!hwaddr_aton(agent, agent_mac))
+			return -EINVAL;
+	}
+
+	arr = blobmsg_open_array(bb, "node");
+	list_for_each_entry(np, &c->cfg.nodelist, list) {
+		void *t;
+		void *arr_steer;
+		struct stax *steer_itm = NULL;
+
+		if (tb[DUMP_POLICY_AGENT] && memcmp(np->agent_id, agent_mac, 6) != 0)
+			continue;
+
+		t = blobmsg_open_table(bb, "");
+
+		blobmsg_add_macaddr(bb, "agent_id", np->agent_id);
+		blobmsg_add_macaddr(bb, "bk_ul_mac", np->bk_ul_mac);
+		blobmsg_add_macaddr(bb, "bk_dl_mac", np->bk_dl_mac);
+		blobmsg_add_u32(bb, "primary_vid", np->pvid);
+		blobmsg_add_u32(bb, "primary_pcp", np->pcp);
+		blobmsg_add_u8(bb, "report_independent_scan", np->report_scan ? 1 : 0);
+		blobmsg_add_u8(bb, "report_sta_assocfails",
+			np->report_sta_assocfails ? 1 : 0);
+		blobmsg_add_u32(bb, "report_sta_assocfails_rate",
+			np->report_sta_assocfails_rate);
+		blobmsg_add_u8(bb, "report_metric_periodic",
+			np->report_metric_periodic);
+		blobmsg_add_u8(bb, "steer_disallow", np->steer_disallow ? 1 : 0);
+		blobmsg_add_u8(bb, "coordinated_cac", np->coordinated_cac ? 1 : 0);
+		blobmsg_add_u8(bb, "traffic_separation",
+			np->traffic_separation ? 1 : 0);
+		blobmsg_add_u32(bb, "num_steer_stas", np->num_steer_stas);
+		blobmsg_add_u32(bb, "num_btmsteer_stas", np->num_btmsteer_stas);
+		blobmsg_add_u8(bb, "sta_steer", np->sta_steer ? 1 : 0);
+		blobmsg_add_u8(bb, "is_policy_diff", np->is_policy_diff ? 1 : 0);
+
+		dump_radiopolicy_list(bb, &np->radiolist,
+			tb[DUMP_POLICY_AGENT] != NULL ? agent_mac : NULL);
+
+		arr_steer = blobmsg_open_array(bb, "steer_exception");
+		list_for_each_entry(steer_itm, &np->steer_exlist, list) {
+			void *tt;
+
+			tt = blobmsg_open_table(bb, "");
+			blobmsg_add_string(bb, "mac", steer_itm->macstring);
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, arr_steer);
+
+		arr_steer = blobmsg_open_array(bb, "btmsteer_exception");
+		list_for_each_entry(steer_itm, &np->btmsteer_exlist, list) {
+			void *tt;
+
+			tt = blobmsg_open_table(bb, "");
+			blobmsg_add_string(bb, "mac", steer_itm->macstring);
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, arr_steer);
+
+		blobmsg_close_table(bb, t);
+	}
+	blobmsg_close_array(bb, arr);
+
+#if (EASYMESH_VERSION > 2)
+	obj = blobmsg_open_table(bb, "qos");
+	blobmsg_add_u8(bb, "enabled", c->cfg.qos.enabled);
+	dump_qosrule_list(bb, &c->cfg.qos.rule);
+	blobmsg_close_table(bb, obj);
+#endif
+	return 0;
+}
+
+#undef blobmsg_add_macaddr
 
 int COMMAND(query_beacon_metrics)(void *priv, void *args, void *out)
 {

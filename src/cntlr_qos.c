@@ -64,6 +64,20 @@
 
 #if (EASYMESH_VERSION > 2)
 
+
+const char *cntlr_qos_type2str(uint8_t type)
+{
+	if (type == QOS_RULE_TYPE_DSCP_PCP)
+		return "dscp_pcp";
+	else if (type == QOS_RULE_TYPE_MSCS)
+		return "mscs";
+	else if (type == QOS_RULE_TYPE_SCS)
+		return "scs";
+	else if (type == QOS_RULE_TYPE_MGMT)
+		return "mgmt";
+	return "Unknown";
+}
+
 /* Send Service Prioritization Request to specific hardware address */
 static int cntlr_qos_send_sp_req(struct controller *c,
                                  bool add,

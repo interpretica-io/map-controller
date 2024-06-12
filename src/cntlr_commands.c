@@ -793,6 +793,17 @@ DEFINE_ATTR(dump_beacon_metrics) = {
 	},
 };
 
+DEFINE_ATTR(dump_policy) = {
+	[DUMP_POLICY_AGENT] = {
+		.optional = 1,
+		.pol = {
+			.name = "agent",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "dump policy for the given agent",
+	},
+};
+
 #if (EASYMESH_VERSION >= 6)
 DEFINE_ATTR(dump_mlo_caps) = {
 	[MLO_CAPABILITIES_ATTR_AGENT] = {
@@ -953,6 +964,7 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(dump_steer_history, "Dump STA steering history"),
 	CNTLR_CMD(dump_unassoc_sta_metrics, "Dump Unassociated STA link metrics"),
 	CNTLR_CMD(dump_beacon_metrics, "Dump Beacon metrics from STA"),
+	CNTLR_CMD(dump_policy, "Dump policies"),
 #if (EASYMESH_VERSION >= 6)
 	CNTLR_CMD(dump_mlo_caps, "Dump MLO caps from Agents in the network"),
 #endif

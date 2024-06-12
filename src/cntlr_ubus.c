@@ -733,6 +733,34 @@ out:
 	return ret;
 }
 
+int cntlr_ubus_dump_policy(struct ubus_context *ctx,
+				   struct ubus_object *obj,
+				   struct ubus_request_data *req,
+				   const char *method,
+				   struct blob_attr *msg)
+{
+	//TRACE_ENTER();
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb;
+	int ret;
+
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	ret = COMMAND(dump_policy)(c, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
+
+		goto out;
+	}
+
+	ubus_send_reply(ctx, req, bb.head);
+out:
+	blob_buf_free(&bb);
+	return ret;
+}
+
 int cntlr_ubus_cac_start(struct ubus_context *ctx,
 			   struct ubus_object *obj,
 			   struct ubus_request_data *req,
@@ -1080,6 +1108,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		{ "send_combined_metrics", cntlr_ubus_send_combined_metrics },
 		{ "dump_unassoc_sta_metrics", cntlr_ubus_dump_unassoc_sta_metrics },
 		{ "dump_beacon_metrics", cntlr_ubus_dump_beacon_metrics },
+		{ "dump_policy", cntlr_ubus_dump_policy },
 		{ "dump_steer_summary", cntlr_ubus_dump_steer_summary },
 		{ "dump_steer_history", cntlr_ubus_dump_steer_history },
 #if (EASYMESH_VERSION >= 6)

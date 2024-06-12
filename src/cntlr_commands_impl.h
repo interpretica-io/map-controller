@@ -49,6 +49,7 @@ DECLARE_COMMAND(dump_steer_summary);
 DECLARE_COMMAND(dump_steer_history);
 DECLARE_COMMAND(dump_unassoc_sta_metrics);
 DECLARE_COMMAND(dump_beacon_metrics);
+DECLARE_COMMAND(dump_policy);
 #if (EASYMESH_VERSION >= 6)
 DECLARE_COMMAND(dump_mlo_caps);
 #endif

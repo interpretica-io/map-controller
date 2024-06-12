@@ -153,4 +153,11 @@ int rcpi_to_rssi(uint8_t rcpi);
 bool is_vid_valid(uint16_t vid);
 uint16_t wifi_sec_to_auth_types(enum wifi_security sec);
 
+#define blobmsg_add_macaddr(b, f, v)	\
+do {					\
+	char _vstr[18] = {0};		\
+	hwaddr_ntoa(v, _vstr);		\
+	blobmsg_add_string(b, f, _vstr);\
+} while (0)
+
 #endif /* UTILS_H */

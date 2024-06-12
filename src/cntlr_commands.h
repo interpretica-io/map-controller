@@ -470,6 +470,20 @@ enum dump_beacon_metrics_attrs {
 	NUM_ATTRS_BCN_METRICS_DUMP,
 };
 
+
+/**
+ * @enum dump_policy_attrs
+ * @brief Dump Policy attributes
+ *
+ * @ingroup cmdattrs
+ * @DUMP_POLICY_AGENT: target agent ID
+ * @NUM_ATTRS_DUMP_POLICY: Number of attributes.
+ */
+enum dump_policy_attrs {
+	DUMP_POLICY_AGENT,
+	NUM_ATTRS_DUMP_POLICY,
+};
+
 #if (EASYMESH_VERSION >= 6)
 /**
  * @enum dump_mlo_caps_attrs
