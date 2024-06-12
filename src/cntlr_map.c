@@ -49,7 +49,6 @@
 #include <dpp_api.h>
 #endif
 #include "dpp.h"
-#include "utils/dpp_sock.h"
 #endif
 
 #include "utils/utils.h"

@@ -45,7 +45,6 @@
 #include "timer.h"
 #if (EASYMESH_VERSION > 2)
 #include "dpp.h"
-#include "utils/dpp_sock.h"
 #endif
 
 #include "utils/utils.h"

@@ -47,7 +47,6 @@
 #include "timer.h"
 #include "utils/utils.h"
 #include "utils/debug.h"
-#include "utils/dpp_sock.h"
 
 #include <dpp_api.h>
 

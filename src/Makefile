@@ -30,8 +30,7 @@ OBJS = \
 	config_qos.o \
 	main.o \
 	tlv_debug.o \
-	dpp.o \
-	utils/dpp_sock.o
+	dpp.o
 
 OBJS += steer_module.o
 
