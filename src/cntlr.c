@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include <netinet/in.h>
@@ -297,28 +298,50 @@ struct sta *_cntlr_find_sta(struct controller *c, uint8_t *mac)
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 {
 	struct map_macaddr_entry *entry = NULL;
+	struct sta *res;
 
 	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_STA);
 
-	if (WARN_ON(!entry))
+	if (WARN_ON(!entry)) {
 		/* fall back to old find - TODO: deprecate */
-		return _cntlr_find_sta(c, mac);
+		res = _cntlr_find_sta(c, mac);
+	} else {
+		res = (struct sta*)entry->data;
+	}
 
-	return (struct sta*)entry->data;
+	if (res) {
+		struct timespec ts;
+
+		clock_gettime(CLOCK_MONOTONIC, &ts);
+		res->lookup_time = ts.tv_sec;
+	}
+
+	return res;
 }
 
 /* find bsta by macaddress */
 struct sta *cntlr_find_bsta(struct controller *c, uint8_t *mac)
 {
 	struct map_macaddr_entry *entry = NULL;
+	struct sta *res;
 
 	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_BSTA);
 
-	if (WARN_ON(!entry))
+	if (WARN_ON(!entry)) {
 		/* fall back to old find - TODO: deprecate */
-		return _cntlr_find_sta(c, mac);
+		res = _cntlr_find_sta(c, mac);
+	} else {
+		res = (struct sta*)entry->data;
+	}
 
-	return (struct sta*)entry->data;
+	if (res) {
+		struct timespec ts;
+
+		clock_gettime(CLOCK_MONOTONIC, &ts);
+		res->lookup_time = ts.tv_sec;
+	}
+
+	return res;
 }
 
 int cntlr_get_node_assoclist(struct controller *c, uint8_t *node_alid,
@@ -1094,15 +1117,41 @@ struct wifi_sta_element *cntlr_wifi_alloc_sta(struct controller *c,
 	return wse;
 }
 
+static void cntlr_remove_sta(struct controller *c, struct sta *s);
+
 struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
 		bool is_bsta)
 {
 	struct sta *s;
+	struct timespec ts;
 
 	s = is_bsta ? cntlr_find_bsta(c, macaddr)
 	            : cntlr_find_sta(c, macaddr);
 	if (s)
 		return s;
+
+	if (c->sta_count >= LIMIT_STA_COUNT) {
+		time_t least_used_sta_time = (time_t)(~(time_t)0);
+		struct sta *least_used_sta = NULL;
+
+		list_for_each_entry(s, &c->stalist, list) {
+			if ((uint64_t)s->lookup_time < (uint64_t)least_used_sta_time) {
+				least_used_sta = s;
+				least_used_sta_time = s->lookup_time;
+			}
+		}
+
+		if (least_used_sta) {
+			dbg("%s: removing least used sta with mac " MACFMT " to add a "
+				"new STA " MACFMT "\n",
+				__func__,
+				MAC2STR(least_used_sta->de_sta->macaddr),
+				MAC2STR(macaddr));
+			cntlr_remove_sta(c, least_used_sta);
+		} else {
+			dbg("%s: failed to find least used sta\n", __func__);
+		}
+	}
 
 	s = calloc(1, sizeof(struct sta));
 	if (!s)
@@ -1116,6 +1165,7 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
 
 	INIT_LIST_HEAD(&s->umetriclist);
 	list_add(&s->list, &c->stalist);
+	c->sta_count++;
 	allmac_insert(&c->mac_table, macaddr,
 		is_bsta ? MAC_ENTRY_BSTA : MAC_ENTRY_STA,
 		(void *)s);
@@ -1124,6 +1174,9 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
 	timer_init(&s->btm_req_timer, cntlr_btm_req_timer_cb);
 
 	cntlr_init_sta_steer_counters(s);
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	s->lookup_time = ts.tv_sec;
 
 	return s;
 }
@@ -1409,6 +1462,7 @@ static void cntlr_remove_sta(struct controller *c, struct sta *s)
 	/* remove STA/BSTA MAC addr from hash table */
 	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_STA);
 	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_BSTA);
+	c->sta_count--;
 }
 
 void cntlr_clean_stalist(struct controller *c)
@@ -2393,6 +2447,7 @@ void run_controller(void)
 	}
 	c->ubus_ctx = ctx;
 	INIT_LIST_HEAD(&c->stalist);
+	c->sta_count = 0;
 	INIT_LIST_HEAD(&c->nodelist);
 	INIT_LIST_HEAD(&c->bcnreqlist);
 	c->num_nodes = 0;

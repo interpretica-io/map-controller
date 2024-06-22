@@ -36,6 +36,10 @@
 #define EASYMESH_VENDOR_EXT_OUI_DEFAULT		0xB456FA  /* IOPSYS OUI */
 #endif
 
+#ifndef LIMIT_STA_COUNT
+#define LIMIT_STA_COUNT (100)
+#endif
+
 #define NODE_EXPIRE_TIME 65
 #define METRIC_REP_INTERVAL 10
 
@@ -138,6 +142,8 @@ struct sta {
 
 #define BTM_RESP_EXP_TIMEOUT 5
 	atimer_t btm_req_timer;
+
+	time_t lookup_time;
 
 	struct list_head list;
 };
@@ -349,6 +355,7 @@ struct controller {
 	int num_rx_links;
 	struct list_head nodelist;
 	struct list_head stalist; /* list of sta */
+	uint32_t sta_count;
 	struct list_head bcnreqlist;
 	struct list_head linklist;
 	atimer_t radar_timer;
