@@ -394,6 +394,48 @@ The support of the feature on the agent depends on the used WiFi driver. The
 agent passes the generated map directly to the driver, and it is up to driver
 to decide whether to activate it or not.
 
+### Multi-Link Operation
+
+If an agent indicates MLO support via Early AP Capability Report message,
+map-controller may provide MLD interface configuration via
+Agent AP MLD Configuration TLVs and Backhaul STA MLD Configuration TLVs.
+
+To configure MLD propagation, `mld` sections must be provided with the credentials
+that are to be applied across all the links that are configured within the MLD.
+
+```
+config mld
+	option id '1'
+	option ssid 'IOWRT-MLO-SSID'
+	option key '1234567890'
+	option type 'fronthaul'
+```
+
+To add a link to the MLD, the ID of the mld must be added to the to the
+respective `ap` section.
+
+```
+config ap
+	option band '2'
+	option ssid 'IOWRT-MLO-SSID'
+	option encryption 'sae-mixed'
+	option key '1234567890'
+	option vid '1'
+	option type 'fronthaul'
+	option mld_id '1'
+
+```
+All `ap` sections that belong to an MLD will have their SSID and key propagated
+with that of the corresponding MLD.
+
+NOTE: If the encryption is NOT provided in the `mld` section, the encryption of
+the `ap` section will not be overwritten. That link will then use the encryption
+of the `ap` section.
+
+NOTE: If the agent does NOT support Wi-Fi 7 and MLO as reported in the Early AP
+Capabilities Report, the APs will be propagated as legacy, SLO, APs
+with the credentials of the respective `ap` sections.
+
 ## AP-Autoconfig Renew (Network Reconfiguration)
 
 Autoconfig Renew will trigger all agents to be reconfigured with updated
