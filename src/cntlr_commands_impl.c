@@ -2937,7 +2937,7 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 		}
 		blobmsg_add_string(bb, "disassoc_time", buffer);
 
-		blobmsg_add_u16(bb, "conntime", s->de_sta->conn_time);
+		blobmsg_add_u32(bb, "conntime", s->de_sta->conn_time);
 		blobmsg_add_u32(bb, "time_delta", s->time_delta);
 		blobmsg_add_u32(bb, "dl_rate", s->de_sta->dl_rate);
 		blobmsg_add_u32(bb, "ul_rate", s->de_sta->ul_rate);
