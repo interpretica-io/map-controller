@@ -14,21 +14,21 @@ There're also other UCI parameters that will be used for steering:
 ...
 config sta_steering
 ...
-        option steer_module 'rcpi'
-        # the name must match the /usr/lib/mapcontroller/<name>.so plugin file
-        option enabled '1'
-        # load this plugin if 1, skip loading otherwise
-        option enable_sta_steer '1'
-        # enable steering of (non-bsta) client stations
-        option enable_bsta_steer '0'
-        # enable steering of backhauls (experimental)
-        option use_bcn_metrics '1'
-        # use rcpi from beacon metrics to decide on best bssid to steer to
-        option use_usta_metrics '0'
-        # use ul_rcpi measured as an unassociated sta as additional trigger for steering (experimental)
-        option bandsteer '0'
+	option steer_module 'rcpi'
+	# the name must match the /usr/lib/mapcontroller/<name>.so plugin file
+	option enabled '1'
+	# load this plugin if 1, skip loading otherwise
+	option enable_sta_steer '1'
+	# enable steering of (non-bsta) client stations
+	option enable_bsta_steer '0'
+	# enable steering of backhauls (experimental)
+	option use_bcn_metrics '1'
+	# use rcpi from beacon metrics to decide on best bssid to steer to
+	option use_usta_metrics '0'
+	# use ul_rcpi measured as an unassociated sta as additional trigger for steering (experimental)
+	option bandsteer '0'
 	# if 1 then steering from 5g/6g to 2.4g is alowed
-        option diffsnr '8'
+	option diffsnr '8'
 	# minimal RSSI diff (dest RSSI - src RSSI) for the BTM to kick in (default 8dB)
 	option rcpi_threshold_2g '70'
 	# global default rcpi threshold to trigger steering on 2GHZ band
@@ -42,7 +42,12 @@ config sta_steering
 	# global default rcpi threshold to start reporing on 5GHZ band
 	option report_rcpi_threshold_6g '96'
 	# global default rcpi threshold to start reporing on 6GHZ band
-
+	option steer_retry_int '30'
+	# minimum interval (in seconds) from last steer attempt of given sta before next try allowed
+	option steer_int '180'
+	# minimum interval (in seconds) since last succesfull steer of given sta before next steer attempt allowed
+	option steer_disable_int '600'
+	# after 3 consecutive failed steer attempts sta will be blocked from steering for `steer_disable_int` (seconds)
 ...
 ```
 
@@ -151,6 +156,21 @@ config sta_steering
 
 This option is also passed down to rcpi plugin. If set then rcpi plugin will allow for steering between bands (from 2.4 to 5 and from 5 to 2.4), basing its decision only on the difference in rssi. If not set then only steering across BSSs operating on current band will be allowed.
 
+## Steering ping-pong logic
+There are three special timers used to avoid too frequent steer attempts on given STA. These are attempt, success and sticky intervals as described in UCI:
+**/etc/config/mapcontroller**
+
+``` shell
+config sta_steering
+	option steer_retry_int '30'
+	option steer_int '180'
+	option steer_disable_int '600'
+
+```
+The intervals are defined in seconds, and default to 30 seconds, 3 minutes and 30 minutes accordingly.
+- In case there was a unsuccesfull steer attempt during last `steer_retry_int`, next steer requests by mapcontroller will be blocked until it elapses.
+- In case the sta has been succesfully steered during last `steer_int`, any steer attempt to another node (with better RCPI) will be ignored for that interval.
+- Lastly if the sta continuosly refuses to steer for 3 times in a row, it will be marked sticky, and no steer attempt will be made for next `steer_disable_int`.
 
 ## UBUS call inititated steering
 In order to steer the STA one can also use a map-controller UBUS API as follows
