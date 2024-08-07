@@ -148,6 +148,12 @@ struct steer_control_config {
 	uint8_t report_rcpi_threshold_2g;     /* 0, or 1 - 220 */
 	uint8_t report_rcpi_threshold_5g;     /* 0, or 1 - 220 */
 	uint8_t report_rcpi_threshold_6g;     /* 0, or 1 - 220 */
+#define DEF_STEER_RETRY_ITV      (30 * 1000)        /* 30 secs */
+#define DEF_STEER_ITV            (3  * 60 * 1000)   /* 3 minutes */
+#define DEF_STEER_DISABLE_ITV    (10 * 60 * 1000)   /* 10 minutes */
+	uint32_t steer_retry_int;    /* milliseconds */
+	uint32_t steer_int;          /* milliseconds */
+	uint32_t steer_disable_int;  /* milliseconds */
 	struct list_head list;
 };
 

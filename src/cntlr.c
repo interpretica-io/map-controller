@@ -981,6 +981,7 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 		.best = NULL,
 		.band = s->fh->band,
 	};
+	struct steer_control_config *scc;
 	int ret;
 
 	memcpy(candidate.bssid, s->bssid, 6);
@@ -992,18 +993,22 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 		return;
 	}
 
+	scc = get_steer_control_config(c);
+	if (!scc)
+		return;
+
 	switch (candidate.verdict) {
 	case STEER_VERDICT_OK:
 		if (!timestamp_expired(&s->de_sta->mapsta.stats.last_attempt_tsp,
-					STEER_ATTEMPT_MIN_ITV)) {
-			dbg("%s: last steer attempt < %us ago; skip steering\n",
-			    __func__, STEER_ATTEMPT_MIN_ITV / 1000);
+					scc->steer_retry_int)) {
+			warn("%s: last steer attempt < %us ago; skip steering\n",
+			    __func__, scc->steer_retry_int / 1000);
 			return;
 		}
 		if (!timestamp_expired(&s->de_sta->mapsta.stats.last_steer_tsp,
-					STEER_SUCCESS_MIN_ITV)) {
-			dbg("%s: last successful steer < %us ago; skip steering\n",
-			    __func__, STEER_SUCCESS_MIN_ITV / 1000);
+					scc->steer_int)) {
+			warn("%s: last successful steer < %us ago; skip steering\n",
+			    __func__, scc->steer_int / 1000);
 			return;
 		}
 
@@ -1023,11 +1028,11 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 		break;
 	case STEER_VERDICT_EXCLUDE:
 		/* STA excluded from subsequent steer attempts */
-		dbg("%s: sticky STA excluded from steering, elapsed %us of %us\n", __func__,
+		warn("%s: sticky STA excluded from steering, elapsed %us of %us\n", __func__,
 		    timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_attempt_tsp),
-		    STEER_ATTEMPT_STICKY_ITV / 1000);
+		    scc->steer_disable_int / 1000);
 		if (timestamp_expired(&s->de_sta->mapsta.stats.last_attempt_tsp,
-					STEER_ATTEMPT_STICKY_ITV))
+					scc->steer_disable_int))
 			/* time up, allow steering again */
 			s->de_sta->mapsta.stats.failed_steer_attempts = 0;
 

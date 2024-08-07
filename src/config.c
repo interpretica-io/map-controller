@@ -947,6 +947,9 @@ static int cntlr_config_get_steer_params(struct controller_config *cc,
 		STEER_RPT_RCPI_TH_2G,
 		STEER_RPT_RCPI_TH_5G,
 		STEER_RPT_RCPI_TH_6G,
+		STEER_RETRY_ITV,
+		STEER_ITV,
+		STEER_DISABLE_ITV,
 		NUM_STEER_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
@@ -964,6 +967,9 @@ static int cntlr_config_get_steer_params(struct controller_config *cc,
 		[STEER_RPT_RCPI_TH_2G] = { .name = "report_rcpi_threshold_2g", .type = UCI_TYPE_STRING },
 		[STEER_RPT_RCPI_TH_5G] = { .name = "report_rcpi_threshold_5g", .type = UCI_TYPE_STRING },
 		[STEER_RPT_RCPI_TH_6G] = { .name = "report_rcpi_threshold_6g", .type = UCI_TYPE_STRING },
+		[STEER_RETRY_ITV] = { .name = "steer_retry_int", .type = UCI_TYPE_STRING },
+		[STEER_ITV] = { .name = "steer_int", .type = UCI_TYPE_STRING },
+		[STEER_DISABLE_ITV] = { .name = "steer_disable_int", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_STEER_ATTRS];
 	struct steer_control_config *sc;
@@ -1102,6 +1108,36 @@ static int cntlr_config_get_steer_params(struct controller_config *cc,
 		rcpi = atoi(val);
 		if (rcpi > 0 && rcpi <= 220)
 			sc->report_rcpi_threshold_6g = rcpi;
+	}
+
+	sc->steer_retry_int = DEF_STEER_RETRY_ITV; /* ms */
+	if (tb[STEER_RETRY_ITV]) {
+		const char *val = tb[STEER_RETRY_ITV]->v.string; /* sec */
+		int itv;
+
+		itv = atoi(val);
+		if (itv > 0)
+			sc->steer_retry_int = itv * 1000;
+	}
+
+	sc->steer_int = DEF_STEER_ITV; /* ms */
+	if (tb[STEER_ITV]) {
+		const char *val = tb[STEER_ITV]->v.string; /* sec */
+		int itv;
+
+		itv = atoi(val);
+		if (itv > 0)
+			sc->steer_int = itv * 1000;
+	}
+
+	sc->steer_disable_int = DEF_STEER_DISABLE_ITV; /* ms */
+	if (tb[STEER_DISABLE_ITV]) {
+		const char *val = tb[STEER_DISABLE_ITV]->v.string; /* sec */
+		int itv;
+
+		itv = atoi(val);
+		if (itv > 0)
+			sc->steer_disable_int = itv * 1000;
 	}
 
 	return 0;
