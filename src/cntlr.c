@@ -841,7 +841,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 		return 0;
 	}
 
-	dbg("%s: Try to steer " MACFMT " from " MACFMT " to " MACFMT "\n",
+	warn("%s: Try to steer " MACFMT " from " MACFMT " to " MACFMT "\n",
 	     __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(to->bssid));
 
 	UNUSED(reason);
@@ -1006,6 +1006,14 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 			    __func__, STEER_SUCCESS_MIN_ITV / 1000);
 			return;
 		}
+
+		warn("%s: client: " MACFMT ", src:" MACFMT ", dst:" MACFMT ", \
+			 reason: %s [src: rcpi %d, dst: rcpi %d]\n",
+			 __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid),
+			 MAC2STR(candidate.best->bssid),
+			 candidate.reason == STEER_REASON_LOW_RCPI ? "link quality" : "unknown",
+			 candidate.sta->rcpi, candidate.best->rcpi);
+
 		cntlr_steer_sta(c, s, candidate.best, candidate.mode, candidate.reason);
 		break;
 	case STEER_VERDICT_NOK:
