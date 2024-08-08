@@ -699,6 +699,9 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 		memcpy(a->dst_bssid, dst_bssid, 6);
 
 	a->trigger = trigger;
+	if (trigger == STEER_TRIGGER_LINK_QUALITY)
+		a->last_rcpi = s->de_sta->rcpi;
+
 	switch (mode) {
 	case STEER_MODE_ASSOC_CTL:
 		a->method = STEER_METHOD_ASSOC_CTL;

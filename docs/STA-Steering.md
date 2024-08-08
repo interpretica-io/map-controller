@@ -144,6 +144,23 @@ Removing STA MAC from the list will result in immediate allowing of the STA to b
 The plugin is used for separating steering decision algorithm from the steering code itself. Current example implementation is using diffsnr and rcpi_threshold values in order for the map-controller rcpi plugin to decide if there’s a better bssid found in per-STA measurements list.
 The source for the default rcpi plugin can be found in map-controller source under plugins/steer/rcpi. If one wants to use their own decision algorithm they need to create new directory under plugins/steer/<plugin name> and update appropriate Makefiles.
 
+## Steer intervals
+Following intervals and associated timers are used to avoid too frequent steering attempts of a specific STA.
+
+**/etc/config/mapcontroller**
+
+``` shell
+config sta_steering
+	option steer_retry_int '30'
+	option steer_int '180'
+	option steer_disable_int '600'
+
+```
+The intervals are defined in seconds, and default to 30 seconds, 3 minutes and 30 minutes respectively.
+- In case there was a unsuccesfull steer attempt during last `steer_retry_int`, next steer requests by mapcontroller will be blocked until it elapses.
+- In case the sta has been succesfully steered during last `steer_int`, any steer attempt to another node (with better RCPI) will be ignored for that interval.
+- Lastly if the sta continuosly refuses to be steered for 3 times in a row, it will be marked sticky, and no steer attempt will be made for next `steer_disable_int`.
+
 ## Band steer
 There’s an additional option in sta_steering section of map-controller config
 
@@ -155,22 +172,6 @@ config sta_steering
 ```
 
 This option is also passed down to rcpi plugin. If set then rcpi plugin will allow for steering between bands (from 2.4 to 5 and from 5 to 2.4), basing its decision only on the difference in rssi. If not set then only steering across BSSs operating on current band will be allowed.
-
-## Steering ping-pong logic
-There are three special timers used to avoid too frequent steer attempts on given STA. These are attempt, success and sticky intervals as described in UCI:
-**/etc/config/mapcontroller**
-
-``` shell
-config sta_steering
-	option steer_retry_int '30'
-	option steer_int '180'
-	option steer_disable_int '600'
-
-```
-The intervals are defined in seconds, and default to 30 seconds, 3 minutes and 30 minutes accordingly.
-- In case there was a unsuccesfull steer attempt during last `steer_retry_int`, next steer requests by mapcontroller will be blocked until it elapses.
-- In case the sta has been succesfully steered during last `steer_int`, any steer attempt to another node (with better RCPI) will be ignored for that interval.
-- Lastly if the sta continuosly refuses to steer for 3 times in a row, it will be marked sticky, and no steer attempt will be made for next `steer_disable_int`.
 
 ## UBUS call inititated steering
 In order to steer the STA one can also use a map-controller UBUS API as follows
