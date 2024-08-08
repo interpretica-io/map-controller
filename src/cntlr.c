@@ -1198,6 +1198,27 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
 	return s;
 }
 
+struct cmdu_buff *_cntlr_gen_sta_metric_query(struct controller *c, struct sta *s)
+{
+	struct cmdu_buff *cmdu = NULL;
+
+	if (!s->fh || !s->fh->agent || hwaddr_is_zero(s->fh->agent->alid)) {
+		warn("%s: unable to determine target node alid!\n", __func__);
+		return NULL;
+	}
+
+	if (!s->de_sta || hwaddr_is_zero(s->de_sta->macaddr)) {
+		warn("%s: unable to determine STA macaddr!\n", __func__);
+		return NULL;
+	}
+
+	cmdu = cntlr_gen_sta_metric_query(c, s->fh->agent->alid, s->de_sta->macaddr);
+	if (!cmdu)
+		return NULL;
+
+	return cmdu;
+}
+
 static void forall_node_get_sta_metrics(struct controller *c)
 {
 	struct sta *s = NULL;
@@ -1205,7 +1226,7 @@ static void forall_node_get_sta_metrics(struct controller *c)
 	list_for_each_entry(s, &c->stalist, list) {
 		struct cmdu_buff *cmdu;
 
-		cmdu = cntlr_gen_sta_metric_query(c, s->fh->agent->alid, s->de_sta->macaddr);
+		cmdu = _cntlr_gen_sta_metric_query(c, s);
 		if (!cmdu)
 			continue;
 
