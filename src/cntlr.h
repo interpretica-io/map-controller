@@ -219,7 +219,6 @@ struct netif_link {
 
 #if (EASYMESH_VERSION >= 6)
 struct wifi7_radio_capabilities {
-	bool sta_non_mlo_support;
 	struct {
 		bool str_support;
 		bool nstr_support;

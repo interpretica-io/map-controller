@@ -3165,7 +3165,6 @@ int COMMAND(dump_mlo_caps)(void *priv, void *args, void *out)
 			hwaddr_ntoa(r->radio_el->macaddr, macaddrstr);
 			blobmsg_add_string(bb, "ruid", macaddrstr);
 
-			blobmsg_add_u32(bb, "sta_non_mlo_support", r->wifi7_caps.sta_non_mlo_support);
 			tttt = blobmsg_open_table(bb, "ap_caps");
 			blobmsg_add_u32(bb, "str_support", r->wifi7_caps.ap.str_support);
 			blobmsg_add_u32(bb, "nstr_support", r->wifi7_caps.ap.nstr_support);

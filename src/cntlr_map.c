@@ -4102,7 +4102,6 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 			}
 
 			rad_caps = &r->wifi7_caps;
-			rad_caps->sta_non_mlo_support = agnt_rad_caps->sta_non_mlo & WIFI7_AP_STA_NON_MLO_SUPPORTED;
 
 			rad_caps->ap.str_support = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_STR_SUPPORTED;
 			rad_caps->ap.nstr_support = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_NSTR_SUPPORTED;
