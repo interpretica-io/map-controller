@@ -1797,7 +1797,7 @@ int cntlr_config_get_mld(struct controller_config *c,
 	if (tb[MLD_ENABLED]) {
 		const char *val = tb[MLD_ENABLED]->v.string;
 
-		mld->enabled = atoi(val);
+		mld->enabled = !!atoi(val);
 		if (mld->enabled == false) {
 			free(mld);
 			return -1;

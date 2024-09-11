@@ -2083,16 +2083,9 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 
 	len += 6; /* bSTA_MLD_MAC_Addr_Valid */
 	len += 6; /* AP_MLD_MAC_Addr_Valid */
-	if (r->wifi7_caps.bsta.str_support)
-		caps_flag |= BSTA_MLD_CONFIG_STR;
-	if (r->wifi7_caps.bsta.nstr_support)
-		caps_flag |= BSTA_MLD_CONFIG_NSTR;
-	if (r->wifi7_caps.bsta.emlsr_support)
-		caps_flag |= BSTA_MLD_CONFIG_EMLSR;
-	if (r->wifi7_caps.bsta.emlmr_support)
-		caps_flag |= BSTA_MLD_CONFIG_EMLMR;
-	tlv_data->flag2 = caps_flag; /* TODO: base on pair rather than radio */
-	len++;
+
+	tlv_data->flag2 = 0;
+	len++; /* MLD supported Operation Mode */
 
 	len += 17; /* reserved */
 	affiliated_bstas = &t->data[len++];
@@ -2126,6 +2119,18 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 			len += 19; /* reserved */
 			(*affiliated_bstas)++;
 		}
+	}
+
+	if ((*affiliated_bstas) > 0) {
+		if (r->wifi7_caps.bsta.str_support)
+			caps_flag |= BSTA_MLD_CONFIG_STR;
+		if (r->wifi7_caps.bsta.nstr_support)
+			caps_flag |= BSTA_MLD_CONFIG_NSTR;
+		if (r->wifi7_caps.bsta.emlsr_support)
+			caps_flag |= BSTA_MLD_CONFIG_EMLSR;
+		if (r->wifi7_caps.bsta.emlmr_support)
+			caps_flag |= BSTA_MLD_CONFIG_EMLMR;
+		tlv_data->flag2 = caps_flag; /* TODO: base on pair rather than radio */
 	}
 
 	t->len = len;
