@@ -8,7 +8,6 @@ OBJS = \
 	utils/debug.o \
 	utils/liblist.o \
 	utils/utils.o \
-	utils/alloctrace.o \
 	wifi_opclass.o \
 	allsta.o \
 	allmac.o \
