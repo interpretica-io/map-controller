@@ -2,9 +2,6 @@
 #ifndef CNTLR_MAP_H
 #define CNTLR_MAP_H
 
-/* defined in main.c */
-extern int verbose;
-
 int send_dpp_cce_indication(struct controller *c, uint8_t *agent,
 			     bool advertise);
 int send_dpp_cce_indication_all(struct controller *c, bool advertise);

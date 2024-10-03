@@ -372,7 +372,7 @@ struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *al
 {
 	struct bcnreq *br = NULL;
 
-	dbg("%s: --->\n", __func__);
+	trace("%s: --->\n", __func__);
 
 	list_for_each_entry(br, &c->bcnreqlist, list) {
 		if (!memcmp(br->sta_mac, sta, 6) && !memcmp(br->agent_mac, alid, 6))
@@ -579,8 +579,9 @@ static void cntlr_log_nodes(struct controller *c)
 	int i = 0;
 
 	list_for_each_entry(n, &c->nodelist, list) {
-		cntlr_dbg("  %d | agent = %p,  hwaddr = '"MACFMT"')\n",
-				i++, n, MAC2STR(n->alid));
+		cntlr_dbg(LOG_MISC,
+			  "  %d | agent = %p,  hwaddr = '"MACFMT"')\n",
+			  i++, n, MAC2STR(n->alid));
 	}
 }
 
@@ -2013,12 +2014,13 @@ static void cntlr_signal_periodic_run(atimer_t *t)
 	sigpending(&waiting_mask);
 
 	if (sigismember(&waiting_mask, SIGHUP)) {
-		dbg("|%s:%d| Received SIGHUP, reload config\n", __func__, __LINE__);
+		cntlr_dbg(LOG_TIMER, "|%s:%d| Received SIGHUP, reload config\n", __func__, __LINE__);
 		signal(SIGHUP, SIG_IGN);
 
 		cntlr_resync_config(c, true);
 	}
 
+	cntlr_dbg(LOG_TIMER, "%s --->\n", __func__);
 	timer_set(&c->signal_handler, 1 * 1000);
 }
 
@@ -2454,7 +2456,8 @@ static void cntlr_periodic_run(atimer_t *t)
 
 	c->uptime += 1;
 
-	trace("|%s:%d| periodic time (elapsed:%"PRIu64")\n", __func__, __LINE__, c->uptime);
+	cntlr_dbg(LOG_TIMER, "|%s:%d| periodic time (elapsed:%"PRIu64")\n",
+		  __func__, __LINE__, c->uptime);
 
 	if ((c->uptime % METRIC_REP_INTERVAL) == 0)
 		cntlr_metric_collection(c);
@@ -2463,8 +2466,9 @@ static void cntlr_periodic_run(atimer_t *t)
 	timer_set(&c->heartbeat, 1 * 1000);
 }
 
-void run_controller(void)
+void run_controller(void *opts)
 {
+	struct log_options *lopts = (struct log_options *)opts;
 	struct controller *c;
 	struct ubus_context *ctx;
 	/* struct ubus_event_handler *ev; */
@@ -2481,14 +2485,20 @@ void run_controller(void)
 	if (!c)
 		return;
 
-	cntlr_dbg("Starting wifi_cntlr... (&cntlr = %p), build %s %s, cntlr's supported EMP %d\n", c,
-			__DATE__, __TIME__, EASYMESH_VERSION);
+	memcpy(&c->log, lopts, sizeof(*lopts));
+	restart_logging(&c->log);
+	cntlr_info(LOG_MISC,
+		   "Starting Controller build %s %s, EasyMesh ver%d.\n",
+		   __DATE__, __TIME__, EASYMESH_VERSION);
+
+	cntlr_dbg(LOG_MISC, "%s: cntlr = %p\n", __func__, c);
 
 	uloop_init();
 	ctx = ubus_connect(ubus_socket);
 	if (!ctx) {
 		err("Failed to connect to ubus\n");
 		free(c);
+		stop_logging();
 		return;
 	}
 	c->ubus_ctx = ctx;
@@ -2519,7 +2529,7 @@ void run_controller(void)
 
 		ret = dpp_init(&c->dpp, argc, argv);
 		if (ret) {
-			dbg("Failed to init dpp context\n");
+			cntlr_dbg(LOG_DPP, "Failed to init dpp context\n");
 			goto out_exit;
 		}
 
@@ -2600,7 +2610,7 @@ void run_controller(void)
 
 	/* The counters in MultiAPSteeringSummaryStats are all reset on reboot. */
 	memset(&c->dlem.network.steer_summary, 0, sizeof(struct wifi_steer_summary));
-	cntlr_dbg("current wifi_cntlr profile %d\n", c->cfg.map_profile);
+	cntlr_dbg(LOG_MISC, "current wifi_cntlr profile %d\n", c->cfg.map_profile);
 
 	uloop_run();
 
@@ -2625,5 +2635,6 @@ out_exit:
 	cmdu_ackq_free(&c->cmdu_ack_q);
 	cntlr_config_clean(&c->cfg);
 	uloop_done();
+	stop_logging();
 	free(c);
 }

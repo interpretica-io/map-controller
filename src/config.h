@@ -21,9 +21,6 @@
 #define CONFIG_DEFAULT_RCPI_TH_5G 86
 #define CONFIG_DEFAULT_RCPI_TH_2G 70
 
-/* defined in main.c */
-extern int verbose;
-
 enum cred_diff {
 	CONFIG_DIFF_BASE             = 1 << 0,
 	CONFIG_DIFF_CREDENTIALS      = 1 << 1,

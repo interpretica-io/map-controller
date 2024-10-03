@@ -10,10 +10,6 @@
 #ifndef CNTLR_H
 #define CNTLR_H
 
-#define cntlr_dbg(...)     dbg(green "CNTLR: " nocl __VA_ARGS__)
-#define cntlr_warn(...)    warn(red "CNTLR: " __VA_ARGS__)
-#define cntlr_info(...)    info(blue "CNTLR: " nocl __VA_ARGS__)
-
 #include <timer_impl.h>
 #include <cmdu_ackq.h>
 #include <map_module.h>
@@ -338,6 +334,7 @@ enum cntlr_state {
 };
 
 struct controller {
+	struct log_options log;
 	uint64_t uptime; /* uptime in seconds */
 	enum cntlr_state state;
 	unsigned char almac[6];

@@ -38,6 +38,10 @@ do { \
 	putchar('\n'); \
 } while (0)
 
+
+#define foreach_token_r(t, tokens, saveptr, delim)	\
+	for ((t = strtok_r(tokens, delim, &saveptr)); t; (t = strtok_r(NULL, delim, &saveptr)))
+
 bool match_oui0(const uint8_t *oui, const uint8_t *hwaddr, int ouis);
 unsigned char *hwaddr_aton(const char *macstr, unsigned char *mac);
 char *hwaddr_ntoa(const unsigned char *mac, char *macstr);

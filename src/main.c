@@ -22,14 +22,12 @@
 #include "utils/debug.h"
 #include "utils/utils.h"
 
-extern void run_controller(void);
+extern void run_controller(void *opts);
 
 const char *PROG_NAME = "mapcontroller";
-int verbose = 2;
 bool syslogging;
 bool usefifo;
 bool waitext;
-int trace_alloc;
 const char *ubus_socket;
 const char *outfile_path;
 const char *pidfile;
@@ -54,18 +52,25 @@ void usage(char *prog)
 
 int main(int argc, char **argv)
 {
+	struct log_options lopts = {
+		.logfile = NULL,
+		.logfile_isfifo = false,
+		.syslogging = false,
+		.level = DEFAULT_LOGLEVEL,
+		.features = LOG_FEATURE_ALL,
+	};
 	int ch;
 
-	while ((ch = getopt(argc, argv, "hlfdvmws:o:p:")) != -1) {
+	while ((ch = getopt(argc, argv, "hlfdvws:o:p:")) != -1) {
 		switch (ch) {
 		case 's':
 			ubus_socket = optarg;
 			break;
 		case 'v':
-			verbose++;
+			lopts.level++;
 			break;
 		case 'l':
-			syslogging = true;
+			lopts.syslogging = true;
 			break;
 		case 'd':
 			daemonize = false;
@@ -74,13 +79,10 @@ int main(int argc, char **argv)
 			pidfile = optarg;
 			break;
 		case 'o':
-			outfile_path = optarg;
-			break;
-		case 'm':
-			trace_alloc = 1;
+			lopts.logfile = optarg;
 			break;
 		case 'f':
-			usefifo = true;
+			lopts.logfile_isfifo = true;
 			break;
 		case 'w':
 			waitext = true;
@@ -93,18 +95,13 @@ int main(int argc, char **argv)
 		}
 	}
 
-	if (daemonize && !outfile_path)
-		syslogging = true;
+	if (daemonize && !lopts.logfile)
+		lopts.syslogging = true;
 
 	if (daemonize)
 		do_daemonize(pidfile);
 
-	start_logging();
-	//init_alloctrace("wificntlr");
-
-	run_controller();
-
-	stop_logging();
+	run_controller(&lopts);
 
 	return 0;
 }
