@@ -23,6 +23,7 @@ struct controller_command {
 #endif
 
 DECLARE_COMMAND(help);
+DECLARE_COMMAND(log);
 DECLARE_COMMAND(query_ap_caps);
 DECLARE_COMMAND(query_sta_caps);
 DECLARE_COMMAND(query_bsta_caps);

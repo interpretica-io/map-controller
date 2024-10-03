@@ -46,6 +46,25 @@ DEFINE_ATTR(help) = {
 	},
 };
 
+DEFINE_ATTR(log) = {
+	[LOG_ATTR_FEATURE] = {
+		.optional = 1,
+		.pol = {
+			.name = "feature",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "Feature to log; +<feature> to add, -<feature> to remove feature from logging",
+	},
+	[LOG_ATTR_LEVEL] = {
+		.optional = 1,
+		.pol = {
+			.name = "level",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "Log level",
+	},
+};
+
 DEFINE_ATTR(query_ap_caps) = {
 	[AP_CAPS_ATTR_AGENT] = {
 		.pol = {
@@ -938,6 +957,7 @@ DEFINE_ATTR(disassociate_sta) = {
  */
 static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(help, "Show usage"),
+	CNTLR_CMD(log, "Log settings"),
 	CNTLR_CMD(query_ap_caps, "Send AP-Capability Query to Agent(s)"),
 	CNTLR_CMD(query_sta_caps, "Send STA Capability Query to Agent(s)"),
 	CNTLR_CMD(query_bsta_caps, "Send BSTA Capability Query to Agent(s)"),

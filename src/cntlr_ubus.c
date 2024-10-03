@@ -82,6 +82,26 @@ static int cntlr_ubus_help(struct ubus_context *ctx,
 	return ret == 0 ? UBUS_STATUS_OK : UBUS_STATUS_UNKNOWN_ERROR;
 }
 
+static int cntlr_ubus_log(struct ubus_context *ctx,
+			     struct ubus_object *obj,
+			     struct ubus_request_data *req,
+			     const char *method,
+			     struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb = {0};
+	int ret;
+
+	blob_buf_init(&bb, 0);
+
+	fprintf(stderr, "%s: blob-len = %zu\n", __func__, blob_len(msg));
+	ret = COMMAND(log)(c, msg, &bb);
+
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return ret == 0 ? UBUS_STATUS_OK : UBUS_STATUS_UNKNOWN_ERROR;
+}
 
 static int cntlr_ubus_status(struct ubus_context *ctx,
 			     struct ubus_object *obj,
@@ -1081,6 +1101,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		ubus_handler_t handler;
 	} methods[] = {
 		{ "help", cntlr_ubus_help },
+		{ "log", cntlr_ubus_log },
 		{ "status", cntlr_ubus_status },
 		{ "status_full", cntlr_ubus_status_full },
 		{ "timers", cntlr_ubus_timers },

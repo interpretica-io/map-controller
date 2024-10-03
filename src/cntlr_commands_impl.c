@@ -126,6 +126,78 @@ int COMMAND(help)(void *priv, void *args, void *out)
 	return 0;
 }
 
+int COMMAND(log)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_LOG];
+	int ret = 0;
+	void *a;
+
+
+	ret = controller_command_parse("log", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	/* return current log settings */
+	if (!tb[LOG_ATTR_FEATURE] && !tb[LOG_ATTR_LEVEL]) {
+		void *tt;
+
+		tt = blobmsg_open_table(bb, "");
+		blobmsg_add_u32(bb, "loglevel", c->log.level);
+		a = blobmsg_open_array(bb, "feature");
+		for (int i = 0; i <= LOG_DEFAULT; i++)  {
+			if (!(c->log.features & BIT(i)))
+				continue;
+
+			blobmsg_add_string(bb, "", logfeature_to_string(i));
+		}
+		blobmsg_close_array(bb, a);
+		blobmsg_close_table(bb, tt);
+		return 0;
+	}
+
+	if (tb[LOG_ATTR_LEVEL]) {
+		uint32_t loglevel = blobmsg_get_u32(tb[LOG_ATTR_LEVEL]);
+
+		if (loglevel <= LOGLEVEL_TRACE)
+			c->log.level = loglevel;
+	}
+
+	if (tb[LOG_ATTR_FEATURE]) {
+		const char *fstr = blobmsg_data(tb[LOG_ATTR_FEATURE]);
+		uint32_t feature_orig = c->log.features;
+		uint32_t feature = feature_orig;
+		char *str, *s, *tmp;
+
+		str = strdup(fstr);
+		foreach_token_r(s, str, tmp, ", ") {
+			if (s[0] == '+') {
+				feature |= logfeature_to_enum(s+1);
+			} else if (s[0] == '-') {
+				feature &= ~logfeature_to_enum(s+1);
+			} else if (s[0] == '*' || !strncmp(s, "all", 3)) {
+				feature |= LOG_FEATURE_ALL;
+			} else {
+				ret = -1;
+				break;
+			}
+		}
+
+		free(str);
+		c->log.features = ret ? feature_orig : feature;
+	}
+
+	if (tb[LOG_ATTR_LEVEL] || tb[LOG_ATTR_FEATURE])
+		restart_logging(&c->log);
+
+	blobmsg_add_string(bb, "status", !ret ? "ok" : "fail");
+
+	return 0;
+}
+
 int COMMAND(send_topology_query)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;

@@ -29,6 +29,21 @@ enum help_attrs {
 };
 
 /**
+ * @enum log_attrs
+ * @brief logging attributes.
+ *
+ * @ingroup cmdattrs
+ * @LOG_ATTR_FEATURE: feature to log.
+ * @LOG_ATTR_LEVEL: log level.
+ * @NUM_ATTRS_LOG: Number of log attributes.
+ */
+enum log_attrs {
+	LOG_ATTR_FEATURE,
+	LOG_ATTR_LEVEL,
+	NUM_ATTRS_LOG
+};
+
+/**
  * @enum ap_caps_attrs
  * @brief AP Capability Query attributes.
  *
