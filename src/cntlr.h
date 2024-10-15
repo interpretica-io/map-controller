@@ -443,7 +443,7 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac);
 void cntlr_update_sta_steer_counters(struct controller *c, uint8_t *sta_mac,
 		uint8_t *src_bssid, uint8_t *dst_bssid,
-		uint32_t mode, enum steer_trigger trigger);
+		uint32_t mode, enum steer_trigger trigger, uint8_t dst_rcpi);
 void cntlr_notify_client_steer_req_evt(struct controller *c,
 			uint8_t *bssid, uint32_t sta_nr, uint8_t stas[][6],
 			uint32_t bssid_nr, uint8_t target_bssid[][6]);

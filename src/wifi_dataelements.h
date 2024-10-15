@@ -238,7 +238,8 @@ struct wifi_apsta_steer_history {
 	time_t steer_time;
 	uint8_t src_bssid[6];
 	enum steer_trigger trigger;
-	uint8_t last_rcpi;
+	uint8_t src_rcpi;
+	uint8_t dst_rcpi;
 	enum steer_method method;
 	uint8_t dst_bssid[6];
 	/* Failed attempt will leave this 0 */

@@ -2120,8 +2120,10 @@ int COMMAND(dump_steer_history)(void *priv, void *args, void *out)
 			hwaddr_ntoa(attempt->src_bssid, macstr);
 			blobmsg_add_string(bb, "ap", macstr);
 			blobmsg_add_string(bb, "trigger", steer_trigger2str(attempt->trigger));
-			if (attempt->trigger == STEER_TRIGGER_LINK_QUALITY)
-				blobmsg_add_u32(bb, "rcpi", attempt->last_rcpi);
+			if (attempt->trigger == STEER_TRIGGER_LINK_QUALITY) {
+				blobmsg_add_u32(bb, "source_rcpi", attempt->src_rcpi);
+				blobmsg_add_u32(bb, "target_rcpi", attempt->dst_rcpi);
+			}
 			blobmsg_add_string(bb, "method", steer_method2str(attempt->method));
 			hwaddr_ntoa(attempt->dst_bssid, macstr);
 			blobmsg_add_string(bb, "target_ap", macstr);

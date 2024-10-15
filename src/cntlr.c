@@ -654,7 +654,8 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 				     uint8_t *src_bssid,
 				     uint8_t *dst_bssid,
 				     uint32_t mode,
-				     enum steer_trigger trigger)
+				     enum steer_trigger trigger,
+				     uint8_t dst_rcpi)
 {
 	trace("%s:--->\n", __func__);
 
@@ -692,8 +693,10 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 		memcpy(a->dst_bssid, dst_bssid, 6);
 
 	a->trigger = trigger;
-	if (trigger == STEER_TRIGGER_LINK_QUALITY)
-		a->last_rcpi = s->de_sta->rcpi;
+	if (trigger == STEER_TRIGGER_LINK_QUALITY) {
+		a->src_rcpi = s->de_sta->rcpi;
+		a->dst_rcpi = dst_rcpi;
+	}
 
 	switch (mode) {
 	case STEER_MODE_ASSOC_CTL:
@@ -882,7 +885,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 	}
 
 	cntlr_update_sta_steer_counters(c, s->de_sta->macaddr, s->bssid, to->bssid,
-				mode, STEER_TRIGGER_LINK_QUALITY);
+				mode, STEER_TRIGGER_LINK_QUALITY, to->rcpi);
 
 	return 0;
 }
