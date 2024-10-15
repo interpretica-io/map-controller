@@ -80,6 +80,7 @@ int allmac_clean_entry(void *htbl, unsigned char *macaddr, enum allmac_type type
 	    MAC2STR(macaddr),
 	    allmac_type2str(type));
 	free(entry);
+
 	return 0;
 }
 

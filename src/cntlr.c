@@ -1495,13 +1495,13 @@ static void cntlr_remove_sta(struct controller *c, struct sta *s)
 	cntlr_clean_bcnreqlist_sta(c, s);
 	free(s->de_sta);
 	timer_del(&s->bcn_metrics_timer);
-	list_del(&s->list);
+	list_del(&s->list); /* remove from stalist */
 	free(s);
+	c->sta_count--;
 
-	/* remove STA/BSTA MAC addr from hash table */
+	/* Remove STA/BSTA MAC from the lookup table */
 	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_STA);
 	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_BSTA);
-	c->sta_count--;
 }
 
 void cntlr_clean_stalist(struct controller *c)
