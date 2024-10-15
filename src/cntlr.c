@@ -309,12 +309,8 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 		res = (struct sta*)entry->data;
 	}
 
-	if (res) {
-		struct timespec ts;
-
-		clock_gettime(CLOCK_MONOTONIC, &ts);
-		res->lookup_time = ts.tv_sec;
-	}
+	if (res)
+		time(&res->lookup_time);
 
 	return res;
 }
@@ -334,12 +330,8 @@ struct sta *cntlr_find_bsta(struct controller *c, uint8_t *mac)
 		res = (struct sta*)entry->data;
 	}
 
-	if (res) {
-		struct timespec ts;
-
-		clock_gettime(CLOCK_MONOTONIC, &ts);
-		res->lookup_time = ts.tv_sec;
-	}
+	if (res)
+		time(&res->lookup_time);
 
 	return res;
 }
@@ -1141,7 +1133,6 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
 		bool is_bsta)
 {
 	struct sta *s;
-	struct timespec ts;
 
 	s = is_bsta ? cntlr_find_bsta(c, macaddr)
 	            : cntlr_find_sta(c, macaddr);
@@ -1193,8 +1184,7 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
 
 	cntlr_init_sta_steer_counters(s);
 
-	clock_gettime(CLOCK_MONOTONIC, &ts);
-	s->lookup_time = ts.tv_sec;
+	time(&s->lookup_time);
 
 	return s;
 }
