@@ -3021,7 +3021,7 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 		blobmsg_add_u32(bb, "ul_est_thput", s->de_sta->ul_est_thput);
 		blobmsg_add_u32(bb, "ul_rcpi", s->de_sta->rcpi);
 		//blobmsg_add_u32(bb, "last_steer_time", s->stats.last_steer_time);
-		blobmsg_add_u32(bb, "failed_steer_attempts", s->de_sta->mapsta.stats.failed_steer_attempts);
+		blobmsg_add_u32(bb, "failed_steer_attempts", s->de_sta->mapsta.failed_steer_attempts);
 
 		add_array_meas_reportlist(bb, s);
 		blobmsg_close_table(bb, ttt);

@@ -81,13 +81,13 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		return 0;
 	}
 
-	if (s->sta->mapsta.stats.failed_steer_attempts > sctrl->max_btm_attempt) {
+	if (s->sta->mapsta.failed_steer_attempts > sctrl->max_btm_attempt) {
 		/* skip further checks for sticky candidates */
 		cntlr_dbg(LOG_STEER,
 			  "%s: STA " MACFMT " has been steered %d times."
 			  " Mark it sticky and skip\n",
 			  __func__, MAC2STR(s->sta->macaddr),
-			  s->sta->mapsta.stats.failed_steer_attempts);
+			  s->sta->mapsta.failed_steer_attempts);
 
 		s->verdict = STEER_VERDICT_EXCLUDE;
 		return 0;
@@ -177,9 +177,9 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 
 	s->reason = STEER_REASON_LOW_RCPI;
 	s->verdict = STEER_VERDICT_OK;
-	if (s->sta->mapsta.stats.failed_steer_attempts < sctrl->max_btm_attempt)
+	if (s->sta->mapsta.failed_steer_attempts < sctrl->max_btm_attempt)
 		s->mode = STEER_MODE_BTM_REQ;
-	else if (s->sta->mapsta.stats.failed_steer_attempts == sctrl->max_btm_attempt)
+	else if (s->sta->mapsta.failed_steer_attempts == sctrl->max_btm_attempt)
 		s->mode = STEER_MODE_ASSOC_CTL;
 
 	cntlr_dbg(LOG_STEER,

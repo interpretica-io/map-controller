@@ -802,7 +802,7 @@ static void cntlr_btm_req_timer_cb(atimer_t *t)
 	struct controller *c = n->cntlr;
 
 	if (s->de_sta->mapsta.pending_btm_resp_num > 0) {
-		s->de_sta->mapsta.stats.failed_steer_attempts +=
+		s->de_sta->mapsta.failed_steer_attempts +=
 				s->de_sta->mapsta.pending_btm_resp_num;
 		s->de_sta->mapsta.stats.btm_failure_cnt +=
 				s->de_sta->mapsta.pending_btm_resp_num;
@@ -851,7 +851,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 					1, s->de_sta->macaddr, &mid);
 		if (ret) {
 			warn("%s: Failed to send cmdu for assoc control!\n", __func__);
-			//s->de_sta->mapsta.stats.failed_steer_attempts++;
+			//s->de_sta->mapsta.failed_steer_attempts++;
 			return ret;
 		}
 		/* Keep mid & check assoc control succesful in ACK msg */
@@ -1030,7 +1030,7 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 		if (timestamp_expired(&s->de_sta->mapsta.stats.last_attempt_tsp,
 					scc->steer_disable_int))
 			/* time up, allow steering again */
-			s->de_sta->mapsta.stats.failed_steer_attempts = 0;
+			s->de_sta->mapsta.failed_steer_attempts = 0;
 
 		/* TODO: consider update of BTM steering disallowed STA list in agent */
 		break;

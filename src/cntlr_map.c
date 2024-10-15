@@ -675,7 +675,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					bsta->bss->enabled = true;
 					s->type = IEEE1905;
 					s->agent = bsta->agent;
-					//s->de_sta->mapsta.stats.failed_steer_attempts = 0;
+					//s->de_sta->mapsta.failed_steer_attempts = 0;
 					//timestamp_reset(s->stats.last_steer_time);
 				}
 			}
@@ -1512,7 +1512,7 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 			dbg("%s: cmdu->cdata->hdr.mid %u\n", __func__, mid);
 
 			if (s->latest_assoc_cntrl_mid == mid) {
-				s->de_sta->mapsta.stats.failed_steer_attempts++;
+				s->de_sta->mapsta.failed_steer_attempts++;
 
 				cntlr_notify_client_steer_result(c, s->de_sta->macaddr,
 						STEER_RESULT_FAIL_ASOC_CTRL);
@@ -3144,7 +3144,7 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 			/* This is an expected btm response before btm timer
 			 * expired. Hence update Steering Stats already.
 			 */
-			s->de_sta->mapsta.stats.failed_steer_attempts++;
+			s->de_sta->mapsta.failed_steer_attempts++;
 			s->de_sta->mapsta.stats.btm_failure_cnt++;
 			c->dlem.network.steer_summary.btm_failure_cnt++;
 
@@ -3156,7 +3156,7 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 		/* 'A failed steering attempt will leave this parameter 0' */
 		attempt->duration = 0;
 	} else { /* success */
-		s->de_sta->mapsta.stats.failed_steer_attempts = 0;
+		s->de_sta->mapsta.failed_steer_attempts = 0;
 		/* Update Steering Summary Stats */
 		s->de_sta->mapsta.stats.btm_success_cnt++;
 		c->dlem.network.steer_summary.btm_success_cnt++;

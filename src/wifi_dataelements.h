@@ -209,15 +209,12 @@ struct wifi_steer_summary {
 	uint64_t btm_query_resp_cnt;
 
 	/* Time Associated Device was last attempted to be steered
-	 * Note: Calculate delta from now (secs) for reporting.
+	 * Note: calculate delta from now (secs) for reporting.
 	 * Note: field not used for per Network statistics.
 	 */
 	struct timespec last_attempt_tsp;
-
-	/* Private fields */
+	/* Time Associated Device was last succesfully steered */
 	struct timespec last_steer_tsp;
-	int failed_steer_attempts;
-	int latest_assoc_cntrl_mid;
 };
 
 enum steer_trigger {
@@ -250,12 +247,15 @@ struct wifi_apsta_steer_history {
 
 struct wifi_multiap_sta {
 	time_t assoc_time;
-	uint8_t anpi;                             /* avg noise to power indicator */
+	uint8_t anpi;               /* avg noise to power indicator */
 	struct wifi_steer_summary stats;
 #define MAX_STEER_HISTORY 10
 	uint8_t num_steer_hist;
 	struct wifi_apsta_steer_history steer_history[MAX_STEER_HISTORY];
+
 	int pending_btm_resp_num;
+	int failed_steer_attempts;  /* number of steer failures since last steered */
+	//int latest_assoc_cntrl_mid;
 };
 
 struct wifi_sta_element {
