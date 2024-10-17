@@ -2623,7 +2623,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			return -1;
 
 		if (s->type == IEEE1905 &&
-				s->de_sta->rcpi < rp->report_rcpi_threshold) {
+		    s->de_sta->rcpi < rp->report_rcpi_threshold) {
 
 			if (!scc->enable_bsta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any " \
@@ -2642,7 +2642,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			}
 
 		} else if (s->type == NON_IEEE1905 &&
-				s->de_sta->rcpi < rp->report_rcpi_threshold) {
+		           s->de_sta->rcpi < rp->report_rcpi_threshold) {
 
 			if (!scc->enable_sta_steer) {
 				dbg("|%s:%d| rcpi below %d, but will not query for any " \
@@ -2650,6 +2650,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				    __func__, __LINE__, rp->rcpi_threshold);
 				return 0;
 			}
+
 
 			/* Get bcn metrics */
 			if (scc->use_bcn_metrics) {
@@ -2670,6 +2671,12 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				list_for_each_entry(no, &c->nodelist, list) {
 					cntlr_request_usta_metrics(c, no, s);
 				}
+			}
+		} else if (s->type == NON_IEEE1905 &&
+		           s->de_sta->rcpi >= rp->report_rcpi_threshold) {
+			if (scc->use_bcn_metrics && timer_pending(&s->bcn_metrics_timer)) {
+				cntlr_mark_bcnlist_stale(c, s);
+				timer_del(&s->bcn_metrics_timer);
 			}
 		}
 	}
