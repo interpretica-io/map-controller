@@ -23,9 +23,9 @@
 #include "steer.h"
 
 
-#define DEFAULT_RCPI_THRESHOLD 86
-#define DEFAULT_RCPI_HYSTERESIS 5
-#define DEFAULT_RCPI_DIFFSNR 8
+#define DEFAULT_RCPI_THRESHOLD       86	/* = -67 dBm */
+#define DEFAULT_RCPI_HYSTERESIS      10	/* = 5dBm */
+#define DEFAULT_RCPI_DIFFSNR         16	/* = 8dB */
 
 struct rcpi_steer_control {
 	uint8_t diffsnr;
@@ -162,7 +162,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 
 	if (s->best->rcpi - current_bss_rcpi < sctrl->diffsnr) {
 		/* New best rcpi is not good enough */
-		cntlr_dbg(LOG_STEER, "%s: best[%d] - curr[%d] < difssnr[%d]\n",
+		cntlr_dbg(LOG_STEER, "%s: best_rcpi[%d] - curr_rcpi[%d] < diff_rcpi[%d]\n",
 			  __func__, s->best->rcpi, current_bss_rcpi, sctrl->diffsnr);
 		s->verdict = STEER_VERDICT_NOK;
 		return 0;
