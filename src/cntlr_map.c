@@ -724,6 +724,7 @@ int handle_vendor_specific_probe_req(void *cntlr, struct cmdu_buff *rx_cmdu,
 	    MAC2STR(tlv->bssid),
 	    tlv->rcpi);
 	cntlr_notify_event(c, "probe-req", evt_data);
+
 	return 0;
 }
 
@@ -3008,6 +3009,8 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 
 		dbg("%s %d adding new bcn measurement to the list\n",
 		    __func__, __LINE__);
+
+		cntlr_err(LOG_STEER, "bcn-resp: {macaddr:"MACFMT", bssid:"MACFMT", rcpi:%u (<<experimental casting-no-conversion to rssi:%d>>)}\n", MAC2STR(s->de_sta->macaddr), MAC2STR(elem->bssid), elem->rcpi, (int8_t)elem->rcpi);
 
 		/* add new measurement to the queue */
 		list_add(&b->list, &s->de_sta->meas_reportlist);
