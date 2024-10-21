@@ -148,6 +148,9 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 				continue;
 			}
 
+			cntlr_err(LOG_STEER, "%s: beacon-resp: {  bssid:"MACFMT", band:%d, opclass:%u, channel:%u }, station: { band: %d }\n",
+				  __func__, MAC2STR(b->bssid), wifi_opclass_get_band(b->opclass), b->opclass, b->channel, s->band);
+
 			if(!is_bandsteer_allowed(priv)
 				/* Consider tBSS only from STA's current band */
 				&& wifi_opclass_get_band(b->opclass) != s->band)
