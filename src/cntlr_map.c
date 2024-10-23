@@ -3019,9 +3019,14 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 
 		cntlr_err(LOG_STEER, "bcn-resp: {macaddr:"MACFMT", bssid:"MACFMT", rcpi:%u, opclass:%u, channel:%u (<<experimental casting-no-conversion value:%d>>)}\n", MAC2STR(s->de_sta->macaddr), MAC2STR(elem->bssid), elem->rcpi, elem->op_class, elem->channel, (int8_t)elem->rcpi);
 
-		/* add new measurement to the queue */
-		list_add(&b->list, &s->de_sta->meas_reportlist);
-		s->de_sta->num_meas_reports++;
+		if (!wifi_opclass_has_channel(elem->op_class, elem->channel)) {
+			cntlr_err(LOG_STEER, "%s: dropping beacon report" \
+				  " with invalid channel/opclass combination:" \
+				  "{%u/%u}\n", __func__, elem->channel,
+				  elem->op_class);
+			ppos = ppos + elem->tag_length + 2;
+			continue;
+		}
 
 		/* fill in new measurement with data */
 		memcpy(b->bssid, elem->bssid, 6);
@@ -3033,6 +3038,10 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		/* TODO: only most recent measurement marked as fresh */
 		b->stale = false;
 		memcpy(&b->meas_start_time, &elem->start_time, 8);
+
+		/* add new measurement to the queue */
+		list_add(&b->list, &s->de_sta->meas_reportlist);
+		s->de_sta->num_meas_reports++;
 
 		/* Move to the next measurement report */
 		ppos = ppos + elem->tag_length + 2;
