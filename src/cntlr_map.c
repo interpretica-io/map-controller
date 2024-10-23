@@ -3017,7 +3017,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		dbg("%s %d adding new bcn measurement to the list\n",
 		    __func__, __LINE__);
 
-		cntlr_err(LOG_STEER, "bcn-resp: {macaddr:"MACFMT", bssid:"MACFMT", rcpi:%u, opclass:%u, channel:%u (<<experimental casting-no-conversion value:%d>>)}\n", MAC2STR(s->de_sta->macaddr), MAC2STR(elem->bssid), elem->rcpi, elem->op_class, elem->channel, (int8_t)elem->rcpi);
+		cntlr_err(LOG_STEER, "bcn-resp: {macaddr:"MACFMT", bssid:"MACFMT", rcpi:%u, opclass:%u, channel:%u}\n", MAC2STR(s->de_sta->macaddr), MAC2STR(elem->bssid), elem->rcpi, elem->op_class, elem->channel);
 
 		if (!wifi_opclass_has_channel(elem->op_class, elem->channel)) {
 			cntlr_err(LOG_STEER, "%s: dropping beacon report" \
