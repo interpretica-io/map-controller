@@ -2312,17 +2312,26 @@ static void _cntlr_create_sta_channel_reports(struct wifi_radio_element *radio,
 }
 
 static void cntlr_create_sta_channel_reports(struct controller *c, struct sta *s,
-		struct sta_channel_report *reports, uint8_t *num_report)
+		struct sta_channel_report *reports, uint8_t *num_report, bool match_band)
 {
 	struct node *n = NULL;
-	struct netif_radio *r = NULL;
-	struct netif_iface *p = NULL;
 
 	list_for_each_entry(n, &c->nodelist, list) {
+		struct netif_radio *r = NULL;
+
 		list_for_each_entry(r, &n->radiolist, list) {
+			struct netif_iface *p = NULL;
+
+			if (match_band && s->fh->band != r->radio_el->band) {
+				dbg("%s: skip bcn req for out-of-band radio " MACFMT "\n",
+				    __func__, MAC2STR(r->radio_el->macaddr));
+				continue;
+			}
+
 			list_for_each_entry(p, &r->iflist, list) {
 				if (!p->bss || !s->fh || !s->fh->bss)
 					continue;
+
 				if (!memcmp(p->bss->ssid, s->fh->bss->ssid, 33))
 					_cntlr_create_sta_channel_reports(r->radio_el,
 							reports, num_report);
@@ -2331,7 +2340,7 @@ static void cntlr_create_sta_channel_reports(struct controller *c, struct sta *s
 	}
 }
 
-static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
+static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s, bool match_band)
 {
 	struct cmdu_buff *bcn_cmdu;
 	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
@@ -2342,7 +2351,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s)
 
 	trace("%s: --->\n", __func__);
 
-	cntlr_create_sta_channel_reports(c, s, reports, &num_report);
+	cntlr_create_sta_channel_reports(c, s, reports, &num_report, match_band);
 
 	if (num_report == 1 && reports[0].num_channel == 1) {
 		/* one channel & opclass pair only - don't use channel report */
@@ -2513,7 +2522,7 @@ void cntlr_mark_bcnlist_stale(struct controller *c, struct sta *s)
 	}
 }
 
-static void cntlr_get_bcn_metrics(struct controller *c, struct sta *s)
+static void cntlr_get_bcn_metrics(struct controller *c, struct sta *s, bool match_band)
 {
 	int num_req = 0;
 	int wt = BCN_REPORT_STALE_TIME;
@@ -2534,7 +2543,7 @@ static void cntlr_get_bcn_metrics(struct controller *c, struct sta *s)
 	/* Get fresh metrics */
 	dbg("|%s:%d| requesting beacon metrics from " MACFMT "\n",
 	    __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
-	num_req = cntlr_request_bcn_metrics_sta(c, s);
+	num_req = cntlr_request_bcn_metrics_sta(c, s, match_band);
 	if (WARN_ON(num_req <= 0))
 		return;
 
@@ -2658,7 +2667,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				 * then dont send request for bcn metrics
 				 */
 				if (c->num_nodes > 1 || scc->bandsteer)
-					cntlr_get_bcn_metrics(c,s);
+					cntlr_get_bcn_metrics(c, s, !scc->bandsteer);
 			}
 
 			/* Get usta metrics for each agent in mesh */
