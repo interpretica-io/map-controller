@@ -1320,13 +1320,35 @@ int wifi_opclass_get_bw(int op_class)
 
 struct wifi_radio_opclass_channel *wifi_opclass_get_channel(struct wifi_radio_opclass *opclass, uint8_t id, uint8_t channel)
 {
-        struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass_entry *entry;
 
-        entry = wifi_opclass_find_entry(opclass, id);
-        if (!entry)
-                return NULL;
+	entry = wifi_opclass_find_entry(opclass, id);
+	if (!entry)
+		return NULL;
 
-        return wifi_opclass_find_channel(entry, channel);
+	return wifi_opclass_find_channel(entry, channel);
+}
+
+struct wifi_radio_opclass_channel *wifi_opclass_get_ctrl_channel(struct wifi_radio_opclass *opclass, uint8_t id, uint8_t channel)
+{
+	struct wifi_radio_opclass_entry *entry;
+
+	entry = wifi_opclass_find_entry(opclass, id);
+	if (!entry)
+		return NULL;
+
+	return wifi_opclass_find_ctrl_channel(entry, channel);
+}
+
+bool wifi_opclass_has_channel(uint8_t id, uint8_t channel)
+{
+	if (wifi_opclass_get_channel((struct wifi_radio_opclass *)&e4, id, channel))
+		return true;
+
+	if (wifi_opclass_get_ctrl_channel((struct wifi_radio_opclass *)&e4, id, channel))
+		return true;
+
+	return false;
 }
 
 int wifi_radio_opclass_update_channel(struct wifi_radio_opclass *opclass, uint8_t band,
