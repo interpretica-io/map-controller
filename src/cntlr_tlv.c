@@ -521,7 +521,7 @@ int cntlr_gen_steering_policy(struct controller *c, struct node_policy *a,
 	for (i = 0; i < num_radio; i++) {
 		struct radio_policy *rp;
 
-		rp = agent_find_radio_policy(c, &radiolist[i*6]);
+		rp = cntlr_get_radio_policy(&c->cfg, &radiolist[i*6]);
 		if (!rp)
 			continue;
 
@@ -564,7 +564,7 @@ int cntlr_gen_metric_report_policy(struct controller *c, struct node_policy *a,
 	for (i = 0; i < num_radio; i++) {
 		struct radio_policy *rp;
 
-		rp = agent_find_radio_policy(c, &radiolist[i*6]);
+		rp = cntlr_get_radio_policy(&c->cfg, &radiolist[i*6]);
 		if (!rp)
 			continue;
 

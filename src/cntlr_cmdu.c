@@ -662,7 +662,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		strcpy(band, "6");
 
 	/* only add radio sections for discovered agents */
-	if (agent_find_policy(c, rx_cmdu->origin)) {
+	if (cntlr_get_node_policy(&c->cfg, rx_cmdu->origin)) {
 		cntlr_config_add_node_radio(&c->cfg, alidstr, macstr, band);
 		cntlr_resync_config(c, true);
 	}

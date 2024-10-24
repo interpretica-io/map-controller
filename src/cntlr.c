@@ -449,35 +449,6 @@ static struct node *find_node_by_ip(struct controller *c, const char *ip)
 }
 #endif
 
-struct node_policy *agent_find_policy(struct controller *c, uint8_t *agent)
-{
-	struct node_policy *a = NULL;
-
-	list_for_each_entry(a, &c->cfg.nodelist, list) {
-		if (!memcmp(agent, a->agent_id, 6))
-			return a;
-	}
-
-	return NULL;
-}
-
-struct radio_policy *agent_find_radio_policy(struct controller *c, uint8_t *radio_mac)
-{
-	struct node_policy *a = NULL;
-
-	list_for_each_entry(a, &c->cfg.nodelist, list) {
-		struct radio_policy *r = NULL;
-
-		list_for_each_entry(r, &a->radiolist, list) {
-			if (!memcmp(radio_mac, r->macaddr, 6))
-				return r;
-		}
-	}
-
-
-	return NULL;
-}
-
 #if 0
 /* find node by any of its fh-bssid */
 struct node *get_node_by_bssid(struct controller *c, unsigned char *bssid)
@@ -930,7 +901,7 @@ static void cntlr_configure_steer(struct controller *c, struct sta *s,
 	/* Ensure band is set in interface data struct */
 	s->fh->band = wifi_opclass_get_band(r->radio_el->cur_opclass.opclass[0].id);
 
-	rp = agent_find_radio_policy(c, r->radio_el->macaddr);
+	rp = cntlr_get_radio_policy(&c->cfg, r->radio_el->macaddr);
 	if (!rp)
 		return;
 

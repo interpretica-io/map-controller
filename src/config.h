@@ -261,6 +261,10 @@ struct controller_config {
 };
 
 struct controller;
+
+struct node_policy *cntlr_get_node_policy(struct controller_config *cfg, uint8_t *agent);
+struct radio_policy *cntlr_get_radio_policy(struct controller_config *cfg, uint8_t *radio_mac);
+
 struct dpp_controller_cfg *get_dpp_controller_by_band(struct controller_config *c,
 		enum wifi_band band);
 

@@ -1456,7 +1456,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 	n->last_config = c->cfg.last_change;
 
 
-	np = agent_find_policy(c, rx_cmdu->origin);
+	np = cntlr_get_node_policy(&c->cfg, rx_cmdu->origin);
 	if (!np) {
 		dbg("|%s:%d| missing node policy for node almac:" MACFMT \
 		    "not sending policy config request\n", __func__, __LINE__,
@@ -2627,7 +2627,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		if (!r)
 			return -1;
 
-		rp = agent_find_radio_policy(c, r->radio_el->macaddr);
+		rp = cntlr_get_radio_policy(&c->cfg, r->radio_el->macaddr);
 		if (!rp)
 			return -1;
 

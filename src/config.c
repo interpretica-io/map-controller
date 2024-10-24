@@ -51,6 +51,34 @@ static int clean_agentlist(struct node_policy *p)
 {
 	return 0;
 }
+struct node_policy *cntlr_get_node_policy(struct controller_config *cfg, uint8_t *agent)
+{
+	struct node_policy *a = NULL;
+
+	list_for_each_entry(a, &cfg->nodelist, list) {
+		if (!memcmp(agent, a->agent_id, 6))
+			return a;
+	}
+
+	return NULL;
+}
+
+struct radio_policy *cntlr_get_radio_policy(struct controller_config *cfg, uint8_t *radio_mac)
+{
+	struct node_policy *a = NULL;
+
+	list_for_each_entry(a, &cfg->nodelist, list) {
+		struct radio_policy *r = NULL;
+
+		list_for_each_entry(r, &a->radiolist, list) {
+			if (!memcmp(radio_mac, r->macaddr, 6))
+				return r;
+		}
+	}
+
+
+	return NULL;
+}
 
 #if (EASYMESH_VERSION > 2)
 struct dpp_controller_cfg *get_dpp_controller_by_band(struct controller_config *c,
