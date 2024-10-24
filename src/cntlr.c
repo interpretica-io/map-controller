@@ -988,8 +988,9 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 	/* check if sta should be steered */
 	ret = cntlr_maybe_steer_sta(c, &candidate);
 	if (ret) {
-		dbg("cntlr_maybe_steer_sta() ret = %d\n", ret);
-		return;
+		cntlr_dbg(LOG_STEER,
+			  "%s: cntlr_maybe_steer_sta() ret = %d\n",
+			  __func__, ret);
 	}
 
 	scc = get_steer_control_config(c);
@@ -1000,20 +1001,23 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 	case STEER_VERDICT_OK:
 		if (!timestamp_expired(&s->de_sta->mapsta.stats.last_attempt_tsp,
 					scc->steer_retry_int)) {
-			warn("%s: last steer attempt < %us ago; skip steering\n",
-			    __func__, scc->steer_retry_int / 1000);
+			cntlr_warn(LOG_STEER,
+				  "%s: last steer attempt < %us ago; skip steering\n",
+				   __func__, scc->steer_retry_int / 1000);
 			return;
 		}
 		if (!timestamp_expired(&s->de_sta->mapsta.stats.last_steer_tsp,
 					scc->steer_int)) {
-			warn("%s: last successful steer < %us ago; skip steering\n",
-			    __func__, scc->steer_int / 1000);
+			cntlr_warn(LOG_STEER,
+				  "%s: last successful steer < %us ago; skip steering\n",
+				  __func__, scc->steer_int / 1000);
 			return;
 		}
 
-		warn("%s: client: " MACFMT ", src:" MACFMT ", dst:" MACFMT ", \
-			 reason: %s [src: rcpi %d, dst: rcpi %d]\n",
-			 __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid),
+		cntlr_warn(LOG_STEER,
+			  "%s: client: " MACFMT ", src:" MACFMT ", dst:" MACFMT \
+			  ", reason: %s [src: rcpi %d, dst: rcpi %d]\n",
+			  __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid),
 			 MAC2STR(candidate.best->bssid),
 			 candidate.reason == STEER_REASON_LOW_RCPI ? "link quality" : "unknown",
 			 candidate.sta->rcpi, candidate.best->rcpi);
@@ -1027,9 +1031,11 @@ static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
 		break;
 	case STEER_VERDICT_EXCLUDE:
 		/* STA excluded from subsequent steer attempts */
-		warn("%s: sticky STA excluded from steering, elapsed %us of %us\n", __func__,
-		    timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_attempt_tsp),
-		    scc->steer_disable_int / 1000);
+		cntlr_warn(LOG_STEER,
+			  "%s: sticky STA excluded from steering, elapsed %us of %us\n",
+			  __func__,
+			  timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_attempt_tsp),
+			  scc->steer_disable_int / 1000);
 		if (timestamp_expired(&s->de_sta->mapsta.stats.last_attempt_tsp,
 					scc->steer_disable_int))
 			/* time up, allow steering again */
@@ -1406,7 +1412,7 @@ static bool cntlr_radio_pref_opclass_expired(struct wifi_radio_element *radio)
 
 bool cntlr_node_pref_opclass_expired(struct node *node)
 {
-	struct netif_radio *r= NULL;
+	struct netif_radio *r = NULL;
 	bool expired = false;
 
 	list_for_each_entry(r, &node->radiolist, list) {

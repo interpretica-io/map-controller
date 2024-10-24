@@ -45,9 +45,16 @@ static bool is_bandsteer_allowed(void *priv)
 {
 	struct rcpi_steer_control *sctrl = (struct rcpi_steer_control *)priv;
 
-	if (sctrl->bandsteer)
+	if (sctrl->bandsteer) {
+		cntlr_dbg(LOG_STEER,
+			  "%s: bandsteer is allowed\n",
+			  __func__);
 		return true;
+	}
 
+	cntlr_dbg(LOG_STEER,
+		  "%s: bandsteer is not allowed\n",
+		  __func__);
 	return false;
 }
 
@@ -124,10 +131,15 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 			  "%s: local bssid was not found with active measurement in list, search for first non-stale measurement\n", __func__);
 		/* Missing fresh meas for current BSS - use first non stale entry */
 		list_for_each_entry(b, s->meas_reportlist, list) {
-			if (!b->stale) {
-				s->best = b;
-				break;
-			}
+			if (b->stale)
+				continue;
+
+			if (!is_bandsteer_allowed(priv)
+			    /* Consider tBSS only from STA's current band */
+			    && wifi_opclass_get_band(b->opclass) != s->band)
+				continue;
+			s->best = b;
+			break;
 		}
 	}
 
@@ -151,10 +163,10 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 			cntlr_err(LOG_STEER, "%s: beacon-resp: {  bssid:"MACFMT", band:%d, opclass:%u, channel:%u }, station: { band: %d }\n",
 				  __func__, MAC2STR(b->bssid), wifi_opclass_get_band(b->opclass), b->opclass, b->channel, s->band);
 
-			if(!is_bandsteer_allowed(priv)
-				/* Consider tBSS only from STA's current band */
-				&& wifi_opclass_get_band(b->opclass) != s->band)
-					continue;
+			if (!is_bandsteer_allowed(priv)
+			    /* Consider tBSS only from STA's current band */
+			    && wifi_opclass_get_band(b->opclass) != s->band)
+				continue;
 
 			cntlr_dbg(LOG_STEER, "%s: new best bcn from "MACFMT" with rcpi %d\n",
 				  __func__, MAC2STR(b->bssid), b->rcpi);
@@ -187,7 +199,8 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 
 	cntlr_dbg(LOG_STEER,
 		  "%s: decision to steer STA " MACFMT " to new AP " MACFMT " with RCPI = %u\n",
-		  __func__, MAC2STR(s->sta->macaddr), MAC2STR(b->bssid), b->rcpi);
+		  __func__, MAC2STR(s->sta->macaddr), MAC2STR(s->best->bssid), s->best->rcpi);
+
 	return 0;
 }
 
