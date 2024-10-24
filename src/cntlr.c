@@ -1244,6 +1244,8 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 	}
 
 	n->band = wifi_opclass_get_band(r->radio_el->cur_opclass.opclass[0].id);
+	if (n->band == BAND_UNKNOWN)
+		n->band = r->radio_el->band;
 	n->bss->is_fbss = true;
 	n->bss->is_bbss = false;
 	n->bss->enabled = true;
@@ -1269,11 +1271,12 @@ static struct wifi_radio_element *cntlr_create_wifi_radio(struct controller *c)
 }
 
 struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
-		uint8_t *radio)
+		uint8_t *macaddr)
 {
 	struct netif_radio *r;
+	struct radio_policy *p;
 
-	r = find_radio_by_node(c, n, radio);
+	r = find_radio_by_node(c, n, macaddr);
 	if (r)
 		return r;
 
@@ -1291,12 +1294,15 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	list_add(&r->list, &n->radiolist);
 	r->agent = n;
 
-	memcpy(r->radio_el->macaddr, radio, 6);
+	memcpy(r->radio_el->macaddr, macaddr, 6);
 
-	allmac_insert(&c->mac_table, radio, MAC_ENTRY_RADIO, (void *)r);
+	allmac_insert(&c->mac_table, macaddr, MAC_ENTRY_RADIO, (void *)r);
 
-	cntrl_send_channel_selection(c, n->alid, radio, 0, 0, 0);
+	cntrl_send_channel_selection(c, n->alid, macaddr, 0, 0, 0);
 
+	p = cntlr_get_radio_policy(&c->cfg, macaddr);
+	if (p)
+		r->radio_el->band = p->band;
 	return r;
 }
 
