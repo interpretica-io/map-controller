@@ -2579,11 +2579,6 @@ void run_controller(void *opts)
 
 	controller_subscribe_for_cmdus(c);
 
-	/* steer-control */
-	cntlr_load_steer_modules(c);
-	if (!list_empty(&c->sclist))
-		cntlr_assign_steer_module_default(c);
-
 	/* The counters in MultiAPSteeringSummaryStats are all reset on reboot. */
 	memset(&c->dlem.network.steer_summary, 0, sizeof(struct wifi_steer_summary));
 	cntlr_dbg(LOG_MISC, "current wifi_cntlr profile %d\n", c->cfg.map_profile);

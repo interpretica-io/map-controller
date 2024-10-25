@@ -190,6 +190,9 @@ void cntlr_load_steer_modules(struct controller *c)
 		if (!ret)
 			list_add_tail(&sc->list, &c->sclist);
 	}
+
+	if (!list_empty(&c->sclist))
+		cntlr_assign_steer_module_default(c);
 }
 
 void cntlr_unload_steer_modules(struct controller *c)

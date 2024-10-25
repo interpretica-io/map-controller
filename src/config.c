@@ -2203,7 +2203,11 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 		if (!strcmp(s->type, "controller")) {
 			cntlr_config_get_base(cfg, s);
 		} else if (!strcmp(s->type, "sta_steering")) {
+			struct controller *c =
+				container_of(cfg, struct controller, cfg);
+
 			cntlr_config_get_steer_params(cfg, s);
+			cntlr_load_steer_modules(c);
 		} else if (!strcmp(s->type, "ap")) {
 			cntlr_config_get_credentials(cfg, s);
 		} else if (!strcmp(s->type, "node")) {
