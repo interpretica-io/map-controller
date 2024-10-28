@@ -1974,7 +1974,7 @@ int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_
 
 #if (EASYMESH_VERSION >= 6)
 int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
-			    struct node *n, struct netif_radio *r)
+			    struct node *n, struct wifi7_radio_capabilities *caps)
 {
 	int ret;
 	struct tlv *t;
@@ -2009,13 +2009,13 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 		len += ssidlen;
 		len += 6; /* skip AP_MLD_MAC_Addr */
 
-		if (r->wifi7_caps.ap.str_support)
+		if (caps->ap.str_support)
 			caps_flag |= AP_MLD_CONFIG_STR;
-		if (r->wifi7_caps.ap.nstr_support)
+		if (caps->ap.nstr_support)
 			caps_flag |= AP_MLD_CONFIG_NSTR;
-		if (r->wifi7_caps.ap.emlsr_support)
+		if (caps->ap.emlsr_support)
 			caps_flag |= AP_MLD_CONFIG_EMLSR;
-		if (r->wifi7_caps.ap.emlmr_support)
+		if (caps->ap.emlmr_support)
 			caps_flag |= AP_MLD_CONFIG_EMLMR;
 		t->data[len++] = caps_flag; /* TODO: base on pair rather than radio */
 

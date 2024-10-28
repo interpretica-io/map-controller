@@ -675,7 +675,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 
 #if (EASYMESH_VERSION >= 6)
 	if (cntlr_radio_support_ap_wifi7(c, &r->wifi7_caps))
-		cntlr_gen_ap_mld_config(c, resp, n, r);
+		cntlr_gen_ap_mld_config(c, resp, n, &r->wifi7_caps);
 
 	if (cntlr_radio_support_bsta_wifi7(c, &r->wifi7_caps))
 		cntlr_gen_bsta_mld_config(c, resp, n, r);
@@ -729,6 +729,7 @@ out:
 	cmdu_free(resp);
 	return NULL;
 }
+
 
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 		uint8_t *origin)

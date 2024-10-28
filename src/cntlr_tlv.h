@@ -214,7 +214,7 @@ uint8_t *cntlr_gen_qos_mgmt_elem_desc(struct controller *c,
 
 #if (EASYMESH_VERSION >= 6)
 int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
-			    struct node *n, struct netif_radio *r);
+			    struct node *n, struct wifi7_radio_capabilities *caps);
 int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 			    struct node *n, struct netif_radio *r);
 #endif
