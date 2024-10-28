@@ -30,6 +30,7 @@ enum cred_diff {
 #if (EASYMESH_VERSION >= 3)
 	CONFIG_DIFF_QOS              = 1 << 5,
 #endif
+	CONFIG_DIFF_PUNCT_BITMAP     = 1 << 7,
 };
 
 struct stax {
@@ -126,8 +127,12 @@ struct radio_policy {
 #if (EASYMESH_VERSION > 2)
 	bool include_wifi6_sta_status;        /* wifi6 sta status report in AP metric responce */
 #endif
-
 	struct list_head list;                /* link to next policy */
+
+	/** variables placed after list are excluded from policy config comparison **/
+#if (EASYMESH_VERSION >= 6)
+	uint8_t punct_bitmap[2];	      /* wifi7 puncture pattern bitmap */
+#endif
 };
 
 struct steer_control_config {

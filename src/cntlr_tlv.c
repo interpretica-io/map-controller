@@ -2142,6 +2142,83 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 
 	return 0;
 }
+
+int cntlr_gen_eht_operations(struct controller *c, struct cmdu_buff *frm,
+			     struct node *n)
+{
+	struct netif_radio *r = NULL;
+	uint32_t precalc_len = 1;
+	int num_radio = 0;
+	int offset = 0;
+	struct tlv *t;
+	int ret = 0;
+
+	list_for_each_entry(r, &n->radiolist, list) {
+		struct netif_iface *ap = NULL;
+
+		precalc_len += (6 + 1 + 25);
+		num_radio++;
+		list_for_each_entry(ap, &r->iflist, list)
+			precalc_len += (6 + 10 + 16);
+	}
+
+
+	t = cmdu_reserve_tlv(frm, precalc_len);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_EHT_OPERATIONS;
+	t->len = 0;
+
+	offset += 32; /* reserved */
+
+	t->data[offset++] = num_radio; /* num radio */
+
+	list_for_each_entry(r, &n->radiolist, list) {
+		struct radio_policy *rp = NULL;
+		struct netif_iface *ap = NULL;
+		uint8_t *num_bss;
+
+		rp = cntlr_get_radio_policy(&c->cfg, r->radio_el->macaddr);
+		if (!rp)
+			return -1;
+
+		memcpy(&t->data[offset], r->radio_el->macaddr, 6);
+		offset += 6; /* ruid */
+
+		num_bss = &t->data[offset++]; /* num bss */
+		*num_bss = 0;
+
+		list_for_each_entry(ap, &r->iflist, list) {
+			struct wifi_bss_element *bss = ap->bss;
+
+			(*num_bss)++;
+
+			/* BSSID */
+			memcpy(&t->data[offset], bss->bssid, 6);
+			offset += 6; /* bssid */
+
+			t->data[offset++] = DISABLED_SUBCHANNEL_VALID; /* flag */
+			offset += 4 + 1 + 1 + 1; /* mcs nss + ctrl + ccfs0 + ccfs1 */
+
+			memcpy(&t->data[offset], &rp->punct_bitmap, 2);
+			offset += 2; /* disabled subchannel bitmap */
+
+			offset += 16; /* reserved */
+		}
+
+		offset += 25; /* reserved */
+	}
+
+	t->len = offset;
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		err("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return ret;
+}
 #endif
 
 #ifdef EASYMESH_VENDOR_EXT

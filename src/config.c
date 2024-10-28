@@ -1635,10 +1635,13 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		RADIO_RPT_RCPI_TH,
 		RADIO_RPT_UTIL_TH,
 		RADIO_RPT_HYS_MARGIN,
-		RADIO_INC_STA_STATS,
-		RADIO_INC_STA_METRIC,
+		RADIO_INCL_STA_STATS,
+		RADIO_INCL_STA_METRIC,
 #if (EASYMESH_VERSION > 2)
-		RADIO_INC_WIFI6_STA_STATUS,
+		RADIO_INCL_WIFI6_STA_STATUS,
+#endif
+#if (EASYMESH_VERSION >= 6)
+		RADIO_PUNCTURE_BITMAP,
 #endif
 		NUM_POLICIES,
 	};
@@ -1656,6 +1659,9 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		{ .name = "include_sta_metric", .type = UCI_TYPE_STRING },
 #if (EASYMESH_VERSION > 2)
 		{ .name = "include_wifi6_sta_status", .type = UCI_TYPE_STRING },
+#endif
+#if (EASYMESH_VERSION >= 6)
+		{ .name = "punct_bitmap", .type = UCI_TYPE_STRING },
 #endif
 	};
 	struct controller *c = container_of(cc, struct controller, cfg);
@@ -1747,26 +1753,33 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 				atoi(tb[RADIO_RPT_HYS_MARGIN]->v.string);
 	}
 
-	if (tb[RADIO_INC_STA_STATS]) {
+	if (tb[RADIO_INCL_STA_STATS]) {
 		a->include_sta_stats =
-			atoi(tb[RADIO_INC_STA_STATS]->v.string) == 1 ?
+			atoi(tb[RADIO_INCL_STA_STATS]->v.string) == 1 ?
 					true : false;
 	}
 
-	if (tb[RADIO_INC_STA_METRIC]) {
+	if (tb[RADIO_INCL_STA_METRIC]) {
 		a->include_sta_metric =
-			atoi(tb[RADIO_INC_STA_METRIC]->v.string) == 1 ?
+			atoi(tb[RADIO_INCL_STA_METRIC]->v.string) == 1 ?
 					true : false;
 	}
 
 #if (EASYMESH_VERSION > 2)
-	if (tb[RADIO_INC_WIFI6_STA_STATUS]) {
+	if (tb[RADIO_INCL_WIFI6_STA_STATUS]) {
 		a->include_wifi6_sta_status =
-			atoi(tb[RADIO_INC_WIFI6_STA_STATUS]->v.string) == 1 ?
+			atoi(tb[RADIO_INCL_WIFI6_STA_STATUS]->v.string) == 1 ?
 					true : false;
 	}
 #endif
 
+#if (EASYMESH_VERSION >= 6)
+	if (tb[RADIO_PUNCTURE_BITMAP]) {
+		const char *val = tb[RADIO_PUNCTURE_BITMAP]->v.string;
+
+		strtob((char *)val, 2, (unsigned char *)&a->punct_bitmap);
+	}
+#endif
 	return 0;
 }
 
@@ -1992,13 +2005,17 @@ static void config_map_radios_to_node(struct controller_config *cfg)
 	}
 }
 
-uint8_t cntlr_policy_exlist_diff(struct list_head *prev_policylist,
+uint8_t cntlr_policy_lists_diff(struct list_head *prev_policylist,
 		struct list_head *curr_policylist)
 {
 	uint8_t diff = 0;
 	struct node_policy *prev, *curr;
 
 	list_for_multiple_entry(prev, curr, prev_policylist, curr_policylist, list, list) {
+#if (EASYMESH_VERSION >= 6)
+		struct radio_policy *prev_rp, *curr_rp;
+#endif
+
 		if ((prev->num_steer_stas != curr->num_steer_stas) ||
 				(prev->num_btmsteer_stas != curr->num_btmsteer_stas)) {
 			trace("num of exclude stas differ\n");
@@ -2015,6 +2032,14 @@ uint8_t cntlr_policy_exlist_diff(struct list_head *prev_policylist,
 			curr->is_policy_diff = 1;
 			diff |= CONFIG_DIFF_AGENT_POLICY;
 		}
+
+#if (EASYMESH_VERSION >= 6)
+		list_for_multiple_entry(prev_rp, curr_rp, &prev->radiolist, &curr->radiolist, list, list) {
+			if (memcmp(prev_rp->punct_bitmap, curr_rp->punct_bitmap, sizeof(prev_rp->punct_bitmap))) {
+				diff |= CONFIG_DIFF_PUNCT_BITMAP;
+			}
+		}
+#endif
 	}
 
 	return diff;
@@ -2119,8 +2144,7 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 		trace("|%s:%d| agent_policy section have changed\n", __func__, __LINE__);
 		diff |= CONFIG_DIFF_AGENT_POLICY;
 	} else {
-		/* exclude stalist diff */
-		diff |= cntlr_policy_exlist_diff(&prev->nodelist, &cfg->nodelist);
+		diff |= cntlr_policy_lists_diff(&prev->nodelist, &cfg->nodelist);
 	}
 
 #if (EASYMESH_VERSION > 2)

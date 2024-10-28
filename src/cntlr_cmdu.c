@@ -916,9 +916,13 @@ int cntrl_send_channel_preference_query(struct controller *c, uint8_t *agent)
 int cntrl_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
 				 uint8_t channel, uint8_t opclass, uint8_t pref)
 {
-	uint16_t mid = 0;
-	struct cmdu_buff *cmdu;
 	uint8_t chanlist[1] = {};
+#if (EASYMESH_VERSION >= 6)
+	struct node *n;
+#endif
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0;
+	int ret = 0;
 
 	chanlist[0] = channel;
 
@@ -927,10 +931,22 @@ int cntrl_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *
 		return -1;
 
 	memcpy(cmdu->origin, agent, 6);
-	if (cntlr_gen_channel_pref(c, cmdu, radio, opclass, channel ?  ARRAY_SIZE(chanlist) : 0, chanlist, pref)) {
+	ret = cntlr_gen_channel_pref(c, cmdu, radio, opclass, channel ?  ARRAY_SIZE(chanlist) : 0, chanlist, pref);
+	if (ret) {
 		cmdu_free(cmdu);
 		return -1;
 	}
+
+#if (EASYMESH_VERSION >= 6)
+	n = cntlr_find_node(c, agent);
+	if (n) {
+		ret = cntlr_gen_eht_operations(c, cmdu, n);
+		if (ret) {
+			cmdu_free(cmdu);
+			return -1;
+		}
+	}
+#endif
 
 	cmdu_put_eom(cmdu);
 	send_cmdu(c, cmdu);
