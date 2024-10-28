@@ -2115,6 +2115,47 @@ uint8_t cntlr_creds_diff(struct controller_config *cfg,
 	return diff;
 }
 
+#if (EASYMESH_VERSION >= 6)
+uint8_t cntlr_mld_id_diff(struct list_head *prev_credslist,
+		struct list_head *curr_credslist)
+{
+	struct iface_credential *prev, *curr;
+	uint8_t diff = 0;
+
+	list_for_multiple_entry(prev, curr, prev_credslist, curr_credslist, list, list) {
+		if (prev->mld_id != curr->mld_id) {
+			dbg("mld_id differ\n");
+			diff |= CONFIG_DIFF_MLD;
+			break;
+		}
+	}
+
+	return diff;
+}
+
+uint8_t cntlr_mld_diff(struct controller_config *cfg,
+		struct controller_config *prev)
+{
+	uint8_t diff = 0;
+
+	/* Check ap sections for mld_id change */
+	diff |= cntlr_mld_id_diff(&prev->aplist, &cfg->aplist);
+
+	/* TODO: revisit below checks */
+	//if (prev->num_mlds != cfg->num_mlds) {
+	//	dbg("|%s:%d| number of MLD credentials differed\n", __func__, __LINE__);
+	//	diff |= CONFIG_DIFF_MLD;
+	//} else if (list_memcmp(&prev->mldlist, &cfg->mldlist,
+	//	   struct mld_credential,
+	//	   offsetof(struct mld_credential, list))) {
+	//	dbg("|%s:%d| MLD credentials have changed\n", __func__, __LINE__);
+	//	diff |= CONFIG_DIFF_MLD;
+	//}
+
+	return diff;
+}
+#endif
+
 uint8_t cntlr_config_diff(struct controller_config *cfg,
 		struct controller_config *prev)
 {
@@ -2159,6 +2200,9 @@ uint8_t cntlr_config_diff(struct controller_config *cfg,
 	diff |= cntlr_qos_mgmt_policy_diff(cfg, prev, true);
 #endif
 
+#if (EASYMESH_VERSION >= 6)
+	diff |= cntlr_mld_diff(cfg, prev);
+#endif
 	return diff;
 }
 

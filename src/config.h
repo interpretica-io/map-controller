@@ -30,7 +30,10 @@ enum cred_diff {
 #if (EASYMESH_VERSION >= 3)
 	CONFIG_DIFF_QOS              = 1 << 5,
 #endif
+#if (EASYMESH_VERSION >= 6)
+	CONFIG_DIFF_MLD              = 1 << 6,
 	CONFIG_DIFF_PUNCT_BITMAP     = 1 << 7,
+#endif
 };
 
 struct stax {

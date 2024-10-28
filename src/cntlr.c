@@ -1919,6 +1919,18 @@ bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 		}
 	}
 #endif
+#if (EASYMESH_VERSION >= 6)
+	if ((diff & CONFIG_DIFF_MLD) || (diff & CONFIG_DIFF_PUNCT_BITMAP)) {
+		struct node *n = NULL;
+
+		trace("mld config changed\n");
+
+		/* send the ap mld config cmdu to the agent */
+		list_for_each_entry(n, &c->nodelist, list) {
+			cntlr_send_ap_mld_configuration_request(c, n);
+		}
+	}
+#endif
 
 	return reloaded;
 }
