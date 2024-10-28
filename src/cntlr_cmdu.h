@@ -49,6 +49,11 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		struct node *n, struct cmdu_buff *rx_cmdu, uint8_t *radio_id,
 		struct tlv *wsc, uint16_t mid);
+#if (EASYMESH_VERSION >= 6)
+struct cmdu_buff *cntlr_gen_ap_mld_configuration_request(struct controller *c,
+		uint8_t *agent_mac, struct wifi7_radio_capabilities *caps);
+int cntlr_send_ap_mld_configuration_request(struct controller *c, struct node *n);
+#endif
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 		uint8_t *origin);
 struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
