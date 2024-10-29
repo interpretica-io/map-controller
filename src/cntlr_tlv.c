@@ -1895,6 +1895,7 @@ int cntlr_gen_dpp_bootstrapping_uri_notif(struct controller *c,
 	return 0;
 }
 
+#if (EASYMESH_VERSION >= 4)
 int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm, uint8_t caps)
 {
 	struct tlv *t;
@@ -1915,6 +1916,7 @@ int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm, uint
 
 	return 0;
 }
+#endif
 
 int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_t security)
 {

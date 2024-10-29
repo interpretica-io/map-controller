@@ -341,7 +341,7 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 			goto out;
 	}
 
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 4)
 	/* QoS management policy TLV */
 	if (c->cfg.qos.enabled) {
 		ret = cntlr_gen_qos_management_policy_tlv(c, frm);
@@ -580,7 +580,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 
 #if (EASYMESH_VERSION > 5)
 		ret = cntlr_gen_cntlr_capability(c, resp, CONTROLLER_EARLY_AP_CAP_SUPPORTED);
-#else
+#elif (EASYMESH_VERSION >= 4)
 		ret = cntlr_gen_cntlr_capability(c, resp, 0x00);
 #endif
 		if (ret)

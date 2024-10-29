@@ -133,6 +133,7 @@ static int cntlr_qos_send_sp_req(struct controller *c,
 
 				break;
 			}
+#if (EASYMESH_VERSION >= 4)
 			/*
 			 * If triggered, a Multi-AP Controller shall send a Service
 			 * Prioritization Request message with a QoS Management Descriptor
@@ -217,6 +218,7 @@ static int cntlr_qos_send_sp_req(struct controller *c,
 				free(desc);
 				break;
 			}
+#endif
 			default:
 			{
 				ret = -1;
