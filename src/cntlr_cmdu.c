@@ -753,14 +753,15 @@ struct cmdu_buff *cntlr_gen_ap_mld_configuration_request(struct controller *c,
 
 	cmdu_set_type(resp, CMDU_AP_MLD_CONFIG_REQUEST);
 
+	/* Agent AP MLD Configuration TLV */
 	ret = cntlr_gen_ap_mld_config(c, resp, n, caps);
 	if (ret)
 		goto out;
 
-	/* TODO: cntlr_gen_eht_opeartions */
-	//ret = cntlr_gen_eht_opeartions()
-	//if (ret)
-	//	goto out;
+	/* EHT Operations TLV */
+	ret = cntlr_gen_eht_operations(c, resp, n);
+	if (ret)
+		goto out;
 
 	memcpy(resp->origin, agent_mac, 6);
 	cmdu_put_eom(resp);
