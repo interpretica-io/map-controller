@@ -1776,8 +1776,14 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 #if (EASYMESH_VERSION >= 6)
 	if (tb[RADIO_PUNCTURE_BITMAP]) {
 		const char *val = tb[RADIO_PUNCTURE_BITMAP]->v.string;
+		int len = strlen(val);
 
-		strtob((char *)val, 2, (unsigned char *)&a->punct_bitmap);
+		if (len <= 4) {
+			char buf[5] = "0000";
+
+			strncpy(buf + (4 - strlen(val)), val, strlen(val));
+			strtob(buf, 2, (unsigned char *)&a->punct_bitmap);
+		}
 	}
 #endif
 	return 0;
