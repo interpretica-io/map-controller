@@ -1252,6 +1252,11 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 	list_add(&n->list, &r->iflist);
 	n->agent = r->agent;
 
+#if (EASYMESH_VERSION >= 6)
+	/* send channel selection request to propagate puncture bitmap */
+	cntrl_send_channel_selection(c, r->agent->alid, r->radio_el->macaddr,
+				     0, 0, 0);
+#endif
 	allmac_insert(&c->mac_table, hwaddr, MAC_ENTRY_FBSS, (void *)n);
 
 	return n;
