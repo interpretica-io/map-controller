@@ -678,7 +678,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		cntlr_gen_ap_mld_config(c, resp, n, &r->wifi7_caps);
 
 	if (cntlr_radio_support_bsta_wifi7(c, &r->wifi7_caps))
-		cntlr_gen_bsta_mld_config(c, resp, n, r);
+		cntlr_gen_bsta_mld_config(c, resp, n, &r->wifi7_caps);
 #endif
 
 	ret = 1;
@@ -731,6 +731,70 @@ out:
 }
 
 #if (EASYMESH_VERSION >= 6)
+struct cmdu_buff *cntlr_gen_bsta_mld_configuration_request(struct controller *c,
+		uint8_t *agent_mac, struct wifi7_radio_capabilities *caps)
+{
+	struct cmdu_buff *resp;
+	struct node *n = NULL;
+	int ret;
+
+	n = cntlr_find_node(c, agent_mac);
+	if (!n)
+		return NULL;
+
+	if (!cntlr_radio_support_ap_wifi7(c, caps))
+		return NULL;
+
+	resp = cmdu_alloc_frame(6400);
+	if (!resp) {
+		trace("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	cmdu_set_type(resp, CMDU_BSTA_MLD_CONFIG_REQUEST);
+
+	/* Agent BSTA MLD Configuration TLV */
+	ret = cntlr_gen_bsta_mld_config(c, resp, n, caps);
+	if (ret)
+		goto out;
+
+	memcpy(resp->origin, agent_mac, 6);
+	cmdu_put_eom(resp);
+	return resp;
+out:
+	cmdu_free(resp);
+	return NULL;
+}
+
+int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node *n)
+{
+	struct cmdu_buff *cmdu;
+	struct netif_radio *r = NULL;
+	bool has_wifi7 = false;
+
+	if (!n)
+		return -1;
+
+	list_for_each_entry(r, &n->radiolist, list) {
+		if (cntlr_radio_support_bsta_wifi7(c, &r->wifi7_caps)) {
+			has_wifi7 = true;
+			break;
+		}
+	}
+
+	if (!has_wifi7)
+		return -1;
+
+	cmdu = cntlr_gen_bsta_mld_configuration_request(c, n->alid, &r->wifi7_caps);
+	if (!cmdu)
+		return -1;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return 0;
+}
+
 struct cmdu_buff *cntlr_gen_ap_mld_configuration_request(struct controller *c,
 		uint8_t *agent_mac, struct wifi7_radio_capabilities *caps)
 {

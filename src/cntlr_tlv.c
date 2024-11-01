@@ -2061,15 +2061,16 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 }
 
 int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
-			    struct node *n, struct netif_radio *r)
+			      struct node *n,
+			      struct wifi7_radio_capabilities *caps)
 {
-	int ret;
-	struct tlv *t;
 	struct tlv_bsta_mld_config *tlv_data;
 	struct mld_credential *mld = NULL;
-	int len = 0;
-	uint8_t caps_flag = 0;
 	uint8_t *affiliated_bstas;
+	uint8_t caps_flag = 0;
+	struct tlv *t;
+	int len = 0;
+	int ret;
 
 	trace("%s: --->\n", __func__);
 	t = cmdu_reserve_tlv(frm, 1024);
@@ -2125,13 +2126,13 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 	}
 
 	if ((*affiliated_bstas) > 0) {
-		if (r->wifi7_caps.bsta.str_support)
+		if (caps->bsta.str_support)
 			caps_flag |= BSTA_MLD_CONFIG_STR;
-		if (r->wifi7_caps.bsta.nstr_support)
+		if (caps->bsta.nstr_support)
 			caps_flag |= BSTA_MLD_CONFIG_NSTR;
-		if (r->wifi7_caps.bsta.emlsr_support)
+		if (caps->bsta.emlsr_support)
 			caps_flag |= BSTA_MLD_CONFIG_EMLSR;
-		if (r->wifi7_caps.bsta.emlmr_support)
+		if (caps->bsta.emlmr_support)
 			caps_flag |= BSTA_MLD_CONFIG_EMLMR;
 		tlv_data->flag2 = caps_flag; /* TODO: base on pair rather than radio */
 	}

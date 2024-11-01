@@ -2131,7 +2131,10 @@ uint8_t cntlr_mld_id_diff(struct list_head *prev_credslist,
 	list_for_multiple_entry(prev, curr, prev_credslist, curr_credslist, list, list) {
 		if (prev->mld_id != curr->mld_id) {
 			dbg("mld_id differ\n");
-			diff |= CONFIG_DIFF_MLD;
+			if (curr->multi_ap & 0x02)
+				diff |= CONFIG_DIFF_AP_MLD;
+			else if (curr->multi_ap & 0x01)
+				diff |= CONFIG_DIFF_BSTA_MLD;
 			break;
 		}
 	}

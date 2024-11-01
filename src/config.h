@@ -31,8 +31,9 @@ enum cred_diff {
 	CONFIG_DIFF_QOS              = 1 << 5,
 #endif
 #if (EASYMESH_VERSION >= 6)
-	CONFIG_DIFF_MLD              = 1 << 6,
-	CONFIG_DIFF_PUNCT_BITMAP     = 1 << 7,
+	CONFIG_DIFF_AP_MLD           = 1 << 6,
+	CONFIG_DIFF_BSTA_MLD         = 1 << 7,
+	CONFIG_DIFF_PUNCT_BITMAP     = 1 << 8,
 #endif
 };
 
