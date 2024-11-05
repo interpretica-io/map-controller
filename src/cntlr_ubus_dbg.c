@@ -110,6 +110,7 @@ static int cntlr_dbg_clear_steer_summary(struct ubus_context *ctx, struct ubus_o
 	uint8_t macaddr[6] = {0};
 	char sta[18] = {0};
 	struct sta *s = NULL;
+	struct node *n = NULL;
 
 	blobmsg_parse(clr_steer_summary_params, __CLR_STEER_SUMMARY_MAX, tb,
 			blob_data(msg), blob_len(msg));
@@ -143,18 +144,24 @@ static int cntlr_dbg_clear_steer_summary(struct ubus_context *ctx, struct ubus_o
 		return UBUS_STATUS_OK;
 	}
 
-	list_for_each_entry(s, &c->stalist, list) {
-		s->de_sta->mapsta.stats.no_candidate_cnt = 0;
-		s->de_sta->mapsta.stats.blacklist_attempt_cnt = 0;
-		s->de_sta->mapsta.stats.blacklist_success_cnt = 0;
-		s->de_sta->mapsta.stats.blacklist_failure_cnt = 0;
-		s->de_sta->mapsta.stats.btm_attempt_cnt = 0;
-		s->de_sta->mapsta.stats.btm_success_cnt = 0;
-		s->de_sta->mapsta.stats.btm_failure_cnt = 0;
-		s->de_sta->mapsta.stats.btm_query_resp_cnt = 0;
-		s->de_sta->mapsta.failed_steer_attempts = 0;
-		timestamp_reset(&s->de_sta->mapsta.stats.last_attempt_tsp);
-		timestamp_reset(&s->de_sta->mapsta.stats.last_steer_tsp);
+	list_for_each_entry(n, &c->nodelist, list) {
+		s = NULL;
+		list_for_each_entry(s, &n->stalist, list) {
+			struct wifi_multiap_sta *msta =
+					s->de_sta->mapsta;
+
+			msta.stats.no_candidate_cnt = 0;
+			msta.stats.blacklist_attempt_cnt = 0;
+			msta.stats.blacklist_success_cnt = 0;
+			msta.stats.blacklist_failure_cnt = 0;
+			msta.stats.btm_attempt_cnt = 0;
+			msta.stats.btm_success_cnt = 0;
+			msta.stats.btm_failure_cnt = 0;
+			msta.stats.btm_query_resp_cnt = 0;
+			msta.stats.failed_steer_attempts = 0;
+			timestamp_reset(&msta.stats.last_attempt_tsp);
+			timestamp_reset(&msta.stats.last_steer_tsp);
+		}
 	}
 
 	c->dlem.network.steer_summary.no_candidate_cnt = 0;

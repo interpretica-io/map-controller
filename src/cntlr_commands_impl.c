@@ -2063,14 +2063,60 @@ int COMMAND(dump_steer_summary)(void *priv, void *args, void *out)
 	return 0;
 }
 
+
+static void add_array_steer_sta(struct blob_buf *bb, struct sta *s)
+{
+	void *ttt, *tttt, *t;
+	char macstr[18] = {0};
+	char str_tm[32] = {0};
+	uint8_t num_attempts;
+	struct tm *info;
+	time_t tmp_t;
+	int size;
+	int i;
+
+	t = blobmsg_open_table(bb, "");
+	hwaddr_ntoa(s->de_sta->macaddr, macstr);
+	blobmsg_add_string(bb, "macaddr", macstr);
+	ttt = blobmsg_open_array(bb, "history");
+	num_attempts = s->de_sta->mapsta.num_steer_hist;
+	size = num_attempts < MAX_STEER_HISTORY ? num_attempts : MAX_STEER_HISTORY;
+	for (i = 0; i < size; i++) {
+		struct wifi_apsta_steer_history *attempt =
+				&s->de_sta->mapsta.steer_history[i];
+
+		tttt = blobmsg_open_table(bb, "");
+		/* TODO: fix dummy values */
+
+		tmp_t = attempt->steer_time;
+		info = localtime(&tmp_t);
+		strftime(str_tm, sizeof(str_tm), "%Y-%m-%dT%H:%M:%SZ", info);
+		blobmsg_add_string(bb, "time", str_tm);
+		hwaddr_ntoa(attempt->src_bssid, macstr);
+		blobmsg_add_string(bb, "ap", macstr);
+		blobmsg_add_string(bb, "trigger", steer_trigger2str(attempt->trigger));
+			if (attempt->trigger == STEER_TRIGGER_LINK_QUALITY) {
+				blobmsg_add_u32(bb, "source_rcpi", attempt->src_rcpi);
+				blobmsg_add_u32(bb, "target_rcpi", attempt->dst_rcpi);
+			}
+		blobmsg_add_string(bb, "method", steer_method2str(attempt->method));
+		hwaddr_ntoa(attempt->dst_bssid, macstr);
+		blobmsg_add_string(bb, "target_ap", macstr);
+		blobmsg_add_u32(bb, "duration", attempt->duration);
+		blobmsg_close_table(bb, tttt);
+	}
+	blobmsg_close_array(bb, ttt);
+	blobmsg_close_table(bb, t);
+}
+
 int COMMAND(dump_steer_history)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct blob_attr *tb[NUM_ATTRS_STEER_HISTORY];
 	char sta_macstr[18] = {0};
-	uint8_t sta[6] = {0};
-	struct sta *s = NULL;
+	uint8_t stamac[6] = {0};
+	struct node *n = NULL;
 	void *arr;
 	int ret;
 
@@ -2082,59 +2128,58 @@ int COMMAND(dump_steer_history)(void *priv, void *args, void *out)
 
 	if (tb[STEER_HISTORY_ATTR_STA]) {
 		strncpy(sta_macstr, blobmsg_data(tb[STEER_HISTORY_ATTR_STA]), sizeof(sta_macstr) - 1);
-		if (!hwaddr_aton(sta_macstr, sta))
+		if (!hwaddr_aton(sta_macstr, stamac))
 			return -EINVAL;
 	}
 
 	arr = blobmsg_open_array(bb, "sta");
-	list_for_each_entry(s, &c->stalist, list) {
-		void *ttt, *tttt, *t;
-		char macstr[18] = {0};
-		char str_tm[32] = {0};
-		uint8_t num_attempts;
-		struct tm *info;
-		time_t tmp_t;
-		int size;
-		int i;
 
-		if (!hwaddr_is_zero(sta) && memcmp(s->de_sta->macaddr, sta, 6))
+	list_for_each_entry(n, &c->nodelist, list) {
+		struct sta *s = NULL;
+
+		list_for_each_entry(s, &n->stalist, list) {
+			if (!hwaddr_is_zero(stamac))
+				/* If MAC is provided... */
+				if (memcmp(s->de_sta->macaddr, stamac, 6))
+					/* ...skip non-matching STAs. */
+					continue;
+			add_array_steer_sta(bb, s);
+		}
+	}
+
+	blobmsg_close_array(bb, arr);
+
+	return 0;
+}
+
+static void add_array_unastas(struct blob_buf *bb, struct sta *s)
+{
+	struct una_sta_metrics *usm = NULL;
+	char alid_str[18] = {0};
+	char stastr[18] = {0};
+	void *t, *tt;
+
+	hwaddr_ntoa(s->de_sta->macaddr, stastr);
+
+	t = blobmsg_open_table(bb, "");
+	blobmsg_add_string(bb, "macaddr", stastr);
+	tt = blobmsg_open_array(bb, "unassociated_metrics");
+	list_for_each_entry(usm, &s->umetriclist, list) {
+		void *ttt;
+
+		ttt = blobmsg_open_table(bb, "");
+		if (WARN_ON(!usm->agent))
 			continue;
 
-		t = blobmsg_open_table(bb, "");
-		hwaddr_ntoa(s->de_sta->macaddr, macstr);
-		blobmsg_add_string(bb, "macaddr", macstr);
-		ttt = blobmsg_open_array(bb, "history");
-		num_attempts = s->de_sta->mapsta.num_steer_hist;
-		size = num_attempts < MAX_STEER_HISTORY ? num_attempts : MAX_STEER_HISTORY;
-		for (i = 0; i < size; i++) {
-			struct wifi_apsta_steer_history *attempt =
-					&s->de_sta->mapsta.steer_history[i];
-
-			tttt = blobmsg_open_table(bb, "");
-			/* TODO: fix dummy values */
-
-			tmp_t = attempt->steer_time;
-			info = localtime(&tmp_t);
-			strftime(str_tm, sizeof(str_tm), "%Y-%m-%dT%H:%M:%SZ", info);
-			blobmsg_add_string(bb, "time", str_tm);
-			hwaddr_ntoa(attempt->src_bssid, macstr);
-			blobmsg_add_string(bb, "ap", macstr);
-			blobmsg_add_string(bb, "trigger", steer_trigger2str(attempt->trigger));
-			if (attempt->trigger == STEER_TRIGGER_LINK_QUALITY) {
-				blobmsg_add_u32(bb, "source_rcpi", attempt->src_rcpi);
-				blobmsg_add_u32(bb, "target_rcpi", attempt->dst_rcpi);
-			}
-			blobmsg_add_string(bb, "method", steer_method2str(attempt->method));
-			hwaddr_ntoa(attempt->dst_bssid, macstr);
-			blobmsg_add_string(bb, "target_ap", macstr);
-			blobmsg_add_u32(bb, "duration", attempt->duration);
-			blobmsg_close_table(bb, tttt);
-		}
-		blobmsg_close_array(bb, ttt);
-		blobmsg_close_table(bb, t);
+		hwaddr_ntoa(usm->agent->alid, alid_str);
+		blobmsg_add_string(bb, "alid", alid_str);
+		blobmsg_add_u16(bb, "channel", usm->channel);
+		blobmsg_add_u16(bb, "ul_rcpi", usm->ul_rcpi);
+		blobmsg_add_u64(bb, "time_delta", usm->time_delta);
+		blobmsg_close_table(bb, ttt);
 	}
-	blobmsg_close_array(bb, arr);
-	return 0;
+	blobmsg_close_array(bb, tt);
+	blobmsg_close_table(bb, t);
 }
 
 int COMMAND(dump_unassoc_sta_metrics)(void *priv, void *args, void *out)
@@ -2143,8 +2188,8 @@ int COMMAND(dump_unassoc_sta_metrics)(void *priv, void *args, void *out)
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct blob_attr *tb[NUM_ATTRS_UNASSOC_STA_METRICS_DUMP];
 	char sta_macstr[18] = {0};
-	uint8_t sta[6] = {0};
-	struct sta *s = NULL;
+	uint8_t stamac[6] = {0};
+	struct node *n = NULL;
 	void *arr;
 	int ret;
 
@@ -2156,42 +2201,25 @@ int COMMAND(dump_unassoc_sta_metrics)(void *priv, void *args, void *out)
 
 	if (tb[UNASSOC_STA_METRICS_DUMP_ATTR_STA]) {
 		strncpy(sta_macstr, blobmsg_data(tb[UNASSOC_STA_METRICS_DUMP_ATTR_STA]), sizeof(sta_macstr) - 1);
-		if (!hwaddr_aton(sta_macstr, sta))
+		if (!hwaddr_aton(sta_macstr, stamac))
 			return -EINVAL;
 	}
 
 	arr = blobmsg_open_array(bb, "stations");
-	list_for_each_entry(s, &c->stalist, list) {
-		struct una_sta_metrics *usm = NULL;
-		char alid_str[18] = {0};
-		char stastr[18] = {0};
-		void *t, *tt;
 
-		if (!hwaddr_is_zero(sta) && memcmp(s->de_sta->macaddr, sta, 6))
-			continue;
+	list_for_each_entry(n, &c->nodelist, list) {
+		struct sta *s = NULL;
 
-		hwaddr_ntoa(s->de_sta->macaddr, stastr);
-
-		t = blobmsg_open_table(bb, "");
-		blobmsg_add_string(bb, "macaddr", stastr);
-		tt = blobmsg_open_array(bb, "unassociated_metrics");
-		list_for_each_entry(usm, &s->umetriclist, list) {
-			void *ttt;
-
-			ttt = blobmsg_open_table(bb, "");
-			if (WARN_ON(!usm->agent))
-				continue;
-
-			hwaddr_ntoa(usm->agent->alid, alid_str);
-			blobmsg_add_string(bb, "alid", alid_str);
-			blobmsg_add_u16(bb, "channel", usm->channel);
-			blobmsg_add_u16(bb, "ul_rcpi", usm->ul_rcpi);
-			blobmsg_add_u64(bb, "time_delta", usm->time_delta);
-			blobmsg_close_table(bb, ttt);
+		list_for_each_entry(s, &n->stalist, list) {
+			if (!hwaddr_is_zero(stamac))
+				/* If MAC is provided... */
+				if (memcmp(s->de_sta->macaddr, stamac, 6))
+					/* ...skip non-matching STAs. */
+					continue;
+			add_array_unastas(bb, s);
 		}
-		blobmsg_close_array(bb, tt);
-		blobmsg_close_table(bb, t);
 	}
+
 	blobmsg_close_array(bb, arr);
 	return 0;
 }
@@ -2367,7 +2395,7 @@ int COMMAND(dump_beacon_metrics)(void *priv, void *args, void *out)
 	struct blob_attr *tb[NUM_ATTRS_BCN_METRICS_DUMP];
 	char sta_macstr[18] = {0};
 	uint8_t sta[6] = {0};
-	struct sta *s = NULL;
+	struct node *n = NULL;
 	void *arr;
 	int ret;
 
@@ -2384,19 +2412,23 @@ int COMMAND(dump_beacon_metrics)(void *priv, void *args, void *out)
 	}
 
 	arr = blobmsg_open_array(bb, "stations");
-	list_for_each_entry(s, &c->stalist, list) {
-		char stastr[18] = {0};
-		void *ttt;
+	list_for_each_entry(n, &c->nodelist, list) {
+		struct sta *s = NULL;
 
-		if (!hwaddr_is_zero(sta) && memcmp(s->de_sta->macaddr, sta, 6))
-			continue;
+		list_for_each_entry(s, &n->stalist, list) {
+			char stastr[18] = {0};
+			void *ttt;
 
-		hwaddr_ntoa(s->de_sta->macaddr, stastr);
+			if (!hwaddr_is_zero(sta) && memcmp(s->de_sta->macaddr, sta, 6))
+				continue;
 
-		ttt = blobmsg_open_table(bb, "");
-		blobmsg_add_string(bb, "macaddr", stastr);
-		add_array_meas_reportlist(bb, s);
-		blobmsg_close_table(bb, ttt);
+			hwaddr_ntoa(s->de_sta->macaddr, stastr);
+
+			ttt = blobmsg_open_table(bb, "");
+			blobmsg_add_string(bb, "macaddr", stastr);
+			add_array_meas_reportlist(bb, s);
+			blobmsg_close_table(bb, ttt);
+		}
 	}
 	blobmsg_close_array(bb, arr);
 
@@ -2892,7 +2924,6 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 {
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct node *n = NULL;
-	struct sta *s = NULL;
 	uint8_t cur_opclass_id;
 	void *a, *b;
 
@@ -2980,53 +3011,59 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 	blobmsg_close_array(bb, a);
 
 	a = blobmsg_open_array(bb, "stations");
-	list_for_each_entry(s, &c->stalist, list) {
-		void *ttt;
-		char stastr[18] = {0};
-		char bssstr[18] = {0};
-		struct tm *timeinfo;
-		char buffer[30];
 
-		hwaddr_ntoa(s->de_sta->macaddr, stastr);
-		hwaddr_ntoa(s->bssid, bssstr);
+	n = NULL;
+	list_for_each_entry(n, &c->nodelist, list) {
+		struct sta *s = NULL;
 
-		ttt = blobmsg_open_table(bb, "");
+		list_for_each_entry(s, &n->stalist, list) {
+			void *ttt;
+			char stastr[18] = {0};
+			char bssstr[18] = {0};
+			struct tm *timeinfo;
+			char buffer[30];
 
-		blobmsg_add_string(bb, "macaddr", stastr);
-		blobmsg_add_string(bb, "bssid", bssstr);
-		blobmsg_add_u8(bb, "associated", s->associated ? 1 : 0);
+			hwaddr_ntoa(s->de_sta->macaddr, stastr);
+			hwaddr_ntoa(s->bssid, bssstr);
 
-		/* Add association/disassociation time in ISO8601 format */
-		if (s->assoc_time != 0) {
-			timeinfo = localtime(&s->assoc_time);
-			strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%S%z", timeinfo);
-		} else {
-			strcpy(buffer, "");
+			ttt = blobmsg_open_table(bb, "");
+
+			blobmsg_add_string(bb, "macaddr", stastr);
+			blobmsg_add_string(bb, "bssid", bssstr);
+			blobmsg_add_u8(bb, "associated", s->associated ? 1 : 0);
+
+			/* Add association/disassociation time in ISO8601 format */
+			if (s->assoc_time != 0) {
+				timeinfo = localtime(&s->assoc_time);
+				strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%S%z", timeinfo);
+			} else {
+				strcpy(buffer, "");
+			}
+			blobmsg_add_string(bb, "assoc_time", buffer);
+
+			if (s->disassoc_time != 0) {
+				timeinfo = localtime(&s->disassoc_time);
+				strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%S%z", timeinfo);
+			} else {
+				strcpy(buffer, "");
+			}
+			blobmsg_add_string(bb, "disassoc_time", buffer);
+
+			blobmsg_add_u32(bb, "conntime", s->de_sta->conn_time);
+			blobmsg_add_u32(bb, "time_delta", s->time_delta);
+			blobmsg_add_u32(bb, "dl_rate", s->de_sta->dl_rate);
+			blobmsg_add_u32(bb, "ul_rate", s->de_sta->ul_rate);
+			blobmsg_add_u32(bb, "dl_utilization", s->de_sta->dl_utilization);
+			blobmsg_add_u32(bb, "ul_utilization", s->de_sta->ul_utilization);
+			blobmsg_add_u32(bb, "dl_est_thput", s->de_sta->dl_est_thput);
+			blobmsg_add_u32(bb, "ul_est_thput", s->de_sta->ul_est_thput);
+			blobmsg_add_u32(bb, "ul_rcpi", s->de_sta->rcpi);
+			//blobmsg_add_u32(bb, "last_steer_time", s->stats.last_steer_time);
+			blobmsg_add_u32(bb, "failed_steer_attempts", s->de_sta->mapsta.failed_steer_attempts);
+
+			add_array_meas_reportlist(bb, s);
+			blobmsg_close_table(bb, ttt);
 		}
-		blobmsg_add_string(bb, "assoc_time", buffer);
-
-		if (s->disassoc_time != 0) {
-			timeinfo = localtime(&s->disassoc_time);
-			strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%S%z", timeinfo);
-		} else {
-			strcpy(buffer, "");
-		}
-		blobmsg_add_string(bb, "disassoc_time", buffer);
-
-		blobmsg_add_u32(bb, "conntime", s->de_sta->conn_time);
-		blobmsg_add_u32(bb, "time_delta", s->time_delta);
-		blobmsg_add_u32(bb, "dl_rate", s->de_sta->dl_rate);
-		blobmsg_add_u32(bb, "ul_rate", s->de_sta->ul_rate);
-		blobmsg_add_u32(bb, "dl_utilization", s->de_sta->dl_utilization);
-		blobmsg_add_u32(bb, "ul_utilization", s->de_sta->ul_utilization);
-		blobmsg_add_u32(bb, "dl_est_thput", s->de_sta->dl_est_thput);
-		blobmsg_add_u32(bb, "ul_est_thput", s->de_sta->ul_est_thput);
-		blobmsg_add_u32(bb, "ul_rcpi", s->de_sta->rcpi);
-		//blobmsg_add_u32(bb, "last_steer_time", s->stats.last_steer_time);
-		blobmsg_add_u32(bb, "failed_steer_attempts", s->de_sta->mapsta.failed_steer_attempts);
-
-		add_array_meas_reportlist(bb, s);
-		blobmsg_close_table(bb, ttt);
 	}
 
 	blobmsg_close_array(bb, a);

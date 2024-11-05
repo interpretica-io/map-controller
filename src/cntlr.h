@@ -308,6 +308,7 @@ struct node {
 	struct node_policy *np;
 	uint8_t ap_cap;
 	uint8_t map_profile;		   /** profile info of agent node */
+	uint32_t sta_count;
 
 #if (EASYMESH_VERSION >= 6)
 	int max_mld_num;
@@ -321,7 +322,7 @@ struct node {
 	struct timespec last_cmdu;         /** timestamp of last CMDU received from agent */
 
 	struct list_head radiolist;        /** list of netif_radio */
-	struct list_head stalist;
+	struct list_head stalist;          /** list of sta */
 	struct list_head list;
 };
 
@@ -350,8 +351,6 @@ struct controller {
 	int num_tx_links;
 	int num_rx_links;
 	struct list_head nodelist;
-	struct list_head stalist; /* list of sta */
-	uint32_t sta_count;
 	struct list_head bcnreqlist;
 	struct list_head linklist;
 	atimer_t radar_timer;
@@ -448,7 +447,8 @@ void cntlr_notify_client_steer_req_evt(struct controller *c,
 void cntlr_notify_client_steer_result(struct controller *c,
 		uint8_t *sta_mac, int result);
 struct steer_control_config *get_steer_control_config(struct controller *c);
-struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr, bool is_bsta);
+struct sta *cntlr_add_sta(struct controller *c, struct node *n,
+		uint8_t *macaddr, bool is_bsta);
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
 struct sta *cntlr_find_bsta(struct controller *c, uint8_t *mac);
 

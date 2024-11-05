@@ -66,8 +66,6 @@
 
 extern bool waitext;
 
-static void cntlr_clean_stalist_from_bssid(struct controller *c, uint8_t *bssid);
-
 /* deprecated */
 struct netif_iface *_find_interface_by_mac(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr)
@@ -281,14 +279,18 @@ struct node *cntlr_find_node(struct controller *c, uint8_t *mac)
 	return (struct node*)entry->data;
 }
 
-/* deprecated */
+/* TODO: deprecate */
 struct sta *_cntlr_find_sta(struct controller *c, uint8_t *mac)
 {
-	struct sta *s = NULL;
+	struct node *n = NULL;
 
-	list_for_each_entry(s, &c->stalist, list) {
-		if (!memcmp(s->de_sta->macaddr, mac, 6))
-			return s;
+	list_for_each_entry(n, &c->nodelist, list) {
+		struct sta *s = NULL;
+
+		list_for_each_entry(s, &n->stalist, list) {
+			if (!memcmp(s->de_sta->macaddr, mac, 6))
+				return s;
+		}
 	}
 
 	return NULL;
@@ -303,7 +305,7 @@ struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_STA);
 
 	if (WARN_ON(!entry)) {
-		/* fall back to old find - TODO: deprecate */
+		/* fall back to old find - TODO: deprecate*/
 		res = _cntlr_find_sta(c, mac);
 	} else {
 		res = (struct sta*)entry->data;
@@ -336,24 +338,29 @@ struct sta *cntlr_find_bsta(struct controller *c, uint8_t *mac)
 	return res;
 }
 
+/* TODO: untested */
 int cntlr_get_node_assoclist(struct controller *c, uint8_t *node_alid,
 			     int *num_sta, uint8_t *sta_macaddrs)
 {
 	struct sta *s = NULL;
+	struct node *n;
 	int limit = *num_sta;
 	int ret = 0;
 	int i = 0;
 
 	*num_sta = 0;
-	list_for_each_entry(s, &c->stalist, list) {
-		if (s->fh && s->fh->agent && !memcmp(s->fh->agent->alid, node_alid, 6)) {
-			if (i < limit)
-				memcpy(&sta_macaddrs[i*6], s->de_sta->macaddr, 6);
-			else
-				ret = -E2BIG;
 
-			i++;
-		}
+	n = cntlr_find_node(c, node_alid);
+	if (!n)
+		return -1;
+
+	list_for_each_entry(s, &n->stalist, list) {
+		if (i < limit)
+			memcpy(&sta_macaddrs[i*6], s->de_sta->macaddr, 6);
+		else
+			ret = -E2BIG;
+
+		i++;
 	}
 
 	*num_sta = i;
@@ -1090,8 +1097,7 @@ static void cntlr_init_sta_steer_counters(struct sta *s)
 	s->de_sta->mapsta.stats.blacklist_failure_cnt = STEER_STATS_NO_DATA;
 }
 
-struct wifi_sta_element *cntlr_wifi_alloc_sta(struct controller *c,
-		uint8_t *macaddr)
+static struct wifi_sta_element *wifi_alloc_sta(uint8_t *macaddr)
 {
 	struct wifi_sta_element *wse = NULL;
 
@@ -1107,10 +1113,28 @@ struct wifi_sta_element *cntlr_wifi_alloc_sta(struct controller *c,
 	return wse;
 }
 
-static void cntlr_remove_sta(struct controller *c, struct sta *s);
+static void node_remove_sta(struct controller *c, struct node *n,
+			struct sta *s)
+{
+	uint8_t macaddr[6];
 
-struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
-		bool is_bsta)
+	memcpy(macaddr, s->de_sta->macaddr, 6);
+	free_bcn_metrics(c, s);
+	cntlr_clean_bcnreqlist_sta(c, s);
+	free(s->de_sta);
+	timer_del(&s->bcn_metrics_timer);
+	list_del(&s->list);
+	free(s);
+
+	/* remove STA/BSTA MAC addr from hash table */
+	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_STA);
+	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_BSTA);
+
+	n->sta_count--;
+}
+
+struct sta *cntlr_add_sta(struct controller *c, struct node *n,
+		uint8_t *macaddr, bool is_bsta)
 {
 	struct sta *s;
 
@@ -1119,11 +1143,11 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
 	if (s)
 		return s;
 
-	if (c->sta_count >= LIMIT_STA_COUNT) {
+	if (n->sta_count >= LIMIT_STA_COUNT) {
 		time_t least_used_sta_time = (time_t)(~(time_t)0);
 		struct sta *least_used_sta = NULL;
 
-		list_for_each_entry(s, &c->stalist, list) {
+		list_for_each_entry(s, &n->stalist, list) {
 			if ((uint64_t)s->lookup_time < (uint64_t)least_used_sta_time) {
 				least_used_sta = s;
 				least_used_sta_time = s->lookup_time;
@@ -1132,11 +1156,11 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
 
 		if (least_used_sta) {
 			dbg("%s: removing least used sta with mac " MACFMT " to add a "
-				"new STA " MACFMT "\n",
-				__func__,
-				MAC2STR(least_used_sta->de_sta->macaddr),
-				MAC2STR(macaddr));
-			cntlr_remove_sta(c, least_used_sta);
+			    "new STA " MACFMT "\n",
+			    __func__,
+			    MAC2STR(least_used_sta->de_sta->macaddr),
+			    MAC2STR(macaddr));
+			node_remove_sta(c, n, least_used_sta);
 		} else {
 			dbg("%s: failed to find least used sta\n", __func__);
 		}
@@ -1146,15 +1170,15 @@ struct sta *cntlr_add_sta(struct controller *c, uint8_t *macaddr,
 	if (!s)
 		return NULL;
 
-	s->de_sta = cntlr_wifi_alloc_sta(c, macaddr);
+	s->de_sta = wifi_alloc_sta(macaddr);
 	if (!s->de_sta) {
 		free(s);
 		return NULL;
 	}
 
 	INIT_LIST_HEAD(&s->umetriclist);
-	list_add(&s->list, &c->stalist);
-	c->sta_count++;
+	list_add(&s->list, &n->stalist);
+	n->sta_count++;
 	allmac_insert(&c->mac_table, macaddr,
 		is_bsta ? MAC_ENTRY_BSTA : MAC_ENTRY_STA,
 		(void *)s);
@@ -1192,17 +1216,21 @@ struct cmdu_buff *_cntlr_gen_sta_metric_query(struct controller *c, struct sta *
 
 static void forall_node_get_sta_metrics(struct controller *c)
 {
-	struct sta *s = NULL;
+	struct node *n = NULL;
 
-	list_for_each_entry(s, &c->stalist, list) {
-		struct cmdu_buff *cmdu;
+	list_for_each_entry(n, &c->nodelist, list) {
+		struct sta *s = NULL;
 
-		cmdu = _cntlr_gen_sta_metric_query(c, s);
-		if (!cmdu)
-			continue;
+		list_for_each_entry(s, &n->stalist, list) {
+			struct cmdu_buff *cmdu;
 
-		send_cmdu(c, cmdu);
-		cmdu_free(cmdu);
+			cmdu = _cntlr_gen_sta_metric_query(c, s);
+			if (!cmdu)
+				continue;
+
+			send_cmdu(c, cmdu);
+			cmdu_free(cmdu);
+		}
 	}
 }
 
@@ -1440,8 +1468,9 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almac)
 	memcpy(n->alid, almac, 6);
 	n->map_profile = MULTIAP_PROFILE_1;
 
-	//INIT_LIST_HEAD(&n->stalist);
+	INIT_LIST_HEAD(&n->stalist);
 	INIT_LIST_HEAD(&n->radiolist);
+	n->sta_count = 0;
 	list_add(&n->list, &c->nodelist);
 	c->num_nodes++;
 
@@ -1465,34 +1494,6 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almac)
 	cmdu_free(cmdu);
 
 	return n;
-}
-
-static void cntlr_remove_sta(struct controller *c, struct sta *s)
-{
-	uint8_t macaddr[6];
-
-	memcpy(macaddr, s->de_sta->macaddr, 6);
-	free_bcn_metrics(c, s);
-	cntlr_clean_bcnreqlist_sta(c, s);
-	free(s->de_sta);
-	timer_del(&s->bcn_metrics_timer);
-	list_del(&s->list); /* remove from stalist */
-	free(s);
-	c->sta_count--;
-
-	/* Remove STA/BSTA MAC from the lookup table */
-	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_STA);
-	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_BSTA);
-}
-
-void cntlr_clean_stalist(struct controller *c)
-{
-	dbg("%s: --->\n", __func__);
-	struct sta *s = NULL, *tmp;
-
-	list_for_each_entry_safe(s, tmp, &c->stalist, list) {
-		cntlr_remove_sta(c, s);
-	}
 }
 
 void cntlr_clean_bcnreqlist(struct controller *c)
@@ -1547,7 +1548,7 @@ static void radio_clean_iflist(struct controller *c, struct netif_radio *r)
 				free(l);
 			}
 		}
-		cntlr_clean_stalist_from_bssid(c, ni->bss->bssid);
+
 		allmac_clean_entry(&c->mac_table, ni->bss->bssid, MAC_ENTRY_FBSS);
 		free(ni->bss);
 		list_del(&ni->list);
@@ -1607,6 +1608,24 @@ static void node_clean_radiolist(struct controller *c, struct node *n)
 	}
 }
 
+static void node_clean_stalist(struct controller *c, struct node *n)
+{
+	struct sta *s = NULL, *tmp;
+
+	if (!c || !n)
+		return;
+
+	list_for_each_entry_safe(s, tmp, &n->stalist, list) {
+		node_remove_sta(c, n, s);
+		n->sta_count--;
+	}
+
+	if (n->sta_count != 0) {
+		err("%s: Misalligned station counter!\n", __func__);
+		n->sta_count = 0;
+	}
+}
+
 static void cntlr_clean_mac_hashtable(struct controller *c)
 {
 	allmac_clean_table(&c->mac_table);
@@ -1617,6 +1636,7 @@ static void cntlr_clean_nodelist(struct controller *c)
 	struct node *n = NULL, *tmp;
 
 	list_for_each_entry_safe(n, tmp, &c->nodelist, list) {
+		node_clean_stalist(c, n);
 		node_clean_radiolist(c, n);
 		list_del(&n->list);
 		free(n);
@@ -1637,17 +1657,6 @@ void free_bcn_metrics(struct controller *c, struct sta *s)
 		list_del(&b->list);
 		free(b);
 		s->de_sta->num_meas_reports--;
-	}
-}
-
-static void cntlr_clean_stalist_from_bssid(struct controller *c, uint8_t *bssid)
-{
-	dbg("%s: --->\n", __func__);
-	struct sta *s = NULL, *tmp;
-
-	list_for_each_entry_safe(s, tmp, &c->stalist, list) {
-		if (!(memcmp(s->bssid, bssid, 6)))
-			cntlr_remove_sta(c, s);
 	}
 }
 
@@ -2035,6 +2044,7 @@ static void cntlr_ageout_nodes(struct controller *c)
 
 			cntlr_config_del_node(n->alid);
 			remove_bh_topology_device(n->alid);
+			node_clean_stalist(c, n);
 			node_clean_radiolist(c, n);
 			allmac_clean_entry(&c->mac_table, n->alid, MAC_ENTRY_ALID);
 			list_del(&n->list);
@@ -2495,8 +2505,6 @@ void run_controller(void *opts)
 		return;
 	}
 	c->ubus_ctx = ctx;
-	INIT_LIST_HEAD(&c->stalist);
-	c->sta_count = 0;
 	INIT_LIST_HEAD(&c->nodelist);
 	INIT_LIST_HEAD(&c->bcnreqlist);
 	c->num_nodes = 0;
@@ -2612,7 +2620,6 @@ out_exit:
 	cntlr_unload_steer_modules(c);
 	map_unsubscribe(ctx, c->subscriber);
 	cntlr_clean_mac_hashtable(c);
-	cntlr_clean_stalist(c);
 	cntlr_clean_bcnreqlist(c);
 	node_clean_linklist(c);
 	cntlr_clean_nodelist(c);

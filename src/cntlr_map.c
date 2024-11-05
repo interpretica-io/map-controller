@@ -250,7 +250,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 			}
 
 			is_bsta = cntlr_iterate_fbss(c, assoc_event->macaddr) != NULL;
-			s = cntlr_add_sta(c, assoc_event->macaddr, is_bsta);
+			s = cntlr_add_sta(c, n, assoc_event->macaddr, is_bsta);
 			if (!s) {
 				dbg("%s: failed to add STA for " MACFMT "\n", __func__,
 					MAC2STR(assoc_event->macaddr));
@@ -652,7 +652,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 				bsta = cntlr_iterate_fbss(c, macaddr);
 
-				s = cntlr_add_sta(c, macaddr, bsta != NULL);
+				s = cntlr_add_sta(c, n, macaddr, bsta != NULL);
 				if (!s)
 					continue;
 
