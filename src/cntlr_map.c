@@ -227,44 +227,50 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 	if (tv[1][0]) {
 		struct tlv_client_assoc_event *assoc_event;
 		bool associated;
+		bool is_bsta;
+		struct netif_iface *fh;
 		struct sta *s;
 
 		assoc_event = (struct tlv_client_assoc_event *) tv[1][0]->data;
 		associated = ((assoc_event->event >> 7) & 1) != 0;
 
-		s = cntlr_find_sta(c, assoc_event->macaddr);
-		if (!s) {
-			struct netif_iface *fh;
-			bool is_bsta;
-
-			fh = cntlr_iterate_fbss(c, assoc_event->bssid);
-			if (!fh) {
-				dbg("%s: ignore STA "
-					MACFMT " %sassociation event on bssid " MACFMT " because "
-					"it is not known\n",
-					__func__,
-					MAC2STR(assoc_event->macaddr),
-					associated ? "" : "dis",
-					MAC2STR(assoc_event->bssid));
-				return -1;
-			}
-
-			is_bsta = cntlr_iterate_fbss(c, assoc_event->macaddr) != NULL;
-			s = cntlr_add_sta(c, n, assoc_event->macaddr, is_bsta);
-			if (!s) {
-				dbg("%s: failed to add STA for " MACFMT "\n", __func__,
-					MAC2STR(assoc_event->macaddr));
-				return -1;
-			}
-
-			s->fh = fh;
+		fh = cntlr_iterate_fbss(c, assoc_event->bssid);
+		if (!fh) {
+			dbg("%s: ignore STA "
+			    MACFMT " %sassociation event on bssid " MACFMT
+			    " because it is not known\n",
+			    __func__,
+			    MAC2STR(assoc_event->macaddr),
+			    associated ? "" : "dis",
+			    MAC2STR(assoc_event->bssid));
+			return -1;
 		}
 
+		is_bsta = cntlr_iterate_fbss(c, assoc_event->macaddr) != NULL;
+		s = cntlr_add_sta(c, n, assoc_event->macaddr, is_bsta);
+		if (!s) {
+			dbg("%s: failed to add STA for " MACFMT "\n", __func__,
+			    MAC2STR(assoc_event->macaddr));
+			return -1;
+		}
+
+		s->fh = fh;
 		s->associated = associated;
 		if (s->associated) {
 			time(&s->assoc_time);
 		} else {
 			time(&s->disassoc_time);
+		}
+
+		if (s->type == IEEE1905) {
+			if (is_bsta) {
+				s->agent = n;
+				/* FIXME: differs from handle_topology_response: */
+			} else {
+				warn("%s: got STA while BSTA is expected\n",
+				     __func__);
+				return -1;
+			}
 		}
 	}
 
@@ -673,7 +679,6 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					bsta->bss->is_bbss = false;
 					bsta->bss->is_fbss = false;
 					bsta->bss->enabled = true;
-					s->type = IEEE1905;
 					s->agent = bsta->agent;
 					//s->de_sta->mapsta.failed_steer_attempts = 0;
 					//timestamp_reset(s->stats.last_steer_time);

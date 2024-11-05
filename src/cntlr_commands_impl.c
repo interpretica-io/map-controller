@@ -1372,6 +1372,12 @@ int COMMAND(steer_op)(void *priv, void *args, void *out)
 		if (!s)
 			return -EINVAL;
 
+		if (s->type != NON_IEEE1905) {
+			dbg("|%s:%d| STA "MACFMT", is a backhaul STA, skip!\n",
+			    __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
+			return -EINVAL;
+		}
+
 		memcpy(stas[0], sta, 6);
 
 		/* prepare Client Steer Request */
@@ -1731,7 +1737,14 @@ int COMMAND(query_sta_caps)(void *priv, void *args, void *out)
 
 		s = cntlr_find_sta(c, sta);
 		if (!s) {
-			dbg("%s: STA " MACFMT " not found\n", __func__, MAC2STR(sta));
+			dbg("%s: STA " MACFMT " not found\n",
+			    __func__, MAC2STR(sta));
+			return -EINVAL;
+		}
+
+		if (s->type != NON_IEEE1905) {
+			dbg("|%s:%d| STA "MACFMT", is a backhaul STA, skip!\n",
+			    __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
 			return -EINVAL;
 		}
 
@@ -2016,6 +2029,11 @@ int COMMAND(dump_steer_summary)(void *priv, void *args, void *out)
 		s = cntlr_find_sta(c, sta);
 		if (!s) {
 			dbg("%s: STA " MACFMT " not found\n", __func__, MAC2STR(sta));
+			return -EINVAL;
+		}
+		if (s->type != NON_IEEE1905) {
+			dbg("|%s:%d| STA "MACFMT", is a backhaul STA, skip!\n",
+			    __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
 			return -EINVAL;
 		}
 
@@ -3030,6 +3048,7 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 
 			blobmsg_add_string(bb, "macaddr", stastr);
 			blobmsg_add_string(bb, "bssid", bssstr);
+			blobmsg_add_string(bb, "type", s->type == NON_IEEE1905 ? "NON_IEEE1905" : "IEEE1905");
 			blobmsg_add_u8(bb, "associated", s->associated ? 1 : 0);
 
 			/* Add association/disassociation time in ISO8601 format */

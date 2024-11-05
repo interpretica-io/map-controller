@@ -296,34 +296,15 @@ struct sta *_cntlr_find_sta(struct controller *c, uint8_t *mac)
 	return NULL;
 }
 
-/* find sta by macaddress */
+/* find (b)sta by macaddress */
 struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
 {
 	struct map_macaddr_entry *entry = NULL;
 	struct sta *res;
 
-	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_STA);
-
-	if (WARN_ON(!entry)) {
-		/* fall back to old find - TODO: deprecate*/
-		res = _cntlr_find_sta(c, mac);
-	} else {
-		res = (struct sta*)entry->data;
-	}
-
-	if (res)
-		time(&res->lookup_time);
-
-	return res;
-}
-
-/* find bsta by macaddress */
-struct sta *cntlr_find_bsta(struct controller *c, uint8_t *mac)
-{
-	struct map_macaddr_entry *entry = NULL;
-	struct sta *res;
-
 	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_BSTA);
+	if (!entry)
+		entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_STA);
 
 	if (WARN_ON(!entry)) {
 		/* fall back to old find - TODO: deprecate */
@@ -1113,6 +1094,24 @@ static struct wifi_sta_element *wifi_alloc_sta(uint8_t *macaddr)
 	return wse;
 }
 
+void cntlr_toggle_sta_type(struct controller *c, struct sta *s)
+{
+	trace("%s: --->\n", __func__);
+
+	bool was_bsta = !!(s->type == IEEE1905);
+
+	/* remove old entry of previous type */
+	allmac_clean_entry(&c->mac_table, s->de_sta->macaddr, s->type);
+
+	/* change type */
+	s->type = was_bsta ? NON_IEEE1905 : IEEE1905;
+
+	/* add entry with new type */
+	allmac_insert(&c->mac_table, s->de_sta->macaddr,
+		was_bsta ? MAC_ENTRY_STA : MAC_ENTRY_BSTA,
+		(void *)s);
+}
+
 static void node_remove_sta(struct controller *c, struct node *n,
 			struct sta *s)
 {
@@ -1126,9 +1125,11 @@ static void node_remove_sta(struct controller *c, struct node *n,
 	list_del(&s->list);
 	free(s);
 
-	/* remove STA/BSTA MAC addr from hash table */
-	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_STA);
-	allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_BSTA);
+	/* Remove STA/BSTA MAC addr from hash table */
+	if (s->type == NON_IEEE1905)
+		allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_STA);
+	else
+		allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_BSTA);
 
 	n->sta_count--;
 }
@@ -1138,10 +1139,17 @@ struct sta *cntlr_add_sta(struct controller *c, struct node *n,
 {
 	struct sta *s;
 
-	s = is_bsta ? cntlr_find_bsta(c, macaddr)
-	            : cntlr_find_sta(c, macaddr);
-	if (s)
+	s = cntlr_find_sta(c, macaddr);
+	if (s) {
+		if ((s->type == IEEE1905 && !is_bsta) ||
+		    (s->type == NON_IEEE1905 && is_bsta)) {
+			/* should never happen; trying to rootcause crash */
+			warn("%s: type of sta "MACFMT" has toggled!\n",
+			     __func__, MAC2STR(macaddr));
+			cntlr_toggle_sta_type(c, s);
+		}
 		return s;
+	}
 
 	if (n->sta_count >= LIMIT_STA_COUNT) {
 		time_t least_used_sta_time = (time_t)(~(time_t)0);
@@ -1175,6 +1183,9 @@ struct sta *cntlr_add_sta(struct controller *c, struct node *n,
 		free(s);
 		return NULL;
 	}
+
+	s->type = is_bsta ? IEEE1905
+	                  : NON_IEEE1905;
 
 	INIT_LIST_HEAD(&s->umetriclist);
 	list_add(&s->list, &n->stalist);
