@@ -1115,23 +1115,22 @@ void cntlr_toggle_sta_type(struct controller *c, struct sta *s)
 static void node_remove_sta(struct controller *c, struct node *n,
 			struct sta *s)
 {
+	enum device_type type = s->type;
 	uint8_t macaddr[6];
 
 	memcpy(macaddr, s->de_sta->macaddr, 6);
+
 	free_bcn_metrics(c, s);
 	cntlr_clean_bcnreqlist_sta(c, s);
 	free(s->de_sta);
 	timer_del(&s->bcn_metrics_timer);
 	list_del(&s->list);
 	free(s);
-
-	/* Remove STA/BSTA MAC addr from hash table */
-	if (s->type == NON_IEEE1905)
-		allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_STA);
-	else
-		allmac_clean_entry(&c->mac_table, macaddr, MAC_ENTRY_BSTA);
-
 	n->sta_count--;
+
+	/* Remove MAC address from lookup table */
+	allmac_clean_entry(&c->mac_table, macaddr,
+		type == NON_IEEE1905 ? MAC_ENTRY_STA : MAC_ENTRY_BSTA);
 }
 
 struct sta *cntlr_add_sta(struct controller *c, struct node *n,
