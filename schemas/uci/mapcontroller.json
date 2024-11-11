@@ -514,7 +514,7 @@
                     "description": "Threshold at which utilization will be reported."
                 },
                 {
-                    "name": "rcpi_hysteresis_margin",
+                    "name": "report_rcpi_hysteresis_margin",
                     "type": "integer",
                     "required": "no",
                     "default": "0",
