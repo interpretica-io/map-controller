@@ -563,6 +563,7 @@ int cntlr_gen_metric_report_policy(struct controller *c, struct node_policy *a,
 
 	for (i = 0; i < num_radio; i++) {
 		struct radio_policy *rp;
+		include_flag = 0x00;
 
 		rp = cntlr_get_radio_policy(&c->cfg, &radiolist[i*6]);
 		if (!rp)
