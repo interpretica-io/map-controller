@@ -789,7 +789,7 @@ int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node 
 	if (!cmdu)
 		return -1;
 
-	send_cmdu(c, cmdu);
+	n->bstamldconf_mid = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
 	return 0;
@@ -858,7 +858,7 @@ int cntlr_send_ap_mld_configuration_request(struct controller *c, struct node *n
 	if (!cmdu)
 		return -1;
 
-	send_cmdu(c, cmdu);
+	n->apmldconf_mid = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
 	return 0;

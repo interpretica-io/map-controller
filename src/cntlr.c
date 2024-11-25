@@ -1950,20 +1950,18 @@ bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
 		trace("ap mld config changed\n");
 
 		/* send the ap mld config cmdu to the agent */
-		list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(n, &c->nodelist, list)
 			cntlr_send_ap_mld_configuration_request(c, n);
-		}
 	}
 
-	if ((diff & CONFIG_DIFF_BSTA_MLD)) {
+	if (diff & CONFIG_DIFF_BSTA_MLD) {
 		struct node *n = NULL;
 
 		trace("bsta mld config changed\n");
 
 		/* send the ap mld config cmdu to the agent */
-		list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(n, &c->nodelist, list)
 			cntlr_send_bsta_mld_configuration_request(c, n);
-		}
 	}
 #endif
 
@@ -2101,7 +2099,23 @@ static void renew_nodes_configuration(struct controller *c)
 
 			break;
 		}
+#if (EASYMESH_VERSION >= 6)
+		else if (timestamp_less_than(&node->last_apmld_ack, &c->cfg.last_apmld_change) &&
+			 timestamp_greater_than(&node->last_cmdu, &c->cfg.last_apmld_change)) {
+
+			dbg("Found possibly unconfigured AP MLD node: "MACFMT"\n", MAC2STR(node->alid));
+
+			cntlr_send_ap_mld_configuration_request(c, node);
+		} else if (timestamp_less_than(&node->last_bstamld_ack, &c->cfg.last_bstamld_change) &&
+			   timestamp_greater_than(&node->last_cmdu, &c->cfg.last_bstamld_change)) {
+
+			dbg("Found possibly unconfigured BSTA MLD node: "MACFMT"\n", MAC2STR(node->alid));
+
+			cntlr_send_bsta_mld_configuration_request(c, node);
+		}
+#endif
 	}
+
 }
 
 static void combined_link_metric_periodic_collection(struct controller *c)

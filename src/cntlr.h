@@ -315,9 +315,15 @@ struct node {
 	int max_aplink_num;
 	int max_bstalink_num;
 	int tid_link_caps;
+
+	uint16_t apmldconf_mid;
+	struct timespec	last_apmld_ack;	  /** timestamp of most-recent AP MLD Config request ACK received by the agent */
+
+	uint16_t bstamldconf_mid;
+	struct timespec	last_bstamld_ack; /** timestamp of most-recent BSTA MLD Config request ACK received by the agent */
 #endif
 
-	struct timespec last_tsp_seen;               /** last seen tsp */
+	struct timespec last_tsp_seen;     /** last seen tsp */
 	struct timespec	last_config;       /** timestamp of most-recent config sent to agent */
 	struct timespec last_cmdu;         /** timestamp of last CMDU received from agent */
 

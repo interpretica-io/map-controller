@@ -1487,6 +1487,7 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[1][TLV_MAXNUM] = {0};
+	uint16_t mid = cmdu_get_mid(cmdu);
 	int idx;
 
 	trace("parsing 1905 ack |" MACFMT "|\n", MAC2STR(cmdu->origin));
@@ -1501,7 +1502,6 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	while (idx < TLV_MAXNUM && tv[0][idx]) {
 		struct tlv_error_code *data;
 		struct tlv *t = (struct tlv *)tv[0][idx++];
-		uint16_t mid = cmdu_get_mid(cmdu);
 		struct sta *s;
 
 
@@ -1525,6 +1525,13 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 			}
 		}
 	}
+
+#if (EASYMESH_VERSION >= 6)
+	if (mid == n->apmldconf_mid)
+		timestamp_update(&n->last_apmld_ack);
+	else if (mid == n->bstamldconf_mid)
+		timestamp_update(&n->last_bstamld_ack);
+#endif
 
 	return 0;
 }

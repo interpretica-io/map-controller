@@ -268,6 +268,10 @@ struct controller_config {
 	struct qos_control_config qos;
 #endif
 	struct timespec	last_change;		/* timestamp of most recent config change */
+#if (EASYMESH_VERSION >= 6)
+	struct timespec	last_apmld_change;	/* timestamp of most recent apmld config change */
+	struct timespec	last_bstamld_change;	/* timestamp of most recent bstamld config change */
+#endif
 };
 
 struct controller;

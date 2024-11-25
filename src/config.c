@@ -2365,6 +2365,12 @@ uint8_t cntlr_config_reload(struct controller_config *cfg)
 
 	if (diff & CONFIG_DIFF_CREDENTIALS || diff & CONFIG_DIFF_VLAN)
 		timestamp_update(&cfg->last_change);
+#if (EASYMESH_VERSION >= 6)
+	if (diff & CONFIG_DIFF_AP_MLD || diff & CONFIG_DIFF_PUNCT_BITMAP)
+		timestamp_update(&cfg->last_apmld_change);
+	if (diff & CONFIG_DIFF_BSTA_MLD)
+		timestamp_update(&cfg->last_bstamld_change);
+#endif
 
 
 	/* clean old lists */
