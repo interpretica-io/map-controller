@@ -53,7 +53,7 @@ const char *allmac_type2str(enum allmac_type type)
 }
 
 /* Call this function when fbss/bsta/radio/node is removed from mesh */
-int allmac_clean_entry(void *htbl, unsigned char *macaddr, enum allmac_type type)
+int allmac_clean_entry(void *htbl, uint8_t *macaddr, enum allmac_type type)
 {
 	struct allmac_htable *htable = (struct allmac_htable *)htbl;
 	struct map_macaddr_entry *entry = NULL;
@@ -84,8 +84,8 @@ int allmac_clean_entry(void *htbl, unsigned char *macaddr, enum allmac_type type
 	return 0;
 }
 
-static struct map_macaddr_entry *empty_entry_with_dbg(
-		unsigned char *macaddr, enum allmac_type type)
+static struct map_macaddr_entry *empty_entry_with_dbg(uint8_t *macaddr,
+		enum allmac_type type)
 {
 	/* No entry found for this type & MAC pair */
 	dbg("Couldn't find allmac entry for MAC addr "
@@ -97,7 +97,7 @@ static struct map_macaddr_entry *empty_entry_with_dbg(
 }
 
 struct map_macaddr_entry *allmac_lookup(void *htbl,
-		unsigned char *macaddr, enum allmac_type type)
+		uint8_t *macaddr, enum allmac_type type)
 {
 	struct allmac_htable *htable = (struct allmac_htable *)htbl;
 	struct map_macaddr_entry *entry = NULL;
@@ -152,7 +152,7 @@ struct map_macaddr_entry *allmac_lookup(void *htbl,
 
 /* Call this function when fbss/bsta/radio/node is added to the mesh */
 struct map_macaddr_entry *allmac_insert(void *htbl,
-		unsigned char *macaddr, enum allmac_type type, void *data)
+		uint8_t *macaddr, enum allmac_type type, void *data)
 {
 	struct allmac_htable *htable = (struct allmac_htable *)htbl;
 	struct map_macaddr_entry *entry = NULL;

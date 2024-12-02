@@ -319,8 +319,8 @@ int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 				struct node *n = NULL;
 
 				list_for_each_entry(n, &c->nodelist, list) {
-					memcpy(resp->origin, n->alid, 6);
-					err("|%s:%d| send frame to "MACFMT"\n", __func__, __LINE__, MAC2STR(n->alid));
+					memcpy(resp->origin, n->almacaddr, 6);
+					err("|%s:%d| send frame to "MACFMT"\n", __func__, __LINE__, MAC2STR(n->almacaddr));
 					send_cmdu(c, resp);
 				}
 				cmdu_free(resp);
@@ -332,7 +332,7 @@ int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 		case DPP_PUB_AF_GAS_INITIAL_RESP:
 		case DPP_PA_PEER_DISCOVERY_RESP:
 			if (proxy)
-				memcpy(resp->origin, proxy->alid, 6);
+				memcpy(resp->origin, proxy->almacaddr, 6);
 			else
 				memcpy(resp->origin, smac, 6);
 			send_cmdu(c, resp);

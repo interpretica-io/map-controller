@@ -296,7 +296,7 @@ int cntlr_gen_supp_service(struct controller *c, struct cmdu_buff *frm)
 	if (c->state != CNTLR_INIT) {
 		t_supp_serv->services[num++] = SUPPORTED_SERVICE_MULTIAP_CONTROLLER;
 
-		if (cntlr_find_node(c, c->almac))
+		if (cntlr_find_node(c, c->almacaddr))
 			t_supp_serv->services[num++] = SUPPORTED_SERVICE_MULTIAP_AGENT;
 	} else
 		t_supp_serv->services[num++] = SUPPORTED_SERVICE_MULTIAP_AGENT;
@@ -677,7 +677,7 @@ static int cntlr_get_opc_ch_bssid(struct controller *c,
 {
 	struct netif_radio *radio = NULL;
 
-	radio = find_radio_by_bssid(c, bssid);
+	radio = cntlr_find_radio_with_bssid(c, bssid);
 	if (!radio)
 		return -1;
 
@@ -995,7 +995,7 @@ int cntlr_gen_ap_metrics_tlv(struct controller *c,
 	t->type = MAP_TLV_AP_METRICS;
 	t->len = sizeof(*data);
 	data = (struct tlv_ap_metrics *) t->data;
-	ifc = cntlr_iterate_fbss(c, listbss);
+	ifc = cntlr_find_iface(c, listbss);
 	if (!ifc) {
 		trace("Incorrect bssid!\n");
 		return -1;
@@ -1051,10 +1051,10 @@ int cntlr_gen_tx_link_metric_tlv(struct controller *c,
 
 	t->type = TLV_TYPE_TRANSMITTER_LINK_METRIC;
 	data = (struct tlv_tx_linkmetric *) t->data;
-	n = cntlr_find_node_by_iface(c, link_info->upstream->bss->bssid);
-	memcpy(data->aladdr, n->alid, 6);
-	n = cntlr_find_node_by_iface(c, link_info->downstream->bss->bssid);
-	memcpy(data->neighbor_aladdr, n->alid, 6);
+	n = cntlr_find_node_with_bssid(c, link_info->upstream->bss->bssid);
+	memcpy(data->aladdr, n->almacaddr, 6);
+	n = cntlr_find_node_with_bssid(c, link_info->downstream->bss->bssid);
+	memcpy(data->neighbor_aladdr, n->almacaddr, 6);
 	t->len = 12; /* link */
 	for (int i = 0; i < c->num_tx_links; i++) {
 		info = (struct tx_link_info *)&data->link[i];
@@ -1094,10 +1094,10 @@ int cntlr_gen_rx_link_metric_tlv(struct controller *c,
 
 	t->type = TLV_TYPE_RECEIVER_LINK_METRIC;
 	data = (struct tlv_rx_linkmetric *) t->data;
-	n = cntlr_find_node_by_iface(c, link_info->upstream->bss->bssid);
-	memcpy(data->aladdr, n->alid, 6);
-	n = cntlr_find_node_by_iface(c, link_info->downstream->bss->bssid);
-	memcpy(data->neighbor_aladdr, n->alid, 6);
+	n = cntlr_find_node_with_bssid(c, link_info->upstream->bss->bssid);
+	memcpy(data->aladdr, n->almacaddr, 6);
+	n = cntlr_find_node_with_bssid(c, link_info->downstream->bss->bssid);
+	memcpy(data->neighbor_aladdr, n->almacaddr, 6);
 	t->len = 12; /* link */
 	for (int i = 0; i < c->num_rx_links; i++) {
 		info = (struct rx_link_info *)&data->link[i];
@@ -1397,7 +1397,7 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 	return 0;
 }
 
-struct cmdu_buff * cntrl_gen_channel_sel_request(struct controller *c,
+struct cmdu_buff *cntlr_gen_channel_sel_request(struct controller *c,
 						uint8_t *agent,
 						uint8_t *radio_id,
 						struct wifi_radio_opclass *opclass)
@@ -1414,7 +1414,7 @@ struct cmdu_buff * cntrl_gen_channel_sel_request(struct controller *c,
 	int i, j;
 
 	/* Find radio and supported opclasses */
-	radio = find_radio_by_mac(c, radio_id);
+	radio = cntlr_find_radio(c, radio_id);
 	if (!radio)
 		return NULL;
 
@@ -1505,7 +1505,7 @@ int cntlr_gen_channel_pref(struct controller *c, struct cmdu_buff *frm,
 	int i, j;
 
 	/* Find radio and supported opclasses */
-	radio = find_radio_by_mac(c, radio_id);
+	radio = cntlr_find_radio(c, radio_id);
 	if (!radio)
 		return -1;
 
@@ -1953,7 +1953,7 @@ int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_
 		dbg("\tagent[%d]:\n", i);
 
 		/* node aladdr */
-		memcpy(tlv_data->agent[i].aladdr, n->alid, 6);
+		memcpy(tlv_data->agent[i].aladdr, n->almacaddr, 6);
 		dbg("\t\tagent_id: " MACFMT "\n", MAC2STR(tlv_data->agent[i].aladdr));
 
 		/* map profile */
@@ -2034,7 +2034,7 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 			if (ap->mld_id != mld->id)
 				continue;
 
-			r2 = find_radio_by_band(c, n, ap->band);
+			r2 = cntlr_find_radio_in_node_by_band(c, n, ap->band);
 			if (!r2) {
 				dbg("%s: radio for band:%d not known\n",
 				     __func__, ap->band);
@@ -2109,7 +2109,7 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 			if (ap->mld_id != mld->id)
 				continue;
 
-			r2 = find_radio_by_band(c, n, ap->band);
+			r2 = cntlr_find_radio_in_node_by_band(c, n, ap->band);
 			if (!r2) {
 				dbg("%s: radio for band:%d not known\n",
 				     __func__, ap->band);

@@ -417,7 +417,7 @@ struct uci_section *config_get_section(struct uci_context *ctx,
 	return NULL;
 }
 
-int cntlr_config_del_node(uint8_t *almac)
+int cntlr_config_del_node(uint8_t *almacaddr)
 {
 	struct uci_context *ctx = NULL;
 	struct uci_package *pkg;
@@ -426,7 +426,7 @@ int cntlr_config_del_node(uint8_t *almac)
 	int ret = -1;
 	char mac_str[18] = {0};
 
-	if (!hwaddr_ntoa(almac, mac_str))
+	if (!hwaddr_ntoa(almacaddr, mac_str))
 		return ret;
 
 	pkg = uci_load_pkg(&ctx, "mapcontroller");
@@ -448,7 +448,7 @@ out_pkg:
 	return 0;
 }
 
-int cntlr_config_del_radio(uint8_t *almac)
+int cntlr_config_del_radio(uint8_t *almacaddr)
 {
 	struct uci_context *ctx = NULL;
 	struct uci_package *pkg;
@@ -457,7 +457,7 @@ int cntlr_config_del_radio(uint8_t *almac)
 	int ret = -1;
 	char mac_str[18] = {0};
 
-	if (!hwaddr_ntoa(almac, mac_str))
+	if (!hwaddr_ntoa(almacaddr, mac_str))
 		return ret;
 
 	pkg = uci_load_pkg(&ctx, "mapcontroller");

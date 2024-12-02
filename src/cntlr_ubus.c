@@ -1453,29 +1453,29 @@ static void ieee1905_cb_get_almac(struct ubus_request *req, int type,
 	blobmsg_parse(ieee_attrs, 1, tb, blob_data(msg), blob_len(msg));
 
 	if (tb[0]) {
-		uint8_t almac[6] = {0};
+		uint8_t almacaddr[6] = {0};
 		char *mac;
 
 		mac = blobmsg_get_string(tb[0]);
-		if (hwaddr_aton(mac, almac)) {
-			memcpy(macaddr, almac, 6);
-			dbg("almac = " MACFMT "\n", MAC2STR(macaddr));
+		if (hwaddr_aton(mac, almacaddr)) {
+			memcpy(macaddr, almacaddr, 6);
+			dbg("almacaddr = " MACFMT "\n", MAC2STR(macaddr));
 		}
 	}
 }
 
-int cntlr_get_ieee1905_almac(struct controller *c, uint8_t *almac)
+int cntlr_get_ieee1905_almac(struct controller *c, uint8_t *almacaddr)
 {
 	uint32_t obj;
 	int ret;
 
-	if (!almac)
+	if (!almacaddr)
 		return -1;
 
-	memset(almac, 0, 6);
+	memset(almacaddr, 0, 6);
 	ret = cntlr_wait_for_object_timeout(c, "ieee1905", -1, &obj);
 	if (!ret)
-		ret = ubus_call_object(c, obj, "info", ieee1905_cb_get_almac, almac);
+		ret = ubus_call_object(c, obj, "info", ieee1905_cb_get_almac, almacaddr);
 
 	return ret;
 }

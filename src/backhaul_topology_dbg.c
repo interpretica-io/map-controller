@@ -145,7 +145,7 @@ void dbg_dump_bh_topo_link(const struct bh_topology_dev *bh_topo_dev,
 	}
 
 	dbg("%s child wifi_hops_from_root: %d\n", pref, bh_topo_dev->bh_info.wifi_hops_from_root);
-	dbg("%s child almac: " MACFMT "\n", pref, MAC2STR(bh_topo_dev->al_macaddr));
+	dbg("%s child almacaddr: " MACFMT "\n", pref, MAC2STR(bh_topo_dev->al_macaddr));
 
 	if (own_iface) {
 		dbg("%s child iface: " MACFMT "\n", pref, MAC2STR(own_iface->macaddr));
@@ -153,7 +153,7 @@ void dbg_dump_bh_topo_link(const struct bh_topology_dev *bh_topo_dev,
 
 	if (parent_dev) {
 		dbg("%s parent level: %d\n", pref, parent_dev->bh_info.level_in_tree);
-		dbg("%s parent almac: " MACFMT "\n", pref, MAC2STR(parent_dev->al_macaddr));
+		dbg("%s parent almacaddr: " MACFMT "\n", pref, MAC2STR(parent_dev->al_macaddr));
 	}
 
 	if (parent_iface) {

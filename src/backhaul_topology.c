@@ -438,7 +438,7 @@ void build_bh_topology_tree(const uint8_t *ctrl_al_macaddr)
 
 	priv_bh_topo_data.bh_topology_valid = true;
 
-	info("%s: Backhaul topology tree built. BH topo devs num: %d, cntrl: " MACFMT "\n",
+	info("%s: Backhaul topology tree built. BH topo devs num: %d, cntlr: " MACFMT "\n",
 		__func__,  priv_bh_topo_data.bh_topo_devs_number, MAC2STR(ctrl_al_macaddr));
 
 	dbg_dump_bh_topo_devs(&priv_bh_topo_data.dev_list, INDENT_LVL_0);

@@ -32,7 +32,7 @@ int cntlr_wait_for_object_timeout(struct controller *c, void *object,
 struct cmdu_buff *ieee1905_ubus_buildcmdu(struct ubus_context *ubus_ctx,
 					  uint16_t msg_type);
 
-int cntlr_get_ieee1905_almac(struct controller *c, uint8_t *almac);
+int cntlr_get_ieee1905_almac(struct controller *c, uint8_t *almacaddr);
 void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *opclass,
 			      const char *name, int opclass_id);
 

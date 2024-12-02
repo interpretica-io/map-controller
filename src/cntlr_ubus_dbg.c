@@ -177,7 +177,7 @@ static int cntlr_dbg_clear_steer_summary(struct ubus_context *ctx, struct ubus_o
 }
 
 static struct wifi_radio_opclass *
-cntrl_dbg_get_cur_opclass_by_bssid(struct controller *c, const unsigned char *bssid)
+cntlr_dbg_get_cur_opclass_by_bssid(struct controller *c, const unsigned char *bssid)
 {
 	struct node *node = NULL;
 
@@ -205,7 +205,7 @@ cntrl_dbg_get_cur_opclass_by_bssid(struct controller *c, const unsigned char *bs
 	return NULL;
 }
 
-static int cntrl_dbg_csr(struct ubus_context *ctx,
+static int cntlr_dbg_csr(struct ubus_context *ctx,
 			 struct ubus_object *obj,
 			 struct ubus_request_data *req,
 			 const char *method, struct blob_attr *msg)
@@ -217,7 +217,7 @@ static int cntrl_dbg_csr(struct ubus_context *ctx,
 		struct netif_radio *r = NULL;
 
 		list_for_each_entry(r, &node->radiolist, list) {
-			cntrl_send_channel_selection(c, node->alid, r->radio_el->macaddr, 0, 0, 0);
+			cntlr_send_channel_selection(c, node->almacaddr, r->radio_el->macaddr, 0, 0, 0);
 		}
 	}
 
@@ -225,7 +225,7 @@ static int cntrl_dbg_csr(struct ubus_context *ctx,
 	return UBUS_STATUS_OK;
 }
 
-static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
+static int cntlr_dbg_bh_topology_dump(struct ubus_context *ctx,
 				      struct ubus_object *obj,
 				      struct ubus_request_data *req,
 				      const char *method, struct blob_attr *msg)
@@ -244,7 +244,7 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 
 		list_for_each_entry(node, &c->nodelist, list) {
 			const struct bh_topology_dev *topo_dev =
-				find_bh_topology_device(node->alid);
+				find_bh_topology_device(node->almacaddr);
 			if (topo_dev &&
 			    topo_dev->bh_info.level_in_tree != UNKNOWN_TREE_LEVEL) {
 				void *dev_table = blobmsg_open_table(&bb, "");
@@ -274,7 +274,7 @@ static int cntrl_dbg_bh_topology_dump(struct ubus_context *ctx,
 					}
 
 					if ((bh_info->parent_iface->media_type >> 8) == 1) {
-						opclass = cntrl_dbg_get_cur_opclass_by_bssid(c, bh_info->parent_iface->macaddr);
+						opclass = cntlr_dbg_get_cur_opclass_by_bssid(c, bh_info->parent_iface->macaddr);
 						if (opclass)
 							cntlr_status_add_opclass(&bb, opclass, "cur_opclass", 0);
 					}
@@ -306,8 +306,8 @@ int cntlr_publish_dbg_object(struct controller *c, const char *objname)
 		UBUS_METHOD_NOARG("list_macs", cntlr_dbg_list_macs),
 		UBUS_METHOD("clear_steer_summary", cntlr_dbg_clear_steer_summary,
 			clr_steer_summary_params),
-		UBUS_METHOD_NOARG("bh_topology_dump", cntrl_dbg_bh_topology_dump),
-		UBUS_METHOD_NOARG("csr", cntrl_dbg_csr),
+		UBUS_METHOD_NOARG("bh_topology_dump", cntlr_dbg_bh_topology_dump),
+		UBUS_METHOD_NOARG("csr", cntlr_dbg_csr),
 	};
 	int num_methods = ARRAY_SIZE(m);
 	int ret;

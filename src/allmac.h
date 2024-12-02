@@ -13,11 +13,11 @@
 
 enum allmac_type {
 	MAC_ENTRY_UNKNOWN = 0,		/**< type unset or unknown */
-	MAC_ENTRY_FBSS,				/**< fronthaul iface MAC */
-	MAC_ENTRY_BSTA,				/**< backhaul STA MAC */
-	MAC_ENTRY_ALID,				/**< node alid MAC */
-	MAC_ENTRY_RADIO,			/**< radio MAC */
-	MAC_ENTRY_STA,				/**< normal STA MAC */
+	MAC_ENTRY_FBSS,			/**< fronthaul iface MAC */
+	MAC_ENTRY_BSTA,			/**< backhaul STA MAC */
+	MAC_ENTRY_ALID,			/**< node alid MAC */
+	MAC_ENTRY_RADIO,		/**< radio MAC */
+	MAC_ENTRY_STA,			/**< normal STA MAC */
 	_MAC_ENTRY_MAX
 };
 
@@ -38,12 +38,12 @@ struct map_macaddr_entry {
 const char *allmac_type2str(enum allmac_type type);
 void allmac_init_table(void *htbl);
 void allmac_clean_table(void *htbl);
-int allmac_clean_entry(void *htbl, unsigned char *macaddr,
+int allmac_clean_entry(void *htbl, uint8_t *macaddr,
 		enum allmac_type type);
 struct map_macaddr_entry *allmac_lookup(void *htbl,
-		unsigned char *macaddr, enum allmac_type type);
+		uint8_t *macaddr, enum allmac_type type);
 struct map_macaddr_entry *allmac_insert(void *htbl,
-		unsigned char *macaddr, enum allmac_type type, void *data);
+		uint8_t *macaddr, enum allmac_type type, void *data);
 void allmac_print(void *htbl);
 
 #endif /* ALLMAC_H */

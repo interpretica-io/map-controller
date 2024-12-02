@@ -240,7 +240,7 @@ struct uobj_struct {
 
 /* struct node - maps to a 1905 device */
 struct node {
-	uint8_t alid[6];
+	uint8_t almacaddr[6];
 	struct in_addr ipaddr;
 	enum nodetype type;
 	int depth;                         /** >= 0 or -1 for unknown */
@@ -294,7 +294,7 @@ struct controller {
 	struct log_options log;
 	uint64_t uptime; /* uptime in seconds */
 	enum cntlr_state state;
-	unsigned char almac[6];
+	uint8_t almacaddr[6];
 	void *comm;
 	struct ubus_object obj;
 	struct ubus_object obj_dbg; /* ubus debug object */
@@ -365,40 +365,35 @@ struct sta_error_response {
 
 #define COMM_HANDLE(c)	(((struct controller *)(c))->ubus_ctx)
 
-struct node *cntlr_alloc_node(struct controller *c, uint8_t *hwaddr);
-struct netif_iface *find_interface_by_ssid(struct controller *c,
-		struct node *n, char *ssid);
-struct netif_radio *find_radio_by_ssid(struct controller *c,
-		struct node *n, char *ssid);
-struct netif_link *alloc_link_init(struct controller *c,
+struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr);
+struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr);
+struct node *cntlr_find_node(struct controller *c, uint8_t *almacaddr);
+struct node *cntlr_find_node_with_bssid(struct controller *c, uint8_t *bssid);
+
+struct netif_link *cntlr_alloc_link(struct controller *c,
 		uint8_t *upstream, uint8_t *downstream);
-struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
-		uint8_t *radio);
-struct netif_radio *find_radio_by_mac(struct controller *c, uint8_t *mac);
-struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid);
-struct netif_radio *find_radio_by_band(struct controller *c, struct node *n,
+
+struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
+		uint8_t *macaddr);
+struct netif_radio *cntlr_find_radio(struct controller *c, uint8_t *macaddr);
+struct netif_radio *cntlr_find_radio_with_bssid(struct controller *c, uint8_t *bssid);
+struct netif_radio *cntlr_find_radio_in_node(struct controller *c, struct node *n,
+		uint8_t *macaddr);
+struct netif_radio *cntlr_find_radio_in_node_by_band(struct controller *c, struct node *n,
 				       enum wifi_band band);
-struct node *cntlr_find_node(struct controller *c, uint8_t *mac);
-struct node *cntlr_find_node_by_iface(struct controller *c, uint8_t *bssid);
-struct netif_iface *find_interface_by_mac(struct controller *c,
+
+struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr);
-struct netif_iface *find_interface_by_mac_nor(struct controller *c,
-		uint8_t *hwaddr);
+struct netif_iface *cntlr_find_iface(struct controller *c, uint8_t *macaddr);
+struct netif_iface *cntlr_find_iface_in_radio(struct controller *c,
+		struct netif_radio *r, uint8_t *hwaddr);
+
 #if (EASYMESH_VERSION >= 6)
 bool cntlr_radio_support_ap_wifi7(struct controller *c,
 				   struct wifi7_radio_capabilities *wifi7_caps);
 bool cntlr_radio_support_bsta_wifi7(struct controller *c,
 				     struct wifi7_radio_capabilities *wifi7_caps);
 #endif
-struct node *cntlr_add_node(struct controller *c, uint8_t *almac);
-struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
-		uint8_t *radio);
-struct netif_iface *cntlr_radio_add_interface(struct controller *c,
-		struct netif_radio *r, uint8_t *hwaddr);
-struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac);
-void cntlr_update_sta_steer_counters(struct controller *c, uint8_t *sta_mac,
-		uint8_t *src_bssid, uint8_t *dst_bssid,
-		uint32_t mode, enum steer_trigger trigger, uint8_t dst_rcpi);
 void cntlr_notify_client_steer_req_evt(struct controller *c,
 			uint8_t *bssid, uint32_t sta_nr, uint8_t stas[][6],
 			uint32_t bssid_nr, uint8_t target_bssid[][6]);
@@ -406,18 +401,16 @@ void cntlr_notify_client_steer_result(struct controller *c,
 		uint8_t *sta_mac, int result);
 struct steer_control_config *get_steer_control_config(struct controller *c);
 struct sta *cntlr_add_sta(struct controller *c, struct node *n, uint8_t *macaddr, bool is_bsta);
-//struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
 
 void cntlr_toggle_sta_type(struct controller *c, struct sta *s);
-
-int cntlr_get_node_assoclist(struct controller *c, uint8_t *node_alid,
-			     int *num_sta, uint8_t *sta_macaddrs);
 
 struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid);
 bool cntlr_resync_config(struct controller *c, bool reload);
 
 int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el);
 void cntlr_clean_bcnreqlist_sta(struct controller *c, struct sta *s);
+void sta_free_bcn_metrics(struct controller *c, struct sta *s);
+void sta_free_usta_metrics(struct controller *c, struct sta *s);
 
 int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
 				 uint8_t channel, uint8_t preference);
@@ -459,5 +452,6 @@ void cntlr_reorder_steer_modules(struct controller *c);
 int cntlr_configure_steer_module(struct steer_control *sc, void *cfg);
 int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s, uint16_t rxcmdu_type);
 int cntlr_notify_steer_module(struct steer_control *sc, struct cmdu_buff *cmdu);
+void cntlr_send_max_wifi_bh_hops_policy(struct controller *c);
 
 #endif /* CNTLR_H */

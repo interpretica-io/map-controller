@@ -66,13 +66,13 @@
 extern bool waitext;
 
 /* deprecated */
-struct netif_iface *_find_interface_by_mac(struct controller *c,
-		struct netif_radio *r, uint8_t *hwaddr)
+struct netif_iface *_cntlr_find_iface_in_radio(struct controller *c,
+		struct netif_radio *r, uint8_t *macaddr)
 {
 	struct netif_iface *p = NULL;
 
 	list_for_each_entry(p, &r->iflist, list) {
-		if (!memcmp(p->bss->bssid, hwaddr, 6))
+		if (!memcmp(p->bss->bssid, macaddr, 6))
 			return p;
 	}
 
@@ -80,81 +80,28 @@ struct netif_iface *_find_interface_by_mac(struct controller *c,
 }
 
 /* find interface by macaddress */
-struct netif_iface *find_interface_by_mac(struct controller *c,
-		struct netif_radio *r, uint8_t *hwaddr)
+struct netif_iface *cntlr_find_iface_in_radio(struct controller *c,
+		struct netif_radio *r, uint8_t *macaddr)
 {
 	struct map_macaddr_entry *entry = NULL;
 
-	entry = allmac_lookup(&c->mac_table, hwaddr, MAC_ENTRY_FBSS);
+	entry = allmac_lookup(&c->mac_table, macaddr, MAC_ENTRY_FBSS);
 
 	if (WARN_ON(!entry))
 		/* fall back to old find - TODO: deprecate */
-		return _find_interface_by_mac(c, r, hwaddr);
+		return _cntlr_find_iface_in_radio(c, r, macaddr);
 
 	return (struct netif_iface*)entry->data;
 }
 
-/* find radio by ssid, node known */
-struct netif_radio *_find_radio_by_ssid(struct node *n, char *ssid)
-{
-	struct netif_iface *p = NULL;
-	struct netif_radio *r = NULL;
-
-	if (!n)
-		return NULL;
-
-	list_for_each_entry(r, &n->radiolist, list) {
-		list_for_each_entry(p, &r->iflist, list) {
-			if (!memcmp(p->bss->ssid, ssid, 33))
-				return r;
-		}
-	}
-
-	return NULL;
-}
-
-/* find radio by ssid */
-struct netif_radio *find_radio_by_ssid(struct controller *c,
-		struct node *n, char *ssid)
-{
-	struct netif_radio *r = NULL;
-
-	if (n)
-		return _find_radio_by_ssid(n, ssid);
-
-	list_for_each_entry(n, &c->nodelist, list)
-		r = _find_radio_by_ssid(n, ssid);
-
-	return r;
-}
-
-/* find netif by ssid */
-struct netif_iface *find_interface_by_ssid(struct controller *c,
-		struct node *n, char *ssid)
-{
-	struct netif_radio *r = NULL;
-
-	list_for_each_entry(r, &n->radiolist, list) {
-
-		struct netif_iface *p = NULL;
-
-		list_for_each_entry(p, &r->iflist, list) {
-			if (!memcmp(p->bss->ssid, ssid, 33))
-				return p;
-		}
-	}
-
-	return NULL;
-}
-
 /* deprecated */
-struct netif_radio *_find_radio_by_node(struct controller *c, struct node *n,
-		uint8_t *radio_mac)
+struct netif_radio *_cntlr_find_radio_in_node(struct controller *c, struct node *n,
+		uint8_t *macaddr)
 {
 	struct netif_radio *p = NULL;
 
 	list_for_each_entry(p, &n->radiolist, list) {
-		if (!memcmp(p->radio_el->macaddr, radio_mac, 6))
+		if (!memcmp(p->radio_el->macaddr, macaddr, 6))
 			return p;
 	}
 
@@ -162,28 +109,28 @@ struct netif_radio *_find_radio_by_node(struct controller *c, struct node *n,
 }
 
 /* find radio by node */
-struct netif_radio *find_radio_by_node(struct controller *c, struct node *n,
-		uint8_t *radio_mac)
+struct netif_radio *cntlr_find_radio_in_node(struct controller *c, struct node *n,
+		uint8_t *macaddr)
 {
 	struct map_macaddr_entry *entry = NULL;
 
-	entry = allmac_lookup(&c->mac_table, radio_mac, MAC_ENTRY_RADIO);
+	entry = allmac_lookup(&c->mac_table, macaddr, MAC_ENTRY_RADIO);
 
 	if (WARN_ON(!entry))
 		/* fall back to old find - TODO: deprecate */
-		return _find_radio_by_node(c, n, radio_mac);
+		return _cntlr_find_radio_in_node(c, n, macaddr);
 
 	return (struct netif_radio*)entry->data;
 }
 
 /* deprecated */
-struct netif_radio *_find_radio_by_mac(struct controller *c, uint8_t *mac)
+struct netif_radio *_cntlr_find_radio(struct controller *c, uint8_t *macaddr)
 {
 	struct node *n = NULL;
 	struct netif_radio *r = NULL;
 
 	list_for_each_entry(n, &c->nodelist, list) {
-		r = find_radio_by_node(c, n, mac);
+		r = cntlr_find_radio_in_node(c, n, macaddr);
 		if (r)
 			return r;
 	}
@@ -192,21 +139,21 @@ struct netif_radio *_find_radio_by_mac(struct controller *c, uint8_t *mac)
 }
 
 /* find radio by macaddress, search all nodes */
-struct netif_radio *find_radio_by_mac(struct controller *c, uint8_t *mac)
+struct netif_radio *cntlr_find_radio(struct controller *c, uint8_t *macaddr)
 {
 	struct map_macaddr_entry *entry = NULL;
 
-	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_RADIO);
+	entry = allmac_lookup(&c->mac_table, macaddr, MAC_ENTRY_RADIO);
 
 	if (WARN_ON(!entry))
 		/* fall back to old find - TODO: deprecate */
-		return _find_radio_by_mac(c, mac);
+		return _cntlr_find_radio(c, macaddr);
 
 	return (struct netif_radio*)entry->data;
 }
 
 /* finds radio struct from interface macaddr */
-struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid)
+struct netif_radio *cntlr_find_radio_with_bssid(struct controller *c, uint8_t *bssid)
 {
 	struct node *n = NULL;
 	struct netif_radio *r = NULL;
@@ -224,7 +171,7 @@ struct netif_radio *find_radio_by_bssid(struct controller *c, uint8_t *bssid)
 	return NULL;
 }
 
-struct netif_radio *find_radio_by_band(struct controller *c, struct node *n,
+struct netif_radio *cntlr_find_radio_in_node_by_band(struct controller *c, struct node *n,
 				       enum wifi_band band)
 {
 	struct netif_radio *r = NULL;
@@ -238,13 +185,13 @@ struct netif_radio *find_radio_by_band(struct controller *c, struct node *n,
 }
 
 /* find link by macaddress */
-struct netif_link *find_link_by_mac(struct controller *c, uint8_t *upstream, uint8_t *downstream)
+struct netif_link *cntlr_find_link(struct controller *c, uint8_t *ul_macaddr, uint8_t *dl_macaddr)
 {
 	struct netif_link *l = NULL;
 
 	list_for_each_entry(l, &c->linklist, list) {
-		if (!memcmp(l->upstream->bss->bssid, upstream, 6)
-				&& !memcmp(l->downstream->bss->bssid, downstream, 6))
+		if (!memcmp(l->upstream->bss->bssid, ul_macaddr, 6)
+				&& !memcmp(l->downstream->bss->bssid, dl_macaddr, 6))
 			return l;
 	}
 
@@ -252,12 +199,12 @@ struct netif_link *find_link_by_mac(struct controller *c, uint8_t *upstream, uin
 }
 
 /* deprecated */
-struct node *_cntlr_find_node(struct controller *c, uint8_t *almac)
+struct node *_cntlr_find_node(struct controller *c, uint8_t *almacaddr)
 {
 	struct node *n = NULL;
 
 	list_for_each_entry(n, &c->nodelist, list) {
-		if (!memcmp(n->alid, almac, 6))
+		if (!memcmp(n->almacaddr, almacaddr, 6))
 			return n;
 	}
 
@@ -265,15 +212,15 @@ struct node *_cntlr_find_node(struct controller *c, uint8_t *almac)
 }
 
 /* find node by macaddress */
-struct node *cntlr_find_node(struct controller *c, uint8_t *mac)
+struct node *cntlr_find_node(struct controller *c, uint8_t *macaddr)
 {
 	struct map_macaddr_entry *entry = NULL;
 
-	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_ALID);
+	entry = allmac_lookup(&c->mac_table, macaddr, MAC_ENTRY_ALID);
 
 	if (WARN_ON(!entry))
 		/* fall back to old find - TODO: deprecate */
-		return _cntlr_find_node(c, mac);
+		return _cntlr_find_node(c, macaddr);
 
 	return (struct node*)entry->data;
 }
@@ -307,14 +254,14 @@ int cntlr_get_node_assoclist(struct controller *c, uint8_t *node_alid,
 	return ret;
 }
 
-struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid)
+struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *almacaddr)
 {
 	struct bcnreq *br = NULL;
 
 	trace("%s: --->\n", __func__);
 
 	list_for_each_entry(br, &c->bcnreqlist, list) {
-		if (!memcmp(br->sta_mac, sta, 6) && !memcmp(br->agent_mac, alid, 6))
+		if (!memcmp(br->sta_mac, sta, 6) && !memcmp(br->agent_mac, almacaddr, 6))
 			return br;
 	}
 
@@ -322,7 +269,7 @@ struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *al
 }
 
 /* find fbss based on macaddr */
-struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac)
+struct netif_iface *cntlr_find_iface(struct controller *c, uint8_t *macaddr)
 {
 	struct map_macaddr_entry *entry = NULL;
 
@@ -333,7 +280,7 @@ struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac)
 }
 
 /* find node based on bssid */
-struct node *cntlr_find_node_by_iface(struct controller *c, uint8_t *bssid)
+struct node *cntlr_find_node_with_bssid(struct controller *c, uint8_t *bssid)
 {
 	struct node *n = NULL;
 
@@ -353,46 +300,7 @@ struct node *cntlr_find_node_by_iface(struct controller *c, uint8_t *bssid)
 	return NULL;
 }
 
-#if 0
-/* find node by ip address */
-static struct node *find_node_by_ip(struct controller *c, const char *ip)
-{
-	struct node *p;
-	struct in_addr ipn;
 
-	if (ip && strlen(ip) && !inet_aton(ip, &ipn)) {
-		warn("Invalid ipaddr: %s\n", ip);
-		return NULL;
-	}
-
-	list_for_each_entry(p, &c->nodelist, list) {
-		if (!memcmp(&p->ipaddr, &ipn, sizeof(struct in_addr)))
-			return p;
-	}
-
-	return NULL;
-}
-#endif
-
-#if 0
-/* find node by any of its fh-bssid */
-struct node *get_node_by_bssid(struct controller *c, unsigned char *bssid)
-{
-	struct node *n;
-	struct netif_iface *p;
-
-	list_for_each_entry(n, &c->nodelist, list) {
-		list_for_each_entry(p, &n->iflist, list) {
-			if (memcmp(bssid, p->bss->bssid, 6))
-				continue;
-
-			return n;
-		}
-	}
-
-	return NULL;
-}
-#endif
 
 #if (EASYMESH_VERSION >= 6)
 bool cntlr_radio_support_ap_wifi7(struct controller *c,
@@ -416,21 +324,21 @@ bool cntlr_radio_support_bsta_wifi7(struct controller *c,
 }
 #endif
 
-struct node *cntlr_add_node(struct controller *c, uint8_t *almac)
+struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 {
 	struct node *n;
 	char mac_str[18] = {0};
 	int ret;
 
-	if (!hwaddr_ntoa(almac, mac_str))
+	if (!hwaddr_ntoa(almacaddr, mac_str))
 		return NULL;
 
-	n = cntlr_find_node(c, almac);
+	n = cntlr_find_node(c, almacaddr);
 	if (!n) {
-		n = cntlr_alloc_node(c, almac);
+		n = cntlr_alloc_node(c, almacaddr);
 		if (!n) {
 			err("|%s:%d| failed to allocate node "MACFMT"\n",
-			    __func__, __LINE__, MAC2STR(almac));
+			    __func__, __LINE__, MAC2STR(almacaddr));
 			return NULL;
 		}
 	} else {
@@ -448,13 +356,13 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almac)
 		timestamp_update(&n->last_tsp_seen);
 
 #ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
-	if (!hwaddr_equal(c->almac, almac))
-		cntlr_sync_dyn_controller_config(c, almac);
+	if (!hwaddr_equal(c->almacaddr, almacaddr))
+		cntlr_sync_dyn_controller_config(c, almacaddr);
 #endif
 
 #if (EASYMESH_VERSION > 2)
 	if (c->cfg.qos.enabled) {
-		cntlr_qos_sync_node(c, n->alid);
+		cntlr_qos_sync_node(c, n->almacaddr);
 	}
 #endif
 
@@ -469,20 +377,11 @@ static void cntlr_log_nodes(struct controller *c)
 	list_for_each_entry(n, &c->nodelist, list) {
 		cntlr_dbg(LOG_MISC,
 			  "  %d | agent = %p,  hwaddr = '"MACFMT"')\n",
-			  i++, n, MAC2STR(n->alid));
+			  i++, n, MAC2STR(n->almacaddr));
 	}
 }
 
-
-#if 0
-static int forall_node_update_neighbors(struct controller *c)
-{
-	return 0;
-}
-#endif
-
-
-void cntrl_send_max_wifi_bh_hops_policy(struct controller *c)
+void cntlr_send_max_wifi_bh_hops_policy(struct controller *c)
 {
 	struct node *node = NULL;
 
@@ -499,7 +398,7 @@ void cntrl_send_max_wifi_bh_hops_policy(struct controller *c)
 			UNBLOCK = 0x01
 		} bh_control = UNBLOCK;
 		struct bh_topology_dev *bh_topo_dev =
-			find_bh_topology_device(node->alid);
+			find_bh_topology_device(node->almacaddr);
 		struct netif_radio *radio = NULL;
 
 		if (!bh_topo_dev) {
@@ -508,7 +407,7 @@ void cntrl_send_max_wifi_bh_hops_policy(struct controller *c)
 		}
 
 		if (bh_topo_dev->bh_info.level_in_tree == UNKNOWN_TREE_LEVEL) {
-			warn("%s: Level in BH treee unknown for: " MACFMT "\n", __func__, MAC2STR(node->alid));
+			warn("%s: Level in BH treee unknown for: " MACFMT "\n", __func__, MAC2STR(node->almacaddr));
 			continue;
 		}
 
@@ -530,12 +429,12 @@ void cntrl_send_max_wifi_bh_hops_policy(struct controller *c)
 					      ", wifi_hops_from_root: %d, bssid: " MACFMT"\n",
 					      __func__,
 					      bh_control ? "UNBLOCK" : "BLOCK",
-					      MAC2STR(node->alid),
+					      MAC2STR(node->almacaddr),
 					      bh_topo_dev->bh_info.wifi_hops_from_root,
 					      MAC2STR(iface->bss->bssid));
 
 					cntlr_send_client_assoc_ctrl_request(
-						c, node->alid, iface->bss->bssid,
+						c, node->almacaddr, iface->bss->bssid,
 						bh_control, NO_VALIDITY_PERIOD, 1,
 						ALL_BSTAS, &mid);
 				}
@@ -736,7 +635,7 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 		break;
 	case STEER_MODE_BTM_REQ:
 	case STEER_MODE_OPPORTUNITY:
-		ret = cntlr_send_client_steer_request(c, s->fh->agent->alid,
+		ret = cntlr_send_client_steer_request(c, s->fh->agent->almacaddr,
 					s->bssid, 0,
 					1, (uint8_t (*)[6])s->de_sta->macaddr,
 					1, (uint8_t (*)[6])to->bssid,
@@ -920,7 +819,7 @@ void cntlr_bcn_metrics_timer_cb(atimer_t *t)
 		dbg("bcn-report from " MACFMT "\n", MAC2STR(b->bssid));
 
 		/* Skip entry not in our network */
-		bss = cntlr_iterate_fbss(c, b->bssid);
+		bss = cntlr_find_iface(c, b->bssid);
 		if (!bss) {
 			dbg("%s: Delete alien entry " MACFMT "\n",
 			    __func__, MAC2STR(b->bssid));
@@ -936,7 +835,60 @@ void cntlr_bcn_metrics_timer_cb(atimer_t *t)
 
 static void node_free_sta(struct controller *c, struct sta *s)
 {
-	free_bcn_metrics(s);
+	if (!s || !s->de_sta)
+		return;
+
+	s->de_sta->mapsta.stats = (struct wifi_steer_summary){0};
+
+	/* TODO: implement stats marked as NO_DATA */
+	s->de_sta->mapsta.stats.blacklist_attempt_cnt = STEER_STATS_NO_DATA;
+	s->de_sta->mapsta.stats.blacklist_success_cnt = STEER_STATS_NO_DATA;
+	s->de_sta->mapsta.stats.blacklist_failure_cnt = STEER_STATS_NO_DATA;
+}
+
+static struct wifi_sta_element *wifi_alloc_sta(uint8_t *macaddr)
+{
+	struct wifi_sta_element *wse = NULL;
+
+	wse = calloc(1, sizeof(struct wifi_sta_element));
+	if (!wse)
+		return NULL;
+
+	INIT_LIST_HEAD(&wse->meas_reportlist);
+	wse->num_meas_reports = 0;
+	memcpy(wse->macaddr, macaddr, 6);
+	wse->mapsta.pending_btm_resp_num = 0;
+
+	return wse;
+}
+
+void cntlr_toggle_sta_type(struct controller *c, struct sta *s)
+{
+	trace("%s: --->\n", __func__);
+
+	bool was_bsta = !!(s->type == IEEE1905);
+
+	/* remove old entry of previous type */
+	allmac_clean_entry(&c->mac_table, s->de_sta->macaddr, s->type);
+
+	/* change type */
+	s->type = was_bsta ? NON_IEEE1905 : IEEE1905;
+
+	/* add entry with new type */
+	allmac_insert(&c->mac_table, s->de_sta->macaddr,
+		was_bsta ? MAC_ENTRY_STA : MAC_ENTRY_BSTA,
+		(void *)s);
+}
+
+static void node_remove_sta(struct controller *c, struct node *n,
+			struct sta *s)
+{
+	enum device_type type = s->type;
+	uint8_t macaddr[6];
+
+	memcpy(macaddr, s->de_sta->macaddr, 6);
+
+	sta_free_bcn_metrics(c, s);
 	cntlr_clean_bcnreqlist_sta(c, s);
 	free(s->de_sta);
 	timer_del(&s->bcn_metrics_timer);
@@ -970,8 +922,8 @@ struct cmdu_buff *_cntlr_gen_sta_metric_query(struct controller *c, struct sta *
 {
 	struct cmdu_buff *cmdu = NULL;
 
-	if (!s->fh || !s->fh->agent || hwaddr_is_zero(s->fh->agent->alid)) {
-		warn("%s: unable to determine target node alid!\n", __func__);
+	if (!s->fh || !s->fh->agent || hwaddr_is_zero(s->fh->agent->almacaddr)) {
+		warn("%s: unable to determine target node almacaddr!\n", __func__);
 		return NULL;
 	}
 
@@ -980,14 +932,14 @@ struct cmdu_buff *_cntlr_gen_sta_metric_query(struct controller *c, struct sta *
 		return NULL;
 	}
 
-	cmdu = cntlr_gen_sta_metric_query(c, s->fh->agent->alid, s->de_sta->macaddr);
+	cmdu = cntlr_gen_sta_metric_query(c, s->fh->agent->almacaddr, s->de_sta->macaddr);
 	if (!cmdu)
 		return NULL;
 
 	return cmdu;
 }
 
-static void forall_node_get_sta_metrics(struct controller *c)
+static void cntlr_get_all_sta_metrics(struct controller *c)
 {
 	struct node *n = NULL;
 
@@ -1007,8 +959,8 @@ static void forall_node_get_sta_metrics(struct controller *c)
 	}
 }
 
-struct wifi_bss_element *cntlr_wifi_bss(struct controller *c,
-					      uint8_t *hwaddr)
+struct wifi_bss_element *cntlr_alloc_wifi_bss(struct controller *c,
+					      uint8_t *macaddr)
 {
 	struct wifi_bss_element *bss = NULL;
 
@@ -1017,18 +969,18 @@ struct wifi_bss_element *cntlr_wifi_bss(struct controller *c,
 		return NULL;
 
 	//INIT_LIST_HEAD(&bss->stalist);
-	memcpy(bss->bssid, hwaddr, 6);
+	memcpy(bss->bssid, macaddr, 6);
 
 	return bss;
 }
 
-struct netif_iface *cntlr_radio_add_interface(struct controller *c,
+struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 					      struct netif_radio *r,
-					      uint8_t *hwaddr)
+					      uint8_t *macaddr)
 {
 	struct netif_iface *n;
 
-	n = find_interface_by_mac(c, r, hwaddr);
+	n = cntlr_find_iface_in_radio(c, r, macaddr);
 	if (n) {
 		n->bss->enabled = true;
 		return n;
@@ -1038,7 +990,7 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 	if (!n)
 		return NULL;
 
-	n->bss = cntlr_wifi_bss(c, hwaddr);
+	n->bss = cntlr_alloc_wifi_bss(c, macaddr);
 	if (!n->bss) {
 		free(n);
 		return NULL;
@@ -1049,7 +1001,7 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 		int ret;
 
 		n->band = r->radio_el->band;
-		ret = cntlr_config_add_node_radio(&c->cfg, r->agent->alid, r->radio_el->macaddr, n->band);
+		ret = cntlr_config_add_node_radio(&c->cfg, r->agent->almacaddr, r->radio_el->macaddr, n->band);
 		if (!ret)
 			cntlr_resync_config(c, true);
 	}
@@ -1061,15 +1013,15 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 
 #if (EASYMESH_VERSION >= 6)
 	/* send channel selection request to propagate puncture bitmap */
-	cntrl_send_channel_selection(c, r->agent->alid, r->radio_el->macaddr,
+	cntlr_send_channel_selection(c, r->agent->almacaddr, r->radio_el->macaddr,
 				     0, 0, 0);
 #endif
-	allmac_insert(&c->mac_table, hwaddr, MAC_ENTRY_FBSS, (void *)n);
+	allmac_insert(&c->mac_table, macaddr, MAC_ENTRY_FBSS, (void *)n);
 
 	return n;
 }
 
-static struct wifi_radio_element *cntlr_create_wifi_radio(struct controller *c)
+static struct wifi_radio_element *cntlr_alloc_wifi_radio(struct controller *c)
 {
 	struct wifi_radio_element *radio_el = NULL;
 
@@ -1088,7 +1040,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	struct netif_radio *r;
 	struct radio_policy *p;
 
-	r = find_radio_by_node(c, n, macaddr);
+	r = cntlr_find_radio_in_node(c, n, macaddr);
 	if (r)
 		return r;
 
@@ -1096,7 +1048,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	if (!r)
 		return NULL;
 
-	r->radio_el = cntlr_create_wifi_radio(c);
+	r->radio_el = cntlr_alloc_wifi_radio(c);
 	if (!r->radio_el) {
 		free(r);
 		return NULL;
@@ -1110,7 +1062,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 
 	allmac_insert(&c->mac_table, macaddr, MAC_ENTRY_RADIO, (void *)r);
 
-	cntrl_send_channel_selection(c, n->alid, macaddr, 0, 0, 0);
+	cntlr_send_channel_selection(c, n->almacaddr, macaddr, 0, 0, 0);
 
 	p = cntlr_get_radio_policy(&c->cfg, macaddr);
 	if (p)
@@ -1275,25 +1227,7 @@ bool cntlr_node_pref_opclass_expired(struct node *node)
 	return expired;
 }
 
-#if 0
-static enum wifi_band cntlr_radio_opclass_get_band(struct opclass *opclass)
-{
-	enum wifi_band band;
-	enum wifi_band ret = 0;
-	int i;
-
-	for (i = 0; i < opclass->opclass_entry_num; i++) {
-		band = get_op_class_band(opclass->opclass_entry[i].opclass);
-		if (band == BAND_UNKNOWN)
-			continue;
-		ret |= band;
-	}
-
-	return ret;
-}
-#endif
-
-struct node *cntlr_alloc_node(struct controller *c, uint8_t *almac)
+struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 {
 	struct node *n;
 	struct cmdu_buff *cmdu;
@@ -1308,7 +1242,7 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almac)
 	n->depth = -1;
 	n->scan_supported = true;
 	n->np = NULL; //c->cfg.apolicy;
-	memcpy(n->alid, almac, 6);
+	memcpy(n->almacaddr, almacaddr, 6);
 	n->map_profile = MULTIAP_PROFILE_1;
 
 	INIT_LIST_HEAD(&n->stalist);
@@ -1317,19 +1251,19 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almac)
 	list_add(&n->list, &c->nodelist);
 	c->num_nodes++;
 
-	allmac_insert(&c->mac_table, almac, MAC_ENTRY_ALID, (void *)n);
+	allmac_insert(&c->mac_table, almacaddr, MAC_ENTRY_ALID, (void *)n);
 
-	dbg("%s %d --------- " MACFMT "\n", __func__, __LINE__, MAC2STR(almac));
+	dbg("%s %d --------- " MACFMT "\n", __func__, __LINE__, MAC2STR(almacaddr));
 
 
-	cmdu = cntlr_gen_bk_caps_query(c, n->alid);
+	cmdu = cntlr_gen_bk_caps_query(c, n->almacaddr);
 	if (!cmdu)
 		return n;
 
 	send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
-	cmdu = cntlr_gen_ap_capability_query(c, n->alid);
+	cmdu = cntlr_gen_ap_capability_query(c, n->almacaddr);
 	if (!cmdu)
 		return n;
 
@@ -1365,7 +1299,7 @@ void cntlr_clean_bcnreqlist_sta(struct controller *c, struct sta *s)
 	}
 }
 
-void node_clean_linklist(struct controller *c)
+void cntlr_clean_linklist(struct controller *c)
 {
         struct netif_link *l = NULL, *tmp;
 
@@ -1438,7 +1372,7 @@ static void radio_clean_radio_el(struct netif_radio *r)
 	free(r->radio_el);
 }
 
-static void node_clean_radiolist(struct controller *c, struct node *n)
+static void cntlr_clean_radiolist(struct controller *c, struct node *n)
 {
 	struct netif_radio *r = NULL, *tmp;
 
@@ -1480,18 +1414,45 @@ static void cntlr_clean_nodelist(struct controller *c)
 
 	list_for_each_entry_safe(n, tmp, &c->nodelist, list) {
 		node_clean_stalist(c, n);
-		node_clean_radiolist(c, n);
+		cntlr_clean_radiolist(c, n);
 		list_del(&n->list);
 		free(n);
 	}
 }
 
-struct netif_link *alloc_link_init(struct controller *c,
+void sta_free_bcn_metrics(struct controller *c, struct sta *s)
+{
+	dbg("%s: --->\n", __func__);
+	struct wifi_sta_meas_report *b = NULL, *tmp;
+
+	if (!s || !s->de_sta) {
+		dbg("%s: Unexpected empty STA reference!\n", __func__);
+		return;
+	}
+
+	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
+		list_del(&b->list);
+		free(b);
+		s->de_sta->num_meas_reports--;
+	}
+}
+
+void sta_free_usta_metrics(struct controller *c, struct sta *s)
+{
+	struct una_sta_metrics *u = NULL, *tmp;
+
+	list_for_each_entry_safe(u, tmp, &s->umetriclist, list) {
+		list_del(&u->list);
+		free(u);
+	}
+}
+
+struct netif_link *cntlr_alloc_link(struct controller *c,
 		uint8_t *upstream, uint8_t *downstream)
 {
 	struct netif_link *l;
 
-	l = find_link_by_mac(c, upstream, downstream);
+	l = cntlr_find_link(c, upstream, downstream);
 	if (l)
 		return l;
 
@@ -1503,11 +1464,11 @@ struct netif_link *alloc_link_init(struct controller *c,
 	if (!l->metrics)
 		goto out;
 
-	l->upstream = cntlr_iterate_fbss(c, upstream);
+	l->upstream = cntlr_find_iface(c, upstream);
 	if (!l->upstream)
 		goto out_metrics;
 
-	l->downstream = cntlr_iterate_fbss(c, downstream);
+	l->downstream = cntlr_find_iface(c, downstream);
 	if (!l->downstream)
 		goto out_metrics;
 
@@ -1628,19 +1589,19 @@ static void cntlr_query_nodes(atimer_t *t)
 	list_for_each_entry(n, &c->nodelist, list) {
 		struct cmdu_buff *cmdu;
 
-		cmdu = cntlr_gen_bk_caps_query(c, n->alid);
+		cmdu = cntlr_gen_bk_caps_query(c, n->almacaddr);
 		if (cmdu) {
 			send_cmdu(c, cmdu);
 			cmdu_free(cmdu);
 		}
 
-		cmdu = cntlr_gen_ap_capability_query(c, n->alid);
+		cmdu = cntlr_gen_ap_capability_query(c, n->almacaddr);
 		if (cmdu) {
 			send_cmdu(c, cmdu);
 			cmdu_free(cmdu);
 		}
 
-		cmdu = cntlr_gen_topology_query(c, n->alid);
+		cmdu = cntlr_gen_topology_query(c, n->almacaddr);
 		if (cmdu) {
 			send_cmdu(c, cmdu);
 			cmdu_free(cmdu);
@@ -1714,7 +1675,7 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 
 			}
 
-			cmdu = cntlr_gen_policy_config_req(c, n->alid,
+			cmdu = cntlr_gen_policy_config_req(c, n->almacaddr,
 					n->np, num_radio, radio_id, num_bk,
 					bk_id);
 			if (cmdu) {
@@ -1737,7 +1698,7 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 
 		/* send the policy config cmdu to the marked agent */
 		list_for_each_entry(n, &c->nodelist, list) {
-			cntlr_qos_sync_node(c, n->alid);
+			cntlr_qos_sync_node(c, n->almacaddr);
 		}
 	}
 #endif
@@ -1782,10 +1743,10 @@ int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent)
 		cmdu_free(cmdu);
 	} else {
 		list_for_each_entry(n, &c->nodelist, list) {
-			if (hwaddr_equal(c->almac, n->alid))
+			if (hwaddr_equal(c->almacaddr, n->almacaddr))
 				continue; /* skip locally running agent */
 
-			cmdu = cntlr_gen_higher_layer_data(c, n->alid, proto, NULL, 0);
+			cmdu = cntlr_gen_higher_layer_data(c, n->almacaddr, proto, NULL, 0);
 			if (!cmdu)
 				return -1;
 
@@ -1856,14 +1817,14 @@ static void cntlr_ageout_nodes(struct controller *c)
 		if (timestamp_expired(&n->last_tsp_seen, NODE_EXPIRE_TIME * 1000)) {
 
 			list_for_each_entry_safe(r, temp, &n->radiolist, list) {
-				cntlr_config_del_radio(n->alid);
+				cntlr_config_del_radio(n->almacaddr);
 			}
 
-			cntlr_config_del_node(n->alid);
-			remove_bh_topology_device(n->alid);
+			cntlr_config_del_node(n->almacaddr);
+			remove_bh_topology_device(n->almacaddr);
 			node_clean_stalist(c, n);
-			node_clean_radiolist(c, n);
-			allmac_clean_entry(&c->mac_table, n->alid, MAC_ENTRY_ALID);
+			cntlr_clean_radiolist(c, n);
+			allmac_clean_entry(&c->mac_table, n->almacaddr, MAC_ENTRY_ALID);
 			list_del(&n->list);
 			free(n);
 			if (c->num_nodes > 0)
@@ -1872,7 +1833,7 @@ static void cntlr_ageout_nodes(struct controller *c)
 	}
 }
 
-static void renew_nodes_configuration(struct controller *c)
+static void cntlr_renew_nodes_configuration(struct controller *c)
 {
 	trace("%s: --->\n", __func__);
 	struct node *node = NULL;
@@ -1887,7 +1848,7 @@ static void renew_nodes_configuration(struct controller *c)
 			struct cmdu_buff *cmdu =
 				cntlr_gen_ap_autoconfig_renew(c, multicast_addr);
 
-			dbg("Found possibly unconfigured node: "MACFMT"\n", MAC2STR(node->alid));
+			dbg("Found possibly unconfigured node: "MACFMT"\n", MAC2STR(node->almacaddr));
 
 			if (cmdu) {
 				dbg("Sending AP_AUTOCONFIGURATION_RENEW\n");
@@ -1901,13 +1862,13 @@ static void renew_nodes_configuration(struct controller *c)
 		else if (timestamp_less_than(&node->last_apmld_ack, &c->cfg.last_apmld_change) &&
 			 timestamp_greater_than(&node->last_cmdu, &c->cfg.last_apmld_change)) {
 
-			dbg("Found possibly unconfigured AP MLD node: "MACFMT"\n", MAC2STR(node->alid));
+			dbg("Found possibly unconfigured AP MLD node: "MACFMT"\n", MAC2STR(node->almacaddr));
 
 			cntlr_send_ap_mld_configuration_request(c, node);
 		} else if (timestamp_less_than(&node->last_bstamld_ack, &c->cfg.last_bstamld_change) &&
 			   timestamp_greater_than(&node->last_cmdu, &c->cfg.last_bstamld_change)) {
 
-			dbg("Found possibly unconfigured BSTA MLD node: "MACFMT"\n", MAC2STR(node->alid));
+			dbg("Found possibly unconfigured BSTA MLD node: "MACFMT"\n", MAC2STR(node->almacaddr));
 
 			cntlr_send_bsta_mld_configuration_request(c, node);
 		}
@@ -1933,7 +1894,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 
 		num_radio = 0;
 		num_bss = 0;
-		memcpy(hwaddr, n->alid, 6);
+		memcpy(hwaddr, n->almacaddr, 6);
 		/* For each radio */
 		list_for_each_entry(r, &n->radiolist, list) {
 			struct netif_iface *bss = NULL;
@@ -1990,7 +1951,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 			dbg("Skip sending AP metrics query, no BSS to query\n");
 		}
 
-		cmdu = cntlr_gen_1905_link_metric_query(c, n->alid);
+		cmdu = cntlr_gen_1905_link_metric_query(c, n->almacaddr);
 		if (!cmdu) {
 			trace("cmdu cntlr_gen_1905_link_metric_query failed!\n");
 			goto error;
@@ -2006,7 +1967,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		dbg("No response from stack when generating 0x%04x\n",
 				CMDU_TYPE_LINK_METRIC_RESPONSE);
 
-	n = cntlr_find_node(c, c->almac);
+	n = cntlr_find_node(c, c->almacaddr);
 	if (!n) {
 		cmdu_free(cmdu);
 		goto error;
@@ -2028,7 +1989,7 @@ static void cntlr_metric_collection(struct controller *c)
 
 	//forall_node_get_fhinfo(c);   /* replaced from per-node refresh bss */
 
-	forall_node_get_sta_metrics(c);
+	cntlr_get_all_sta_metrics(c);
 
 
 	/* TODO: */
@@ -2040,7 +2001,7 @@ static void cntlr_metric_collection(struct controller *c)
 	/* Call AP metrics query and 1905 link metrics query for data collection */
 	combined_link_metric_periodic_collection(c);
 
-	renew_nodes_configuration(c);
+	cntlr_renew_nodes_configuration(c);
 }
 
 
@@ -2128,7 +2089,7 @@ int cntlr_map_del_cb(void *bus, void *priv, void *data)
 	return 0;
 }
 
-static int controller_subscribe_for_cmdus(struct controller *c)
+static int cntlr_subscribe_for_cmdus(struct controller *c)
 {
 	mapmodule_cmdu_mask_t cmdu_mask = {0};
 	uint32_t map_id;
@@ -2252,7 +2213,7 @@ static void uobj_add_event_handler(void *cntlr, struct blob_attr *msg)
 			id, id);
 	if (!strncmp(path, map_plugin, strlen(map_plugin))) {
 		/* TODO: how to handle failure? */
-		controller_subscribe_for_cmdus(c);
+		cntlr_subscribe_for_cmdus(c);
 	}
 }
 
@@ -2404,11 +2365,11 @@ void run_controller(void *opts)
 
 	cntlr_config_defaults(c, &c->cfg);
 
-	ret = cntlr_get_ieee1905_almac(c, c->almac);
+	ret = cntlr_get_ieee1905_almac(c, c->almacaddr);
 	if (ret)
 		goto out_exit;
 
-	memcpy(c->cfg.id, c->almac, 6);
+	memcpy(c->cfg.id, c->almacaddr, 6);
 
 	cntlr_resync_config(c, false);
 
@@ -2424,7 +2385,7 @@ void run_controller(void *opts)
 			struct node *n;
 
 			np->is_policy_diff = false;
-			n = cntlr_alloc_node(c, np->agent_id);
+			n = cntlr_add_node(c, np->agent_id);
 			if (!n)
 				goto out_exit;
 
@@ -2460,7 +2421,7 @@ void run_controller(void *opts)
 	c->evh.cb = cntlr_event_handler;
 	ubus_register_event_handler(ctx, &c->evh, "ubus.object.*");
 
-	controller_subscribe_for_cmdus(c);
+	cntlr_subscribe_for_cmdus(c);
 
 	/* The counters in MultiAPSteeringSummaryStats are all reset on reboot. */
 	memset(&c->dlem.network.steer_summary, 0, sizeof(struct wifi_steer_summary));
@@ -2479,7 +2440,7 @@ out_exit:
 	map_unsubscribe(ctx, c->subscriber);
 	cntlr_clean_mac_hashtable(c);
 	cntlr_clean_bcnreqlist(c);
-	node_clean_linklist(c);
+	cntlr_clean_linklist(c);
 	cntlr_clean_nodelist(c);
 	free_bh_topology();
 	ubus_unregister_event_handler(ctx, &c->evh);

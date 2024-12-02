@@ -368,7 +368,7 @@ int COMMAND(scan)(void *priv, void *args, void *out)
 			struct netif_radio *r = NULL;
 			int j;
 
-			r = find_radio_by_mac(c, sreq.radios[i].radio_mac);
+			r = cntlr_find_radio(c, sreq.radios[i].radio_mac);
 			if (!r || !r->radio_el)
 				continue;
 
@@ -413,7 +413,7 @@ int COMMAND(scan)(void *priv, void *args, void *out)
 				/* Verify opclass is in band/radio and corresponds to 20MHz. */
 
 				for (i = 0; i < sreq.num_radio; i++) {
-					r = find_radio_by_mac(c, sreq.radios[i].radio_mac);
+					r = cntlr_find_radio(c, sreq.radios[i].radio_mac);
 					if (!r || !r->radio_el)
 						continue;
 					supported = wifi_opclass_id_supported(&r->radio_el->supp_opclass, opclass);
@@ -469,7 +469,7 @@ int COMMAND(scan)(void *priv, void *args, void *out)
 				for (i = 0; i < sreq.num_radio; i++) {
 					struct netif_radio *r = NULL;
 
-					r = find_radio_by_mac(c, sreq.radios[i].radio_mac);
+					r = cntlr_find_radio(c, sreq.radios[i].radio_mac);
 					if (!r || !r->radio_el)
 						continue;
 
@@ -1092,7 +1092,7 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	r = find_radio_by_mac(c, radio_mac);
+	r = cntlr_find_radio(c, radio_mac);
 	if (!r) {
 		err("%s: find radio (%s) error\n", __func__, radio);
 		return -EINVAL;
@@ -1123,7 +1123,7 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 
 	wifi_opclass_dump(&opclass);
 
-	cmdu = cntrl_gen_channel_sel_request(c, agent_mac, radio_mac, &opclass);
+	cmdu = cntlr_gen_channel_sel_request(c, agent_mac, radio_mac, &opclass);
 	if (!cmdu) {
 		err("%s: gen_channel_sel_request() error\n", __func__);
 		return -1;
@@ -1161,7 +1161,7 @@ int COMMAND(trigger_channel_clearing)(void *priv, void *args, void *out)
 		return -EINVAL;
 
 	list_for_each_entry(node, &c->nodelist, list) {
-		if (!hwaddr_is_zero(agent_mac) && memcmp(agent_mac, node->alid, 6))
+		if (!hwaddr_is_zero(agent_mac) && memcmp(agent_mac, node->almacaddr, 6))
 			continue;
 
 		/* Action here */
@@ -1273,7 +1273,7 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 
 		} else {
 			/* select all STAs of Agent in the same band as target_bssid */
-			struct netif_iface *tfbss = cntlr_iterate_fbss(c, target_bssid);
+			struct netif_iface *tfbss = cntlr_find_iface(c, target_bssid);
 
 			if (tfbss) {
 				//tfbss->band;
@@ -1567,7 +1567,7 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 		if (!hwaddr_aton(tbssidstr, tbssid))
 			return -EINVAL;
 
-		tbss = cntlr_iterate_fbss(c, tbssid);
+		tbss = cntlr_find_iface(c, tbssid);
 		if (!tbss)
 			return -EINVAL;
 	} else if (band != BAND_UNKNOWN && tb[BSTA_STEER_ATTR_TARGET_AGENT]) {
@@ -1583,7 +1583,7 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 		if (!n)
 			return -EINVAL;
 
-		r = find_radio_by_band(c, n, band);
+		r = cntlr_find_radio_in_node_by_band(c, n, band);
 		if (!r)
 			return -EINVAL;
 
@@ -1613,7 +1613,7 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 		if (!n)
 			return -EINVAL;
 
-		r = find_radio_by_band(c, n, band);
+		r = cntlr_find_radio_in_node_by_band(c, n, band);
 		if (!r)
 			return -EINVAL;
 
@@ -2352,7 +2352,7 @@ int COMMAND(query_channel_pref)(void *priv, void *args, void *out)
 		struct node *n = NULL;
 
 		list_for_each_entry(n, &c->nodelist, list) {
-			cmdu = cntlr_gen_channel_preference_query(c, n->alid);
+			cmdu = cntlr_gen_channel_preference_query(c, n->almacaddr);
 			if (!cmdu)
 				continue;
 
@@ -2865,7 +2865,7 @@ out:
 	return mid != 0xffff ? 0 : -1;
 }
 
-static char *cntrl_status_channel_pref_reason(uint8_t reason)
+static char *cntlr_status_channel_pref_reason(uint8_t reason)
 {
 	switch (reason) {
 	case CHANNEL_PREF_REASON_UNSPEC:
@@ -2930,7 +2930,7 @@ void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *op
 				reas = opclass->opclass[j].channel[k].preference & CHANNEL_PREF_REASON;
 
 				blobmsg_add_u32(bb, "preference", pref);
-				blobmsg_add_string(bb, "reason", cntrl_status_channel_pref_reason(reas));
+				blobmsg_add_string(bb, "reason", cntlr_status_channel_pref_reason(reas));
 
 				if (opclass->opclass[j].channel[k].cac_methods) {
 					cac_methods = opclass->opclass[j].channel[k].cac_methods;
@@ -2963,7 +2963,7 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 		char hwaddrstr[18] = {0};
 		struct netif_radio *p = NULL;
 
-		hwaddr_ntoa(n->alid, hwaddrstr);
+		hwaddr_ntoa(n->almacaddr, hwaddrstr);
 		t = blobmsg_open_table(bb, "");
 		blobmsg_add_string(bb, "ieee1905id", hwaddrstr);
 		blobmsg_add_u32(bb, "profile", n->map_profile);
@@ -3285,10 +3285,10 @@ int COMMAND(dump_mlo_caps)(void *priv, void *args, void *out)
 		void *tt;
 		void *t;
 
-		if (tb[MLO_CAPABILITIES_ATTR_AGENT] && memcmp(n->alid, agent_mac, 6))
+		if (tb[MLO_CAPABILITIES_ATTR_AGENT] && memcmp(n->almacaddr, agent_mac, 6))
 			continue;
 
-		hwaddr_ntoa(n->alid, macaddrstr);
+		hwaddr_ntoa(n->almacaddr, macaddrstr);
 		t = blobmsg_open_table(bb, "");
 
 		blobmsg_add_string(bb, "alid", macaddrstr);

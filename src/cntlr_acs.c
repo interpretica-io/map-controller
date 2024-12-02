@@ -209,7 +209,7 @@ void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs)
 	acs_params.skip_dfs = skip_dfs;
 
 	dbg("acs node channel recalc " MACFMT " skip_dfs %d\n",
-	    MAC2STR(node->alid), acs_params.skip_dfs);
+	    MAC2STR(node->almacaddr), acs_params.skip_dfs);
 
 	list_for_each_entry(r, &node->radiolist, list) {
 		WARN_ON(cntlr_get_current_acs_params(r->radio_el, &cur_acs_params));
@@ -223,7 +223,7 @@ void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs)
 			continue;
 
 		dbg("acs node " MACFMT " radio " MACFMT " new %d/%d opclass %d vs old %d/%d opclass %d\n",
-		    MAC2STR(node->alid), MAC2STR(r->radio_el->macaddr), acs_params.best_channel,
+		    MAC2STR(node->almacaddr), MAC2STR(r->radio_el->macaddr), acs_params.best_channel,
 		    acs_params.best_bw, acs_params.best_opclass, cur_acs_params.best_channel,
 		    cur_acs_params.bw, cur_acs_params.opclass);
 
@@ -231,7 +231,7 @@ void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs)
 			continue;
 
 		warn("acs switch to best channel %d/%d\n", acs_params.best_channel, acs_params.best_bw);
-		ret = cntrl_send_channel_selection(node->cntlr, node->alid,
+		ret = cntlr_send_channel_selection(node->cntlr, node->almacaddr,
 						   r->radio_el->macaddr,
 						   acs_params.best_channel,
 						   acs_params.best_opclass,
@@ -289,7 +289,7 @@ static bool cntlr_dfs_get_usable(struct wifi_radio_opclass_entry *entry, struct 
 	return false;
 }
 
-static bool cntrlr_radio_is_ap_iface(struct netif_radio *radio)
+static bool cntlr_radio_is_ap_iface(struct netif_radio *radio)
 {
 	struct netif_iface *iface = NULL;
 
@@ -345,7 +345,7 @@ void cntlr_dfs_radio_cleanup(struct node *node, struct netif_radio *radio)
 	struct cac_data cac_data = {};
 
 	dbg("dfs radio preCAC cleanup " MACFMT "\n", MAC2STR(radio->radio_el->macaddr));
-	if (!cntrlr_radio_is_ap_iface(radio)) {
+	if (!cntlr_radio_is_ap_iface(radio)) {
 		dbg("dfs radio preCAC no AP ifaces, skip radio\n");
 		return;
 	}
@@ -356,14 +356,14 @@ void cntlr_dfs_radio_cleanup(struct node *node, struct netif_radio *radio)
 	}
 
 	dbg("dfs radio preCAC run chan %d opclass %d\n", cac_data.channel, cac_data.opclass);
-	WARN_ON(cntlr_send_cac_req(node->cntlr, node->alid, 1, &cac_data));
+	WARN_ON(cntlr_send_cac_req(node->cntlr, node->almacaddr, 1, &cac_data));
 }
 
 void cntlr_dfs_node_cleanup(struct node *node)
 {
 	struct netif_radio *radio = NULL;
 
-	dbg("dfs node preCAC cleanup " MACFMT "\n", MAC2STR(node->alid));
+	dbg("dfs node preCAC cleanup " MACFMT "\n", MAC2STR(node->almacaddr));
 
 	list_for_each_entry(radio, &node->radiolist, list) {
 		cntlr_dfs_radio_cleanup(node, radio);

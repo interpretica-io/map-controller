@@ -220,7 +220,7 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 int cntlr_gen_eht_operations(struct controller *c, struct cmdu_buff *frm,
 			     struct node *n);
 #endif
-struct cmdu_buff * cntrl_gen_channel_sel_request(struct controller *c,
+struct cmdu_buff *cntlr_gen_channel_sel_request(struct controller *c,
 						uint8_t *agent,
 						uint8_t *radio_id,
 						struct wifi_radio_opclass *opclass);

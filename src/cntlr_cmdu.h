@@ -88,8 +88,8 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 		uint8_t mbo_reason, bool is_mandate);
 struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c,
 		uint8_t *origin, uint8_t *bssid_mac);
-int cntrl_send_channel_preference_query(struct controller *c, uint8_t *agent);
-int cntrl_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
+int cntlr_send_channel_preference_query(struct controller *c, uint8_t *agent);
+int cntlr_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
 				 uint8_t channel, uint8_t opclass, uint8_t pref);
 int cntlr_send_channel_scan_request(struct controller *c, uint8_t *agent_mac,
 		struct scan_req_data *data);
@@ -118,7 +118,7 @@ struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c,
 					      uint8_t *dst,
 					      uint8_t *frame,
 					      uint16_t framelen);
-struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu);
+struct cmdu_buff *cntlr_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu);
 struct cmdu_buff *cntlr_gen_dpp_cce_indication(struct controller *c,
 		uint8_t *agent, bool cce_advertise);
 struct cmdu_buff *cntlr_gen_dpp_bootstrapping_uri_notification(

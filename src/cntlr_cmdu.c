@@ -72,7 +72,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 	if (ret)
 		goto out;
 
-	ret = cntlr_gen_al_mac(c, resp, c->almac);
+	ret = cntlr_gen_al_mac(c, resp, c->almacaddr);
 	if (ret)
 		goto out;
 
@@ -490,7 +490,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 
 	CMDU_SET_RELAY_MCAST(frm->cdata);
 
-	ret = cntlr_gen_al_mac(c, frm, c->almac);
+	ret = cntlr_gen_al_mac(c, frm, c->almacaddr);
 	if (ret)
 		goto out;
 
@@ -779,7 +779,7 @@ int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node 
 	if (!has_wifi7)
 		return -1;
 
-	cmdu = cntlr_gen_bsta_mld_configuration_request(c, n->alid, &r->wifi7_caps);
+	cmdu = cntlr_gen_bsta_mld_configuration_request(c, n->almacaddr, &r->wifi7_caps);
 	if (!cmdu)
 		return -1;
 
@@ -848,7 +848,7 @@ int cntlr_send_ap_mld_configuration_request(struct controller *c, struct node *n
 	if (!has_wifi7)
 		return -1;
 
-	cmdu = cntlr_gen_ap_mld_configuration_request(c, n->alid, &r->wifi7_caps);
+	cmdu = cntlr_gen_ap_mld_configuration_request(c, n->almacaddr, &r->wifi7_caps);
 	if (!cmdu)
 		return -1;
 
@@ -959,7 +959,7 @@ struct cmdu_buff *cntlr_gen_channel_preference_query(
 	return req;
 }
 
-int cntrl_send_channel_preference_query(struct controller *c, uint8_t *agent)
+int cntlr_send_channel_preference_query(struct controller *c, uint8_t *agent)
 {
 	struct cmdu_buff *cmdu;
 
@@ -972,7 +972,7 @@ int cntrl_send_channel_preference_query(struct controller *c, uint8_t *agent)
 	return 0;
 }
 
-int cntrl_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
+int cntlr_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
 				 uint8_t channel, uint8_t opclass, uint8_t pref)
 {
 	uint8_t chanlist[1] = {};
@@ -1369,7 +1369,7 @@ out:
 }
 #endif /* USE_LIBDPP */
 
-struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu)
+struct cmdu_buff *cntlr_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu)
 {
 	struct cmdu_buff *resp_cmdu;
 	uint16_t mid = 0;
@@ -1507,7 +1507,7 @@ int send_agent_list_to_all_nodes(struct controller *c)
 
 	ret = 0;
 	list_for_each_entry(node, &c->nodelist, list) {
-		memcpy(cmdu->origin, node->alid, 6);
+		memcpy(cmdu->origin, node->almacaddr, 6);
 		if (send_cmdu(c, cmdu) == 0xffff)
 			ret = -1;
 	}
