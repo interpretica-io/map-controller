@@ -879,8 +879,9 @@ static void node_clean_stalist(struct controller *c, struct node *n)
 		cntlr_remove_sta(c, n, s);
 	}
 
-	if (n->sta_count != 0) {
-		err("%s: Misalligned station counter!\n", __func__);
+	if (WARN_ON(n->sta_count != 0)) {
+		err("%s: Misalligned station counter (cnt=%d)!\n",
+		    __func__, n->sta_count);
 		n->sta_count = 0;
 	}
 }
@@ -1432,7 +1433,6 @@ static void cntlr_metric_collection(struct controller *c)
 	//forall_node_get_fhinfo(c);   /* replaced from per-node refresh bss */
 
 	cntlr_get_all_sta_metrics(c);
-
 
 	/* TODO: */
 	//forall_node_get_usta_metrics(c);

@@ -4030,7 +4030,7 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 			return -1;
 	}
 
-	/*update the timestamp of the node*/
+	/* update the timestamp of the node */
 	if (n)
 		timestamp_update(&n->last_tsp_seen);
 
