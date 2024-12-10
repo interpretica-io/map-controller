@@ -531,24 +531,32 @@ out_pkg:
 	return ret;
 }
 
-int cntlr_config_add_node_radio(struct controller_config *c, char *al_mac,
-		char *radio_mac, char *band)
+int cntlr_config_add_node_radio(struct controller_config *c, uint8_t *alid,
+		uint8_t *ruid, enum wifi_band band)
 {
 	struct uci_context *ctx = NULL;
-	struct uci_package *pkg;
 	struct uci_section *section;
-	char name[32] = { 0 };
-	static const char s[2] = ":";
-	char *token;
-	char mac[18] = { 0 };
 	struct uci_ptr ptr = {0};
+	struct uci_package *pkg;
+	static const char s[2] = ":";
+	char radiostr[18] = {0};
+	char alstr[18] = {0};
+	char name[32] = {0};
+	char mac[18] = {0};
+	char *token;
 	int ret = -1;
+
+	if (!hwaddr_ntoa(ruid, radiostr))
+		return ret;
+
+	if (!hwaddr_ntoa(alid, alstr))
+		return ret;
 
 	pkg = uci_load_pkg(&ctx, "mapcontroller");
 	if (!pkg)
 		return ret;
 
-	section = config_get_section(ctx, pkg, "radio", "macaddr", radio_mac);
+	section = config_get_section(ctx, pkg, "radio", "macaddr", radiostr);
 	if (section)
 		goto out_pkg;
 
@@ -557,7 +565,7 @@ int cntlr_config_add_node_radio(struct controller_config *c, char *al_mac,
 	if (ret)
 		goto out_pkg;
 
-	strncpy(mac, radio_mac, 18);
+	strncpy(mac, radiostr, 18);
 	strncpy(name, "radio_", sizeof(name));
 
 	token = strtok(mac, s);
@@ -578,15 +586,15 @@ int cntlr_config_add_node_radio(struct controller_config *c, char *al_mac,
 		goto out_pkg;
 
 	/* add default values */
-	ret = set_value(ctx, pkg, section, "agent_id", al_mac, UCI_TYPE_STRING);
+	ret = set_value(ctx, pkg, section, "agent_id", alstr, UCI_TYPE_STRING);
 	if (ret)
 		goto out_pkg;
 
-	ret = set_value(ctx, pkg, section, "macaddr", radio_mac, UCI_TYPE_STRING);
+	ret = set_value(ctx, pkg, section, "macaddr", radiostr, UCI_TYPE_STRING);
 	if (ret)
 		goto out_pkg;
 
-	ret = set_value(ctx, pkg, section, "band", band, UCI_TYPE_STRING);
+	ret = set_value(ctx, pkg, section, "band", wifi_band_to_str(band), UCI_TYPE_STRING);
 	if (ret)
 		goto out_pkg;
 

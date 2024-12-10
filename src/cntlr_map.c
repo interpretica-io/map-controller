@@ -2064,6 +2064,9 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		/* setup band */
 		band = wifi_opclass_get_band(r->radio_el->cur_opclass.opclass[0].id);
 		r->radio_el->band = band;
+		ret = cntlr_config_add_node_radio(&c->cfg, n->alid, r->radio_el->macaddr, band); /* add radio policy if missing */
+		if (!ret)
+			cntlr_resync_config(c, true);
 
 		list_for_each_entry(fh, &r->iflist, list) {
 			fh->band = band;

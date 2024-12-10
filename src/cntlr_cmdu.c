@@ -608,7 +608,6 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	uint8_t e_band = 0;
 	uint16_t attrlen = 0;
 	int ret;
-	char macstr[18] = {0}, alidstr[18] = {0}, band[2] = {0};
 	struct netif_radio *r;
 
 	resp = cmdu_alloc_frame(6400);
@@ -652,18 +651,9 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	if (ret)
 		goto out;
 
-	hwaddr_ntoa(radio_id, macstr);
-	hwaddr_ntoa(rx_cmdu->origin, alidstr);
-	if (e_band == BAND_2)
-		strcpy(band, "2");
-	if (e_band == BAND_5)
-		strcpy(band, "5");
-	if (e_band == BAND_6)
-		strcpy(band, "6");
-
 	/* only add radio sections for discovered agents */
 	if (cntlr_get_node_policy(&c->cfg, rx_cmdu->origin)) {
-		cntlr_config_add_node_radio(&c->cfg, alidstr, macstr, band);
+		cntlr_config_add_node_radio(&c->cfg, rx_cmdu->origin, radio_id, e_band);
 		cntlr_resync_config(c, true);
 	}
 

@@ -285,8 +285,8 @@ struct dpp_controller_cfg *get_dpp_controller_by_band(struct controller_config *
 int set_value_by_string(const char *package, const char *section,
 		const char *key, const char *value, enum uci_option_type type);
 int cntlr_config_add_node(struct controller_config *c, char *al_mac);
-int cntlr_config_add_node_radio(struct controller_config *c, char *al_mac,
-		char *radio_mac, char *band);
+int cntlr_config_add_node_radio(struct controller_config *c, uint8_t *alid,
+				uint8_t *ruid, enum wifi_band band);
 bool uci_set_option(char *package_name, char *section_type,
 		char *search_key, char *search_val,
 		char *option, char *value);

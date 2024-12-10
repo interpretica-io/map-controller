@@ -1282,8 +1282,14 @@ struct netif_iface *cntlr_radio_add_interface(struct controller *c,
 	}
 
 	n->band = wifi_opclass_get_band(r->radio_el->cur_opclass.opclass[0].id);
-	if (n->band == BAND_UNKNOWN)
+	if (n->band == BAND_UNKNOWN) {
+		int ret;
+
 		n->band = r->radio_el->band;
+		ret = cntlr_config_add_node_radio(&c->cfg, r->agent->alid, r->radio_el->macaddr, n->band);
+		if (!ret)
+			cntlr_resync_config(c, true);
+	}
 	n->bss->is_fbss = true;
 	n->bss->is_bbss = false;
 	n->bss->enabled = true;
