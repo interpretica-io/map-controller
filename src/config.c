@@ -194,7 +194,7 @@ struct mld_credential *cntlr_config_get_mld_by_ssid(struct controller_config *cf
 	struct mld_credential *p = NULL;
 
 	list_for_each_entry(p, &cfg->mldlist, list) {
-		if (!memcmp(p->cred.ssid, ssid, strlen(ssid)))
+		if (!memcmp(p->cred.ssid, ssid, sizeof(p->cred.ssid)))
 			return p;
 	}
 
@@ -1996,7 +1996,7 @@ static void config_map_ap_to_mld(struct controller_config *cfg)
 
 		mld = cntlr_config_get_mld_by_id(cfg, cred->mld_id);
 		if (mld) {
-			if (cred->band == BAND_6 &&
+			if (cred->band == BAND_6 && mld->sec != 0 &&
 			    mld->sec != BIT(WIFI_SECURITY_WPA3PSK)) {
 				warn("%s: MLD does not use SAE encryption,"\
 				     " excluding 6GHz AP from mld:%u\n",
