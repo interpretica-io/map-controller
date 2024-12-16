@@ -2539,6 +2539,8 @@ void cntlr_mark_bcnlist_stale(struct controller *c, struct sta *s)
 
 static void cntlr_get_bcn_metrics(struct controller *c, struct sta *s, bool match_band)
 {
+	trace("%s: --->\n", __func__);
+
 	int num_req = 0;
 	int wt = BCN_REPORT_STALE_TIME;
 
@@ -2607,10 +2609,6 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		struct radio_policy *rp;
 		struct steer_control_config *scc;
 
-		scc = get_steer_control_config(c);
-		if (!scc)
-			return -1;
-
 		s = cntlr_find_sta(c, p->macaddr);
 		if (!s)
 			return -1;
@@ -2643,64 +2641,50 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			return -1;
 
 		rp = cntlr_get_radio_policy(&c->cfg, r->radio_el->macaddr);
-		if (!rp)
-			return -1;
+		scc = get_steer_control_config(c);
 
-		if (s->type == IEEE1905 &&
-		    s->de_sta->rcpi < rp->report_rcpi_threshold) {
+		if (scc && rp) {
+			dbg("%s: STA rcpi = %d, threshold rcpi = %d",
+			    __func__, s->de_sta->rcpi, rp->report_rcpi_threshold);
 
-			if (!scc->enable_bsta_steer) {
-				dbg("|%s:%d| rcpi below %d, but will not query for any " \
-				    "metrics as 'enable_bsta_steer' is not set!\n",
-				    __func__, __LINE__, rp->rcpi_threshold);
-				return 0;
-			}
-
-			/* Get bcn metrics for bsta */
-			if (scc->use_bcn_metrics) {
-				dbg("|%s:%d| request bcn metrics from bsta\n",
-				    __func__, __LINE__);
-				cntlr_mark_bcnlist_stale(c, s);
-				cntlr_request_bcn_metrics_bsta(c, s);
-				/* TODO: set timeout here (?) */
-			}
-
-		} else if (s->type == NON_IEEE1905 &&
-		           s->de_sta->rcpi < rp->report_rcpi_threshold) {
-
-			if (!scc->enable_sta_steer) {
-				dbg("|%s:%d| rcpi below %d, but will not query for any " \
-				    "metrics as 'enable_sta_steer' is not set!\n",
-				    __func__, __LINE__, rp->rcpi_threshold);
-				return 0;
-			}
-
-
-			/* Get bcn metrics */
-			if (scc->use_bcn_metrics) {
-				/* check that if only one agent and bandsteer disabled
-				 * then dont send request for bcn metrics
-				 */
-				if (c->num_nodes > 1 || scc->bandsteer)
-					cntlr_get_bcn_metrics(c, s, !scc->bandsteer);
-			}
-
-			/* Get usta metrics for each agent in mesh */
-			if (scc->use_usta_metrics) {
-				struct node *no = NULL;
-
-				dbg("|%s:%d| request usta metrics from sta\n",
-				      __func__, __LINE__);
-				free_usta_metrics(c, s);
-				list_for_each_entry(no, &c->nodelist, list) {
-					cntlr_request_usta_metrics(c, no, s);
+			if (s->type == IEEE1905 &&
+				s->de_sta->rcpi < rp->report_rcpi_threshold) {
+				if (scc->enable_bsta_steer && scc->use_bcn_metrics)  {
+					/* Get bcn metrics for bsta */
+					dbg("|%s:%d| request bcn metrics from bsta\n",
+					    __func__, __LINE__);
+					cntlr_mark_bcnlist_stale(c, s);
+					cntlr_request_bcn_metrics_bsta(c, s);
+					/* TODO: set timeout here (?) */
 				}
-			}
-		} else if (s->type == NON_IEEE1905 &&
-		           s->de_sta->rcpi >= rp->report_rcpi_threshold) {
-			if (scc->use_bcn_metrics && timer_pending(&s->bcn_metrics_timer)) {
-				cntlr_mark_bcnlist_stale(c, s);
-				timer_del(&s->bcn_metrics_timer);
+			} else if (s->type == NON_IEEE1905 &&
+			           s->de_sta->rcpi < rp->report_rcpi_threshold) {
+				/* Get bcn metrics */
+				if (scc->enable_sta_steer && scc->use_bcn_metrics) {
+					 /* if only one agent and bandsteer disabled
+					 * then don't send request for bcn metrics
+					 */
+					if (c->num_nodes > 1 || scc->bandsteer)
+						cntlr_get_bcn_metrics(c, s, !scc->bandsteer);
+				}
+
+				/* Get usta metrics for each agent in mesh */
+				if (scc->enable_sta_steer && scc->use_usta_metrics) {
+					struct node *no = NULL;
+
+					dbg("|%s:%d| request usta metrics from sta\n",
+					    __func__, __LINE__);
+					free_usta_metrics(c, s);
+					list_for_each_entry(no, &c->nodelist, list) {
+						cntlr_request_usta_metrics(c, no, s);
+					}
+				}
+			} else if (s->type == NON_IEEE1905 &&
+			           s->de_sta->rcpi >= rp->report_rcpi_threshold) {
+				if (scc->use_bcn_metrics && timer_pending(&s->bcn_metrics_timer)) {
+					cntlr_mark_bcnlist_stale(c, s);
+					timer_del(&s->bcn_metrics_timer);
+				}
 			}
 		}
 	}
