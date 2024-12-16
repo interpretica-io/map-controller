@@ -14,7 +14,7 @@
 #include "wifi_opclass.h"
 
 static const struct wifi_radio_opclass e4 = {
-	.num_opclass = 25,
+	.num_opclass = 27,
 	.opclass = {
 		{
 			.id = 81,
@@ -440,6 +440,29 @@ static const struct wifi_radio_opclass e4 = {
 				{ .channel = 183, .ctrl_channels = {177, 181, 185, 189}},
 				{ .channel = 199, .ctrl_channels = {193, 197, 201, 205}},
 				{ .channel = 215, .ctrl_channels = {209, 213, 217, 221}},
+			}
+		},
+		{
+			.id = 136,
+			.band = 6,
+			.bandwidth = 20,
+			.num_channel = 1,
+			.channel = {
+				{ .channel = 2, .ctrl_channels = {2}},
+			}
+		},
+		{
+			.id = 137,
+			.band = 6,
+			.bandwidth = 320,
+			.num_channel = 6,
+			.channel = {
+				{ .channel = 31, .ctrl_channels = {1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 57, 61}},
+				{ .channel = 63, .ctrl_channels = {33, 37, 41, 45, 49, 53, 57, 61, 65, 69, 73, 77, 81, 85, 89, 93}},
+				{ .channel = 95, .ctrl_channels = {65, 69, 73, 77, 81, 85, 89, 93, 97, 101, 105, 109, 113, 117, 121, 125}},
+				{ .channel = 127, .ctrl_channels = {97, 101, 105, 109, 113, 117, 121, 125, 129, 133, 137, 141, 145, 149, 153, 157}},
+				{ .channel = 159, .ctrl_channels = {129, 133, 137, 141, 145, 149, 153, 157, 161, 165, 169, 173, 177, 181, 185, 189}},
+				{ .channel = 191, .ctrl_channels = {161, 165, 169, 173, 177, 181, 185, 189, 193, 197, 201, 205, 209, 213, 217, 221}},
 			}
 		},
 	},
@@ -1313,6 +1336,8 @@ int wifi_opclass_get_bw(int op_class)
 	case 129:
 	case 134:
 		return 160;
+	case 137:
+		return 320;
 	default:
 		return 20;
 	}
