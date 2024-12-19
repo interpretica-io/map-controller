@@ -68,10 +68,10 @@ int clean_qos_policy_list(struct list_head *rule_list)
 	return 0;
 }
 
-uint8_t cntlr_qos_diff(struct controller_config *cfg,
+uint32_t cntlr_qos_diff(struct controller_config *cfg,
 		struct controller_config *prev)
 {
-	uint8_t diff = 0;
+	uint32_t diff = 0;
 
 	if (prev->qos.enabled != cfg->qos.enabled) {
 		dbg("|%s:%d| qos enable state changed\n", __func__, __LINE__);
@@ -81,10 +81,10 @@ uint8_t cntlr_qos_diff(struct controller_config *cfg,
 	return diff;
 }
 
-uint8_t cntlr_qos_rule_diff(struct controller_config *cfg,
+uint32_t cntlr_qos_rule_diff(struct controller_config *cfg,
 		struct controller_config *prev)
 {
-	uint8_t diff = 0;
+	uint32_t diff = 0;
 
 	if (list_memcmp(&prev->qos.rule, &cfg->qos.rule,
 			struct qos_rule,
@@ -96,11 +96,11 @@ uint8_t cntlr_qos_rule_diff(struct controller_config *cfg,
 	return diff;
 }
 
-uint8_t cntlr_qos_mgmt_policy_diff(struct controller_config *cfg,
+uint32_t cntlr_qos_mgmt_policy_diff(struct controller_config *cfg,
 		struct controller_config *prev,
 		bool mscs)
 {
-	uint8_t diff = 0;
+	uint32_t diff = 0;
 
 	if (list_memcmp(mscs ? &prev->qos.policy.mscs_disallowed
 			     : &prev->qos.policy.scs_disallowed,

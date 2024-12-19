@@ -2030,10 +2030,10 @@ static void config_map_radios_to_node(struct controller_config *cfg)
 	}
 }
 
-uint8_t cntlr_policy_lists_diff(struct list_head *prev_policylist,
+uint32_t cntlr_policy_lists_diff(struct list_head *prev_policylist,
 		struct list_head *curr_policylist)
 {
-	uint8_t diff = 0;
+	uint32_t diff = 0;
 	struct node_policy *prev, *curr;
 
 	list_for_multiple_entry(prev, curr, prev_policylist, curr_policylist, list, list) {
@@ -2070,11 +2070,11 @@ uint8_t cntlr_policy_lists_diff(struct list_head *prev_policylist,
 	return diff;
 }
 
-uint8_t cntlr_vendor_ies_diff(struct controller_config *pcfg,
+uint32_t cntlr_vendor_ies_diff(struct controller_config *pcfg,
 			      struct controller_config *ccfg)
 {
 	struct iface_credential *prev, *curr;
-	uint8_t diff = 0;
+	uint32_t diff = 0;
 
 	list_for_multiple_entry(prev, curr, &pcfg->aplist, &pcfg->aplist, list, list) {
 		if (prev->num_ven_ies != curr->num_ven_ies) {
@@ -2105,10 +2105,10 @@ uint8_t cntlr_vendor_ies_diff(struct controller_config *pcfg,
 	return diff;
 }
 
-uint8_t cntlr_creds_diff(struct controller_config *cfg,
+uint32_t cntlr_creds_diff(struct controller_config *cfg,
 		struct controller_config *prev)
 {
-	uint8_t diff = 0;
+	uint32_t diff = 0;
 
 
 	/* credentials diff */
@@ -2159,13 +2159,13 @@ uint8_t cntlr_creds_diff(struct controller_config *cfg,
 }
 
 #if (EASYMESH_VERSION >= 6)
-uint8_t cntlr_mld_id_diff(struct controller_config *curr,
+uint32_t cntlr_mld_id_diff(struct controller_config *curr,
 		struct controller_config *prev)
 {
 	struct iface_credential *prev_ap = NULL, *curr_ap = NULL;
 	struct mld_credential *prev_mld = NULL, *curr_mld = NULL;
 	uint8_t multi_ap = 0;
-	uint8_t diff = 0;
+	uint32_t diff = 0;
 
 	list_for_multiple_entry(prev_mld, curr_mld, &prev->mldlist, &curr->mldlist, list, list) {
 		if (prev_mld->multi_ap != curr_mld->multi_ap)
@@ -2209,10 +2209,10 @@ uint8_t cntlr_mld_id_diff(struct controller_config *curr,
 	return diff;
 }
 
-uint8_t cntlr_mld_diff(struct controller_config *cfg,
+uint32_t cntlr_mld_diff(struct controller_config *cfg,
 		struct controller_config *prev)
 {
-	uint8_t diff = 0;
+	uint32_t diff = 0;
 
 	if (prev->num_mlds != cfg->num_mlds)
 		diff |= CONFIG_DIFF_CREDENTIALS;
@@ -2225,10 +2225,10 @@ uint8_t cntlr_mld_diff(struct controller_config *cfg,
 }
 #endif
 
-uint8_t cntlr_config_diff(struct controller_config *cfg,
+uint32_t cntlr_config_diff(struct controller_config *cfg,
 		struct controller_config *prev)
 {
-	uint8_t diff = 0;
+	uint32_t diff = 0;
 
 	/* traffic separation change */
 	if (prev->primary_vid != cfg->primary_vid ||
@@ -2310,13 +2310,13 @@ void config_copy_cntlr_config(struct controller_config *curr,
 #endif
 }
 
-uint8_t cntlr_config_reload(struct controller_config *cfg)
+uint32_t cntlr_config_reload(struct controller_config *cfg)
 {
 	struct uci_context *ctx;
 	struct uci_package *pkg;
 	struct uci_element *e;
 	struct controller_config old = {0};
-	uint8_t diff = 0;
+	uint32_t diff = 0;
 
 	ctx = uci_alloc_context();
 	if (!ctx)

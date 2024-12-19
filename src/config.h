@@ -291,7 +291,7 @@ bool uci_set_option(char *package_name, char *section_type,
 		char *search_key, char *search_val,
 		char *option, char *value);
 
-uint8_t cntlr_config_reload(struct controller_config *cfg);
+uint32_t cntlr_config_reload(struct controller_config *cfg);
 int cntlr_config_defaults(struct controller *c, struct controller_config *cfg);
 void cntlr_config_dump(struct controller_config *cfg);
 int cntlr_config_clean(struct controller_config *cfg);
@@ -303,12 +303,12 @@ int cntlr_config_del_radio(uint8_t *almac);
 int clean_qos_rule_list(struct list_head *rule_list);
 int clean_qos_policy_list(struct list_head *rule_list);
 
-uint8_t cntlr_qos_diff(struct controller_config *cfg,
+uint32_t cntlr_qos_diff(struct controller_config *cfg,
                        struct controller_config *prev);
 
-uint8_t cntlr_qos_rule_diff(struct controller_config *cfg,
+uint32_t cntlr_qos_rule_diff(struct controller_config *cfg,
                             struct controller_config *prev);
-uint8_t cntlr_qos_mgmt_policy_diff(struct controller_config *cfg,
+uint32_t cntlr_qos_mgmt_policy_diff(struct controller_config *cfg,
                                    struct controller_config *prev,
                                    bool mscs);
 int cntlr_config_get_qos(struct controller_config *cc,

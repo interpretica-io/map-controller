@@ -1858,7 +1858,7 @@ static void cntlr_query_nodes(atimer_t *t)
 	timer_set(&c->query_nodes, 60 * 1000);
 }
 
-bool cntlr_check_config_diff(struct controller *c, uint8_t diff)
+bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 {
 	bool reloaded = false;
 
@@ -2008,7 +2008,7 @@ int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent)
 
 bool cntlr_resync_config(struct controller *c, bool reload)
 {
-	uint8_t diff;
+	uint32_t diff;
 	struct node_policy *np = NULL;
 
 	diff = cntlr_config_reload(&c->cfg);
