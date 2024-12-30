@@ -56,6 +56,7 @@
 #include "utils/liblist.h"
 #include "backhaul_topology.h"
 #include "config.h"
+#include "sta.h"
 #include "cntlr.h"
 #include "cntlr_ubus.h"
 
@@ -236,33 +237,43 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 		fh = cntlr_iterate_fbss(c, assoc_event->bssid);
 		if (!fh) {
-			dbg("%s: ignore STA "
-			    MACFMT " %sassociation event on bssid " MACFMT
-			    " because it is not known\n",
-			    __func__,
-			    MAC2STR(assoc_event->macaddr),
-			    associated ? "" : "dis",
-			    MAC2STR(assoc_event->bssid));
+			cntlr_dbg(LOG_STA, "%s: ignore STA " MACFMT
+				  " %sassociation event on bssid " MACFMT
+				  " because it is not known\n",
+				  __func__,
+				  MAC2STR(assoc_event->macaddr),
+				  associated ? "" : "dis",
+				  MAC2STR(assoc_event->bssid));
 			return -1;
 		}
 
 		is_bsta = cntlr_iterate_fbss(c, assoc_event->macaddr) != NULL;
-		s = cntlr_add_sta(c, n, assoc_event->macaddr, is_bsta);
+
+		s = cntlr_find_sta(c->sta_table, assoc_event->macaddr);
 		if (!s) {
-			dbg("%s: failed to add STA for " MACFMT "\n", __func__,
-			    MAC2STR(assoc_event->macaddr));
-			return -1;
+			s = sta_add(c->sta_table, assoc_event->macaddr);
+			if (!s) {
+				cntlr_dbg(LOG_STA, "%s: failed to add STA " MACFMT "\n",
+					  __func__, MAC2STR(assoc_event->macaddr));
+				return -1;
+			}
+
+			node_add_sta(n, s);
 		}
 
+		s->is_bsta = is_bsta;
 		s->fh = fh;
+
 		s->associated = associated;
 		if (s->associated) {
 			time(&s->assoc_time);
+			s->state = STA_ASSOCIATED;
 		} else {
 			time(&s->disassoc_time);
+			s->state = STA_DISCONNECTED;
 		}
 
-		if (s->type == IEEE1905) {
+		if (s->is_bsta) {
 			if (is_bsta) {
 				s->agent = n;
 				/* FIXME: differs from handle_topology_response: */
@@ -646,7 +657,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				uint8_t macaddr[6] = {0};
 				uint16_t conntime;
 				struct sta *s;
-				struct netif_iface *bsta;
+				struct netif_iface *bsta = NULL;
 
 				memcpy(macaddr, &tv_data[offset], 6);
 
@@ -658,18 +669,29 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 				bsta = cntlr_iterate_fbss(c, macaddr);
 
-				s = cntlr_add_sta(c, n, macaddr, bsta != NULL);
-				if (!s)
-					continue;
+				s = cntlr_find_sta(c->sta_table, macaddr);
+				if (!s) {
+					s = sta_add(c->sta_table, macaddr);
+					if (!s) {
+						cntlr_dbg(LOG_STA, "%s: failed to add STA " MACFMT "\n",
+							  __func__, MAC2STR(macaddr));
+						continue;
+					}
 
+					node_add_sta(n, s);
+				}
+
+				s->is_bsta = bsta ? true : false;
 				memcpy(s->bssid, bssid, 6);
 				s->fh = fh;
 				s->de_sta->conn_time = conntime;
 				s->associated = conntime != 0;
 				if (s->associated) {
 					time(&s->assoc_time);
+					s->state = STA_ASSOCIATED;
 				} else {
 					time(&s->disassoc_time);
+					s->state = STA_DISCONNECTED;
 				}
 
 				if (bsta) {
@@ -1511,7 +1533,7 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 		 * assoc control STA that has been associated.
 		 */
 		if (data->reason == REASON_STA_ASSOC_BSS) {
-			s = cntlr_find_sta(c, data->macaddr);
+			s = cntlr_find_sta(c->sta_table, data->macaddr);
 			if (!s)
 				continue;
 
@@ -2196,8 +2218,7 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	return 0;
 }
 
-static int cntlr_request_usta_metrics(struct controller *c,
-		struct node *n, struct sta *s)
+int cntlr_request_usta_metrics(struct controller *c, struct node *n, struct sta *s)
 {
 	struct cmdu_buff *usta_cmdu = NULL;
 	struct unassoc_sta_metric metrics[1] = {};
@@ -2247,7 +2268,7 @@ static int cntlr_request_usta_metrics(struct controller *c,
 	return 0;
 }
 
-static void cntlr_request_bcn_metrics_bsta(struct controller *c, struct sta *s)
+void cntlr_request_bcn_metrics_bsta(struct controller *c, struct sta *s)
 {
 	struct cmdu_buff *bcn_cmdu;
 	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
@@ -2355,6 +2376,7 @@ static void cntlr_create_sta_channel_reports(struct controller *c, struct sta *s
 	}
 }
 
+#if 0	// Unused
 static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s, bool match_band)
 {
 	struct cmdu_buff *bcn_cmdu;
@@ -2395,6 +2417,7 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s, bo
 	/* returns expected number of requests in agents */
 	return (num_report ? num_report : 1);
 }
+#endif
 
 static int update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetric *txl, int len)
 {
@@ -2771,17 +2794,13 @@ struct una_sta_metrics *cntlr_find_usta_metric(struct controller *c,
 void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 {
 	struct una_sta_metrics *best = NULL, *u = NULL;
+	struct steer_policy *sp = &c->cfg.steer;
 	struct node *n = s->fh->agent;
 	struct netif_iface *best_fh;
-	struct steer_control_config *scc;
 
-	scc  = get_steer_control_config(c);
-	if (!scc)
-		return;
-
-	if (!scc->use_usta_metrics) {
-		dbg("%s %d Will not use unassociated STA metrics \
-		    data to steer\n", __func__, __LINE__);
+	if (!sp->use_usta_metrics) {
+		dbg("%s: Will not use unassociated STA metrics \
+		    in steer decision\n", __func__);
 		return;
 	}
 
@@ -2822,8 +2841,8 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		struct cmdu_buff *cmdu;
 		int ret = 0;
 
-		if ((s->type == IEEE1905 && !scc->enable_bsta_steer) ||
-		    (s->type == NON_IEEE1905 && !scc->enable_sta_steer)) {
+		if ((s->is_bsta && !sp->enable_bsta_steer) ||
+		    (!s->is_bsta && !sp->enable_sta_steer)) {
 			trace("|%s:%d| better bssid found, but will not steer "MACFMT",\
 			       because the 'enable_(b)sta_steer' is not set!\n",
 			       __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
@@ -2836,7 +2855,7 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		    MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid),
 		    MAC2STR(best_fh->bss->bssid));
 
-		if (s->type == IEEE1905) {
+		if (s->is_bsta) {
 			cmdu = cntlr_gen_backhaul_steer_request(c, s->agent->alid,
 					s->de_sta->macaddr, best_fh->bss->bssid, 0, 0);
 			if (cmdu) {
@@ -2894,7 +2913,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 			struct unassoc_sta_link_metrics_sta *b =
 				(struct unassoc_sta_link_metrics_sta *)&tv_data[offset];
 			/* TODO: use wifi_radio_element.unassoc_stalist */
-			struct sta *s = cntlr_find_sta(c, b->macaddr);
+			struct sta *s = cntlr_find_sta(c->sta_table, b->macaddr);
 
 			if (!s) {
 				dbg("|%s:%d| unassociated STA "MACFMT" not found!\n",
@@ -2938,10 +2957,9 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_beacon_metrics_resp *resp;
 	struct tlv *tv[1][TLV_MAXNUM] = {0};
+	//struct bcnreq *br;
 	uint8_t *ppos;
 	struct sta *s;
-	struct bcnreq *br;
-	bool requested = false;
 	int i, ret = 0;
 
 	trace("%s: --->\n", __func__);
@@ -3150,7 +3168,7 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 			 MAC2STR(resp->target_bssid[0]), resp->status);
 	cntlr_notify_event(c, "client_steer_report", ev_data);
 
-	s = cntlr_find_sta(c, resp->sta_macaddr);
+	s = cntlr_find_sta(c->sta_table, resp->sta_macaddr);
 	if (!s) {
 		dbg("|%s:%d| steer btm report: sta "MACFMT" not found!\n",
 		    __func__, __LINE__, MAC2STR(resp->sta_macaddr));
@@ -3663,12 +3681,12 @@ int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu,
 		struct tlv_sta_mac *p = (struct tlv_sta_mac *)tv[0][0]->data;
 		struct sta *s = NULL;
 
-		s = cntlr_find_sta(c, p->macaddr);
+		s = cntlr_find_sta(c->sta_table, p->macaddr);
 		if (!s)
 			return -1;
 
 		/* Remove all measurements */
-		free_bcn_metrics(c, s);
+		free_bcn_metrics(s);
 
 		/* Clean measurement request list */
 		cntlr_clean_bcnreqlist_sta(c, s);

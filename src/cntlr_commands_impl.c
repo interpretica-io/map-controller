@@ -30,8 +30,8 @@
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "config.h"
+#include "sta.h"
 #include "cntlr.h"
-#include "allsta.h"
 #include "cntlr_map.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_tlv.h"
@@ -1246,7 +1246,7 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 		if (!hwaddr_is_zero(sta)) {
 			uint8_t stas[1][6] = {0};
 			uint8_t tbssid[1][6] = {0};
-			struct sta *s = cntlr_find_sta(c, sta);
+			struct sta *s = cntlr_find_sta(c->sta_table, sta);
 
 			if (!s)
 				return -EINVAL;
@@ -1367,12 +1367,12 @@ int COMMAND(steer_op)(void *priv, void *args, void *out)
 
 	if (!hwaddr_is_zero(sta)) {
 		uint8_t stas[1][6] = {0};
-		struct sta *s = cntlr_find_sta(c, sta);
+		struct sta *s = cntlr_find_sta(c->sta_table, sta);
 
 		if (!s)
 			return -EINVAL;
 
-		if (s->type != NON_IEEE1905) {
+		if (s->is_bsta) {
 			dbg("|%s:%d| STA "MACFMT", is a backhaul STA, skip!\n",
 			    __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
 			return -EINVAL;
@@ -1735,14 +1735,14 @@ int COMMAND(query_sta_caps)(void *priv, void *args, void *out)
 	} else {
 		struct sta *s = NULL;
 
-		s = cntlr_find_sta(c, sta);
+		s = cntlr_find_sta(c->sta_table, sta);
 		if (!s) {
 			dbg("%s: STA " MACFMT " not found\n",
 			    __func__, MAC2STR(sta));
 			return -EINVAL;
 		}
 
-		if (s->type != NON_IEEE1905) {
+		if (s->is_bsta) {
 			dbg("|%s:%d| STA "MACFMT", is a backhaul STA, skip!\n",
 			    __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
 			return -EINVAL;
@@ -2026,12 +2026,12 @@ int COMMAND(dump_steer_summary)(void *priv, void *args, void *out)
 	if (!hwaddr_is_zero(sta)) {
 		struct sta *s = NULL;
 
-		s = cntlr_find_sta(c, sta);
+		s = cntlr_find_sta(c->sta_table, sta);
 		if (!s) {
 			dbg("%s: STA " MACFMT " not found\n", __func__, MAC2STR(sta));
 			return -EINVAL;
 		}
-		if (s->type != NON_IEEE1905) {
+		if (s->is_bsta) {
 			dbg("|%s:%d| STA "MACFMT", is a backhaul STA, skip!\n",
 			    __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
 			return -EINVAL;
@@ -3054,7 +3054,7 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 
 			blobmsg_add_string(bb, "macaddr", stastr);
 			blobmsg_add_string(bb, "bssid", bssstr);
-			blobmsg_add_string(bb, "type", s->type == NON_IEEE1905 ? "NON_IEEE1905" : "IEEE1905");
+			blobmsg_add_string(bb, "type", !s->is_bsta ? "NON_IEEE1905" : "IEEE1905");
 			blobmsg_add_u8(bb, "associated", s->associated ? 1 : 0);
 
 			/* Add association/disassociation time in ISO8601 format */
