@@ -46,8 +46,8 @@
 
 #include "utils/debug.h"
 #include "utils/utils.h"
+#include "sta.h"
 #include "cntlr.h"
-#include "allsta.h"
 #include "allmac.h"
 #include "backhaul_topology.h"
 #include "cntlr_ubus.h"
@@ -277,46 +277,6 @@ struct node *cntlr_find_node(struct controller *c, uint8_t *mac)
 		return _cntlr_find_node(c, mac);
 
 	return (struct node*)entry->data;
-}
-
-/* TODO: deprecate */
-struct sta *_cntlr_find_sta(struct controller *c, uint8_t *mac)
-{
-	struct node *n = NULL;
-
-	list_for_each_entry(n, &c->nodelist, list) {
-		struct sta *s = NULL;
-
-		list_for_each_entry(s, &n->stalist, list) {
-			if (!memcmp(s->de_sta->macaddr, mac, 6))
-				return s;
-		}
-	}
-
-	return NULL;
-}
-
-/* find (b)sta by macaddress */
-struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac)
-{
-	struct map_macaddr_entry *entry = NULL;
-	struct sta *res;
-
-	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_BSTA);
-	if (!entry)
-		entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_STA);
-
-	if (WARN_ON(!entry)) {
-		/* fall back to old find - TODO: deprecate */
-		res = _cntlr_find_sta(c, mac);
-	} else {
-		res = (struct sta*)entry->data;
-	}
-
-	if (res)
-		time(&res->lookup_time);
-
-	return res;
 }
 
 /* TODO: untested */
@@ -617,9 +577,8 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 				     uint8_t dst_rcpi)
 {
 	trace("%s:--->\n", __func__);
-
+	struct sta *s = cntlr_find_sta(c->sta_table, sta_mac);
 	struct wifi_apsta_steer_history *a;
-	struct sta *s = cntlr_find_sta(c, sta_mac);
 	struct wifi_multiap_sta *mapsta;
 
 	if (!s) {
@@ -2621,7 +2580,6 @@ void run_controller(void *opts)
 	INIT_LIST_HEAD(&c->linklist);
 	INIT_LIST_HEAD(&c->sclist);
 
-	as_init_table(&c->as_table);
 	allmac_init_table(&c->mac_table);
 	init_bh_topology();
 

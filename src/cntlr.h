@@ -112,38 +112,6 @@ struct una_sta_metrics {
 	struct list_head list;
 };
 
-struct sta {
-	uint8_t bssid[6];
-
-	int associated;
-	time_t assoc_time;
-	time_t disassoc_time;
-
-	uint32_t time_delta;
-
-	struct list_head umetriclist;
-
-	struct wifi_sta_element *de_sta;
-
-	struct netif_iface *fh; /* the AP interface the sta is connected at */
-
-	enum device_type type;
-	struct node *agent; /* the agent representing an IEEE1905 device, only applicable for backhaul stations */
-	atimer_t bcn_metrics_timer;
-	struct timespec last_bcn_metrics_query;
-#define BCN_REPORT_WAIT_MAX 60
-#define BCN_REPORT_STALE_TIME 20
-	int bcn_report_wait_time; /* maximum time to wait for bcn response in seconds */
-	int latest_assoc_cntrl_mid;
-
-#define BTM_RESP_EXP_TIMEOUT 5
-	atimer_t btm_req_timer;
-
-	time_t lookup_time;
-
-	struct list_head list;
-};
-
 enum media_type {
 	ETH,
 	WIFI
@@ -340,6 +308,10 @@ enum cntlr_state {
 	CNTLR_START /* normal */
 };
 
+#ifndef STA_HASHTABLE_SIZE	// TODO: remove
+#define STA_HASHTABLE_SIZE	256
+#endif
+
 struct controller {
 	struct log_options log;
 	uint64_t uptime; /* uptime in seconds */
@@ -364,8 +336,11 @@ struct controller {
 	atimer_t start_timer;
 	atimer_t signal_handler;
 	atimer_t query_nodes;
+
+	uint32_t num_sta;
+	struct hlist_head sta_table[STA_HASHTABLE_SIZE];
+
 	struct allmac_htable mac_table; /* mac addr hash table */
-	struct hlist_head *as_table; /** active sta hash table */
 	struct controller_config cfg;
 	struct cmdu_ackq cmdu_ack_q;
 
@@ -453,9 +428,9 @@ void cntlr_notify_client_steer_req_evt(struct controller *c,
 void cntlr_notify_client_steer_result(struct controller *c,
 		uint8_t *sta_mac, int result);
 struct steer_control_config *get_steer_control_config(struct controller *c);
-struct sta *cntlr_add_sta(struct controller *c, struct node *n,
-		uint8_t *macaddr, bool is_bsta);
-struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
+struct sta *cntlr_add_sta(struct controller *c, struct node *n, uint8_t *macaddr, bool is_bsta);
+//struct sta *cntlr_find_sta(struct controller *c, uint8_t *mac);
+
 void cntlr_toggle_sta_type(struct controller *c, struct sta *s);
 
 int cntlr_get_node_assoclist(struct controller *c, uint8_t *node_alid,

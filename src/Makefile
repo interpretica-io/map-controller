@@ -9,7 +9,7 @@ OBJS = \
 	utils/liblist.o \
 	utils/utils.o \
 	wifi_opclass.o \
-	allsta.o \
+	sta.o \
 	allmac.o \
 	backhaul_topology.o \
 	backhaul_topology_dbg.o \
