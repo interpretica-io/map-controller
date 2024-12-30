@@ -21,15 +21,12 @@ extern "C" {
 
 #include "steer.h"
 
-struct steer_control *cntlr_get_steer_control(struct controller *c);
-
-void cntlr_assign_steer_module_default(struct controller *c);
-void cntlr_assign_steer_module(struct controller *c, const char *name);
-
 int cntlr_register_steer_module(struct controller *c, const char *name);
 int cntlr_unregister_steer_module(struct controller *c, char *name);
-int cntlr_configure_steer_module(struct controller *c, struct steer_config *cfg);
-int cntlr_maybe_steer_sta(struct controller *c, struct steer_sta *s);
+
+int cntlr_configure_steer_module(struct steer_control *sc, void *cfg);
+int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s);
+int cntlr_notify_steer_module(struct steer_control *sc, struct cmdu_buff *cmdu);
 
 
 #ifdef __cplusplus

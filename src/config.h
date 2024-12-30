@@ -17,9 +17,13 @@
 #include <1905_tlvs.h>
 #include <easymesh.h>
 
-#define CONFIG_DEFAULT_RCPI_TH_6G 86
-#define CONFIG_DEFAULT_RCPI_TH_5G 86
-#define CONFIG_DEFAULT_RCPI_TH_2G 70
+#define CONFIG_DEFAULT_RCPI_TH_6G               86
+#define CONFIG_DEFAULT_RCPI_TH_5G               86
+#define CONFIG_DEFAULT_RCPI_TH_2G               70
+
+#define CONFIG_DEFAULT_REPORT_RCPI_TH_6G	96
+#define CONFIG_DEFAULT_REPORT_RCPI_TH_5G	96
+#define CONFIG_DEFAULT_REPORT_RCPI_TH_2G	80
 
 enum cred_diff {
 	CONFIG_DIFF_BASE             = 1 << 0,
@@ -123,8 +127,8 @@ struct radio_policy {
 	enum wifi_band band;                  /* frequency band */
 	enum agent_steer_policy policy;       /* 0, 1, 2 - see MultiAP specs */
 	uint8_t util_threshold;               /* utilization as in BSS load IE */
-	uint8_t rcpi_threshold;               /* 0 - 220 */
-	uint8_t report_rcpi_threshold;        /* 0, or 1 - 220 */
+	uint8_t rcpi_threshold;               /* 0 - 220; threshold for steering */
+	uint8_t report_rcpi_threshold;        /* 0, or 1 - 220; threshold for reporting */
 	uint8_t report_util_threshold;        /* 0, or channel utilization value */
 	uint8_t report_rcpi_hysteresis_margin;/* 0, or > 0 - hysteresis margin */
 	bool include_sta_stats;               /* sta stats in AP metric response */
@@ -140,27 +144,31 @@ struct radio_policy {
 #endif
 };
 
-struct steer_control_config {
-	char name[64];
-	bool plugin_enabled;
+enum {
+	STEER_PLUGIN_POLICY_OR = 0,           /* steer when any OK */
+	STEER_PLUGIN_POLICY_AND = 1,          /* steer when all OK */
+};
+
+/* STA steering config options as described in 'STA Steering TLV'.
+ * Each (steering) plugin may bring it's own config.
+ */
+struct steer_policy {
 	bool enable_sta_steer;
 	bool enable_bsta_steer;
-	bool use_bcn_metrics;
 	bool use_usta_metrics;
-	bool bandsteer;
-	unsigned int diffsnr;
 	uint8_t rcpi_threshold_2g;            /* 0 - 220 */
 	uint8_t rcpi_threshold_5g;            /* 0 - 220 */
 	uint8_t rcpi_threshold_6g;            /* 0 - 220 */
 	uint8_t report_rcpi_threshold_2g;     /* 0, or 1 - 220 */
 	uint8_t report_rcpi_threshold_5g;     /* 0, or 1 - 220 */
 	uint8_t report_rcpi_threshold_6g;     /* 0, or 1 - 220 */
-#define DEF_STEER_RETRY_ITV      (30 * 1000)        /* 30 secs */
-#define DEF_STEER_ITV            (3  * 60 * 1000)   /* 3 minutes */
-#define DEF_STEER_DISABLE_ITV    (10 * 60 * 1000)   /* 10 minutes */
-	uint32_t steer_retry_int;    /* milliseconds */
-	uint32_t steer_int;          /* milliseconds */
-	uint32_t steer_disable_int;  /* milliseconds */
+
+	bool plugin_enabled;                  /* steer plugins enabled */
+	uint8_t plugin_policy;                /* STEER_PLUGIN_POLICY_* */
+};
+
+struct steer_plugin_name {
+	char name[32];
 	struct list_head list;
 };
 
@@ -260,7 +268,8 @@ struct controller_config {
 	struct list_head nodelist;
 	struct list_head aplist;
 	struct list_head radiolist;
-	struct list_head scclist;		/* list of steer_control_config */
+	struct steer_policy steer;		/* global STA steering config */
+	struct list_head steerplugins;          /* list of struct steer_plugin_name */
 #if (EASYMESH_VERSION >= 6)
 	struct list_head mldlist;
 #endif

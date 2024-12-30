@@ -41,16 +41,19 @@
 
 #include "dpp.h"
 #endif
+
 #include "cntlr.h"
 #include "config.h"
 #include "easymesh.h"
 #include "config_helpers.h"
+#include "steer_module.h"
 
 
 static int clean_agentlist(struct node_policy *p)
 {
 	return 0;
 }
+
 struct node_policy *cntlr_get_node_policy(struct controller_config *cfg, uint8_t *agent)
 {
 	struct node_policy *a = NULL;
@@ -249,11 +252,11 @@ int clean_cred_list(struct controller_config *cfg)
 	return 0;
 }
 
-int clean_scclist_list(struct controller_config *cfg)
+int clean_steerplugins(struct controller_config *cfg)
 {
-	struct steer_control_config *p = NULL, *tmp;
+	struct steer_plugin_name *p = NULL, *tmp;
 
-	list_for_each_entry_safe(p, tmp, &cfg->scclist, list) {
+	list_for_each_entry_safe(p, tmp, &cfg->steerplugins, list) {
 		list_del(&p->list);
 		free(p);
 	}
@@ -692,7 +695,21 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 	INIT_LIST_HEAD(&cfg->radiolist);
 	INIT_LIST_HEAD(&cfg->nodelist);
 	INIT_LIST_HEAD(&cfg->aplist);
-	INIT_LIST_HEAD(&cfg->scclist);
+
+	/* steer policy defaults */
+	cfg->steer.enable_sta_steer = true;
+	cfg->steer.enable_bsta_steer = true;
+	cfg->steer.rcpi_threshold_2g = CONFIG_DEFAULT_RCPI_TH_2G;
+	cfg->steer.rcpi_threshold_5g = CONFIG_DEFAULT_RCPI_TH_5G;
+	cfg->steer.rcpi_threshold_6g = CONFIG_DEFAULT_RCPI_TH_6G;
+	cfg->steer.report_rcpi_threshold_2g = CONFIG_DEFAULT_REPORT_RCPI_TH_2G;
+	cfg->steer.report_rcpi_threshold_5g = CONFIG_DEFAULT_REPORT_RCPI_TH_5G;
+	cfg->steer.report_rcpi_threshold_6g = CONFIG_DEFAULT_REPORT_RCPI_TH_6G;
+
+	cfg->steer.plugin_enabled = true;
+	cfg->steer.plugin_policy = STEER_PLUGIN_POLICY_OR;
+	INIT_LIST_HEAD(&cfg->steerplugins);
+
 #if (EASYMESH_VERSION > 2)
 	INIT_LIST_HEAD(&cfg->qos.rule);
 	INIT_LIST_HEAD(&cfg->qos.policy.mscs_disallowed);
@@ -959,95 +976,71 @@ static int cntlr_config_get_wsc_attributes(struct controller_config *cfg,
 	return 0;
 }
 
-/* returns steer_control_config for given (plugin/section) name */
-static struct steer_control_config *find_steer_control_config(
-		struct controller_config *cc, char *name)
-{
-	struct steer_control_config *e = NULL;
-
-	list_for_each_entry(e, &cc->scclist, list) {
-		if (!strncmp(e->name, name, 63))
-			return e;
-	}
-
-	return NULL;
-}
-
-static int cntlr_config_get_steer_params(struct controller_config *cc,
-						struct uci_section *s)
+static int cntlr_config_get_steer_policy(struct controller_config *cc,
+					 struct uci_section *s)
 {
 	enum {
-		STEER_MODULE,
-		STEER_PLUGIN_ENABLED,
 		STEER_STA_ENABLE,
 		STEER_BSTA_ENABLE,
-		STEER_BCN_METRICS,
-		STEER_USTA_METRICS,
-		STEER_BANDSTEER,
-		STEER_DIFFSNR,
 		STEER_RCPI_TH_2G,
 		STEER_RCPI_TH_5G,
 		STEER_RCPI_TH_6G,
 		STEER_RPT_RCPI_TH_2G,
 		STEER_RPT_RCPI_TH_5G,
 		STEER_RPT_RCPI_TH_6G,
-		STEER_RETRY_ITV,
-		STEER_ITV,
-		STEER_DISABLE_ITV,
+		STEER_PLUGIN_ENABLED,
+		STEER_PLUGIN_POLICY,
+		STEER_PLUGINS,
 		NUM_STEER_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
-		[STEER_MODULE] = { .name = "steer_module", .type = UCI_TYPE_STRING },
-		[STEER_PLUGIN_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING },
 		[STEER_STA_ENABLE] = { .name = "enable_sta_steer", .type = UCI_TYPE_STRING },
 		[STEER_BSTA_ENABLE] = { .name = "enable_bsta_steer", .type = UCI_TYPE_STRING },
-		[STEER_BCN_METRICS] = { .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
-		[STEER_USTA_METRICS] = { .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
-		[STEER_BANDSTEER] = { .name = "bandsteer", .type = UCI_TYPE_STRING },
-		[STEER_DIFFSNR] = { .name = "diffsnr", .type = UCI_TYPE_STRING },
 		[STEER_RCPI_TH_2G] = { .name = "rcpi_threshold_2g", .type = UCI_TYPE_STRING },
 		[STEER_RCPI_TH_5G] = { .name = "rcpi_threshold_5g", .type = UCI_TYPE_STRING },
 		[STEER_RCPI_TH_6G] = { .name = "rcpi_threshold_6g", .type = UCI_TYPE_STRING },
 		[STEER_RPT_RCPI_TH_2G] = { .name = "report_rcpi_threshold_2g", .type = UCI_TYPE_STRING },
 		[STEER_RPT_RCPI_TH_5G] = { .name = "report_rcpi_threshold_5g", .type = UCI_TYPE_STRING },
 		[STEER_RPT_RCPI_TH_6G] = { .name = "report_rcpi_threshold_6g", .type = UCI_TYPE_STRING },
-		[STEER_RETRY_ITV] = { .name = "steer_retry_int", .type = UCI_TYPE_STRING },
-		[STEER_ITV] = { .name = "steer_int", .type = UCI_TYPE_STRING },
-		[STEER_DISABLE_ITV] = { .name = "steer_disable_int", .type = UCI_TYPE_STRING },
+		[STEER_PLUGIN_ENABLED] = { .name = "plugins_enabled", .type = UCI_TYPE_STRING },
+		[STEER_PLUGIN_POLICY] = { .name = "plugins_policy", .type = UCI_TYPE_STRING },
+		[STEER_PLUGINS] = { .name = "plugins", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_STEER_ATTRS];
-	struct steer_control_config *sc;
-	char name[64] = {0};
+	struct steer_policy *sc = &cc->steer;
+
 
 	uci_parse_section(s, opts, NUM_STEER_ATTRS, tb);
-
-	/* Keep separate params for each steer module (section, plugin) */
-
-	if (!tb[STEER_MODULE]) {
-		dbg("|%s:%d| Missing steer module name\n", __func__, __LINE__);
-		return -1;
-	}
-
-	strncpy(name, tb[STEER_MODULE]->v.string, 63);
-
-	sc = find_steer_control_config(cc, name);
-	if (!sc) {
-		sc = calloc(1, sizeof(*sc));
-		if (!sc) {
-			warn("-ENOMEM!\n");
-			return -1;
-		}
-		strncpy(sc->name, name, 63);
-
-		list_add_tail(&sc->list, &cc->scclist);
-	}
-
-	dbg("|%s:%d| Steer module: %s ", __func__, __LINE__, sc->name);
 
 	if (tb[STEER_PLUGIN_ENABLED]) {
 		const char *val = tb[STEER_PLUGIN_ENABLED]->v.string;
 
 		sc->plugin_enabled = (atoi(val) == 1 ? true : false);
+	}
+
+	if (tb[STEER_PLUGIN_POLICY]) {
+		const char *val = tb[STEER_PLUGIN_POLICY]->v.string;
+
+		if (!strncasecmp(val, "any", 3))
+			sc->plugin_policy = STEER_PLUGIN_POLICY_OR;
+		else if (!strncasecmp(val, "all", 3))
+			sc->plugin_policy = STEER_PLUGIN_POLICY_AND;
+	}
+
+	if (tb[STEER_PLUGINS]) {
+		struct uci_element *e;
+
+		list_flush(&cc->steerplugins, struct steer_plugin_name, list);
+
+		uci_foreach_element(&tb[STEER_PLUGINS]->v.list, e) {
+			struct steer_plugin_name *n;
+
+			n = calloc(1, sizeof(*n));
+			if (n) {
+				strncpy(n->name, e->name, 32);
+				list_add_tail(&n->list, &cc->steerplugins);
+			}
+		}
 	}
 
 	if (tb[STEER_STA_ENABLE]) {
@@ -1062,43 +1055,6 @@ static int cntlr_config_get_steer_params(struct controller_config *cc,
 		sc->enable_bsta_steer = (atoi(val) == 1 ? true : false);
 	}
 
-	if (tb[STEER_BCN_METRICS]) {
-		const char *val = tb[STEER_BCN_METRICS]->v.string;
-
-		sc->use_bcn_metrics = (atoi(val) == 1 ? true : false);
-	}
-
-	if (tb[STEER_USTA_METRICS]) {
-		const char *val = tb[STEER_USTA_METRICS]->v.string;
-
-		sc->use_usta_metrics = (atoi(val) == 1 ? true : false);
-	}
-
-	if (tb[STEER_BANDSTEER]) {
-		const char *val = tb[STEER_BANDSTEER]->v.string;
-
-		sc->bandsteer = (atoi(val) == 1 ? true : false);
-	}
-
-	if (tb[STEER_DIFFSNR]) {
-		const char *val = tb[STEER_DIFFSNR]->v.string;
-		int diffsnr;
-
-		diffsnr = atoi(val);
-		if (diffsnr < 1)
-			sc->diffsnr = 1;
-		else if (diffsnr > 40)
-			sc->diffsnr = 40;
-		else
-			sc->diffsnr = diffsnr;
-	}
-
-	sc->rcpi_threshold_2g = CONFIG_DEFAULT_RCPI_TH_2G;
-	sc->rcpi_threshold_5g = CONFIG_DEFAULT_RCPI_TH_5G;
-	sc->rcpi_threshold_6g = CONFIG_DEFAULT_RCPI_TH_6G;
-	sc->report_rcpi_threshold_2g = CONFIG_DEFAULT_RCPI_TH_2G + 10;
-	sc->report_rcpi_threshold_5g = CONFIG_DEFAULT_RCPI_TH_5G + 10;
-	sc->report_rcpi_threshold_6g = CONFIG_DEFAULT_RCPI_TH_6G + 10;
 
 	if (tb[STEER_RCPI_TH_2G]) {
 		const char *val = tb[STEER_RCPI_TH_2G]->v.string;
@@ -1152,36 +1108,6 @@ static int cntlr_config_get_steer_params(struct controller_config *cc,
 		rcpi = atoi(val);
 		if (rcpi > 0 && rcpi <= 220)
 			sc->report_rcpi_threshold_6g = rcpi;
-	}
-
-	sc->steer_retry_int = DEF_STEER_RETRY_ITV; /* ms */
-	if (tb[STEER_RETRY_ITV]) {
-		const char *val = tb[STEER_RETRY_ITV]->v.string; /* sec */
-		int itv;
-
-		itv = atoi(val);
-		if (itv > 0)
-			sc->steer_retry_int = itv * 1000;
-	}
-
-	sc->steer_int = DEF_STEER_ITV; /* ms */
-	if (tb[STEER_ITV]) {
-		const char *val = tb[STEER_ITV]->v.string; /* sec */
-		int itv;
-
-		itv = atoi(val);
-		if (itv > 0)
-			sc->steer_int = itv * 1000;
-	}
-
-	sc->steer_disable_int = DEF_STEER_DISABLE_ITV; /* ms */
-	if (tb[STEER_DISABLE_ITV]) {
-		const char *val = tb[STEER_DISABLE_ITV]->v.string; /* sec */
-		int itv;
-
-		itv = atoi(val);
-		if (itv > 0)
-			sc->steer_disable_int = itv * 1000;
 	}
 
 	return 0;
@@ -1688,10 +1614,9 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		{ .name = "punct_bitmap", .type = UCI_TYPE_STRING },
 #endif
 	};
-	struct controller *c = container_of(cc, struct controller, cfg);
 	struct uci_option *tb[NUM_POLICIES];
-	struct steer_control_config *scc = NULL;
-	struct radio_policy *a;
+	struct steer_policy *sp = &cc->steer;
+	struct radio_policy *rp;
 	int band;
 
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
@@ -1701,97 +1626,98 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		return -1;
 	}
 
-	a = calloc(1, sizeof(*a));
-	if (!a)
+	band = atoi(tb[RADIO_BAND]->v.string);
+	if (band != 2 && band != 5 && band != 6)
 		return -1;
 
-	hwaddr_aton(tb[RADIO_AGENT]->v.string, a->agent_id);
-	hwaddr_aton(tb[RADIO_MAC]->v.string, a->macaddr);
-	band = atoi(tb[RADIO_BAND]->v.string);
+	rp = calloc(1, sizeof(*rp));
+	if (!rp)
+		return -1;
 
-	scc = get_steer_control_config(c);
-	a->band = BAND_UNKNOWN;
+	hwaddr_aton(tb[RADIO_AGENT]->v.string, rp->agent_id);
+	hwaddr_aton(tb[RADIO_MAC]->v.string, rp->macaddr);
+	rp->band = band;
 
 	switch (band) {
 	case 5:
-		a->band = BAND_5;
-		if (scc) {
-			a->rcpi_threshold = scc->rcpi_threshold_5g;
-			a->report_rcpi_threshold = scc->report_rcpi_threshold_5g;
-		} else
-			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_5G;
+		rp->band = BAND_5;
+		rp->rcpi_threshold = sp->rcpi_threshold_5g;
+		rp->report_rcpi_threshold = sp->report_rcpi_threshold_5g;
 		break;
 	case 6:
-		a->band = BAND_6;
-		if (scc) {
-			a->rcpi_threshold = scc->rcpi_threshold_6g;
-			a->report_rcpi_threshold = scc->report_rcpi_threshold_6g;
-		} else
-			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_6G;
+		rp->band = BAND_6;
+		rp->rcpi_threshold = sp->rcpi_threshold_6g;
+		rp->report_rcpi_threshold = sp->report_rcpi_threshold_6g;
 		break;
 	case 2:
-		a->band = BAND_2;
-		/* no break */
 	default:
-		if (scc) {
-			a->rcpi_threshold = scc->rcpi_threshold_2g;
-			a->report_rcpi_threshold = scc->report_rcpi_threshold_2g;
-		} else
-			a->rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_2G;
+		rp->band = BAND_2;
+		rp->rcpi_threshold = sp->rcpi_threshold_2g;
+		rp->report_rcpi_threshold = sp->report_rcpi_threshold_2g;
 		break;
 	}
 
-	if (!scc)
-		a->report_rcpi_threshold = a->rcpi_threshold + 10;
+	rp->include_sta_stats = true;
+	rp->include_sta_metric = true;
 
-	a->include_sta_stats = true;
-	a->include_sta_metric = true;
-
-	list_add(&a->list, &cc->radiolist);
+	list_add(&rp->list, &cc->radiolist);
 
 	if (tb[RADIO_STEER_POLICY])
-		a->policy = atoi(tb[RADIO_STEER_POLICY]->v.string);
+		rp->policy = atoi(tb[RADIO_STEER_POLICY]->v.string);
 
-	if (tb[RADIO_UTIL_TH])
-		a->util_threshold = atoi(tb[RADIO_UTIL_TH]->v.string);
 
 	if (tb[RADIO_RCPI_TH]) {
-		/* override default value from steer section in config */
-		a->rcpi_threshold = atoi(tb[RADIO_RCPI_TH]->v.string);
-		a->report_rcpi_threshold = a->rcpi_threshold + 10;
+		int val = atoi(tb[RADIO_RCPI_TH]->v.string);
+
+		if (val > 0 && val <= 220)
+			rp->rcpi_threshold = val;
 	}
 
 	if (tb[RADIO_RPT_RCPI_TH]) {
-		/* override default value from steer section in config */
-		a->report_rcpi_threshold =
-				atoi(tb[RADIO_RPT_RCPI_TH]->v.string);
+		int val = atoi(tb[RADIO_RPT_RCPI_TH]->v.string);
+
+		if (val > 0 && val <= 220)
+			rp->report_rcpi_threshold = val;
+	}
+
+	if (tb[RADIO_UTIL_TH]) {
+		int val = atoi(tb[RADIO_UTIL_TH]->v.string);
+
+		if (val > 0 && val <= 255)
+			rp->util_threshold = val;
 	}
 
 	if (tb[RADIO_RPT_UTIL_TH]) {
-		a->report_util_threshold =
-				atoi(tb[RADIO_RPT_UTIL_TH]->v.string);
+		int val = atoi(tb[RADIO_RPT_UTIL_TH]->v.string);
+
+		if (val > 0 && val <= 255)
+			rp->report_util_threshold = val;
 	}
 
 	if (tb[RADIO_RPT_HYS_MARGIN]) {
-		a->report_rcpi_hysteresis_margin =
-				atoi(tb[RADIO_RPT_HYS_MARGIN]->v.string);
+		int val = atoi(tb[RADIO_RPT_HYS_MARGIN]->v.string);
+
+		if (rp->report_util_threshold - val > 0 &&
+		    rp->report_rcpi_threshold + val <= 220) {
+			rp->report_rcpi_hysteresis_margin = val;
+		}
 	}
 
 	if (tb[RADIO_INCL_STA_STATS]) {
-		a->include_sta_stats =
+		rp->include_sta_stats =
 			atoi(tb[RADIO_INCL_STA_STATS]->v.string) == 1 ?
 					true : false;
 	}
 
 	if (tb[RADIO_INCL_STA_METRIC]) {
-		a->include_sta_metric =
+		rp->include_sta_metric =
 			atoi(tb[RADIO_INCL_STA_METRIC]->v.string) == 1 ?
 					true : false;
 	}
 
 #if (EASYMESH_VERSION > 2)
 	if (tb[RADIO_INCL_WIFI6_STA_STATUS]) {
-		a->include_wifi6_sta_status =
+		rp->include_wifi6_sta_status =
 			atoi(tb[RADIO_INCL_WIFI6_STA_STATUS]->v.string) == 1 ?
 					true : false;
 	}
@@ -1806,7 +1732,7 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 			char buf[5] = "0000";
 
 			strncpy(buf + (4 - strlen(val)), val, strlen(val));
-			strtob(buf, 2, (unsigned char *)&a->punct_bitmap);
+			strtob(buf, 2, (unsigned char *)&rp->punct_bitmap);
 		}
 	}
 #endif
@@ -2328,6 +2254,7 @@ void config_copy_cntlr_config(struct controller_config *curr,
 
 uint32_t cntlr_config_reload(struct controller_config *cfg)
 {
+	struct controller *c = container_of(cfg, struct controller, cfg);
 	struct uci_context *ctx;
 	struct uci_package *pkg;
 	struct uci_element *e;
@@ -2356,10 +2283,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 		if (!strcmp(s->type, "controller")) {
 			cntlr_config_get_base(cfg, s);
 		} else if (!strcmp(s->type, "sta_steering")) {
-			struct controller *c =
-				container_of(cfg, struct controller, cfg);
-
-			cntlr_config_get_steer_params(cfg, s);
+			cntlr_config_get_steer_policy(cfg, s);
 			cntlr_load_steer_modules(c);
 		} else if (!strcmp(s->type, "ap")) {
 			cntlr_config_get_credentials(cfg, s);
@@ -2379,6 +2303,23 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 		}
 #endif
 	}
+
+	/* (re)config plugins, if plugins specific config sections exist */
+	uci_foreach_element(&pkg->sections, e) {
+		struct uci_section *s = uci_to_section(e);
+
+		if (!strcmp(s->type, "sta-steer")) {
+			struct steer_control *sc = NULL;
+
+			list_for_each_entry(sc, &c->sclist, list) {
+				if (!strncmp(s->e.name, sc->name, strlen(s->e.name))) {
+					cntlr_configure_steer_module(sc, s);
+					break;
+				}
+			}
+		}
+	}
+
 #if (EASYMESH_VERSION >= 6)
 	config_map_ap_to_mld(cfg);
 #endif
@@ -2434,7 +2375,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 
 int cntlr_config_clean(struct controller_config *cfg)
 {
-	clean_scclist_list(cfg);
+	clean_steerplugins(cfg);
 	clean_cred_list(cfg);
 	clean_agent_policies(cfg); /* cleans nodelist */
 	clean_radio_list(&cfg->radiolist);

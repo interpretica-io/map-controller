@@ -137,62 +137,52 @@ static struct steer_control *cntlr_lookup_steer_module(struct controller *c,
 	return NULL;
 }
 
-struct steer_control *cntlr_get_steer_control(struct controller *c)
+/* reorder steer plugins as per the order they appear in config */
+void cntlr_reorder_steer_modules(struct controller *c)
 {
-	if (!c)
-		return NULL;
+	struct steer_plugin_name *e = NULL;
 
-	return c->sctrl;
-}
+	list_for_each_entry(e, &c->cfg.steerplugins, list) {
+		struct steer_control *sc = NULL, *tmp;
 
-void cntlr_assign_steer_module_default(struct controller *c)
-{
-	c->sctrl = !list_empty(&c->sclist) ?
-			/* use first from the list for now */
-			list_first_entry(&c->sclist, struct steer_control, list) :
-			NULL;
-}
-
-void cntlr_assign_steer_module(struct controller *c, const char *name)
-{
-	if (!name || name[0] == '\0') {
-		c->sctrl = NULL;
-		return;
+		list_for_each_entry_safe(sc, tmp, &c->sclist, list) {
+			if (!strncmp(sc->name, e->name, strlen(sc->name))) {
+				list_del(&sc->list);
+				break;
+			}
+		}
+		list_add_tail(&sc->list, &c->sclist);
 	}
-
-	c->sctrl = cntlr_lookup_steer_module(c, name);
 }
 
-
+/* Load missing steer plugins based on config */
 void cntlr_load_steer_modules(struct controller *c)
 {
-	struct steer_control_config *e = NULL;
+	struct steer_plugin_name *e = NULL;
+	struct steer_control *sc = NULL;
 
-	list_for_each_entry(e, &c->cfg.scclist, list) {
+	list_for_each_entry(sc, &c->sclist, list) {
+		sc->enabled = false;
+	}
+
+	list_for_each_entry(e, &c->cfg.steerplugins, list) {
 		struct steer_control *sc = NULL;
 		int ret = 0;
 
-
-		if (cntlr_lookup_steer_module(c, e->name)) {
-			/* already loaded */
+		sc = cntlr_lookup_steer_module(c, e->name);
+		if (!sc) {
+			info("Loading steer module '%s'\n", e->name);
+			ret = cntlr_load_steer_module(c, e->name, &sc);
+			if (!ret)
+				list_add_tail(&sc->list, &c->sclist);
+		} else {
 			dbg("Steer module '%s', already loaded\n", e->name);
-			continue;
 		}
 
-		if (!e->plugin_enabled) {
-			/* plugin disabled in config */
-			dbg("Steer module '%s', disabled in cfg\n", e->name);
-			continue;
-		}
-
-		info("Loading steer module '%s'\n", e->name);
-		ret = cntlr_load_steer_module(c, e->name, &sc);
-		if (!ret)
-			list_add_tail(&sc->list, &c->sclist);
+		sc->enabled = c->cfg.steer.plugin_enabled ? true : false;
+		dbg("Steer module '%s' %s in cfg\n", e->name,
+		    sc->enabled ? "enabled" : "disabled");
 	}
-
-	if (!list_empty(&c->sclist))
-		cntlr_assign_steer_module_default(c);
 }
 
 void cntlr_unload_steer_modules(struct controller *c)
@@ -247,20 +237,16 @@ int cntlr_unregister_steer_module(struct controller *c, char *name)
 	return cntlr_unload_steer_module(sc);
 }
 
-int cntlr_configure_steer_module(struct controller *c, struct steer_config *cfg)
+int cntlr_configure_steer_module(struct steer_control *sc, void *cfg)
 {
-	struct steer_control *sc = cntlr_get_steer_control(c);
-
 	if (sc && sc->config)
 		return sc->config(sc->priv, cfg);
 
 	return 0;
 }
 
-int cntlr_maybe_steer_sta(struct controller *c, struct steer_sta *s)
+int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s)
 {
-	struct steer_control *sc = cntlr_get_steer_control(c);
-
 	if (sc && sc->steer)
 		return sc->steer(sc->priv, s);
 
