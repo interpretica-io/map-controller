@@ -13,39 +13,106 @@
 #include <stdint.h>
 #include <libubox/list.h>
 
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <uci.h>
+
 #include <easy/easy.h>
 #include <wifidefs.h>
+#include <cmdu.h>
+#include <1905_tlvs.h>
+#include <i1905_wsc.h>
+#include <easymesh.h>
+
 #include "wifi_dataelements.h"
 #include "wifi_opclass.h"
 
+#include "timer.h"
 #include "utils.h"
 #include "debug.h"
 #include "steer.h"
 
+#include "cntlr_commands_impl.h"
+
+#define RCPI_PLUGIN_NAME             "rcpi"
 
 #define DEFAULT_RCPI_THRESHOLD       86	/* = -67 dBm */
 #define DEFAULT_RCPI_HYSTERESIS      10	/* = 5dBm */
 #define DEFAULT_RCPI_DIFFSNR         16	/* = 8dB */
 
-struct rcpi_steer_control {
+#define DEFAULT_RCPI_LOW_CNT         4
+#define DEFAULT_RCPI_HIGH_CNT        7
+
+#define DEFAULT_STEER_RETRY_INT      30        /* 30s */
+#define DEFAULT_STEER_INT            180       /* 180s */
+#define DEFAULT_STEER_DISABLE_INT    600       /* 600s */
+
+
+/* per-sta steer context data */
+struct rcpi_steer_sta_data {
+	uint8_t macaddr[6];
+	uint8_t rcpi[32];	/* last 32 samples of avg-rcpi */
+	uint8_t rcpi_hysteresis;
+	uint8_t rcpi_low_trigger_cnt;
+	uint8_t rcpi_high_trigger_cnt;
 	uint8_t diffsnr;
-	uint8_t low;
-	uint8_t hysteresis;
+	time_t bcn_query_time;
+	atimer_t bcn_query_timer;
+	struct list_head list;
+};
+
+/* rcpi plugin private config options.
+ *
+ * config sta-steer 'rcpi'
+ *	option enabled '1              # rcpi plugin is enabled or not
+ *	option steer_retry_int '30'    # steer retry interval in seconds
+ *	option steer_int '180'         # steer interval in seconds
+ *	option steer_disable_int '600' # steer disable interval in seconds
+ *	option diffsnr '8'             # target-AP should be better by this SNR (in dB)
+ *	option bandsteer '0            # steer to different band
+ *	option use_bcn_metrics '1'     # use Beacon Report in steering decision
+ *	option use_usta_metrics '1'    # use unassociated sta metrics from neighboring APs
+ *	option max_steer_attempt '-1'  # max steer attempts in a connection session
+ *
+ */
+
+/* rcpi private context */
+struct rcpi_steer_control {
+	bool enabled;
+	uint8_t rcpi_hysteresis;
 	uint8_t rcpi_threshold;
-	uint8_t max_btm_attempt;
+	uint8_t report_rcpi_threshold;
+	uint8_t diffsnr;
 	bool bandsteer;
-	void *self;
+	int max_btm_attempt;
+	uint32_t steer_int;
+	uint32_t steer_retry_int;
+	uint32_t steer_disable_int;
+	bool use_bcn_metrics;
+	bool use_usta_metrics;
+	uint32_t sta_count;
+	struct list_head stalist;
+	atimer_t t;
+	void *self;	/* our steer_control struct */
 };
 
 static int rcpi_steer_init(void **priv);
-static int rcpi_steer_config(void *priv, struct steer_config *cfg);
+static int rcpi_steer_configure(void *priv, void *config_section);
 static int rcpi_steer_exit(void *priv);
+
+static int is_meas_old(time_t t, uint32_t age)
+{
+	time_t now = time(NULL);
+
+	return (difftime(now, t) > age) ? 1 : 0;
+}
+
 
 static bool is_bandsteer_allowed(void *priv)
 {
-	struct rcpi_steer_control *sctrl = (struct rcpi_steer_control *)priv;
+	struct rcpi_steer_control *sc = (struct rcpi_steer_control *)priv;
 
-	if (sctrl->bandsteer) {
+	if (sc->bandsteer) {
 		cntlr_dbg(LOG_STEER,
 			  "%s: bandsteer is allowed\n",
 			  __func__);
@@ -58,37 +125,144 @@ static bool is_bandsteer_allowed(void *priv)
 	return false;
 }
 
+struct rcpi_steer_sta_data *rcpi_lookup_sta(struct rcpi_steer_control *ctl,
+					    uint8_t *macaddr)
+{
+	struct rcpi_steer_sta_data *st;
+
+	list_for_each_entry(st, &ctl->stalist, list) {
+		if (!memcmp(st->macaddr, macaddr, 6))
+			return st;
+	}
+
+	return NULL;
+}
+
+int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
+{
+	void *cntlr = ((struct steer_control *)(sc->self))->controller;
+	struct steer_sta_target_bss *nbr = NULL;
+	struct blob_buf bi = { 0 };
+	struct blob_buf bo = { 0 };
+	char agent[18] = {0};
+	char stamac[18] = {0};
+	int ret = 0;
+
+	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
+
+	/* controller has not passed nbr fBSS list yet */
+	if (!s->nbrlist)
+		return -1;
+
+	blob_buf_init(&bi, 0);
+	blob_buf_init(&bo, 0);
+
+	hwaddr_ntoa(s->bss.agent, agent);
+	blobmsg_add_string(&bi, "agent", agent);
+
+	hwaddr_ntoa(s->sta->macaddr, stamac);
+	blobmsg_add_string(&bi, "sta", stamac);
+
+	/* Request beacon reports from all neighbor fBSSs */
+	list_for_each_entry(nbr, s->nbrlist, list) {
+		char bssid[18] = {0};
+
+		hwaddr_ntoa(nbr->bssid, bssid);
+		blobmsg_add_string(&bi, "bssid", bssid);
+
+		blobmsg_add_u32(&bi, "channel", nbr->channel);
+	}
+
+	ret = COMMAND(query_beacon_metrics)(cntlr, bi.head, &bo);
+	if (!ret) {
+		struct blob_attr *tb[2];
+		const struct blobmsg_policy rattr[2] = {
+			[0] = { .name = "mid", .type = BLOBMSG_TYPE_INT32 },
+			[1] = { .name = "status", .type = BLOBMSG_TYPE_STRING }
+		};
+
+		blobmsg_parse(rattr, 2, tb, blob_data(bo.head), blob_len(bo.head));
+
+		if (tb[0]) {
+			uint16_t req_mid = blobmsg_get_u32(tb[0]);
+
+			fprintf(stderr, "%s: req-bcn-metrics cmdu mid = %hu\n", __func__, req_mid);
+
+		}
+	} else {
+		fprintf(stderr, "%s: failed to send request-beacon-metrics\n", __func__);
+	}
+
+	blob_buf_free(&bi);
+	blob_buf_free(&bo);
+
+	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
+	return ret;
+}
+
 int rcpi_steer(void *priv, struct steer_sta *s)
 {
+	struct rcpi_steer_control *sc = (struct rcpi_steer_control *)priv;
+	struct rcpi_steer_sta_data *st = rcpi_lookup_sta(sc, s->sta->macaddr);
+	struct wifi_sta_meas_report *b = NULL;
+	uint8_t rcpi = s->sta->rcpi;
+
 	cntlr_trace(LOG_STEER, "%s: --------->\n", __func__);
 
-	struct rcpi_steer_control *sctrl = (struct rcpi_steer_control *)priv;
-	struct wifi_sta_meas_report *b = NULL;
-	uint8_t current_bss_rcpi = s->sta->rcpi;
+	if (!st) {
+		/* initialize steer state data for the STA */
+		st = calloc(1, sizeof(*st));
+		if (st) {
+			memcpy(st->macaddr, s->sta->macaddr, 6);
+			//st->rcpi[st->rcpi_idx++] = s->sta->rcpi;
+			st->diffsnr = sc->diffsnr;
+			st->rcpi_hysteresis = sc->rcpi_hysteresis;
+			st->rcpi_low_trigger_cnt = DEFAULT_RCPI_LOW_CNT;
+			st->rcpi_high_trigger_cnt = DEFAULT_RCPI_HIGH_CNT;
 
-	s->verdict = STEER_VERDICT_UNDECIDED;
-	s->reason = STEER_REASON_UNDEFINED;
-	s->mode = STEER_MODE_UNDEFINED;
+			list_add(&st->list, &sc->stalist);
+			sc->sta_count++;
+		}
+
+		s->verdict = STEER_VERDICT_UNDECIDED;
+		s->reason = STEER_REASON_UNDEFINED;
+	}
+
 	cntlr_dbg(LOG_STEER,
 		  "%s: STA " MACFMT " has RCPI = %u\n",
 		  __func__, MAC2STR(s->sta->macaddr),
-		  current_bss_rcpi);
+		  rcpi);
 
 	cntlr_dbg(LOG_STEER,
 		  "%s: Configured RCPI steering threshold = %u\n",
-		  __func__, sctrl->rcpi_threshold);
+		  __func__, sc->rcpi_threshold);
 
-	if (current_bss_rcpi >= sctrl->rcpi_threshold) {
-		/* RCPI stil above threshold level */
+	if (rcpi < sc->report_rcpi_threshold) {
+		int ret;
+
+		// CNTLR_CMD(send-beacon-metrics-request)
+		ret = rcpi_query_beacon_metrics(sc, s);
+		if (!ret) {
+			time(&st->bcn_query_time);
+			timer_set(&st->bcn_query_timer, 10 * 1000); //FIXME: timeout
+			//st->rcpi_low_trigger_cnt++;
+		}
+
+		return 0;
+	}
+
+	if (rcpi >= sc->rcpi_threshold) {
+		/* RCPI above threshold level */
 		cntlr_dbg(LOG_STEER,
 			  "%s: STA " MACFMT " has RCPI above steering threshold\n",
 			  __func__, MAC2STR(s->sta->macaddr));
 
-		s->verdict = STEER_VERDICT_NOK; /* TODO: STEER_VERDICT_MAYBE */
+		s->verdict = STEER_VERDICT_NOK;
 		return 0;
 	}
 
-	if (s->sta->mapsta.failed_steer_attempts > sctrl->max_btm_attempt) {
+	if (sc->max_btm_attempt != DEFAULT_MAX_STEER_ATTEMPT &&
+	    s->sta->mapsta.failed_steer_attempts > sc->max_btm_attempt) {
 		/* skip further checks for sticky candidates */
 		cntlr_dbg(LOG_STEER,
 			  "%s: STA " MACFMT " has been steered %d times."
@@ -104,39 +278,38 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		cntlr_dbg(LOG_STEER,
 			  "%s: No Beacon reports available yet from STA " MACFMT "\n",
 			  __func__, MAC2STR(s->sta->macaddr));
-		s->verdict = STEER_VERDICT_NOK;
+		s->verdict = STEER_VERDICT_UNDECIDED;
 		return 0;
 	}
 
 	/* Set temporary best - fresh for current BSS */
 	s->best = NULL;
 	list_for_each_entry(b, s->meas_reportlist, list) {
-		if (!memcmp(b->bssid, s->bssid, 6))
+		if (!memcmp(b->bssid, s->bss.bssid, 6))
 			cntlr_dbg(LOG_STEER,
-				  "%s: local bssid ("MACFMT") measurement found stale:%d rcpi:%u\n",
-				  __func__, MAC2STR(s->bssid), b->stale, b->rcpi);
-		if (!b->stale && !memcmp(b->bssid, s->bssid, 6) && !s->best) {
+				  "%s: local bssid ("MACFMT") measurement found rcpi:%u\n",
+				  __func__, MAC2STR(s->bss.bssid), b->rcpi);
+		if (!is_meas_old(b->rpt_time, 10) && !memcmp(b->bssid, s->bss.bssid, 6) && !s->best) {
 			/* Current BSS's measurement is set as tmp best */
-			current_bss_rcpi = b->rcpi;
+			rcpi = b->rcpi;
 			s->best = b;
 			cntlr_dbg(LOG_STEER,
 				  "%s: new best (local) rcpi:%u based on measurement report\n",
-				  __func__, current_bss_rcpi);
+				  __func__, rcpi);
 			//break;
 		}
 	}
 
 	if (s->best == NULL) {
 		cntlr_dbg(LOG_STEER,
-			  "%s: local bssid was not found with active measurement in list, search for first non-stale measurement\n", __func__);
-		/* Missing fresh meas for current BSS - use first non stale entry */
+			  "%s: local bssid not found with active measurement in list, search for first recent measurement\n", __func__);
 		list_for_each_entry(b, s->meas_reportlist, list) {
-			if (b->stale)
+			if (is_meas_old(b->rpt_time, 10))
 				continue;
 
 			if (!is_bandsteer_allowed(priv)
 			    /* Consider tBSS only from STA's current band */
-			    && wifi_opclass_get_band(b->opclass) != s->band)
+			    && wifi_opclass_get_band(b->opclass) != s->bss.band)
 				continue;
 			s->best = b;
 			break;
@@ -144,7 +317,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	}
 
 	if (s->best == NULL) {
-		/* Only stale measurements on the list, do not steer */
+		/* Only old measurements available; do not steer */
 		cntlr_dbg(LOG_STEER, "%s: missing fresh reports\n", __func__);
 		s->verdict = STEER_VERDICT_NOK;
 		return 0;
@@ -154,18 +327,20 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	list_for_each_entry(b, s->meas_reportlist, list) {
 		if (b->rcpi > s->best->rcpi) {
 
-			/* Use only non-stale measurements */
-			if (b->stale) {
-				cntlr_dbg(LOG_STEER, "%s: ignoring stale bcn report\n", __func__);
+			/* Use only recent measurements */
+			if (is_meas_old(b->rpt_time, 10)) {
+				cntlr_dbg(LOG_STEER, "%s: ignoring old bcn report\n", __func__);
 				continue;
 			}
 
 			cntlr_err(LOG_STEER, "%s: beacon-resp: {  bssid:"MACFMT", band:%d, opclass:%u, channel:%u }, station: { band: %d }\n",
-				  __func__, MAC2STR(b->bssid), wifi_opclass_get_band(b->opclass), b->opclass, b->channel, s->band);
+				  __func__, MAC2STR(b->bssid),
+				  wifi_opclass_get_band(b->opclass),
+				  b->opclass, b->channel, s->bss.band);
 
 			if (!is_bandsteer_allowed(priv)
 			    /* Consider tBSS only from STA's current band */
-			    && wifi_opclass_get_band(b->opclass) != s->band)
+			    && wifi_opclass_get_band(b->opclass) != s->bss.band)
 				continue;
 
 			cntlr_dbg(LOG_STEER, "%s: new best bcn from "MACFMT" with rcpi %d\n",
@@ -175,16 +350,16 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		}
 	}
 
-	if (s->best->rcpi - current_bss_rcpi < sctrl->diffsnr) {
+	if (s->best->rcpi - rcpi < sc->diffsnr) {
 		/* New best rcpi is not good enough */
-		cntlr_dbg(LOG_STEER, "%s: best_rcpi[%d] - curr_rcpi[%d] < diff_rcpi[%d]\n",
-			  __func__, s->best->rcpi, current_bss_rcpi, sctrl->diffsnr);
+		cntlr_dbg(LOG_STEER, "%s: best_rcpi[%d] - rcpi[%d] < diff_rcpi[%d]\n",
+			  __func__, s->best->rcpi, rcpi, sc->diffsnr);
 		s->verdict = STEER_VERDICT_NOK;
 		return 0;
 	}
 
 	/* Best bssid is a current one - no need to steer */
-	if (!memcmp(s->best->bssid, s->bssid, 6)) {
+	if (!memcmp(s->best->bssid, s->bss.bssid, 6)) {
 		cntlr_dbg(LOG_STEER, "%s: own BSS is best - no need to steer\n", __func__);
 		s->verdict = STEER_VERDICT_NOK;
 		return 0;
@@ -192,10 +367,6 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 
 	s->reason = STEER_REASON_LOW_RCPI;
 	s->verdict = STEER_VERDICT_OK;
-	if (s->sta->mapsta.failed_steer_attempts < sctrl->max_btm_attempt)
-		s->mode = STEER_MODE_BTM_REQ;
-	else if (s->sta->mapsta.failed_steer_attempts == sctrl->max_btm_attempt)
-		s->mode = STEER_MODE_ASSOC_CTL;
 
 	cntlr_dbg(LOG_STEER,
 		  "%s: decision to steer STA " MACFMT " to new AP " MACFMT " with RCPI = %u\n",
@@ -204,13 +375,39 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	return 0;
 }
 
+void rcpi_timer_cb(atimer_t *t)
+{
+	UNUSED(t);
+}
+
+int rcpi_cmdu_notifier(void *priv, struct cmdu_buff *cmdu)
+{
+	cntlr_dbg(LOG_STEER, "%s: received CMDU 0x%02X\n", __func__, cmdu_get_type(cmdu));
+
+	//TODO
+
+	return 0;
+}
+
+uint16_t cmdu_notifylist[] = {
+	CMDU_ASSOC_STA_LINK_METRICS_RESPONSE,
+	CMDU_BEACON_METRICS_RESPONSE,
+	CMDU_UNASSOC_STA_LINK_METRIC_RESPONSE,
+	CMDU_TYPE_TOPOLOGY_NOTIFICATION,
+	CMDU_ASSOCIATION_STATUS_NOTIFICATION,
+	CMDU_CLIENT_STEERING_BTM_REPORT,
+};
+
 extern struct steer_control rcpi;
 struct steer_control rcpi = {
-	.name = "rcpi",
+	.name = RCPI_PLUGIN_NAME,
 	.init = rcpi_steer_init,
-	.config = rcpi_steer_config,
+	.config = rcpi_steer_configure,
 	.exit = rcpi_steer_exit,
 	.steer = rcpi_steer,
+	.cmdu_notifier = rcpi_cmdu_notifier,
+	.num_cmdu = ARRAY_SIZE(cmdu_notifylist),
+	.cmdulist = cmdu_notifylist,
 };
 
 static int rcpi_steer_init(void **priv)
@@ -256,10 +453,12 @@ static int rcpi_steer_exit(void *priv)
 {
 	struct rcpi_steer_control *p = (struct rcpi_steer_control *)priv;
 
-	if (p)
+	if (p) {
+		timer_del(&p->t);
 		free(p);
+	}
 
-	cntlr_dbg(LOG_STEER, "%s\n", __func__);
+	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
 	return 0;
 }
 
