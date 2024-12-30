@@ -463,10 +463,6 @@ int cntlr_radio_get_beacon_channel(struct wifi_radio_element *radio,
 
 int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent);
 
-void cntlr_load_steer_modules(struct controller *c);
-void cntlr_unload_steer_modules(struct controller *c);
-void cntlr_reorder_steer_modules(struct controller *c);
-
 void cntrl_send_max_wifi_bh_hops_policy(struct controller *c);
 
 
@@ -476,5 +472,16 @@ int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu);
 
 void cntlr_inform_steer_modules(struct controller *c, struct sta *s);
 void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s);
+
+int cntlr_register_steer_module(struct controller *c, const char *name);
+int cntlr_unregister_steer_module(struct controller *c, char *name);
+
+void cntlr_load_steer_modules(struct controller *c);
+void cntlr_unload_steer_modules(struct controller *c);
+void cntlr_reorder_steer_modules(struct controller *c);
+
+int cntlr_configure_steer_module(struct steer_control *sc, void *cfg);
+int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s);
+int cntlr_notify_steer_module(struct steer_control *sc, struct cmdu_buff *cmdu);
 
 #endif /* CNTLR_H */

@@ -42,7 +42,6 @@
 #include "utils/utils.h"
 #include "config.h"
 #include "cntlr.h"
-#include "steer_module.h"
 
 #define CNTLR_STEER_MODULE_PATH		"/usr/lib/mapcontroller"
 

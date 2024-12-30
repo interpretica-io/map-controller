@@ -54,7 +54,6 @@
 #include "cntlr_ubus_dbg.h"
 #include "cntlr_map.h"
 #include "cntlr_cmdu.h"
-#include "steer_module.h"
 #include "cntlr_acs.h"
 #if (EASYMESH_VERSION > 2)
 #include "cntlr_qos.h"

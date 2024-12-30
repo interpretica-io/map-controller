@@ -46,7 +46,6 @@
 #include "config.h"
 #include "easymesh.h"
 #include "config_helpers.h"
-#include "steer_module.h"
 
 
 static int clean_agentlist(struct node_policy *p)
