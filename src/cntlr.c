@@ -322,35 +322,13 @@ struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *al
 	return NULL;
 }
 
-/* deprecated */
-struct netif_iface *_cntlr_iterate_fbss(struct controller *c, uint8_t *mac)
-{
-	struct node *n = NULL;
-	struct netif_radio *r = NULL;
-	struct netif_iface *p = NULL;
-
-	list_for_each_entry(n, &c->nodelist, list) {
-		list_for_each_entry(r, &n->radiolist, list) {
-			list_for_each_entry(p, &r->iflist, list) {
-				if (!memcmp(p->bss->bssid, mac, 6))
-					return p;
-			}
-		}
-	}
-
-	return NULL;
-}
-
 /* find fbss based on macaddr */
 struct netif_iface *cntlr_iterate_fbss(struct controller *c, uint8_t *mac)
 {
 	struct map_macaddr_entry *entry = NULL;
 
 	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_FBSS);
-
-	if (WARN_ON(!entry))
-		/* fall back to old find - TODO: deprecate */
-		return _cntlr_iterate_fbss(c, mac);
+	WARN_ON(!entry);
 
 	return (struct netif_iface*)entry->data;
 }
