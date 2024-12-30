@@ -70,22 +70,21 @@ struct wifi_radio_opclass {
 struct wifi_sta_meas_report {
 	struct list_head list;
 
+	bool requested;           /* matching query sent by cntlr for this report */
+	time_t rpt_time;          /* time when this report is logged */
+
+	/* Measurement report for Beacon report follows */
 	uint8_t opclass;
 	uint8_t channel;
-	uint64_t meas_start_time; /* measuring STA's TSF timer */
+	uint64_t meas_start_time; /* STA's TSF timer */
 	uint16_t meas_duration;
-	uint8_t rfi; /* Reported Frame Information */
+	uint8_t rfi;              /* Reported Frame Information */
 	uint8_t rcpi;
 	uint8_t rsni;
 	uint8_t bssid[6];
-	//uint8_t antena_id;
-	//uint32_t parent_tsf;
-
-	bool requested;	/* matching query sent by cntlr for this report */
-	bool stale;	/* outdated report got before most recent request sent */
-
-	uint32_t num_opt_subelem;
-	uint8_t optional[];
+	uint8_t antena_id;
+	uint32_t parent_tsf;
+	uint8_t optional[];       /* optional subelements */
 };
 
 struct wifi_cac_available_channel {
