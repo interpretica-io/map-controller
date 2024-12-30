@@ -808,183 +808,160 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 	return 0;
 }
 
-/* returns steer_control_config for current steer_control */
-struct steer_control_config *get_steer_control_config(struct controller *c)
+void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s)
 {
-	struct steer_control_config *e = NULL;
-	struct steer_control *sc;
-
-	if (!c)
-		return NULL;
-
-	sc = cntlr_get_steer_control(c);
-
-	if (!sc)
-		/* steer plugin is not loaded yet */
-		return NULL;
-
-	list_for_each_entry(e, &c->cfg.scclist, list) {
-		if (!strncmp(e->name, sc->name, 63))
-			return e;
-	}
-
-	return NULL;
+	//TODO: bSTA steer plugins
 }
 
-static void cntlr_configure_steer(struct controller *c, struct sta *s,
-			struct steer_control_config *e)
+void cntlr_inform_steer_modules(struct controller *c, struct sta *s)
 {
-	struct netif_radio *r;
-	struct radio_policy *rp = NULL;
-	struct steer_config scfg = {};
-
-	r = find_radio_by_bssid(c, s->bssid);
-	if (!r)
-		return;
-
-	if (!e)
-		return;
-
-	/* Ensure band is set in interface data struct */
-	s->fh->band = wifi_opclass_get_band(r->radio_el->cur_opclass.opclass[0].id);
-
-	rp = cntlr_get_radio_policy(&c->cfg, r->radio_el->macaddr);
-	if (!rp)
-		return;
-
-	/* RCPI threshold */
-	if (rp->rcpi_threshold > 0)
-		scfg.rcpi_threshold = rp->rcpi_threshold; /* band dependent */
-	else {
-		switch (rp->band) {
-			case BAND_5:
-				scfg.rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_5G;
-				break;
-			case BAND_6:
-				scfg.rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_6G;
-				break;
-			case BAND_DUAL:
-			case BAND_2:
-			default:
-				scfg.rcpi_threshold = CONFIG_DEFAULT_RCPI_TH_2G;
-		}
-	}
-
-	scfg.rcpi_hysteresis = 5; /* TODO: unused */
-
-	/* diffsnr */
-	if (e->diffsnr > 0)
-		scfg.rcpi_diffsnr = e->diffsnr;
-	else
-		scfg.rcpi_diffsnr = 8; /* default diffsnr */
-
-	/* bandsteer */
-	scfg.bandsteer = e->bandsteer;
-
-	/* maximum number of btm tries before assoc control */
-	/* TODO: use c->cfg */
-	scfg.max_btm_attempt = DEFAULT_MAX_BTM_ATTEMPT;
-
-	cntlr_configure_steer_module(c, &scfg);
-}
-
-static void cntlr_try_steer_sta(struct controller *c, struct sta *s)
-{
-	trace("%s:--->\n", __func__);
+	struct steer_control *sc = NULL;
 	struct steer_sta candidate = {
 		.sta = s->de_sta,
 		.nbrlist = NULL,
 		.meas_reportlist = &s->de_sta->meas_reportlist,
 		.best = NULL,
-		.band = s->fh->band,
 	};
-	struct steer_control_config *scc;
-	int ret;
+	struct node *n = NULL;
+	struct netif_radio *r;
 
-	memcpy(candidate.bssid, s->bssid, 6);
+	trace("%s:--->\n", __func__);
+	memcpy(candidate.bss.bssid, s->bssid, 6);
+	candidate.bss.band = s->fh->band;
 
-	/* check if sta should be steered */
-	ret = cntlr_maybe_steer_sta(c, &candidate);
-	if (ret) {
-		cntlr_dbg(LOG_STEER,
-			  "%s: cntlr_maybe_steer_sta() ret = %d\n",
-			  __func__, ret);
+	r = find_radio_by_bssid(c, s->bssid);
+	if (r) {
+		struct radio_policy *rp;
+
+		rp = cntlr_get_radio_policy(&c->cfg, r->radio_el->macaddr);
+		if (rp) {
+			candidate.bss.rcpi_threshold = rp->rcpi_threshold;
+			candidate.bss.report_rcpi_threshold = rp->report_rcpi_threshold;
+			candidate.bss.report_rcpi_hysteresis_margin = rp->report_rcpi_hysteresis_margin;
+			candidate.bss.util_threshold = rp->util_threshold;
+			candidate.bss.report_util_threshold = rp->report_util_threshold;
+		}
 	}
 
-	scc = get_steer_control_config(c);
-	if (!scc)
-		return;
+#if 0	//TODO
+	//TODO: candidate->nbrlist = cntlr->fbss_nbrlist
+	// Also, move nbrlist creation to cntlr main
 
-	switch (candidate.verdict) {
-	case STEER_VERDICT_OK:
-		if (!timestamp_expired(&s->de_sta->mapsta.stats.last_attempt_tsp,
-					scc->steer_retry_int)) {
-			cntlr_warn(LOG_STEER,
-				  "%s: last steer attempt < %us ago; skip steering\n",
-				   __func__, scc->steer_retry_int / 1000);
-			return;
+	INIT_LIST_HEAD(&candidate.nbrlist);
+	list_for_each_entry(n, &c->nodelist, list) {
+		struct netif_radio *r = NULL;
+		int ret;
+
+		list_for_each_entry(r, &n->radiolist, list) {
+			struct netif_iface *p = NULL;
+			uint8_t opclass = 0;
+			uint8_t ctrl_channel = 0;	/* 20MHz */
+
+			/* if (s->fh->band != r->radio_el->band) {
+				continue;
+			}
+			*/
+
+			ret = cntlr_radio_get_beacon_channel(r->radio_el, &opclass, &ctrl_channel);
+			if (ret)
+				continue;
+
+			list_for_each_entry(p, &r->iflist, list) {
+				struct steer_sta_target_bss *t;
+
+				if (!p->bss || !s->fh || !s->fh->bss)
+					continue;
+
+				if (memcmp(p->bss->ssid, s->fh->bss->ssid, 33))
+					continue;
+
+				t = calloc(1, sizeof(*t));
+				if (t) {
+					memcpy(t->bssid, p->bss->bssid, 6);
+					t->opclass = opclass;
+					t->channel = ctrl_channel;
+					list_add_tail(&t->list, &candidate.nbrlist);
+				}
+			}
 		}
-		if (!timestamp_expired(&s->de_sta->mapsta.stats.last_steer_tsp,
-					scc->steer_int)) {
-			cntlr_warn(LOG_STEER,
-				  "%s: last successful steer < %us ago; skip steering\n",
-				  __func__, scc->steer_int / 1000);
-			return;
-		}
-
-		cntlr_warn(LOG_STEER,
-			  "%s: client: " MACFMT ", src:" MACFMT ", dst:" MACFMT \
-			  ", reason: %s [src: rcpi %d, dst: rcpi %d]\n",
-			  __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid),
-			 MAC2STR(candidate.best->bssid),
-			 candidate.reason == STEER_REASON_LOW_RCPI ? "link quality" : "unknown",
-			 candidate.sta->rcpi, candidate.best->rcpi);
-
-		cntlr_steer_sta(c, s, candidate.best, candidate.mode, candidate.reason);
-		break;
-	case STEER_VERDICT_NOK:
-		return;
-	case STEER_VERDICT_MAYBE:
-		/* TODO: check next steer-control ? */
-		break;
-	case STEER_VERDICT_EXCLUDE:
-		/* STA excluded from subsequent steer attempts */
-		cntlr_warn(LOG_STEER,
-			  "%s: sticky STA excluded from steering, elapsed %us of %us\n",
-			  __func__,
-			  timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_attempt_tsp),
-			  scc->steer_disable_int / 1000);
-		if (timestamp_expired(&s->de_sta->mapsta.stats.last_attempt_tsp,
-					scc->steer_disable_int))
-			/* time up, allow steering again */
-			s->de_sta->mapsta.failed_steer_attempts = 0;
-
-		/* TODO: consider update of BTM steering disallowed STA list in agent */
-		break;
-	default:
-		break;
 	}
+#endif
 
+	list_for_each_entry(sc, &c->sclist, list) {
+		cntlr_maybe_steer_sta(sc, &candidate);
+
+		switch (candidate.verdict) {
+		case STEER_VERDICT_OK:
+			if (c->cfg.steer.plugin_policy == STEER_PLUGIN_POLICY_OR) {
+				cntlr_warn(LOG_STEER,
+					   "Steer STA: " MACFMT ", src-BSSID:" MACFMT
+					   ", target-BSSID:" MACFMT ", reason: %s\n",
+					   MAC2STR(s->de_sta->macaddr),
+					   MAC2STR(s->bssid),
+					   MAC2STR(candidate.best->bssid),
+					   candidate.reason == STEER_REASON_LOW_RCPI ? "link quality" :
+					   candidate.reason == STEER_REASON_LOW_THPUT ? "phyrate" :
+					   "unknown");
+
+				cntlr_steer_sta(c, s, candidate.best,
+						STEER_MODE_BTM_REQ,
+						candidate.reason);
+
+				return;
+			}
+
+			break;
+		case STEER_VERDICT_NOK:
+			if (c->cfg.steer.plugin_policy == STEER_PLUGIN_POLICY_AND)
+				return;
+
+			break;
+		default:
+			break;
+		}
+	}
 }
 
-static void cntlr_bcn_metrics_parse(atimer_t *t)
+int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu)
 {
-	trace("%s:--->\n", __func__);
+	struct steer_control *sc = NULL;
+	int ret = 0;
+	int i;
 
+	list_for_each_entry(sc, &c->sclist, list) {
+		for (i = 0; i < sc->num_cmdu; i++) {
+			if (cmdu_get_type(cmdu) == sc->cmdulist[i]) {
+				ret = cntlr_notify_steer_module(sc, cmdu);
+				break;
+			}
+		}
+	}
+
+	return ret;
+}
+
+void cntlr_bcn_metrics_timer_cb(atimer_t *t)
+{
 	struct sta *s = container_of(t, struct sta, bcn_metrics_timer);
 	struct node *n = s->fh->agent;
 	struct controller *c = n->cntlr;
-	struct netif_iface *bss = NULL;
-	struct wifi_sta_meas_report *b = NULL, *tmp;
-	struct steer_control_config *scc;
-	bool stale = true;
 
-	dbg("%s: STA " MACFMT" connected to " MACFMT " in Node " MACFMT"\n",
-	    __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(n->alid));
+	cntlr_dbg(LOG_STA, "%s: No Beacon Report from STA " MACFMT" yet.\n",
+		  __func__, MAC2STR(s->de_sta->macaddr));
 
+	if (!s->bcn_response_tmo) {
+		s->bcn_response_tmo = true;
+		timer_set(&s->bcn_metrics_timer, 30 * 1000);
+		cntlr_dbg(LOG_STA, "%s: Wait for 30s more.\n", __func__);
+	} else {
+		/* pop and free matching request(s) for the STA */
+		cntlr_clean_bcnreqlist_sta(c, s);
+		s->bcn_response_tmo = false;
+	}
+
+#if 0
 	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
-		dbg("bcn-report from " MACFMT " %s\n",
-		    MAC2STR(b->bssid), b->stale ? "(stale)":"");
+		dbg("bcn-report from " MACFMT "\n", MAC2STR(b->bssid));
 
 		/* Skip entry not in our network */
 		bss = cntlr_iterate_fbss(c, b->bssid);
@@ -996,170 +973,41 @@ static void cntlr_bcn_metrics_parse(atimer_t *t)
 			s->de_sta->num_meas_reports--;
 			continue;
 		}
-
-		if (stale && !b->stale)
-			/* at least one fresh metric found */
-			stale = false;
 	}
-
-	if (stale) {
-		/* only stale metrics, reschedule parse of the results */
-		timer_set(&s->bcn_metrics_timer,
-				s->bcn_report_wait_time * 1000);
-		return;
-	}
-
-	/* Steer */
-	scc = get_steer_control_config(c);
-	if (!scc)
-		return;
-
-	if (scc->enable_sta_steer) {
-		/* configure individually for each STA */
-		cntlr_configure_steer(c, s, scc);
-		cntlr_try_steer_sta(c, s);
-	}
-
+#endif
 	dbg("%s exiting\n", __func__);
 }
 
-/* TODO: deprecate after assoc control steering added */
-static void cntlr_init_sta_steer_counters(struct sta *s)
+static void node_free_sta(struct controller *c, struct sta *s)
 {
-	if (!s || !s->de_sta)
-		return;
-
-	s->de_sta->mapsta.stats = (struct wifi_steer_summary){0};
-
-	/* TODO: implement stats marked as NO_DATA */
-	s->de_sta->mapsta.stats.blacklist_attempt_cnt = STEER_STATS_NO_DATA;
-	s->de_sta->mapsta.stats.blacklist_success_cnt = STEER_STATS_NO_DATA;
-	s->de_sta->mapsta.stats.blacklist_failure_cnt = STEER_STATS_NO_DATA;
-}
-
-static struct wifi_sta_element *wifi_alloc_sta(uint8_t *macaddr)
-{
-	struct wifi_sta_element *wse = NULL;
-
-	wse = calloc(1, sizeof(struct wifi_sta_element));
-	if (!wse)
-		return NULL;
-
-	INIT_LIST_HEAD(&wse->meas_reportlist);
-	wse->num_meas_reports = 0;
-	memcpy(wse->macaddr, macaddr, 6);
-	wse->mapsta.pending_btm_resp_num = 0;
-
-	return wse;
-}
-
-void cntlr_toggle_sta_type(struct controller *c, struct sta *s)
-{
-	trace("%s: --->\n", __func__);
-
-	bool was_bsta = !!(s->type == IEEE1905);
-
-	/* remove old entry of previous type */
-	allmac_clean_entry(&c->mac_table, s->de_sta->macaddr, s->type);
-
-	/* change type */
-	s->type = was_bsta ? NON_IEEE1905 : IEEE1905;
-
-	/* add entry with new type */
-	allmac_insert(&c->mac_table, s->de_sta->macaddr,
-		was_bsta ? MAC_ENTRY_STA : MAC_ENTRY_BSTA,
-		(void *)s);
-}
-
-static void node_remove_sta(struct controller *c, struct node *n,
-			struct sta *s)
-{
-	enum device_type type = s->type;
-	uint8_t macaddr[6];
-
-	memcpy(macaddr, s->de_sta->macaddr, 6);
-
-	free_bcn_metrics(c, s);
+	free_bcn_metrics(s);
 	cntlr_clean_bcnreqlist_sta(c, s);
 	free(s->de_sta);
 	timer_del(&s->bcn_metrics_timer);
-	list_del(&s->list);
 	free(s);
-	n->sta_count--;
-
-	/* Remove MAC address from lookup table */
-	allmac_clean_entry(&c->mac_table, macaddr,
-		type == NON_IEEE1905 ? MAC_ENTRY_STA : MAC_ENTRY_BSTA);
 }
 
-struct sta *cntlr_add_sta(struct controller *c, struct node *n,
-		uint8_t *macaddr, bool is_bsta)
+void node_add_sta(struct node *n, struct sta *s)
 {
-	struct sta *s;
-
-	s = cntlr_find_sta(c, macaddr);
-	if (s) {
-		if ((s->type == IEEE1905 && !is_bsta) ||
-		    (s->type == NON_IEEE1905 && is_bsta)) {
-			/* should never happen; trying to rootcause crash */
-			warn("%s: type of sta "MACFMT" has toggled!\n",
-			     __func__, MAC2STR(macaddr));
-			cntlr_toggle_sta_type(c, s);
-		}
-		return s;
-	}
-
-	if (n->sta_count >= LIMIT_STA_COUNT) {
-		time_t least_used_sta_time = (time_t)(~(time_t)0);
-		struct sta *least_used_sta = NULL;
-
-		list_for_each_entry(s, &n->stalist, list) {
-			if ((uint64_t)s->lookup_time < (uint64_t)least_used_sta_time) {
-				least_used_sta = s;
-				least_used_sta_time = s->lookup_time;
-			}
-		}
-
-		if (least_used_sta) {
-			dbg("%s: removing least used sta with mac " MACFMT " to add a "
-			    "new STA " MACFMT "\n",
-			    __func__,
-			    MAC2STR(least_used_sta->de_sta->macaddr),
-			    MAC2STR(macaddr));
-			node_remove_sta(c, n, least_used_sta);
-		} else {
-			dbg("%s: failed to find least used sta\n", __func__);
-		}
-	}
-
-	s = calloc(1, sizeof(struct sta));
-	if (!s)
-		return NULL;
-
-	s->de_sta = wifi_alloc_sta(macaddr);
-	if (!s->de_sta) {
-		free(s);
-		return NULL;
-	}
-
-	s->type = is_bsta ? IEEE1905
-	                  : NON_IEEE1905;
-
-	INIT_LIST_HEAD(&s->umetriclist);
 	list_add(&s->list, &n->stalist);
 	n->sta_count++;
-	allmac_insert(&c->mac_table, macaddr,
-		is_bsta ? MAC_ENTRY_BSTA : MAC_ENTRY_STA,
-		(void *)s);
+}
 
-	timer_init(&s->bcn_metrics_timer, cntlr_bcn_metrics_parse);
-	timer_init(&s->btm_req_timer, cntlr_btm_req_timer_cb);
+void cntlr_remove_sta(struct controller *c, struct sta *s)
+{
+	//TODO: move sta to history
 
-	cntlr_init_sta_steer_counters(s);
+	sta_del(c->sta_table, s->macaddr);
+}
 
-	time(&s->lookup_time);
+static void node_remove_sta(struct controller *c, struct node *n, struct sta *s)
+{
+	list_del(&s->list);
+	n->sta_count--;
 
-	return s;
+	node_free_sta(c, s);
+
+	cntlr_remove_sta(c, s);
 }
 
 struct cmdu_buff *_cntlr_gen_sta_metric_query(struct controller *c, struct sta *s)
@@ -1367,6 +1215,27 @@ void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio)
 	wifi_opclass_reset(&radio->cur_opclass);
 }
 
+int cntlr_radio_get_beacon_channel(struct wifi_radio_element *radio,
+				   uint8_t *opclass, uint8_t *channel)
+{
+	struct wifi_radio_opclass *curr = &radio->cur_opclass;
+
+	*channel = 0;
+	*opclass = 0;
+
+	for (int i = 0; i < curr->num_opclass; i++) {
+		struct wifi_radio_opclass_entry *e = &curr->opclass[i];
+
+		if (e->bandwidth == 20) {
+			*opclass = e->id;
+			*channel = e->channel[0].channel;
+			return 0;
+		}
+	}
+
+	return -1;
+}
+
 int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
 				uint8_t channel, uint8_t txpower)
 {
@@ -1532,7 +1401,7 @@ void cntlr_clean_bcnreqlist_sta(struct controller *c, struct sta *s)
 
 	list_for_each_entry_safe(b, tmp, &c->bcnreqlist, list) {
 		if (!memcmp(b->sta_mac, s->de_sta->macaddr, 6)) {
-			dbg("%s found bcnreq for sta:" MACFMT ", remove it\n",
+			dbg("%s Remove Beacon Request for STA " MACFMT "\n",
 			    __func__, MAC2STR(b->sta_mac));
 			list_del(&b->list);
 			free(b);

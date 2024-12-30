@@ -2551,69 +2551,24 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
 	return 0;
 }
 
-void cntlr_mark_bcnlist_stale(struct controller *c, struct sta *s)
-{
-	struct wifi_sta_meas_report *b = NULL, *tmp;
-
-	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
-		b->stale = true;
-	}
-}
-
-static void cntlr_get_bcn_metrics(struct controller *c, struct sta *s, bool match_band)
-{
-	trace("%s: --->\n", __func__);
-
-	int num_req = 0;
-	int wt = BCN_REPORT_STALE_TIME;
-
-	if (s->bcn_report_wait_time > BCN_REPORT_STALE_TIME)
-		wt = s->bcn_report_wait_time;
-
-	if (!timestamp_expired(&s->last_bcn_metrics_query, wt * 1000)) {
-		/* Avoid too frequent beacon requests */
-		dbg("|%s:%d| skipping new bcn metrics req - to early\n",
-		    __func__, __LINE__);
-		return;
-	}
-
-	/* Mark all old metrics stale */
-	cntlr_mark_bcnlist_stale(c, s);
-
-	/* Get fresh metrics */
-	dbg("|%s:%d| requesting beacon metrics from " MACFMT "\n",
-	    __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
-	num_req = cntlr_request_bcn_metrics_sta(c, s, match_band);
-	if (WARN_ON(num_req <= 0))
-		return;
-
-	timestamp_update(&s->last_bcn_metrics_query);
-
-	if (num_req * 3 <= BCN_REPORT_WAIT_MAX)
-		/* agent needs 3 secs for each channel */
-		s->bcn_report_wait_time = num_req * 3;
-	else
-		s->bcn_report_wait_time = BCN_REPORT_WAIT_MAX;
-
-	/* Schedule parse of the results */
-	dbg("|%s:%d| (re)scheduling response parse in %d seconds\n",
-	    __func__, __LINE__, s->bcn_report_wait_time);
-	timer_set(&s->bcn_metrics_timer, s->bcn_report_wait_time * 1000);
-}
-
 int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				     struct node *n)
 {
-	int i, idx = 0;
-	int offset = 0;
-	struct controller *c = (struct controller *) cntlr;
+#define INFORM_STA_MAXNUM	64
+	struct sta *inform_stalist[INFORM_STA_MAXNUM] = {0};
+	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tv[3][TLV_MAXNUM] = { 0 };
+	int offset = 0;
+	int iidx = 0;
+	int idx = 0;
 	int ret;
+	int i;
+
 
 	trace("%s: --->\n", __func__);
 
-	dbg("parsing sta link metric response |" MACFMT ", node %p\n",
-			MAC2STR(cmdu->origin), n);
+	cntlr_dbg(LOG_STA, "STA-Link Metrics Response from " MACFMT ", node %p\n",
+		  MAC2STR(cmdu->origin), n);
 
 	ret = map_cmdu_parse_tlvs(cmdu, tv, 3, n->map_profile);
 	if (ret) {
@@ -2624,15 +2579,12 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 
 	/* TODO: use while[0][idx]*/
 	if (tv[0][0]) {
-		struct sta *s;
 		uint8_t *tv_data = (uint8_t *)tv[0][0]->data;
 		struct tlv_assoc_sta_link_metrics *p =
 			(struct tlv_assoc_sta_link_metrics *)tv_data;
-		struct netif_radio *r;
-		struct radio_policy *rp;
-		struct steer_control_config *scc;
+		struct sta *s;
 
-		s = cntlr_find_sta(c, p->macaddr);
+		s = cntlr_find_sta(c->sta_table, p->macaddr);
 		if (!s)
 			return -1;
 
@@ -2652,83 +2604,32 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			s->de_sta->dl_est_thput = BUF_GET_BE32(b->dl_thput);
 			s->de_sta->ul_est_thput = BUF_GET_BE32(b->ul_thput);
 			s->time_delta = BUF_GET_BE32(b->time_delta);
-			/* Update measurement time */
+			/* record link-metrics-response receive time */
 			time(&s->de_sta->tsp);
 			s->de_sta->rcpi = b->ul_rcpi;
 
 			offset += sizeof(*b);
 		}
 
-		r = find_radio_by_bssid(c, s->bssid);
-		if (!r)
-			return -1;
-
-		rp = cntlr_get_radio_policy(&c->cfg, r->radio_el->macaddr);
-		scc = get_steer_control_config(c);
-
-		if (scc && rp) {
-			dbg("%s: STA rcpi = %d, threshold rcpi = %d",
-			    __func__, s->de_sta->rcpi, rp->report_rcpi_threshold);
-
-			if (s->type == IEEE1905 &&
-				s->de_sta->rcpi < rp->report_rcpi_threshold) {
-				if (scc->enable_bsta_steer && scc->use_bcn_metrics)  {
-					/* Get bcn metrics for bsta */
-					dbg("|%s:%d| request bcn metrics from bsta\n",
-					    __func__, __LINE__);
-					cntlr_mark_bcnlist_stale(c, s);
-					cntlr_request_bcn_metrics_bsta(c, s);
-					/* TODO: set timeout here (?) */
-				}
-			} else if (s->type == NON_IEEE1905 &&
-			           s->de_sta->rcpi < rp->report_rcpi_threshold) {
-				/* Get bcn metrics */
-				if (scc->enable_sta_steer && scc->use_bcn_metrics) {
-					 /* if only one agent and bandsteer disabled
-					 * then don't send request for bcn metrics
-					 */
-					if (c->num_nodes > 1 || scc->bandsteer)
-						cntlr_get_bcn_metrics(c, s, !scc->bandsteer);
-				}
-
-				/* Get usta metrics for each agent in mesh */
-				if (scc->enable_sta_steer && scc->use_usta_metrics) {
-					struct node *no = NULL;
-
-					dbg("|%s:%d| request usta metrics from sta\n",
-					    __func__, __LINE__);
-					free_usta_metrics(c, s);
-					list_for_each_entry(no, &c->nodelist, list) {
-						cntlr_request_usta_metrics(c, no, s);
-					}
-				}
-			} else if (s->type == NON_IEEE1905 &&
-			           s->de_sta->rcpi >= rp->report_rcpi_threshold) {
-				if (scc->use_bcn_metrics && timer_pending(&s->bcn_metrics_timer)) {
-					cntlr_mark_bcnlist_stale(c, s);
-					timer_del(&s->bcn_metrics_timer);
-				}
-			}
-		}
+		if (iidx < INFORM_STA_MAXNUM - 1)
+			inform_stalist[iidx++] = s;
 	}
 
 	idx = 0;
 	while (tv[2][idx]) {
-		struct sta *s;
 		uint8_t *tv_data = (uint8_t *)tv[2][idx]->data;
 		struct tlv_sta_ext_link_metric *p =
 			(struct tlv_sta_ext_link_metric *)tv_data;
+		struct sta *s;
 
-		s = cntlr_find_sta(c, p->macaddr);
-		if (!s)
-			return -1;
-
-
-		s = cntlr_find_sta(c, p->macaddr);
+		s = cntlr_find_sta(c->sta_table, p->macaddr);
 		if (!s)
 			return -1;
 
 		offset = sizeof(*p);
+		/* XXX: if num_bss > 1, then sta's bssid, rate and utilization
+		 * may get overridden with the last entry, which is undesirable.
+		 */
 		for (i = 0; i < p->num_bss; i++) {
 			struct sta_ext_link_metric_bss *b =
 				(struct sta_ext_link_metric_bss *)&tv_data[offset];
@@ -2748,8 +2649,25 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			s->de_sta->ul_utilization = BUF_GET_BE32(b->tx_util);
 
 			offset += sizeof(*b);
+			//TODO: skip remaining if num_bss > 1; reason above
 		}
 		idx++;
+	}
+
+	/* A scalable approach is to notify the cmdu via cntlr_notify_cmdu(),
+	 * and allow the plugin to take care of the rest -
+	 *
+	 * For now, inform steer plugins about the STAs.
+	 */
+	for (i = 0; i < iidx; i++) {
+		struct sta *s = inform_stalist[i];
+
+		sta_link_metrics_process(s);
+
+		if (c->cfg.steer.enable_sta_steer && !s->is_bsta)
+			cntlr_inform_steer_modules(c, s);
+		else if (c->cfg.steer.enable_bsta_steer && s->is_bsta)
+			cntlr_inform_bsteer_modules(c, s);
 	}
 
 	return 0;
@@ -2981,42 +2899,47 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 
 	resp = (struct tlv_beacon_metrics_resp *) tv[0][0]->data;
 
-	br = cntlr_find_bcnreq(c, resp->sta_macaddr, cmdu->origin);
-	if (br && !timestamp_expired(&br->tsp, br->request_num * 5 * 1000))
-		/* matching request found for this response */
-		requested = true;
-	else {
-		dbg("|%s:%d| no active request for metrics "\
-			"of STA "MACFMT" on agent "MACFMT"\n",
-			__func__, __LINE__,
-			MAC2STR(resp->sta_macaddr),
-			MAC2STR(cmdu->origin));
-		requested = false;
-	}
-
-	s = cntlr_find_sta(c, resp->sta_macaddr);
+	s = cntlr_find_sta(c->sta_table, resp->sta_macaddr);
 	if (!s) {
-		dbg("|%s:%d| beacon metrics client "MACFMT" not found!\n",
-				__func__, __LINE__, MAC2STR(resp->sta_macaddr));
+		dbg("%s: Ignore beacon report for unknown STA "MACFMT"\n",
+		    __func__, MAC2STR(resp->sta_macaddr));
 		return -1;
 	}
+
+	timer_del(&s->bcn_metrics_timer);
+
+
+	/* pop and free matching request(s) for the STA */
+	cntlr_clean_bcnreqlist_sta(c, s);
 
 	ppos = resp->element;
 	for (i = 0; i < resp->num_element; i++) {
 		struct bcn_meas_element *elem;
 		struct wifi_sta_meas_report *b;
 
-		elem = (struct bcn_meas_element *) ppos;
+		elem = (struct bcn_meas_element *)ppos;
 
 		if (elem->tag_number != 0x27) {
-			warn("|%s:%d| received beacon report with" \
-				 "unexpected data\n", __func__, __LINE__);
+			warn("%s: Skip meas-report element != 0x27\n", __func__);
 			ppos = ppos + elem->tag_length + 2;
 			continue;
 		}
 
 		if (hwaddr_is_zero(elem->bssid)) {
-			/* Move to the next measurement report */
+			ppos = ppos + elem->tag_length + 2;
+			continue;
+		}
+
+		cntlr_err(LOG_STEER, "beacon report: {STA:"MACFMT", bssid:"
+			  MACFMT", rcpi:%u, opclass:%u, channel:%u}\n",
+			  MAC2STR(s->de_sta->macaddr), MAC2STR(elem->bssid),
+			  elem->rcpi, elem->op_class, elem->channel);
+
+		if (!wifi_opclass_has_channel(elem->op_class, elem->channel)) {
+			cntlr_err(LOG_STEER, "%s: skip beacon report"
+				  " with invalid channel/opclass combination: "
+				  "{%u/%u}\n", __func__, elem->channel,
+				  elem->op_class);
 			ppos = ppos + elem->tag_length + 2;
 			continue;
 		}
@@ -3025,13 +2948,13 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		if (!b)
 			return -ENOMEM;
 
-		/* Keep only MAX_NUM_MEAS_REPORT results per STA */
+		/* limit number of saved meas-reports per STA */
 		if (s->de_sta->num_meas_reports >= c->cfg.bcn_metrics_max_num) {
 			struct wifi_sta_meas_report *rep = NULL;
 
-			dbg("%s %d removing oldest bcn measurement from the list\n",
-			    __func__, __LINE__);
-			/* remove oldest element */
+			dbg("%s: dropping oldest beacon report for STA" MACFMT "\n",
+			    __func__, MAC2STR(s->de_sta->macaddr));
+
 			rep = list_last_entry(&s->de_sta->meas_reportlist, struct wifi_sta_meas_report, list);
 			if (rep) {
 				list_del(&rep->list);
@@ -3040,38 +2963,26 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			}
 		}
 
-		dbg("%s %d adding new bcn measurement to the list\n",
-		    __func__, __LINE__);
+		dbg("%s: adding beacon report for STA" MACFMT "\n",
+		    __func__, MAC2STR(s->de_sta->macaddr));
 
-		cntlr_err(LOG_STEER, "bcn-resp: {macaddr:"MACFMT", bssid:"MACFMT", rcpi:%u, opclass:%u, channel:%u}\n", MAC2STR(s->de_sta->macaddr), MAC2STR(elem->bssid), elem->rcpi, elem->op_class, elem->channel);
-
-		if (!wifi_opclass_has_channel(elem->op_class, elem->channel)) {
-			cntlr_err(LOG_STEER, "%s: dropping beacon report" \
-				  " with invalid channel/opclass combination:" \
-				  "{%u/%u}\n", __func__, elem->channel,
-				  elem->op_class);
-			ppos = ppos + elem->tag_length + 2;
-			continue;
-		}
-
-		/* fill in new measurement with data */
 		memcpy(b->bssid, elem->bssid, 6);
 		b->channel = elem->channel;
 		b->opclass = elem->op_class;
 		b->rcpi = elem->rcpi;
 		b->rsni = elem->rsni;
-		b->requested = requested;
-		/* TODO: only most recent measurement marked as fresh */
-		b->stale = false;
+		b->antena_id = elem->antena_id;
+		b->parent_tsf = BUF_GET_LE32(elem->tsf);
 		memcpy(&b->meas_start_time, &elem->start_time, 8);
+		time(&b->rpt_time);
 
-		/* add new measurement to the queue */
 		list_add(&b->list, &s->de_sta->meas_reportlist);
 		s->de_sta->num_meas_reports++;
 
-		/* Move to the next measurement report */
 		ppos = ppos + elem->tag_length + 2;
 	}
+
+	ret = cntlr_notify_plugins(c, cmdu);
 
 	return ret;
 }
