@@ -128,7 +128,7 @@ static bool is_bandsteer_allowed(void *priv)
 struct rcpi_steer_sta_data *rcpi_lookup_sta(struct rcpi_steer_control *ctl,
 					    uint8_t *macaddr)
 {
-	struct rcpi_steer_sta_data *st;
+	struct rcpi_steer_sta_data *st = NULL;
 
 	list_for_each_entry(st, &ctl->stalist, list) {
 		if (!memcmp(st->macaddr, macaddr, 6))
@@ -205,7 +205,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	struct rcpi_steer_control *sc = (struct rcpi_steer_control *)priv;
 	struct rcpi_steer_sta_data *st = rcpi_lookup_sta(sc, s->sta->macaddr);
 	struct wifi_sta_meas_report *b = NULL;
-	uint8_t rcpi = s->sta->rcpi;
+	uint8_t curr_rcpi = s->sta->rcpi;
 
 	cntlr_trace(LOG_STEER, "%s: --------->\n", __func__);
 
@@ -231,13 +231,13 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	cntlr_dbg(LOG_STEER,
 		  "%s: STA " MACFMT " has RCPI = %u\n",
 		  __func__, MAC2STR(s->sta->macaddr),
-		  rcpi);
+		  curr_rcpi);
 
 	cntlr_dbg(LOG_STEER,
 		  "%s: Configured RCPI steering threshold = %u\n",
 		  __func__, sc->rcpi_threshold);
 
-	if (rcpi < sc->report_rcpi_threshold) {
+	if (curr_rcpi < sc->report_rcpi_threshold) {
 		int ret;
 
 		// CNTLR_CMD(send-beacon-metrics-request)
@@ -251,7 +251,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		return 0;
 	}
 
-	if (rcpi >= sc->rcpi_threshold) {
+	if (curr_rcpi >= sc->rcpi_threshold) {
 		/* RCPI above threshold level */
 		cntlr_dbg(LOG_STEER,
 			  "%s: STA " MACFMT " has RCPI above steering threshold\n",
@@ -291,11 +291,11 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 				  __func__, MAC2STR(s->bss.bssid), b->rcpi);
 		if (!is_meas_old(b->rpt_time, 10) && !memcmp(b->bssid, s->bss.bssid, 6) && !s->best) {
 			/* Current BSS's measurement is set as tmp best */
-			rcpi = b->rcpi;
+			curr_rcpi = b->rcpi;
 			s->best = b;
 			cntlr_dbg(LOG_STEER,
 				  "%s: new best (local) rcpi:%u based on measurement report\n",
-				  __func__, rcpi);
+				  __func__, curr_rcpi);
 			//break;
 		}
 	}
@@ -350,10 +350,10 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		}
 	}
 
-	if (s->best->rcpi - rcpi < sc->diffsnr) {
+	if (s->best->rcpi - curr_rcpi < sc->diffsnr) {
 		/* New best rcpi is not good enough */
 		cntlr_dbg(LOG_STEER, "%s: best_rcpi[%d] - rcpi[%d] < diff_rcpi[%d]\n",
-			  __func__, s->best->rcpi, rcpi, sc->diffsnr);
+			  __func__, s->best->rcpi, curr_rcpi, sc->diffsnr);
 		s->verdict = STEER_VERDICT_NOK;
 		return 0;
 	}

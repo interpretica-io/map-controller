@@ -171,7 +171,6 @@ void cntlr_load_steer_modules(struct controller *c)
 	}
 
 	list_for_each_entry(e, &c->cfg.steerplugins, list) {
-		struct steer_control *sc = NULL;
 		int ret = 0;
 
 		sc = cntlr_lookup_steer_module(c, e->name);
