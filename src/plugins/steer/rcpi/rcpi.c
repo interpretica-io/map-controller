@@ -420,32 +420,114 @@ static int rcpi_steer_init(void **priv)
 
 	*priv = p;
 	p->self = &rcpi;
-	p->low = 90;
-	/* Initial values to be updated with steer_config */
 	p->rcpi_threshold = DEFAULT_RCPI_THRESHOLD;
-	p->hysteresis = DEFAULT_RCPI_HYSTERESIS;
+	p->rcpi_hysteresis = DEFAULT_RCPI_HYSTERESIS;
 	p->diffsnr = DEFAULT_RCPI_DIFFSNR;
-	p->max_btm_attempt = DEFAULT_MAX_BTM_ATTEMPT;
+	p->max_btm_attempt = DEFAULT_MAX_STEER_ATTEMPT;
+	p->steer_int = DEFAULT_STEER_INT;
+	p->steer_retry_int = DEFAULT_STEER_RETRY_INT;
+	p->steer_disable_int = DEFAULT_STEER_DISABLE_INT;
+
+	timer_init(&p->t, rcpi_timer_cb);
 
 	cntlr_info(LOG_STEER, "%s", "RCPI based STA steering initalized");
 	return 0;
 }
 
-static int rcpi_steer_config(void *priv, struct steer_config *cfg)
+static int rcpi_steer_configure(void *priv, void *config_section)
 {
+	enum {
+		RCPI_ENABLED,
+		RCPI_ALLOW_BANDSTEER,
+		RCPI_DIFFSNR,
+		RCPI_STEER_RETRY_INT,
+		RCPI_STEER_INT,
+		RCPI_STEER_DISABLE_INT,
+		RCPI_USE_BCN_METRICS,
+		RCPI_USE_USTA_METRICS,
+		NUM_RCPI_ATTRS,
+	};
+	const struct uci_parse_option opts[] = {
+		[RCPI_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING },
+		[RCPI_ALLOW_BANDSTEER] = { .name = "bandsteer", .type = UCI_TYPE_STRING },
+		[RCPI_DIFFSNR] = { .name = "diffsnr", .type = UCI_TYPE_STRING },
+		[RCPI_STEER_RETRY_INT] = { .name = "steer_retry_int", .type = UCI_TYPE_STRING },
+		[RCPI_STEER_INT] = { .name = "steer_int", .type = UCI_TYPE_STRING },
+		[RCPI_STEER_DISABLE_INT] = { .name = "steer_disable_int", .type = UCI_TYPE_STRING },
+		[RCPI_USE_BCN_METRICS] = { .name = "use_bcn_metrics", .type = UCI_TYPE_STRING },
+		[RCPI_USE_USTA_METRICS] = { .name = "use_usta_metrics", .type = UCI_TYPE_STRING },
+	};
 	struct rcpi_steer_control *p = (struct rcpi_steer_control *)priv;
+	struct uci_section *s = (struct uci_section *)config_section;
+	struct uci_option *tb[NUM_RCPI_ATTRS] = {0};
 
+
+	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
 	if (!p)
 		return -1;
 
-	p->rcpi_threshold = cfg->rcpi_threshold;
-	p->hysteresis = cfg->rcpi_hysteresis;
-	p->diffsnr = cfg->rcpi_diffsnr;
-	p->bandsteer = cfg->bandsteer;
-	p->max_btm_attempt = cfg->max_btm_attempt;
+	uci_parse_section(s, opts, NUM_RCPI_ATTRS, tb);
 
-	cntlr_dbg(LOG_STEER, "%s\n", __func__);
+	if (strncmp(s->e.name, RCPI_PLUGIN_NAME, strlen(s->e.name)))
+		return 0;	/* not our config */
 
+	if (tb[RCPI_ENABLED]) {
+		const char *val = tb[RCPI_ENABLED]->v.string;
+
+		p->enabled = atoi(val) == 1 ? true : false;
+	}
+
+	if (tb[RCPI_ALLOW_BANDSTEER]) {
+		const char *val = tb[RCPI_ALLOW_BANDSTEER]->v.string;
+
+		p->bandsteer = atoi(val) == 1 ? true : false;
+	}
+
+	if (tb[RCPI_DIFFSNR]) {
+		const char *val = tb[RCPI_DIFFSNR]->v.string;
+		int diffsnr = atoi(val);
+
+		if (diffsnr > 0)
+			p->diffsnr = diffsnr * 2;	/* store as SNI */
+	}
+
+	if (tb[RCPI_STEER_RETRY_INT]) {
+		const char *val = tb[RCPI_STEER_RETRY_INT]->v.string;
+		int ival = atoi(val);
+
+		if (ival > 0)
+			p->steer_retry_int = ival;
+	}
+
+	if (tb[RCPI_STEER_INT]) {
+		const char *val = tb[RCPI_STEER_INT]->v.string;
+		int ival = atoi(val);
+
+		if (ival > 0)
+			p->steer_int = ival;
+	}
+
+	if (tb[RCPI_STEER_DISABLE_INT]) {
+		const char *val = tb[RCPI_STEER_DISABLE_INT]->v.string;
+		int ival = atoi(val);
+
+		if (ival > 0)
+			p->steer_disable_int = ival;
+	}
+
+	if (tb[RCPI_USE_BCN_METRICS]) {
+		const char *val = tb[RCPI_USE_BCN_METRICS]->v.string;
+
+		p->use_bcn_metrics = atoi(val) == 1 ? true : false;
+	}
+
+	if (tb[RCPI_USE_USTA_METRICS]) {
+		const char *val = tb[RCPI_USE_USTA_METRICS]->v.string;
+
+		p->use_usta_metrics = atoi(val) == 1 ? true : false;
+	}
+
+	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
 	return 0;
 }
 
