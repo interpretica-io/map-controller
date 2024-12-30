@@ -90,13 +90,15 @@ struct bcn_meas_element {
 	uint8_t bssid[6];
 	uint8_t antena_id;
 	uint8_t tsf[4];
+	/* optional subelements */
 	uint8_t frame[];
 };
 
 struct bcnreq {
 	uint8_t sta_mac[6];
 	uint8_t agent_mac[6];
-	struct timespec tsp;
+	struct timespec tsp;	//TODO: deprecate
+	time_t req_time;
 	int request_num;
 
 	struct list_head list;
@@ -440,8 +442,6 @@ bool cntlr_resync_config(struct controller *c, bool reload);
 
 int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el);
 void cntlr_clean_bcnreqlist_sta(struct controller *c, struct sta *s);
-void free_bcn_metrics(struct controller *c, struct sta *s);
-void free_usta_metrics(struct controller *c, struct sta *s);
 
 int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
 				 uint8_t channel, uint8_t preference);

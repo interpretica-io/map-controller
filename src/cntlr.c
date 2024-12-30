@@ -714,7 +714,7 @@ static int invoke_disconnect_sta_by_bssid(struct controller *c, unsigned char *b
 	return 0;
 }
 
-static void cntlr_btm_req_timer_cb(atimer_t *t)
+void cntlr_btm_req_timer_cb(atimer_t *t)
 {
 	trace("%s:--->\n", __func__);
 
@@ -1658,33 +1658,6 @@ static void cntlr_clean_nodelist(struct controller *c)
 		node_clean_radiolist(c, n);
 		list_del(&n->list);
 		free(n);
-	}
-}
-
-void free_bcn_metrics(struct controller *c, struct sta *s)
-{
-	dbg("%s: --->\n", __func__);
-	struct wifi_sta_meas_report *b = NULL, *tmp;
-
-	if (!s || !s->de_sta) {
-		dbg("%s: Unexpected empty STA reference!\n", __func__);
-		return;
-	}
-
-	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
-		list_del(&b->list);
-		free(b);
-		s->de_sta->num_meas_reports--;
-	}
-}
-
-void free_usta_metrics(struct controller *c, struct sta *s)
-{
-	struct una_sta_metrics *u = NULL, *tmp;
-
-	list_for_each_entry_safe(u, tmp, &s->umetriclist, list) {
-		list_del(&u->list);
-		free(u);
 	}
 }
 
