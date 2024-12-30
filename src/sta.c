@@ -18,10 +18,10 @@
 #include <easy/easy.h>
 #include <wifidefs.h>
 
+#include "utils/debug.h"
 #include "wifi_dataelements.h"
 #include "timer.h"
 #include "sta.h"
-#include "utils/debug.h"
 
 
 extern void cntlr_bcn_metrics_timer_cb(atimer_t *t);
@@ -170,23 +170,3 @@ void free_usta_metrics(struct sta *s)
 	}
 #endif
 }
-
-
-#if 0
-void sta_table_print(struct hlist_head *table)
-{
-	struct sta *s = NULL;
-	int idx;
-
-	for (idx = 0; idx < STA_HASHTABLE_SIZE; idx++) {
-		if (hlist_empty(&table[idx]))
-			continue;
-
-		printf("[%3d]: ", idx);
-		hlist_for_each_entry(s, &table[idx], hlist) {
-			printf(MACFMT ", ", MAC2STR(s->macaddr));
-		}
-		printf("\n");
-	}
-}
-#endif
