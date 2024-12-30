@@ -75,14 +75,14 @@ struct scan_req_data {
 };
 
 struct bcn_meas_element {
-	uint8_t tag_number;
+	uint8_t tag_number;          /* 0x27 = Measurement Report element */
 	uint8_t tag_length;
 	uint8_t meas_token;
 	uint8_t meas_report_mode;
-	uint8_t meas_report_type;
+	uint8_t meas_report_type;    /* 0x05 = Beacon Report */
 	uint8_t op_class;
 	uint8_t channel;
-	uint8_t start_time[8]; /* measuring STA's TSF timer */
+	uint8_t start_time[8];       /* measuring STA's TSF timer */
 	uint8_t duration[2];
 	uint8_t frame_info;
 	uint8_t rcpi;
@@ -354,8 +354,7 @@ struct controller {
 	void *subscriber;
 	bool subscribed;
 
-	struct list_head sclist;	/* steer_control module list */
-	struct steer_control *sctrl;	/* active steer-control module */
+	struct list_head sclist;	/* struct steer_control plugin list */
 
 #if (EASYMESH_VERSION > 2)
 	void *dpp;
@@ -459,10 +458,23 @@ uint8_t ctrl_radio_cur_opclass_id(struct wifi_radio_element *radio);
 uint8_t ctrl_radio_cur_opclass_ctrl_chan(struct wifi_radio_element *radio);
 uint8_t ctrl_radio_cur_opclass_max_bw(struct wifi_radio_element *radio);
 
+int cntlr_radio_get_beacon_channel(struct wifi_radio_element *radio,
+				   uint8_t *opclass, uint8_t *channel);
+
 int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent);
 
 void cntlr_load_steer_modules(struct controller *c);
 void cntlr_unload_steer_modules(struct controller *c);
+void cntlr_reorder_steer_modules(struct controller *c);
+
 void cntrl_send_max_wifi_bh_hops_policy(struct controller *c);
+
+
+void node_add_sta(struct node *n, struct sta *s);
+
+int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu);
+
+void cntlr_inform_steer_modules(struct controller *c, struct sta *s);
+void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s);
 
 #endif /* CNTLR_H */
