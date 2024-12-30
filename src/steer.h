@@ -21,7 +21,7 @@
 extern "C" {
 #endif
 
-#define DEFAULT_MAX_BTM_ATTEMPT 3
+#define DEFAULT_MAX_STEER_ATTEMPT	-1	// no limit to steer attempts
 
 enum steer_verdict {
 	STEER_VERDICT_UNDECIDED,
