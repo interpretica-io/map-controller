@@ -2388,6 +2388,8 @@ static void add_array_meas_reportlist(struct blob_buf *bb, struct sta *s)
 
 	t = blobmsg_open_array(bb, "meas_reportlist");
 	list_for_each_entry(bcn, &s->de_sta->meas_reportlist, list) {
+		char tmbuf[32] = {0};
+		struct tm *tminfo;
 		void *tt;
 
 		tt = blobmsg_open_table(bb, "");
@@ -2398,7 +2400,9 @@ static void add_array_meas_reportlist(struct blob_buf *bb, struct sta *s)
 		hwaddr_ntoa(bcn->bssid, bssstr);
 		blobmsg_add_string(bb, "bssid", bssstr);
 		blobmsg_add_u32(bb, "requested", bcn->requested);
-		blobmsg_add_u32(bb, "stale", bcn->stale);
+		tminfo = localtime(&bcn->rpt_time);
+		strftime(tmbuf, sizeof(tmbuf), "%Y-%m-%dT%H:%M:%S%z", tminfo);
+		blobmsg_add_string(bb, "report_time", tmbuf);
 		blobmsg_add_u64(bb, "meas_start_time", bcn->meas_start_time);
 		blobmsg_close_table(bb, tt);
 	}
