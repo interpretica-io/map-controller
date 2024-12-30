@@ -2285,6 +2285,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 		} else if (!strcmp(s->type, "sta_steering")) {
 			cntlr_config_get_steer_policy(cfg, s);
 			cntlr_load_steer_modules(c);
+			cntlr_reorder_steer_modules(c);
 		} else if (!strcmp(s->type, "ap")) {
 			cntlr_config_get_credentials(cfg, s);
 		} else if (!strcmp(s->type, "node")) {
