@@ -15,6 +15,7 @@
 #include <stdint.h>
 #include <libubox/list.h>
 
+#include <cmdu.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -24,10 +25,10 @@ extern "C" {
 
 enum steer_verdict {
 	STEER_VERDICT_UNDECIDED,
-	STEER_VERDICT_OK,
-	STEER_VERDICT_MAYBE,
-	STEER_VERDICT_NOK,
-	STEER_VERDICT_EXCLUDE,
+	STEER_VERDICT_OK,	/* steer STA */
+	STEER_VERDICT_MAYBE,	/* Gray zone.. Use other methods to decide */
+	STEER_VERDICT_NOK,	/* do not steer STA */
+	STEER_VERDICT_EXCLUDE,	/* exclude the STA from subsequent steering */
 };
 
 enum steer_reason {
@@ -56,41 +57,65 @@ typedef enum steer_verdict steer_verdict_t;
 typedef enum steer_reason steer_reason_t;
 typedef enum steer_mode steer_mode_t;
 
-struct steer_config {
-	uint8_t rcpi_threshold;
-	uint8_t rcpi_hysteresis;
-	uint8_t rcpi_diffsnr;
-	uint8_t ch_utilization;
-	uint8_t max_btm_attempt;
-	bool bandsteer;
-};
 
-struct steer_sta {
-	struct wifi_sta_element *sta;
-	struct list_head *nbrlist;
-	struct list_head *meas_reportlist;
-	steer_verdict_t verdict;
-	struct wifi_sta_meas_report *best;
-	steer_reason_t reason;
-	uint32_t mode;
-	uint8_t band;
+/* Represent a fBSS neighbor in the network */
+struct steer_sta_target_bss {
 	uint8_t bssid[6];
-};
-
-struct steer_control {
-	char name[64];
-	//uint8_t rcpi_threshold;
-	//uint8_t rcpi_hysteresis;
-	uint8_t cbinterval;
-	void *priv;
-	int (*init)(void **);
-	int (*exit)(void *);
-	int (*steer)(void *, struct steer_sta *candidate);
-	int (*config)(void *, struct steer_config *);
-	void *handle;
+	uint8_t opclass;	/* current operating opclass */
+	uint8_t channel;	/* beacon channel (20MHz) */
 	struct list_head list;
 };
 
+/* Represents current BSS to which the STA is connected */
+struct steer_sta_current_bss {
+	uint8_t bssid[6];
+
+	/* agent AL-macaddress to which STA is connected */
+	uint8_t agent[6];
+
+	/* following are filled-in from radio-policy of the agent node */
+	uint8_t band;			/* 2, 5 or 6 */
+	uint8_t rcpi_threshold;
+	uint8_t report_rcpi_threshold;
+	uint8_t report_rcpi_hysteresis_margin;
+	uint8_t util_threshold;
+	uint8_t report_util_threshold;
+};
+
+/* Steering candiate */
+struct steer_sta {
+	struct wifi_sta_element *sta;
+	struct steer_sta_current_bss bss;
+	struct list_head *nbrlist;		/* list of struct steer_sta_target_bss */
+	struct list_head *meas_reportlist;
+	struct wifi_sta_meas_report *best;
+
+	steer_verdict_t verdict;
+	steer_reason_t reason;
+};
+
+/* STA steer plugin */
+struct steer_control {
+	char name[32];		/* name of the steer plugin */
+	void *priv;		/* private context of the steer plugin */
+	bool enabled;
+
+	/* callbacks from controller */
+	int (*init)(void **priv);
+	int (*exit)(void *priv);
+	int (*steer)(void *priv, struct steer_sta *candidate);
+	int (*config)(void *priv, void *cfg);
+	int (*cmdu_notifier)(void *priv, struct cmdu_buff *cmdu);
+
+	void *handle;		/* points to dlopen()'d plugin object */
+	void *controller;	/* controller context */
+
+	/* received CMDUs that the plugin wants to be notified of */
+	int num_cmdu;
+	uint16_t *cmdulist;	/* array of cmdu types */
+
+	struct list_head list;
+};
 
 #ifdef __cplusplus
 }

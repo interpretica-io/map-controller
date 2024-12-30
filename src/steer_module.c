@@ -46,6 +46,10 @@
 
 #define CNTLR_STEER_MODULE_PATH		"/usr/lib/mapcontroller"
 
+struct plugin_handle {
+	void *controller;
+	void *handle;
+};
 
 static int plugin_load(const char *path, const char *name, void **handle)
 {
@@ -81,6 +85,7 @@ static int cntlr_unload_steer_module(struct steer_control *sc)
 	int ret;
 
 	ret = plugin_unload(sc->handle);
+	sc->controller = NULL;
 	list_del(&sc->list);
 	free(sc);
 
@@ -115,6 +120,7 @@ int cntlr_load_steer_module(struct controller *priv, const char *name,
 
 	memcpy(p, pp, sizeof(struct steer_control));
 	p->handle = handle;
+	p->controller = priv;
 	*sc = p;
 
 	if (p->init)
@@ -249,6 +255,14 @@ int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s)
 {
 	if (sc && sc->steer)
 		return sc->steer(sc->priv, s);
+
+	return 0;
+}
+
+int cntlr_notify_steer_module(struct steer_control *sc, struct cmdu_buff *cmdu)
+{
+	if (sc && sc->cmdu_notifier)
+		return sc->cmdu_notifier(sc->priv, cmdu);
 
 	return 0;
 }
