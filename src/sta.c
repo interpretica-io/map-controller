@@ -53,7 +53,6 @@ static struct sta *sta_alloc(uint8_t *macaddr)
 		return NULL;
 
 	memcpy(s->macaddr, macaddr, 6);
-	INIT_LIST_HEAD(&s->umetriclist);
 	timer_init(&s->bcn_metrics_timer, cntlr_bcn_metrics_timer_cb);
 	timer_init(&s->btm_req_timer, cntlr_btm_req_timer_cb);
 	time(&s->lookup_time);
@@ -62,6 +61,7 @@ static struct sta *sta_alloc(uint8_t *macaddr)
 	wse = s->de_sta;
 	memcpy(wse->macaddr, macaddr, 6);
 	INIT_LIST_HEAD(&wse->meas_reportlist);
+	INIT_LIST_HEAD(&wse->umetriclist);
 	wse->num_meas_reports = 0;
 	wse->mapsta.pending_btm_resp_num = 0;
 	wse->mapsta.stats.blacklist_attempt_cnt = STEER_STATS_NO_DATA;
@@ -161,12 +161,10 @@ void free_bcn_metrics(struct sta *s)
 
 void free_usta_metrics(struct sta *s)
 {
-#if 0	//TODO
-	struct una_sta_metrics *u = NULL, *tmp;
+	struct unassoc_sta_metrics *u = NULL, *tmp;
 
-	list_for_each_entry_safe(u, tmp, &s->umetriclist, list) {
+	list_for_each_entry_safe(u, tmp, &s->de_sta->umetriclist, list) {
 		list_del(&u->list);
 		free(u);
 	}
-#endif
 }

@@ -104,15 +104,6 @@ struct bcnreq {
 	struct list_head list;
 };
 
-struct una_sta_metrics {
-	/* node the measurement has been done on */
-	struct node *agent;
-	uint8_t channel;
-	uint32_t time_delta;
-	uint8_t ul_rcpi;
-
-	struct list_head list;
-};
 
 enum media_type {
 	ETH,

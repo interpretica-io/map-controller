@@ -87,6 +87,14 @@ struct wifi_sta_meas_report {
 	uint8_t optional[];       /* optional subelements */
 };
 
+struct unassoc_sta_metrics {
+	uint8_t agent_macaddr[6];
+	uint8_t channel;
+	uint32_t time_delta;
+	uint8_t ul_rcpi;
+	struct list_head list;
+};
+
 struct wifi_cac_available_channel {
 	uint8_t opclass;
 	uint8_t channel;
@@ -285,7 +293,9 @@ struct wifi_sta_element {
 	struct ip_address ipv6_addr;
 	char hostname[256];
 	uint8_t num_meas_reports;
-	struct list_head meas_reportlist;	/* list of wifi_sta_meas_report */
+	struct list_head meas_reportlist;  /* list of wifi_sta_meas_report */
+
+	struct list_head umetriclist;      /* list of struct unassoc_sta_metrics */
 
 	size_t reassoc_framelen;
 	uint8_t *reassoc_frame;

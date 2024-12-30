@@ -2172,7 +2172,7 @@ int COMMAND(dump_steer_history)(void *priv, void *args, void *out)
 
 static void add_array_unastas(struct blob_buf *bb, struct sta *s)
 {
-	struct una_sta_metrics *usm = NULL;
+	struct unassoc_sta_metrics *usm = NULL;
 	char alid_str[18] = {0};
 	char stastr[18] = {0};
 	void *t, *tt;
@@ -2182,14 +2182,11 @@ static void add_array_unastas(struct blob_buf *bb, struct sta *s)
 	t = blobmsg_open_table(bb, "");
 	blobmsg_add_string(bb, "macaddr", stastr);
 	tt = blobmsg_open_array(bb, "unassociated_metrics");
-	list_for_each_entry(usm, &s->umetriclist, list) {
+	list_for_each_entry(usm, &s->de_sta->umetriclist, list) {
 		void *ttt;
 
 		ttt = blobmsg_open_table(bb, "");
-		if (WARN_ON(!usm->agent))
-			continue;
-
-		hwaddr_ntoa(usm->agent->alid, alid_str);
+		hwaddr_ntoa(usm->agent_macaddr, alid_str);
 		blobmsg_add_string(bb, "alid", alid_str);
 		blobmsg_add_u16(bb, "channel", usm->channel);
 		blobmsg_add_u16(bb, "ul_rcpi", usm->ul_rcpi);

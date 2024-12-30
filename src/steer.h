@@ -88,6 +88,7 @@ struct steer_sta {
 	struct steer_sta_current_bss bss;
 	struct list_head *nbrlist;		/* list of struct steer_sta_target_bss */
 	struct list_head *meas_reportlist;
+	struct list_head *unassoc_metriclist;
 	struct wifi_sta_meas_report *best;
 
 	steer_verdict_t verdict;

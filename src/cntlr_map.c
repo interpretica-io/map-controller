@@ -2695,21 +2695,21 @@ int cntlr_send_1905_acknowledge(void *cntlr,
 	return 0;
 }
 
-struct una_sta_metrics *cntlr_find_usta_metric(struct controller *c,
-		struct sta *s, uint8_t *mac)
+struct unassoc_sta_metrics *cntlr_find_usta_metric(struct controller *c,
+						   struct sta *s,
+						   uint8_t *agent_macaddr)
 {
-	struct una_sta_metrics *u = NULL;
+	struct unassoc_sta_metrics *u = NULL;
 
-	list_for_each_entry(u, &s->umetriclist, list) {
-		dbg("%s %d mac "MACFMT" alid " MACFMT"\n", __func__, __LINE__,
-				MAC2STR(u->agent->alid), MAC2STR(mac));
-		if (!memcmp(u->agent->alid, mac, 6))
+	list_for_each_entry(u, &s->de_sta->umetriclist, list) {
+		if (!memcmp(u->agent_macaddr, agent_macaddr, 6))
 			return u;
 	}
 
 	return NULL;
 }
 
+#if 0
 #define USTA_STEER_UL_RCPI_DELTA 10
 
 /* use unassociated STA measurements to steer */
@@ -2796,14 +2796,19 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		}
 	}
 }
+#endif	// 0
 
 int handle_unassoc_sta_link_metrics_response(void *cntlr,
-		struct cmdu_buff *cmdu, struct node *n)
+					     struct cmdu_buff *cmdu,
+					     struct node *n)
 {
+#define INFORM_STA_MAXNUM	64
+	struct sta *inform_stalist[INFORM_STA_MAXNUM] = {0};
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[1][TLV_MAXNUM] = {0};
-	int i = 0;
+	int iidx = 0;
 	int ret = 0;
+	int i = 0;
 
 	trace("%s: --->\n", __func__);
 
@@ -2831,43 +2836,53 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 
 		offset = sizeof(*resp);
 		for (i = 0; i < resp->num_sta; i++) {
-			struct una_sta_metrics *u;
 			struct unassoc_sta_link_metrics_sta *b =
 				(struct unassoc_sta_link_metrics_sta *)&tv_data[offset];
 			/* TODO: use wifi_radio_element.unassoc_stalist */
-			struct sta *s = cntlr_find_sta(c->sta_table, b->macaddr);
+			struct unassoc_sta_metrics *u;
+			struct sta *s;
 
+			s = cntlr_find_sta(c->sta_table, b->macaddr);
 			if (!s) {
-				dbg("|%s:%d| unassociated STA "MACFMT" not found!\n",
-				__func__, __LINE__, MAC2STR(b->macaddr));
+				cntlr_dbg(LOG_STA,
+					  "%s: Ignore unknown STA "MACFMT" in Unassoc STA Metrics Response\n",
+					  __func__, MAC2STR(b->macaddr));
 				continue;
 			}
 
-			u = cntlr_find_usta_metric(c, s, cmdu->origin); /* alid */
+			u = cntlr_find_usta_metric(c, s, cmdu->origin);
 			if (!u) {
 				u = calloc(1, sizeof(*u));
 				if (!u)
 					continue;
 
-				list_add(&u->list, &s->umetriclist);
-				u->agent = cntlr_find_node(c, cmdu->origin);
-				dbg("%s %d\n", __func__, __LINE__);
+				list_add(&u->list, &s->de_sta->umetriclist);
+				memcpy(u->agent_macaddr, cmdu->origin, 6);
 			}
 
 			u->channel = b->channel;
 			u->time_delta = BUF_GET_BE32(b->time_delta);
 			u->ul_rcpi = b->ul_rcpi;
 
-			trace("\t\tu->agent.alid: " MACFMT "\n", MAC2STR(u->agent->alid));
+			trace("\t\tu->agent.alid: " MACFMT "\n", MAC2STR(u->agent_macaddr));
 			trace("\t\tu->channel: %d\n", u->channel);
 			trace("\t\tu->time_delta: %u\n",BUF_GET_BE32(u->time_delta));
 			trace("\t\tu->ul_rcpi: %d\n", u->ul_rcpi);
 
-			offset += sizeof(*b);
+			if (iidx < INFORM_STA_MAXNUM - 1)
+				inform_stalist[iidx++] = s;
 
-			/* Steer if (b)STA would benefit from it */
-			cntlr_check_usta_steer(c, s);
+			offset += sizeof(*b);
 		}
+	}
+
+	for (i = 0; i < iidx; i++) {
+		struct sta *s = inform_stalist[i];
+
+		if (!s->is_bsta)
+			cntlr_inform_steer_modules(c, s);
+		else
+			cntlr_inform_bsteer_modules(c, s);
 	}
 
 	return ret;

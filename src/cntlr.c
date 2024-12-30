@@ -797,6 +797,7 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s)
 		.sta = s->de_sta,
 		.nbrlist = NULL,
 		.meas_reportlist = &s->de_sta->meas_reportlist,
+		.unassoc_metriclist = &s->de_sta->umetriclist,
 		.best = NULL,
 	};
 	struct node *n = NULL;

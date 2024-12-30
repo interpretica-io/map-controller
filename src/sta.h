@@ -45,8 +45,6 @@ struct sta {
 	/* est-rate calc timestamp = s->de_sta->tsp - time_delta */
 	uint32_t time_delta;
 
-	struct list_head umetriclist;
-
 	struct wifi_sta_element *de_sta;
 
 	struct netif_iface *fh; /* the AP interface the sta is connected at */
@@ -66,7 +64,7 @@ struct sta {
 
 	time_t lookup_time;
 
-	struct hlist_node hlist;
+	struct hlist_node hlist;	/* link in sta_table */
 	struct list_head list;		/* link in node */
 };
 
