@@ -535,7 +535,9 @@ out:
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 		bool hash_validity, uint8_t *hash, uint16_t hashlen,
+#endif
 #endif
 		uint8_t *dest, uint8_t band, uint16_t mid)
 {
@@ -570,6 +572,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 		if (ret)
 			goto out;
 
+#ifdef USE_LIBDPP
 		if (hash) {
 			ret = cntlr_gen_chirp_value_tlv(c, resp, NULL,
 							hash_validity, hashlen,
@@ -577,6 +580,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 			if (ret)
 				goto out;
 		}
+#endif /* USE_LIBDPP */
 
 #if (EASYMESH_VERSION > 5)
 		ret = cntlr_gen_cntlr_capability(c, resp, CONTROLLER_EARLY_AP_CAP_SUPPORTED);
@@ -1287,6 +1291,7 @@ error:
 }
 
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c,
 					      uint8_t *dst,
 					      uint8_t *frame,
@@ -1362,6 +1367,7 @@ out:
 	cmdu_free(frm);
 	return NULL;
 }
+#endif /* USE_LIBDPP */
 
 struct cmdu_buff *cntrl_gen_bss_configuration_response(struct controller *c, struct cmdu_buff *request_cmdu)
 {
@@ -1403,6 +1409,7 @@ out:
 	return NULL;
 }
 
+#ifdef USE_LIBDPP
 struct cmdu_buff *cntlr_gen_dpp_cce_indication(struct controller *c,
 		uint8_t *agent, bool cce_advertise)
 {
@@ -1457,6 +1464,7 @@ out:
 	cmdu_free(frm);
 	return NULL;
 }
+#endif /* USE_LIBDPP */
 
 struct cmdu_buff *cntlr_gen_agent_list(struct controller *c)
 {

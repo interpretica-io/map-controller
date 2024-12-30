@@ -1718,6 +1718,7 @@ int cntlr_gen_bss_config_response_tlv(struct controller *c, struct cmdu_buff *cm
 	return 0;
 }
 
+#ifdef USE_LIBDPP
 int cntlr_gen_dpp_cce_indication_tlv(struct controller *c,
 		struct cmdu_buff *frm, bool cce_advertise)
 {
@@ -1843,6 +1844,7 @@ int cntlr_gen_chirp_value_tlv(struct controller *c, struct cmdu_buff *frm,
 
 	return 0;
 }
+#endif /* USE_LIBDPP */
 
 int cntlr_gen_device_1905_layer_security_cap(struct controller *c,
 		struct cmdu_buff *frm)

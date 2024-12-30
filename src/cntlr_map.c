@@ -112,6 +112,7 @@ struct tlv *map_cmdu_get_tlv(struct cmdu_buff *cmdu, uint8_t type)
 }
 
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 int send_dpp_cce_indication(struct controller *c, uint8_t *agent,
 			     bool advertise)
 {
@@ -146,6 +147,7 @@ int send_dpp_cce_indication_all(struct controller *c, bool advertise)
 {
 	return send_dpp_cce_indication(c, NULL, advertise);
 }
+#endif /* USE_LIBDPP */
 #endif
 
 int handle_topology_discovery(void *cntlr, struct cmdu_buff *cmdu,
@@ -1338,9 +1340,11 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 
 	cmdu = cntlr_gen_ap_autoconfig_response(cntlr,
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 			(hash_known ? hash_validity : 0),
 			(hash_known ? hash : NULL),
 			(hash_known ? hashlen : 0),
+#endif
 #endif
 			almac,
 			freq->band,
@@ -3928,6 +3932,7 @@ int handle_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu,
 	return 0;
 }
 
+#ifdef USE_LIBDPP
 int handle_dpp_chirp_notification(void *cntlr, struct cmdu_buff *cmdu,
 				    struct node *n)
 {
@@ -4009,6 +4014,7 @@ int handle_dpp_bootstraping_uri_notificiation(void *cntlr, struct cmdu_buff *cmd
 
 	return 0;
 }
+#endif /* USE_LIBDPP */
 #endif /* EASYMESH_VERSION > 2 */
 
 int handle_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu,
@@ -4261,6 +4267,7 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 		.handle = handle_bss_configuration_result,
 		.debug = debug_bss_configuration_result
 	},
+#ifdef USE_LIBDPP
 	[0x2f] = {
 		.handle = handle_dpp_chirp_notification,
 		.debug = debug_dpp_chirp_notification
@@ -4269,6 +4276,7 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 		.handle = handle_dpp_bootstraping_uri_notificiation,
 		.debug = debug_dpp_bootstraping_uri_notificiation
 	},
+#endif /* USE_LIBDPP */
 #endif
 	[0x33] = {
 		.handle = handle_failed_connection_msg,

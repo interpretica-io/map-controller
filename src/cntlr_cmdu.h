@@ -43,7 +43,9 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 		uint8_t profile, uint8_t band);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 #if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
 		bool hash_validity, uint8_t *hash, uint16_t hashlen,
+#endif
 #endif
 		uint8_t *dest, uint8_t band, uint16_t mid);
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
