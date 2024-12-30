@@ -18,6 +18,7 @@ enum {
 	LOG_STEER,	/* STA steering */
 	LOG_BSTEER,	/* BSTA steering */
 	LOG_APCFG,	/* AP Autoconfiguration */
+	LOG_STA,	/* STA info */
 	LOG_DPP,	/* DPP */
 	LOG_DCNTLR,	/* Dynamic Controller */
 	LOG_TS,		/* L2 Traffic Separation */
