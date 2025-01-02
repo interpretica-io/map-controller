@@ -54,9 +54,7 @@ struct sta {
 	bool bcn_response_tmo;
 	atimer_t bcn_metrics_timer;
 	struct timespec last_bcn_metrics_query;
-#define BCN_REPORT_WAIT_MAX 60
-#define BCN_REPORT_STALE_TIME 20
-	int bcn_report_wait_time; /* maximum time to wait for bcn response in seconds */
+	int bcn_report_wait_time;	/* in seconds */
 	int latest_assoc_cntrl_mid;
 
 #define BTM_RESP_EXP_TIMEOUT 5

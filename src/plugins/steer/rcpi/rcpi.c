@@ -138,15 +138,123 @@ struct rcpi_steer_sta_data *rcpi_lookup_sta(struct rcpi_steer_control *ctl,
 	return NULL;
 }
 
+int rcpi_query_sta_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
+{
+	void *cntlr = ((struct steer_control *)(sc->self))->controller;
+	struct blob_buf bi = { 0 };
+	struct blob_buf bo = { 0 };
+	char stamac[18] = {0};
+	char agent[18] = {0};
+	int ret = 0;
+
+
+	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
+	blob_buf_init(&bi, 0);
+	blob_buf_init(&bo, 0);
+
+	hwaddr_ntoa(s->bss.agent, agent);
+	blobmsg_add_string(&bi, "agent", agent);
+
+	hwaddr_ntoa(s->sta->macaddr, stamac);
+	blobmsg_add_string(&bi, "sta", stamac);
+
+	ret = COMMAND(query_sta_metrics)(cntlr, bi.head, &bo);
+	if (!ret) {
+		struct blob_attr *tb[2];
+		const struct blobmsg_policy rattr[2] = {
+			[0] = { .name = "mid", .type = BLOBMSG_TYPE_INT32 },
+			[1] = { .name = "status", .type = BLOBMSG_TYPE_STRING }
+		};
+
+		blobmsg_parse(rattr, 2, tb, blob_data(bo.head), blob_len(bo.head));
+
+		if (tb[0]) {
+			uint16_t req_mid = blobmsg_get_u32(tb[0]);
+
+			cntlr_dbg(LOG_STEER, "%s: Request STA-Metrics cmdu mid = %hu\n",
+				  __func__, req_mid);
+		}
+	} else {
+		cntlr_dbg(LOG_STEER, "%s: failed to Request STA-Metrics\n", __func__);
+	}
+
+	blob_buf_free(&bi);
+	blob_buf_free(&bo);
+
+	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
+	return ret;
+}
+
+int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
+{
+	void *cntlr = ((struct steer_control *)(sc->self))->controller;
+	struct steer_sta_target_bss *nbr = NULL;
+	char stamac[18] = {0};
+	int ret = 0;
+
+	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
+
+	if (!s->nbrlist)
+		return -1;
+
+	hwaddr_ntoa(s->sta->macaddr, stamac);
+
+	/* Request unassoc-sta-metrics reports from all neighbor fBSSs */
+	list_for_each_entry(nbr, s->nbrlist, list) {
+		struct blob_buf bi = { 0 };
+		struct blob_buf bo = { 0 };
+		char agent[18] = {0};
+		void *arr;
+
+		blob_buf_init(&bi, 0);
+		blob_buf_init(&bo, 0);
+
+		hwaddr_ntoa(nbr->agent, agent);
+		blobmsg_add_string(&bi, "agent", agent);
+		arr = blobmsg_open_array(&bi, "stalist");
+		blobmsg_add_string(&bi, "", stamac);
+		blobmsg_close_array(&bi, arr);
+
+		ret = COMMAND(query_unassoc_sta_metrics)(cntlr, bi.head, &bo);
+		if (!ret) {
+			struct blob_attr *tb[2];
+			const struct blobmsg_policy rattr[2] = {
+				[0] = { .name = "mid", .type = BLOBMSG_TYPE_INT32 },
+				[1] = { .name = "status", .type = BLOBMSG_TYPE_STRING }
+			};
+
+			blobmsg_parse(rattr, 2, tb, blob_data(bo.head), blob_len(bo.head));
+
+			if (tb[0]) {
+				uint16_t req_mid = blobmsg_get_u32(tb[0]);
+
+				cntlr_dbg(LOG_STEER,
+					  "%s: request Unassoc-STA metrics cmdu mid = %hu\n",
+					  __func__, req_mid);
+			}
+		} else {
+			cntlr_dbg(LOG_STEER,
+				  "%s: failed to request Unassoc-STA metrics\n", __func__);
+		}
+
+		blob_buf_free(&bi);
+		blob_buf_free(&bo);
+	}
+
+	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
+	return ret;
+}
+
 int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
 {
 	void *cntlr = ((struct steer_control *)(sc->self))->controller;
 	struct steer_sta_target_bss *nbr = NULL;
 	struct blob_buf bi = { 0 };
 	struct blob_buf bo = { 0 };
-	char agent[18] = {0};
 	char stamac[18] = {0};
+	char agent[18] = {0};
 	int ret = 0;
+	void *arr;
 
 	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
 
@@ -164,14 +272,19 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 	blobmsg_add_string(&bi, "sta", stamac);
 
 	/* Request beacon reports from all neighbor fBSSs */
+	arr = blobmsg_open_array(&bi, "channel_report");
 	list_for_each_entry(nbr, s->nbrlist, list) {
-		char bssid[18] = {0};
+		//char bssid[18] = {0};
+		void *tt;
 
-		hwaddr_ntoa(nbr->bssid, bssid);
-		blobmsg_add_string(&bi, "bssid", bssid);
-
+		tt = blobmsg_open_table(&bi, "");
+		//hwaddr_ntoa(nbr->bssid, bssid);
+		//blobmsg_add_string(&bi, "bssid", bssid);
+		blobmsg_add_u32(&bi, "opclass", nbr->opclass);
 		blobmsg_add_u32(&bi, "channel", nbr->channel);
+		blobmsg_close_table(&bi, tt);
 	}
+	blobmsg_close_array(&bi, arr);
 
 	ret = COMMAND(query_beacon_metrics)(cntlr, bi.head, &bo);
 	if (!ret) {
@@ -186,11 +299,13 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 		if (tb[0]) {
 			uint16_t req_mid = blobmsg_get_u32(tb[0]);
 
-			fprintf(stderr, "%s: req-bcn-metrics cmdu mid = %hu\n", __func__, req_mid);
-
+			cntlr_dbg(LOG_STEER,
+				  "%s: req-bcn-metrics cmdu mid = %hu\n",
+				  __func__, req_mid);
 		}
 	} else {
-		fprintf(stderr, "%s: failed to send request-beacon-metrics\n", __func__);
+		cntlr_dbg(LOG_STEER,
+			  "%s: failed to send request-beacon-metrics\n", __func__);
 	}
 
 	blob_buf_free(&bi);
@@ -240,7 +355,7 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	if (curr_rcpi < sc->report_rcpi_threshold) {
 		int ret;
 
-		// CNTLR_CMD(send-beacon-metrics-request)
+		/* CNTLR_CMD(send-beacon-metrics-request) */
 		ret = rcpi_query_beacon_metrics(sc, s);
 		if (!ret) {
 			time(&st->bcn_query_time);
@@ -333,7 +448,8 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 				continue;
 			}
 
-			cntlr_err(LOG_STEER, "%s: beacon-resp: {  bssid:"MACFMT", band:%d, opclass:%u, channel:%u }, station: { band: %d }\n",
+			cntlr_err(LOG_STEER,
+				  "%s: beacon-resp: {  bssid:"MACFMT", band:%d, opclass:%u, channel:%u }, station: { band: %d }\n",
 				  __func__, MAC2STR(b->bssid),
 				  wifi_opclass_get_band(b->opclass),
 				  b->opclass, b->channel, s->bss.band);
