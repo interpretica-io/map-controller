@@ -92,6 +92,7 @@ struct unassoc_sta_metrics {
 	uint8_t channel;
 	uint32_t time_delta;
 	uint8_t ul_rcpi;
+	time_t rpt_time;          /* time when this report is logged */
 	struct list_head list;
 };
 

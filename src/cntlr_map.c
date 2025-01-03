@@ -2863,6 +2863,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 			u->channel = b->channel;
 			u->time_delta = BUF_GET_BE32(b->time_delta);
 			u->ul_rcpi = b->ul_rcpi;
+			time(&u->rpt_time);
 
 			trace("\t\tu->agent.alid: " MACFMT "\n", MAC2STR(u->agent_macaddr));
 			trace("\t\tu->channel: %d\n", u->channel);
