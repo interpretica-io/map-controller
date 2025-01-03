@@ -60,4 +60,8 @@ struct wifi_radio_opclass_channel *wifi_opclass_get_ctrl_channel(struct wifi_rad
 bool wifi_opclass_has_channel(uint8_t id, uint8_t channel);
 int wifi_radio_opclass_update_channel(struct wifi_radio_opclass *opclass, uint8_t band,
 				      uint32_t channel, uint32_t bw, uint32_t pref);
+int wifi_opclass_get_max_bw(struct wifi_radio_opclass *opclass,
+			    uint8_t *ctrl_channel,
+			    uint32_t *bw,
+			    uint8_t *id);
 #endif /* _WIFI_RADIO_OPCLASS_H_ */

@@ -681,8 +681,8 @@ static int cntlr_get_opc_ch_bssid(struct controller *c,
 	if (!radio)
 		return -1;
 
-	*opc = radio->radio_el->cur_opclass.opclass[0].id;
-	*ch = radio->radio_el->cur_opclass.opclass[0].channel[0].channel;
+	*opc = ctrl_radio_cur_opclass_id(radio->radio_el);
+	*ch = ctrl_radio_cur_opclass_ctrl_chan(radio->radio_el);
 
 	return 0;
 }

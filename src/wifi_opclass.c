@@ -1411,3 +1411,40 @@ int wifi_radio_opclass_update_channel(struct wifi_radio_opclass *opclass, uint8_
 
 	return 0;
 }
+
+int wifi_opclass_get_max_bw(struct wifi_radio_opclass *opclass,
+			    uint8_t *ctrl_channel,
+			    uint32_t *bw,
+			    uint8_t *id)
+{
+	struct wifi_radio_opclass_entry *entry, *max = NULL;
+	uint32_t max_bw = 0;
+	uint8_t ctrl_chan = 0;
+	int i;
+
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
+
+		if (entry->bandwidth == 20) {
+			ctrl_chan = entry->channel[0].channel;
+		}
+
+		if (entry->bandwidth > max_bw) {
+			max_bw = entry->bandwidth;
+			max = entry;
+		}
+	}
+
+	if (!max)
+		return -1;
+
+	if (id)
+		*id = max->id;
+	if (bw)
+		*bw = max->bandwidth;
+
+	if (ctrl_channel)
+		*ctrl_channel = ctrl_chan;
+
+	return 0;
+}

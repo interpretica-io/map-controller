@@ -189,10 +189,10 @@ static int cntlr_get_current_acs_params(struct wifi_radio_element *radio, struct
 	if (!radio->cur_opclass.num_opclass)
 		return -1;
 
-	params->opclass = radio->cur_opclass.opclass[0].id;
-	params->bw = radio->cur_opclass.opclass[0].bandwidth;
+	params->opclass = ctrl_radio_cur_opclass_id(radio);
+	params->bw = ctrl_radio_cur_opclass_max_bw(radio);
 
-	params->best_channel = radio->cur_opclass.opclass[0].channel[0].channel;
+	params->best_channel = ctrl_radio_cur_opclass_ctrl_chan(radio);
 	params->best_bw = params->bw;
 	params->best_opclass = params->opclass;
 
@@ -288,26 +288,29 @@ static bool cntrlr_radio_is_ap_iface(struct netif_radio *radio)
 static bool cntlr_dfs_get_cac_data(struct wifi_radio_element *radio, struct cac_data *cac_data)
 {
 	struct wifi_radio_opclass_entry *entry;
-	struct wifi_radio_opclass *cur_opclass;
 	struct wifi_radio_opclass *opclass;
 	int i;
 
 	/* TODO check dfs_region early - skip non EU */
 
 	opclass = &radio->pref_opclass;
-	cur_opclass = &radio->cur_opclass;
 
 	for (i = 0; i < opclass->num_opclass; i++) {
 		entry = &opclass->opclass[i];
+		uint32_t cur_bw = 0;
+		uint32_t cur_ctrl_chan = 0;
 
-		if (entry->bandwidth != cur_opclass->opclass[0].bandwidth)
+		cur_bw = ctrl_radio_cur_opclass_max_bw(radio);
+		cur_ctrl_chan = ctrl_radio_cur_opclass_ctrl_chan(radio);
+
+		if (entry->bandwidth != cur_bw)
 			continue;
 
 		if (!cntlr_dfs_get_usable(entry, cac_data))
 			continue;
 
 		/* TODO check chan/bw - not only control channel */
-		if (cac_data->channel == cur_opclass->opclass[0].channel[0].channel)
+		if (cac_data->channel == cur_ctrl_chan)
 			continue;
 
 		/* TODO define this in ieee1905 */

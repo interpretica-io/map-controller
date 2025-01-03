@@ -2975,10 +2975,7 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 			cntlr_status_add_opclass(bb, &p->radio_el->cur_opclass, "cur_opclass", 0);
 
 			/* Limit opclass output if possible */
-			if (p->radio_el->cur_opclass.num_opclass)
-				cur_opclass_id = p->radio_el->cur_opclass.opclass[0].id;
-			else
-				cur_opclass_id = 0;
+			cur_opclass_id = ctrl_radio_cur_opclass_id(p->radio_el);
 
 			if (full) {
 				cur_opclass_id = 0;
