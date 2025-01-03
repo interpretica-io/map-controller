@@ -34,6 +34,20 @@
 
 #include "cntlr_commands_impl.h"
 
+#ifndef MAC_ADDR_HASH
+#define MAC_ADDR_HASH(a)	(a[0] ^ a[1] ^ a[2] ^ a[3] ^ a[4] ^ a[5])
+#endif
+
+#define STA_MAX_NUM		128
+#define sta_table_hash(m)	MAC_ADDR_HASH(m) & (STA_MAX_NUM - 1)
+#define STA_INTERVAL_MAX	1000000
+
+enum {
+	STA_TIMER_NOP,
+	STA_TIMER_ADD,
+	STA_TIMER_DEL,
+};
+
 #define RCPI_PLUGIN_NAME             "rcpi"
 
 #define DEFAULT_RCPI_THRESHOLD       86	/* = -67 dBm */
@@ -56,9 +70,25 @@ struct rcpi_steer_sta_data {
 	uint8_t rcpi_low_trigger_cnt;
 	uint8_t rcpi_high_trigger_cnt;
 	uint8_t diffsnr;
+
 	time_t bcn_query_time;
-	atimer_t bcn_query_timer;
-	struct list_head list;
+	time_t usta_query_time;
+
+	bool bcn_metrics_processed;
+	bool bcn_query_sent;
+	bool check_bcn_report;
+
+	bool usta_query_sent;
+	bool usta_metrics_processed;
+
+	bool cleanup;
+
+	uint32_t interval;	/* in ms */
+	struct timeval tm;
+
+	struct hlist_node hlist;
+	void *priv;
+	void *sta;	/* steer_sta */
 };
 
 /* rcpi plugin private config options.
@@ -91,14 +121,221 @@ struct rcpi_steer_control {
 	bool use_bcn_metrics;
 	bool use_usta_metrics;
 	uint32_t sta_count;
-	struct list_head stalist;
+	struct hlist_head sta_table[STA_MAX_NUM];
+
 	atimer_t t;
+	struct timeval next_tmo;
 	void *self;	/* our steer_control struct */
 };
 
 static int rcpi_steer_init(void **priv);
 static int rcpi_steer_configure(void *priv, void *config_section);
 static int rcpi_steer_exit(void *priv);
+
+static int rcpi_query_sta_metrics(struct rcpi_steer_control *sc, struct steer_sta *s);
+
+static int timeradd_msecs(struct timeval *a, unsigned long msecs,
+			  struct timeval *res)
+{
+	if (res) {
+		struct timeval t = { 0 };
+
+		if (msecs > 1000) {
+			t.tv_sec += msecs / 1000;
+			t.tv_usec = (msecs % 1000) * 1000;
+		} else {
+			t.tv_usec = msecs * 1000;
+		}
+
+		timeradd(a, &t, res);
+		return 0;
+	}
+
+	return -1;
+}
+
+static int getcurrtime(struct timeval *out)
+{
+	struct timespec nowts = { 0 };
+	struct timeval now = { 0 };
+	int ret;
+
+	ret = clock_gettime(CLOCK_MONOTONIC_RAW, &nowts);
+	if (!ret) {
+		now.tv_sec = nowts.tv_sec;
+		now.tv_usec = nowts.tv_nsec / 1000;
+	} else {
+		ret = gettimeofday(&now, NULL);
+	}
+
+	now.tv_usec = (now.tv_usec / 1000) * 1000;
+	out->tv_sec = now.tv_sec;
+	out->tv_usec = now.tv_usec;
+
+	return ret;
+}
+
+int rcpi_sta_table_entry_process(struct rcpi_steer_control *sc,
+				 struct rcpi_steer_sta_data *st)
+{
+	struct steer_sta *s = (struct steer_sta *)st->sta;  //TODO: st->sta
+	int action = STA_TIMER_NOP;
+
+
+	/* if action = STA_TIMER_ADD, set 'st->interval' as desired.
+	 * Otherwise, the existing 'st->interval' will be used.
+	 */
+
+	if (st->usta_query_sent && !st->usta_metrics_processed) {
+		st->check_bcn_report = 1;
+
+		/* send sta-metrics-query to know updated metrics */
+		rcpi_query_sta_metrics(sc, s);
+		st->interval = 2 * 1000;
+		return STA_TIMER_ADD;
+	}
+
+	if (st->cleanup) {
+		//TODO: clean st state data
+	}
+
+	if (st->bcn_query_sent && !st->bcn_metrics_processed) {
+		//TODO: extend time window
+	}
+
+	return action;
+}
+
+void rcpi_sta_table_delete_entry(struct rcpi_steer_control *sc,
+				 struct rcpi_steer_sta_data *st)
+{
+
+}
+
+void rcpi_sta_timer_set(struct rcpi_steer_control *sc,
+			struct rcpi_steer_sta_data *st,
+			uint32_t interval)
+{
+	struct timeval now = { 0 };
+
+	getcurrtime(&now);
+	st->interval = interval;
+	timeradd_msecs(&now, st->interval, &st->tm);
+	st->tm.tv_usec = (st->tm.tv_usec / 1000) * 1000;
+
+	if (timer_pending(&sc->t)) {
+		if (timercmp(&sc->next_tmo, &st->tm, >)) {
+			sc->next_tmo.tv_sec = st->tm.tv_sec;
+			sc->next_tmo.tv_usec = st->tm.tv_usec;
+			timer_set(&sc->t, st->interval);
+		}
+	} else {
+		sc->next_tmo.tv_sec = st->tm.tv_sec;
+		sc->next_tmo.tv_usec = st->tm.tv_usec;
+		timer_set(&sc->t, st->interval);
+	}
+}
+
+void rcpi_sta_timer_reset(struct rcpi_steer_control *sc,
+			  struct rcpi_steer_sta_data *st)
+{
+	rcpi_sta_timer_set(sc, st, STA_INTERVAL_MAX * 1000);
+}
+
+#if 0
+void rcpi_sta_timer_del(struct rcpi_steer_control *sc,
+			struct rcpi_steer_sta_data *st)
+{
+	struct timeval now = { 0 };
+
+	getcurrtime(&now);
+	st->interval = STA_INTERVAL_MAX;
+	timeradd_msecs(&now, st->interval, &st->tm);
+	st->tm.tv_usec = (st->tm.tv_usec / 1000) * 1000;
+}
+#endif
+
+static void rcpi_sta_timer_cb(struct rcpi_steer_control *priv,
+			      struct hlist_head *head,
+			      struct timeval *min_next_tmo)
+{
+	struct rcpi_steer_sta_data *e = NULL;
+	struct timeval now = { 0 };
+	struct hlist_node *tmp;
+
+
+	getcurrtime(&now);
+	hlist_for_each_entry_safe(e, tmp, head, hlist) {
+		int action = STA_TIMER_ADD;
+		struct timeval new_next_tmo = { 0 };
+
+		if (!timercmp(&e->tm, &now, >)) {
+			cntlr_dbg(LOG_STEER,
+				  "%s(): process timer for STA " MACFMT "\n",
+				  __func__, MAC2STR(e->macaddr));
+
+			action = rcpi_sta_table_entry_process(priv, e);
+			if (action == STA_TIMER_ADD)
+				timeradd_msecs(&now, e->interval, &e->tm);
+		}
+
+		switch (action) {
+		case STA_TIMER_DEL:
+			cntlr_dbg(LOG_STEER, "Remove timer for " MACFMT "\n", MAC2STR(e->macaddr));
+			//rcpi_sta_timer_reset(priv, e);	//TODO: remove
+			break;
+		case STA_TIMER_ADD:
+			timersub(&e->tm, &now, &new_next_tmo);
+			if (!timercmp(min_next_tmo, &new_next_tmo, <)) {
+				min_next_tmo->tv_sec = new_next_tmo.tv_sec;
+				min_next_tmo->tv_usec = new_next_tmo.tv_usec;
+				cntlr_dbg(LOG_STEER,
+					  "Adjusted next-tmo = (%lu.%lu)\n",
+					  min_next_tmo->tv_sec, min_next_tmo->tv_usec);
+			}
+			break;
+		}
+	}
+}
+
+void rcpi_timer_cb(atimer_t *t)
+{
+	struct rcpi_steer_control *p = container_of(t, struct rcpi_steer_control, t);
+	struct timeval min_next_tmo = { .tv_sec = STA_INTERVAL_MAX };
+	struct timeval now;
+	int remain_cnt = 0;
+	int i;
+
+	getcurrtime(&now);
+	for (i = 0; i < STA_MAX_NUM; i++) {
+		if (hlist_empty(&p->sta_table[i]))
+			continue;
+
+		rcpi_sta_timer_cb(p, &p->sta_table[i], &min_next_tmo);
+	}
+
+	remain_cnt = p->sta_count;
+	timeradd(&now, &min_next_tmo, &p->next_tmo);
+
+	cntlr_dbg(LOG_STEER,
+		  "\nNext timer: when = %lu.%lu, after = %lu.%lu, sta-cnt = %d\n",
+		  p->next_tmo.tv_sec, p->next_tmo.tv_usec,
+		  min_next_tmo.tv_sec, min_next_tmo.tv_usec,
+		  remain_cnt);
+
+	if (remain_cnt) {
+		uint32_t tmo_msecs =
+			min_next_tmo.tv_sec * 1000 + min_next_tmo.tv_usec / 1000;
+
+		if (tmo_msecs > 0) {
+			cntlr_dbg(LOG_STEER,
+				  "Next timer: set after %u ms, sta-cnt = %d\n",
+				  tmo_msecs, remain_cnt);
+
+			timer_set(&p->t, tmo_msecs);
+		}
+	}
+}
 
 static int is_meas_old(time_t t, uint32_t age)
 {
@@ -107,32 +344,26 @@ static int is_meas_old(time_t t, uint32_t age)
 	return (difftime(now, t) > age) ? 1 : 0;
 }
 
-
 static bool is_bandsteer_allowed(void *priv)
 {
 	struct rcpi_steer_control *sc = (struct rcpi_steer_control *)priv;
 
-	if (sc->bandsteer) {
-		cntlr_dbg(LOG_STEER,
-			  "%s: bandsteer is allowed\n",
-			  __func__);
-		return true;
-	}
+	cntlr_dbg(LOG_STEER, "%s: bandsteer is %sallowed\n", __func__,
+		  sc->bandsteer ? "" : "not ");
 
-	cntlr_dbg(LOG_STEER,
-		  "%s: bandsteer is not allowed\n",
-		  __func__);
-	return false;
+	return sc->bandsteer ? true : false;
 }
 
 struct rcpi_steer_sta_data *rcpi_lookup_sta(struct rcpi_steer_control *ctl,
 					    uint8_t *macaddr)
 {
 	struct rcpi_steer_sta_data *st = NULL;
+	int idx = sta_table_hash(macaddr);
 
-	list_for_each_entry(st, &ctl->stalist, list) {
-		if (!memcmp(st->macaddr, macaddr, 6))
+	hlist_for_each_entry(st, &ctl->sta_table[idx], hlist) {
+		if (!memcmp(st->macaddr, macaddr, 6)) {
 			return st;
+		}
 	}
 
 	return NULL;
@@ -319,8 +550,12 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 {
 	struct rcpi_steer_control *sc = (struct rcpi_steer_control *)priv;
 	struct rcpi_steer_sta_data *st = rcpi_lookup_sta(sc, s->sta->macaddr);
-	struct wifi_sta_meas_report *b = NULL;
-	uint8_t curr_rcpi = s->sta->rcpi;
+
+	uint8_t best_channel = s->bss.channel;
+	uint8_t *best_agent = s->bss.agent;
+	uint8_t *best_bssid = s->bss.bssid;
+	uint8_t best_rcpi = s->sta->rcpi;
+	bool best_found = false;
 
 	cntlr_trace(LOG_STEER, "%s: --------->\n", __func__);
 
@@ -328,6 +563,9 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		/* initialize steer state data for the STA */
 		st = calloc(1, sizeof(*st));
 		if (st) {
+			int idx = sta_table_hash(s->sta->macaddr);
+
+			st->priv = sc;
 			memcpy(st->macaddr, s->sta->macaddr, 6);
 			//st->rcpi[st->rcpi_idx++] = s->sta->rcpi;
 			st->diffsnr = sc->diffsnr;
@@ -335,8 +573,10 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 			st->rcpi_low_trigger_cnt = DEFAULT_RCPI_LOW_CNT;
 			st->rcpi_high_trigger_cnt = DEFAULT_RCPI_HIGH_CNT;
 
-			list_add(&st->list, &sc->stalist);
 			sc->sta_count++;
+			hlist_add_head(&st->hlist, &sc->sta_table[idx]);
+
+			rcpi_sta_timer_reset(sc, st);
 		}
 
 		s->verdict = STEER_VERDICT_UNDECIDED;
@@ -346,39 +586,10 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 	cntlr_dbg(LOG_STEER,
 		  "%s: STA " MACFMT " has RCPI = %u\n",
 		  __func__, MAC2STR(s->sta->macaddr),
-		  curr_rcpi);
-
-	cntlr_dbg(LOG_STEER,
-		  "%s: Configured RCPI steering threshold = %u\n",
-		  __func__, sc->rcpi_threshold);
-
-	if (curr_rcpi < sc->report_rcpi_threshold) {
-		int ret;
-
-		/* CNTLR_CMD(send-beacon-metrics-request) */
-		ret = rcpi_query_beacon_metrics(sc, s);
-		if (!ret) {
-			time(&st->bcn_query_time);
-			timer_set(&st->bcn_query_timer, 10 * 1000); //FIXME: timeout
-			//st->rcpi_low_trigger_cnt++;
-		}
-
-		return 0;
-	}
-
-	if (curr_rcpi >= sc->rcpi_threshold) {
-		/* RCPI above threshold level */
-		cntlr_dbg(LOG_STEER,
-			  "%s: STA " MACFMT " has RCPI above steering threshold\n",
-			  __func__, MAC2STR(s->sta->macaddr));
-
-		s->verdict = STEER_VERDICT_NOK;
-		return 0;
-	}
+		  s->sta->rcpi);
 
 	if (sc->max_btm_attempt != DEFAULT_MAX_STEER_ATTEMPT &&
 	    s->sta->mapsta.failed_steer_attempts > sc->max_btm_attempt) {
-		/* skip further checks for sticky candidates */
 		cntlr_dbg(LOG_STEER,
 			  "%s: STA " MACFMT " has been steered %d times."
 			  " Mark it sticky and skip\n",
@@ -389,111 +600,144 @@ int rcpi_steer(void *priv, struct steer_sta *s)
 		return 0;
 	}
 
-	if (list_empty(s->meas_reportlist)) {
-		cntlr_dbg(LOG_STEER,
-			  "%s: No Beacon reports available yet from STA " MACFMT "\n",
-			  __func__, MAC2STR(s->sta->macaddr));
-		s->verdict = STEER_VERDICT_UNDECIDED;
-		return 0;
-	}
+	if (s->sta->rcpi < sc->report_rcpi_threshold) {
+		int ret;
 
-	/* Set temporary best - fresh for current BSS */
-	s->best = NULL;
-	list_for_each_entry(b, s->meas_reportlist, list) {
-		if (!memcmp(b->bssid, s->bss.bssid, 6))
-			cntlr_dbg(LOG_STEER,
-				  "%s: local bssid ("MACFMT") measurement found rcpi:%u\n",
-				  __func__, MAC2STR(s->bss.bssid), b->rcpi);
-		if (!is_meas_old(b->rpt_time, 10) && !memcmp(b->bssid, s->bss.bssid, 6) && !s->best) {
-			/* Current BSS's measurement is set as tmp best */
-			curr_rcpi = b->rcpi;
-			s->best = b;
-			cntlr_dbg(LOG_STEER,
-				  "%s: new best (local) rcpi:%u based on measurement report\n",
-				  __func__, curr_rcpi);
-			//break;
-		}
-	}
+		if (st->usta_query_sent && !st->usta_metrics_processed) {
+			//if time-elapsed > usta-metrics-wait-time, then
+			struct unassoc_sta_metrics *u = NULL;
 
-	if (s->best == NULL) {
-		cntlr_dbg(LOG_STEER,
-			  "%s: local bssid not found with active measurement in list, search for first recent measurement\n", __func__);
-		list_for_each_entry(b, s->meas_reportlist, list) {
-			if (is_meas_old(b->rpt_time, 10))
-				continue;
+			list_for_each_entry(u, s->unassoc_metriclist, list) {
+				//TODO: if time(&now) - (time(recvd) - u->time_delta) > acceptable-limit, discard
 
-			if (!is_bandsteer_allowed(priv)
-			    /* Consider tBSS only from STA's current band */
-			    && wifi_opclass_get_band(b->opclass) != s->bss.band)
-				continue;
-			s->best = b;
-			break;
-		}
-	}
+				if (!sc->bandsteer && u->channel != s->bss.channel)
+					continue;
 
-	if (s->best == NULL) {
-		/* Only old measurements available; do not steer */
-		cntlr_dbg(LOG_STEER, "%s: missing fresh reports\n", __func__);
-		s->verdict = STEER_VERDICT_NOK;
-		return 0;
-	}
-
-	/* Find measurement with best RCPI on the list */
-	list_for_each_entry(b, s->meas_reportlist, list) {
-		if (b->rcpi > s->best->rcpi) {
-
-			/* Use only recent measurements */
-			if (is_meas_old(b->rpt_time, 10)) {
-				cntlr_dbg(LOG_STEER, "%s: ignoring old bcn report\n", __func__);
-				continue;
+				best_found = true;
+				if (u->ul_rcpi >= s->sta->rcpi + st->diffsnr) {
+					best_rcpi = u->ul_rcpi;
+					best_agent = u->agent_macaddr;
+					best_channel = u->channel;
+				}
 			}
 
-			cntlr_err(LOG_STEER,
-				  "%s: beacon-resp: {  bssid:"MACFMT", band:%d, opclass:%u, channel:%u }, station: { band: %d }\n",
-				  __func__, MAC2STR(b->bssid),
-				  wifi_opclass_get_band(b->opclass),
-				  b->opclass, b->channel, s->bss.band);
-
-			if (!is_bandsteer_allowed(priv)
-			    /* Consider tBSS only from STA's current band */
-			    && wifi_opclass_get_band(b->opclass) != s->bss.band)
-				continue;
-
-			cntlr_dbg(LOG_STEER, "%s: new best bcn from "MACFMT" with rcpi %d\n",
-				  __func__, MAC2STR(b->bssid), b->rcpi);
-
-			s->best = b;
+			st->usta_metrics_processed = 1;
 		}
-	}
 
-	if (s->best->rcpi - curr_rcpi < sc->diffsnr) {
-		/* New best rcpi is not good enough */
-		cntlr_dbg(LOG_STEER, "%s: best_rcpi[%d] - rcpi[%d] < diff_rcpi[%d]\n",
-			  __func__, s->best->rcpi, curr_rcpi, sc->diffsnr);
+		if (best_found) {
+			if (s->sta->rcpi <= sc->rcpi_threshold) {
+				//TODO: find fBSS from best_agent, best_channel and
+				//update steer_sta->best.bssid
+				goto out_steer_ok;
+			} else {
+				s->verdict = STEER_VERDICT_NOK;
+				return 0;
+			}
+		}
+
+		//TODO: refactor if conditions; cntlr may call steer() with
+		//updated meas_reportlist for each new report received from the
+		//STA. Same with usta-metrics-report above.
+		if (st->bcn_query_sent && !st->bcn_metrics_processed) {
+			struct wifi_sta_meas_report *b = NULL;
+			struct wifi_sta_meas_report *own_report = NULL;
+
+			list_for_each_entry(b, s->meas_reportlist, list) {
+				if (is_meas_old(b->rpt_time, 10))
+					continue;
+
+				if (!sc->bandsteer &&
+				    wifi_opclass_get_band(b->opclass) != wifi_opclass_get_band(s->bss.opclass)) {
+					continue;
+				}
+
+				if (!memcmp(b->bssid, s->bss.bssid, 6))
+					own_report = b;
+
+				best_found = true;
+				if (b->rcpi >= s->sta->rcpi + st->diffsnr) {
+					best_rcpi = b->rcpi;
+					best_bssid = b->bssid;
+					best_channel = b->channel;
+				}
+			}
+
+			if (!own_report) {
+				s->verdict = STEER_VERDICT_NOK;
+				return 0;
+			}
+
+			st->bcn_metrics_processed = 1;
+		}
+
+		if (best_found) {
+			if (s->sta->rcpi <= sc->rcpi_threshold) {
+				//TODO: find fBSS from best_agent, best_channel and
+				//update steer_sta->best.bssid
+				if (!memcmp(best_bssid, s->bss.bssid, 6)) {
+					cntlr_dbg(LOG_STEER,
+						  "%s: own BSS is best - no need to steer\n",
+						  __func__);
+					s->verdict = STEER_VERDICT_NOK;
+					return 0;
+				}
+
+				goto out_steer_ok;
+			} else {
+				s->verdict = STEER_VERDICT_NOK;
+				return 0;
+			}
+		}
+
+		if (!st->usta_query_sent) {
+			/* CNTLR_CMD(query-unassoc-sta-metrics) */
+			ret = rcpi_query_unassoc_sta_metrics(sc, s);
+			if (!ret) {
+				time(&st->usta_query_time);
+				st->usta_query_sent = true;
+				rcpi_sta_timer_set(sc, st, 3 * 1000);
+				//st->rcpi_low_trigger_cnt++;
+			}
+		} else if (st->check_bcn_report && !st->bcn_query_sent) {
+			/* CNTLR_CMD(send-beacon-metrics-request) */
+			ret = rcpi_query_beacon_metrics(sc, s);
+			if (!ret) {
+				time(&st->bcn_query_time);
+				st->bcn_query_sent = true;
+				rcpi_sta_timer_set(sc, st, 5 * 1000);	//FIXME: timeout
+				//st->rcpi_low_trigger_cnt++;
+			}
+		}
+
+		s->verdict = STEER_VERDICT_UNDECIDED;
+		return 0;
+
+	} else {
+		/* curr-rcpi >= report_rcpi_threshold */
+
+		/* schedule a 2s timer to see if sta metrics still is above
+		 * report-threshold or not, before clearing sta state variables.
+		 */
+		st->cleanup = 1;
+		rcpi_sta_timer_set(sc, st, 2 * 1000);
+
 		s->verdict = STEER_VERDICT_NOK;
 		return 0;
 	}
 
-	/* Best bssid is a current one - no need to steer */
-	if (!memcmp(s->best->bssid, s->bss.bssid, 6)) {
-		cntlr_dbg(LOG_STEER, "%s: own BSS is best - no need to steer\n", __func__);
-		s->verdict = STEER_VERDICT_NOK;
-		return 0;
-	}
 
+out_steer_ok:
 	s->reason = STEER_REASON_LOW_RCPI;
 	s->verdict = STEER_VERDICT_OK;
 
 	cntlr_dbg(LOG_STEER,
 		  "%s: decision to steer STA " MACFMT " to new AP " MACFMT " with RCPI = %u\n",
-		  __func__, MAC2STR(s->sta->macaddr), MAC2STR(s->best->bssid), s->best->rcpi);
+		  __func__,
+		  MAC2STR(s->sta->macaddr),
+		  MAC2STR(best_bssid),
+		  best_rcpi);
 
 	return 0;
-}
-
-void rcpi_timer_cb(atimer_t *t)
-{
-	UNUSED(t);
 }
 
 int rcpi_cmdu_notifier(void *priv, struct cmdu_buff *cmdu)
