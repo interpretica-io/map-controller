@@ -805,7 +805,7 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s)
 
 	trace("%s:--->\n", __func__);
 	memcpy(candidate.bss.bssid, s->bssid, 6);
-	candidate.bss.band = s->fh->band;
+	candidate.bss.opclass = s->fh->radio->radio_el->cur_opclass.opclass[0].id; //FIXME
 
 	r = find_radio_by_bssid(c, s->bssid);
 	if (r) {
