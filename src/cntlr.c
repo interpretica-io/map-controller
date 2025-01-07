@@ -1369,7 +1369,8 @@ int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t class
 				 uint8_t channel, uint8_t preference)
 {
 	struct wifi_radio_opclass_entry *entry;
-	struct wifi_radio_opclass_channel chan = {};
+	struct wifi_radio_opclass_channel *chan;
+	struct wifi_radio_opclass_channel new_chan = {};
 	struct wifi_radio_opclass *opclass;
 
 	opclass = &radio->pref_opclass;
@@ -1381,11 +1382,20 @@ int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t class
 	entry->id = classid;
 	entry->bandwidth = wifi_opclass_get_bw(classid);
 
-	chan.channel = channel;
-	chan.preference = preference;
+	new_chan.channel = channel;
+	new_chan.preference = preference;
 
 	timestamp_update(&opclass->entry_time);
-	return wifi_opclass_add_channel(entry, &chan);
+
+	/* Don't clean cac_methods/cac_time */
+        chan = wifi_opclass_find_channel(entry, channel);
+        if (chan) {
+		chan->channel = channel;
+		chan->preference = preference;
+		return 0;
+	}
+
+	return wifi_opclass_add_channel(entry, &new_chan);
 }
 
 void cntlr_radio_pref_opclass_dump(struct wifi_radio_element *radio)

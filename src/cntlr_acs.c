@@ -251,6 +251,21 @@ void cntlr_acs_recalc(struct controller *c, bool skip_dfs)
 	}
 }
 
+static uint8_t cntlr_dfs_cac_method(uint32_t methods)
+{
+	uint8_t cac_method = 0;
+
+	/* allow only bgcac methods */
+	if (methods & (1 << WIFI_CAC_MIMO_REDUCED))
+		cac_method = CAC_METHOD_MIMO_DIM_REDUCED;
+	else if (methods & (1 << WIFI_CAC_DEDICATED))
+		cac_method = CAC_METHOD_DEDICATED_RADIO;
+	else if (methods & (1 << WIFI_CAC_TIME_SLICED))
+		cac_method = CAC_METHOD_TIME_SLICED;
+
+	return cac_method;
+}
+
 static bool cntlr_dfs_get_usable(struct wifi_radio_opclass_entry *entry, struct cac_data *cac_data)
 {
 	uint8_t reas;
@@ -259,12 +274,16 @@ static bool cntlr_dfs_get_usable(struct wifi_radio_opclass_entry *entry, struct 
 	for (i = 0; i < entry->num_channel; i++) {
 		reas = entry->channel[i].preference & CHANNEL_PREF_REASON;
 
-		/* Usable - we can run CAC */
-		if (reas == CHANNEL_PREF_REASON_DFS_USABLE) {
-			cac_data->channel = entry->channel[i].channel;
-			cac_data->opclass = entry->id;
-			return true;
-		}
+		if (reas != CHANNEL_PREF_REASON_DFS_USABLE)
+			continue;
+
+		cac_data->cac_method = cntlr_dfs_cac_method(entry->channel[i].cac_methods);
+		if (!cac_data->cac_method)
+			continue;
+
+		cac_data->channel = entry->channel[i].channel;
+		cac_data->opclass = entry->id;
+		return true;
 	}
 
 	return false;
@@ -313,8 +332,6 @@ static bool cntlr_dfs_get_cac_data(struct wifi_radio_element *radio, struct cac_
 		if (cac_data->channel == cur_ctrl_chan)
 			continue;
 
-		/* TODO define this in ieee1905 */
-		cac_data->cac_method = 2;
 		memcpy(cac_data->radio, radio->macaddr, sizeof(cac_data->radio));
 
 		return true;

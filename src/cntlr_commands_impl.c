@@ -2902,9 +2902,10 @@ static char *cntrl_status_channel_pref_reason(uint8_t reason)
 void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *opclass,
 			      const char *name, int opclass_id)
 {
-	char age[64];
+	uint32_t cac_methods, cac_time;
 	void *a, *aa, *t, *tt;
 	uint8_t reas, pref;
+	char age[64];
 	int j, k;
 
 	/* Add age */
@@ -2927,8 +2928,16 @@ void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *op
 			if (!strstr(name, "cur")) {
 				pref = (opclass->opclass[j].channel[k].preference & CHANNEL_PREF_MASK) >> 4;
 				reas = opclass->opclass[j].channel[k].preference & CHANNEL_PREF_REASON;
+
 				blobmsg_add_u32(bb, "preference", pref);
 				blobmsg_add_string(bb, "reason", cntrl_status_channel_pref_reason(reas));
+
+				if (opclass->opclass[j].channel[k].cac_methods) {
+					cac_methods = opclass->opclass[j].channel[k].cac_methods;
+					cac_time = opclass->opclass[j].channel[k].cac_time;
+					blobmsg_add_u32(bb, "cac_methods", cac_methods);
+					blobmsg_add_u32(bb, "cac_time", cac_time);
+				}
 			}
 			blobmsg_close_table(bb, tt);
 		}
