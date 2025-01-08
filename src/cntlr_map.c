@@ -3158,7 +3158,7 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 	}
 
 	attempt = sta_lookup_steer_attempt(s, resp->bssid,
-				resp->status ? NULL : resp->target_bssid[0]);
+					   resp->status == 0 ? resp->target_bssid[0] : NULL);
 
 	if (!attempt) {
 		warn("|%s:%d| could not find an attempt matching this btm report\n",
