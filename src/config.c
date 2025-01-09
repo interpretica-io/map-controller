@@ -718,6 +718,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_INITIAL_CHANNEL_SCAN,
 		CNTLR_CHANNEL_PLAN_TIMEOUT,
 		CNTLR_BGDFS_TIMEOUT,
+		CNTLR_STALE_STA_TIMEOUT,
 		CNTLR_PRIMARY_VID,
 		CNTLR_DEFAULT_PCP,
 		CNTLR_ENABLE_TS,
@@ -737,6 +738,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		[CNTLR_INITIAL_CHANNEL_SCAN] = { .name = "initial_channel_scan", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_TIMEOUT] = { .name = "channel_plan", .type = UCI_TYPE_STRING },
 		[CNTLR_BGDFS_TIMEOUT] = { .name = "allow_bgdfs", .type = UCI_TYPE_STRING },
+		[CNTLR_STALE_STA_TIMEOUT] = { .name = "stale_sta_timeout", .type = UCI_TYPE_STRING },
 		[CNTLR_PRIMARY_VID] = { .name = "primary_vid", .type = UCI_TYPE_STRING },
 		[CNTLR_DEFAULT_PCP] = { .name = "default_pcp", .type = UCI_TYPE_STRING },
 		[CNTLR_ENABLE_TS] = { .name = "enable_ts", .type = UCI_TYPE_STRING },
@@ -828,6 +830,20 @@ static int cntlr_config_get_base(struct controller_config *c,
 		if (c->dfs_cleanup_timeout > 0 && c->dfs_cleanup_timeout < 120)
 			c->dfs_cleanup_timeout = 120;
 	}
+
+#define DEFAULT_STALE_STA_TIMEOUT (30 * 86400) /* Default 30days */
+
+	if (tb[CNTLR_STALE_STA_TIMEOUT]) {
+		const char *val = tb[CNTLR_STALE_STA_TIMEOUT]->v.string;
+
+		c->stale_sta_timeout = time_str_to_sec(val);
+		if (c->stale_sta_timeout == -1)
+			c->stale_sta_timeout = DEFAULT_STALE_STA_TIMEOUT;
+		cntlr_dbg(LOG_MISC, "|%s:%d| Parsed stale_sta_timeout: %d seconds\n", __func__, __LINE__, c->stale_sta_timeout);
+        } else {
+                c->stale_sta_timeout = DEFAULT_STALE_STA_TIMEOUT;
+                cntlr_dbg(LOG_MISC, "|%s:%d| Set default stale_sta_timeout as 30 days (%d seconds)\n", __func__, __LINE__, c->stale_sta_timeout);
+        }
 
 	if (tb[CNTLR_PRIMARY_VID]) {
 		const char *val = tb[CNTLR_PRIMARY_VID]->v.string;

@@ -21,6 +21,7 @@
 #include <arpa/inet.h>
 #include <libubox/list.h>
 #include <json-c/json.h>
+#include <ctype.h>
 
 #include <i1905_wsc.h>
 
@@ -588,4 +589,42 @@ const char *wifi_band_to_str(uint32_t band)
 	else if (band == BAND_6)
 		return "6";
 	return NULL;
+}
+
+int time_str_to_sec(const char *val)
+{
+        if (!val || *val == '\0') {
+                return -1;
+        }
+
+	size_t len = strlen(val);
+	int timeout;
+	char suffix = 's';
+	char num_part[len + 1];
+
+	/* Extract suffix, if no suffix treat as seconds */
+        if (!isdigit(val[len - 1])) {
+		suffix = val[len - 1];
+		len = len - 1;
+	}
+	strncpy(num_part, val, len);
+	num_part[len] = '\0';
+
+	switch (suffix) {
+		case 'd':
+			timeout = atoi(num_part) * 86400;
+			break;
+		case 'h':
+			timeout = atoi(num_part) * 3600;
+			break;
+		case 'm':
+			timeout = atoi(num_part) * 60;
+			break;
+		case 's':
+			timeout = atoi(num_part);
+			break;
+		default:
+			return -1;
+	}
+        return timeout;
 }

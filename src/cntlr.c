@@ -2537,6 +2537,31 @@ static void cntlr_event_handler(struct ubus_context *ctx,
 	free(str);
 }
 
+static void cntlr_remove_stale_sta(struct controller *c)
+{
+	struct node *n = NULL;
+	time_t curr_time;
+
+	if (!c)
+		return;
+
+	time(&curr_time);
+	list_for_each_entry(n, &c->nodelist, list) {
+		struct sta *s = NULL, *tmp;
+
+		list_for_each_entry_safe(s, tmp, &n->stalist, list) {
+			if (!s->associated && s->disassoc_time != 0) {
+				if ((curr_time - s->disassoc_time) >= c->cfg.stale_sta_timeout) {
+					dbg("|%s:%d| Removing station " MACFMT " after %d seconds of disassociation\n",
+					    __func__, __LINE__,
+					    MAC2STR(s->de_sta->macaddr), c->cfg.stale_sta_timeout);
+					node_remove_sta(c, n, s);
+				}
+			}
+		}
+	}
+}
+
 static void cntlr_periodic_run(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, heartbeat);
@@ -2550,6 +2575,7 @@ static void cntlr_periodic_run(atimer_t *t)
 		cntlr_metric_collection(c);
 
 	cntlr_ageout_nodes(c);
+	cntlr_remove_stale_sta(c);
 	timer_set(&c->heartbeat, 1 * 1000);
 }
 
