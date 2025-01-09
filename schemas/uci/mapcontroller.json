@@ -47,6 +47,13 @@
                     "description": "Interval in seconds at which background CAC will be triggered. 0 means disabled and a value less than than 120 will default to 120"
                 },
                 {
+                    "name": "stale_sta_timeout",
+                    "type": "string",
+                    "required": "no",
+                    "default": "30d",
+                    "description": "Interval at which the disassociated stations are removed. Value can be specified using suffix for seconds/minutes/hours/days. For eg. 60s/10m/2h/1d. If no suffix is provided, the value is treated as seconds. Defaults to 30days for invalid or missing input"
+                },
+                {
                     "name": "enable_ts",
                     "type": "boolean",
                     "required": "no",
