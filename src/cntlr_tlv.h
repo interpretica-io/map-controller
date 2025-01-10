@@ -84,8 +84,6 @@ int cntlr_gen_al_mac(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *hwaddr);
 int cntlr_gen_supported_freq_band(struct controller *c, struct cmdu_buff *frm,
 		uint8_t freq_band);
-struct tlv_supported_role *cntlr_gen_supported_role(struct controller *c,
-		uint8_t role);
 int cntlr_gen_client_info(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *sta, uint8_t *bssid);
 int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,

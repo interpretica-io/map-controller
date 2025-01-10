@@ -30,7 +30,9 @@
 #include "timer.h"
 #include "utils.h"
 #include "debug.h"
+#include "cntlr.h"
 #include "steer.h"
+#include "sta.h"
 
 #include "cntlr_commands_impl.h"
 
@@ -573,6 +575,9 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 	uint8_t best_rcpi = s->sta->rcpi;
 	bool best_found = false;
 	time_t now = time(NULL);
+
+	UNUSED(best_agent); // TODO: Use
+	UNUSED(best_channel); // TODO: Use
 
 	cntlr_trace(LOG_STEER, "%s: --------->\n", __func__);
 

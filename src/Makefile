@@ -29,7 +29,9 @@ OBJS = \
 	config_qos.o \
 	main.o \
 	tlv_debug.o \
-	dpp.o
+	dpp.o \
+	scan.o \
+	steer.o
 
 OBJS += steer_module.o
 

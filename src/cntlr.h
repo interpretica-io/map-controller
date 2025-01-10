@@ -24,7 +24,6 @@
 
 #include "wifi_dataelements.h"
 #include "config.h"
-#include "steer.h"
 #include "allmac.h"
 
 
@@ -241,7 +240,6 @@ struct uobj_struct {
 /* struct node - maps to a 1905 device */
 struct node {
 	uint8_t almacaddr[6];
-	struct in_addr ipaddr;
 	enum nodetype type;
 	int depth;                         /** >= 0 or -1 for unknown */
 	int ul_type;                       /** uplink type */
@@ -394,38 +392,17 @@ bool cntlr_radio_support_ap_wifi7(struct controller *c,
 bool cntlr_radio_support_bsta_wifi7(struct controller *c,
 				     struct wifi7_radio_capabilities *wifi7_caps);
 #endif
-void cntlr_notify_client_steer_req_evt(struct controller *c,
-			uint8_t *bssid, uint32_t sta_nr, uint8_t stas[][6],
-			uint32_t bssid_nr, uint8_t target_bssid[][6]);
-void cntlr_notify_client_steer_result(struct controller *c,
-		uint8_t *sta_mac, int result);
-struct steer_control_config *get_steer_control_config(struct controller *c);
 struct sta *cntlr_add_sta(struct controller *c, struct node *n, uint8_t *macaddr, bool is_bsta);
 
-void cntlr_toggle_sta_type(struct controller *c, struct sta *s);
+struct unassoc_sta_metrics *cntlr_find_usta_metric(struct controller *c,
+                                                   struct sta *s,
+                                                   uint8_t *agent_macaddr);
 
 struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid);
 bool cntlr_resync_config(struct controller *c, bool reload);
 
 int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el);
 void cntlr_clean_bcnreqlist_sta(struct controller *c, struct sta *s);
-void sta_free_bcn_metrics(struct controller *c, struct sta *s);
-void sta_free_usta_metrics(struct controller *c, struct sta *s);
-
-int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
-				 uint8_t channel, uint8_t preference);
-void cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio);
-void cntlr_radio_pref_opclass_dump(struct wifi_radio_element *radio);
-
-int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
-				uint8_t channel, uint8_t txpower);
-void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio);
-void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio);
-bool cntlr_node_pref_opclass_expired(struct node *node);
-void cntlr_radio_pref_opclass_set_pref(struct wifi_radio_element *radio, uint8_t id, uint8_t preference);
-uint8_t ctrl_radio_cur_opclass_id(struct wifi_radio_element *radio);
-uint8_t ctrl_radio_cur_opclass_ctrl_chan(struct wifi_radio_element *radio);
-uint8_t ctrl_radio_cur_opclass_max_bw(struct wifi_radio_element *radio);
 
 int cntlr_radio_get_beacon_channel(struct wifi_radio_element *radio,
 				   uint8_t *opclass, uint8_t *channel);
@@ -437,21 +414,13 @@ void cntrl_send_max_wifi_bh_hops_policy(struct controller *c);
 
 void node_add_sta(struct node *n, struct sta *s);
 
-int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu);
-
-void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type);
-void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type);
-
 int cntlr_register_steer_module(struct controller *c, const char *name);
 int cntlr_unregister_steer_module(struct controller *c, char *name);
 
-void cntlr_load_steer_modules(struct controller *c);
-void cntlr_unload_steer_modules(struct controller *c);
-void cntlr_reorder_steer_modules(struct controller *c);
+int cntlr_update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetric *txl, int len);
+int cntlr_update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetric *rxl, int len);
 
-int cntlr_configure_steer_module(struct steer_control *sc, void *cfg);
-int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s, uint16_t rxcmdu_type);
-int cntlr_notify_steer_module(struct steer_control *sc, struct cmdu_buff *cmdu);
+
 void cntlr_send_max_wifi_bh_hops_policy(struct controller *c);
 
 #endif /* CNTLR_H */

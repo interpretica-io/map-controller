@@ -51,6 +51,8 @@
 #include "utils/debug.h"
 #include "utils/liblist.h"
 #include "config.h"
+#include "sta.h"
+#include "steer.h"
 #include "cntlr.h"
 #include "cntlr_ubus.h"
 

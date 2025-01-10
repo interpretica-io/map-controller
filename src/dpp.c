@@ -54,6 +54,8 @@
 #include <math.h>
 
 //#include "config.h"
+#include "sta.h"
+#include "steer.h"
 #include "cntlr.h"
 #include "cntlr_ubus.h"
 #include "cntlr_ubus_dbg.h"

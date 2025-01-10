@@ -122,4 +122,39 @@ struct steer_control {
 }
 #endif
 
+void cntlr_check_usta_steer(struct controller *c, struct sta *s);
+
+struct wifi_apsta_steer_history *sta_lookup_steer_attempt(
+		struct sta *s, uint8_t *src, uint8_t *dst);
+void cntlr_update_sta_steer_counters(struct controller *c,
+				     uint8_t *sta_mac,
+				     uint8_t *src_bssid,
+				     uint8_t *dst_bssid,
+				     uint32_t mode,
+				     enum steer_trigger trigger,
+				     uint8_t dst_rcpi);
+void cntlr_notify_client_steer_req_evt(struct controller *c,
+			uint8_t *bssid, uint32_t sta_nr, uint8_t stas[][6],
+			uint32_t bssid_nr, uint8_t target_bssid[][6]);
+void cntlr_notify_client_steer_result(struct controller *c,
+		uint8_t *sta_mac, int result);
+void cntlr_btm_req_timer_cb(atimer_t *t);
+
+int cntlr_steer_sta(struct controller *c, struct sta *s,
+			   struct wifi_sta_meas_report *to, uint32_t mode,
+			   uint32_t reason);
+
+void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type);
+void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type);
+int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu);
+
+
+
+void cntlr_load_steer_modules(struct controller *c);
+void cntlr_unload_steer_modules(struct controller *c);
+void cntlr_reorder_steer_modules(struct controller *c);
+
+int cntlr_configure_steer_module(struct steer_control *sc, void *cfg);
+int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s, uint16_t rxcmdu_type);
+int cntlr_notify_steer_module(struct steer_control *sc, struct cmdu_buff *cmdu);
 #endif /* STEER_H */

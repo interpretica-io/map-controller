@@ -71,7 +71,6 @@ struct sta *sta_add(struct hlist_head *table, uint8_t *macaddr);
 void sta_del(struct hlist_head *table, uint8_t *macaddr);
 
 int sta_link_metrics_process(struct sta *s);
-void free_bcn_metrics(struct sta *s);
-void free_usta_metrics(struct sta *s);
-
+void sta_free_bcn_metrics(struct sta *s);
+void sta_free_usta_metrics(struct sta *s);
 #endif /* STA_H */

@@ -48,6 +48,7 @@
 #include "utils/utils.h"
 #include "sta.h"
 #include "cntlr.h"
+#include "steer.h"
 #include "allmac.h"
 #include "backhaul_topology.h"
 #include "cntlr_ubus.h"
@@ -273,8 +274,9 @@ struct netif_iface *cntlr_find_iface(struct controller *c, uint8_t *macaddr)
 {
 	struct map_macaddr_entry *entry = NULL;
 
-	entry = allmac_lookup(&c->mac_table, mac, MAC_ENTRY_FBSS);
-	WARN_ON(!entry);
+	entry = allmac_lookup(&c->mac_table, macaddr, MAC_ENTRY_FBSS);
+	if (WARN_ON(!entry))
+		return NULL;
 
 	return (struct netif_iface*)entry->data;
 }
@@ -300,8 +302,6 @@ struct node *cntlr_find_node_with_bssid(struct controller *c, uint8_t *bssid)
 	return NULL;
 }
 
-
-
 #if (EASYMESH_VERSION >= 6)
 bool cntlr_radio_support_ap_wifi7(struct controller *c,
 				   struct wifi7_radio_capabilities *wifi7_caps)
@@ -323,6 +323,75 @@ bool cntlr_radio_support_bsta_wifi7(struct controller *c,
 	return false;
 }
 #endif
+
+
+int cntlr_update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetric *txl, int len)
+{
+	int i = 0;
+	int size = 0;
+	struct tx_link_info *txlinfo;
+	struct netif_link *txlink;
+	struct link_metrics *metrics;
+
+	/* For each tx link in the mesg */
+	size = len - (sizeof(struct tlv_tx_linkmetric));
+	size = size / (sizeof(struct tx_link_info));
+	for (i = 0; i < size; i++) {
+		txlinfo = (struct tx_link_info *)&txl->link[i];
+		/* Find or alloc the backhaul link to the controller */
+		txlink = cntlr_alloc_link(c, txlinfo->local_macaddr, txlinfo->neighbor_macaddr);
+		if (!txlink) {
+			trace("No link!\n");
+			return -1;
+		}
+		metrics = txlink->metrics;
+		metrics->l = txlink;
+		memcpy(metrics->l->upstream->bss->bssid, txlinfo->local_macaddr, 6);
+		memcpy(metrics->l->downstream->bss->bssid, txlinfo->neighbor_macaddr, 6);
+		metrics->type = BUF_GET_BE16(txlinfo->mediatype);
+		metrics->bridge = txlinfo->has_bridge;
+		metrics->packet_tx_error = BUF_GET_BE32(txlinfo->errors);
+		metrics->packet_trans = BUF_GET_BE32(txlinfo->packets);
+		metrics->thp = BUF_GET_BE16(txlinfo->max_throughput);
+		metrics->link_av = BUF_GET_BE16(txlinfo->availability);
+		metrics->phy_rate = BUF_GET_BE16(txlinfo->phyrate);
+	}
+	c->num_tx_links += size;
+	return 0;
+}
+
+int cntlr_update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetric *rxl, int len)
+{
+	int i = 0;
+	int size = 0;
+	struct rx_link_info *rxlinfo;
+	struct netif_link *rxlink;
+	struct link_metrics *metrics;
+
+	/* For each rx link in the mesg */
+	size = len - (sizeof(struct tlv_rx_linkmetric));
+	size = size / (sizeof(struct rx_link_info));
+	for (i = 0; i < size; i++) {
+		rxlinfo = (struct rx_link_info *)&rxl->link[i];
+		/* Find or alloc the backhaul link to the controller */
+		rxlink = cntlr_alloc_link(c, rxlinfo->local_macaddr, rxlinfo->neighbor_macaddr);
+		if (!rxlink) {
+			trace("No link!\n");
+			return 0;
+		}
+		metrics = rxlink->metrics;
+		metrics->l = rxlink;
+		memcpy(metrics->l->upstream->bss->bssid, rxlinfo->local_macaddr, 6);
+		memcpy(metrics->l->downstream->bss->bssid, rxlinfo->neighbor_macaddr, 6);
+		metrics->type = BUF_GET_BE16(rxlinfo->mediatype);
+		metrics->packet_rec = BUF_GET_BE32(rxlinfo->packets);
+		metrics->packet_rx_error = BUF_GET_BE32(rxlinfo->errors);
+		metrics->rssi = rxlinfo->rssi;
+	}
+	c->num_rx_links += size;
+	return 0;
+}
+
 
 struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 {
@@ -443,358 +512,6 @@ void cntlr_send_max_wifi_bh_hops_policy(struct controller *c)
 	}
 }
 
-
-void cntlr_update_sta_steer_counters(struct controller *c,
-				     uint8_t *sta_mac,
-				     uint8_t *src_bssid,
-				     uint8_t *dst_bssid,
-				     uint32_t mode,
-				     enum steer_trigger trigger,
-				     uint8_t dst_rcpi)
-{
-	trace("%s:--->\n", __func__);
-	struct sta *s = cntlr_find_sta(c->sta_table, sta_mac);
-	struct wifi_apsta_steer_history *a;
-	struct wifi_multiap_sta *mapsta;
-
-	if (!s) {
-		dbg("|%s:%d| Unrecognized STA "MACFMT", skip!\n",
-		    __func__, __LINE__, MAC2STR(sta_mac));
-		return;
-	}
-
-	mapsta = &s->de_sta->mapsta;
-	if (mapsta->num_steer_hist >= MAX_STEER_HISTORY) {
-		int i;
-
-		for (i = 0; i < MAX_STEER_HISTORY - 1; i++) {
-			memcpy(&mapsta->steer_history[i], &mapsta->steer_history[i+1],
-					sizeof(struct wifi_apsta_steer_history));
-		}
-		a = &mapsta->steer_history[MAX_STEER_HISTORY - 1];
-	} else {
-		a = &mapsta->steer_history[mapsta->num_steer_hist];
-	}
-
-	/* Update SteeringHistory */
-	timestamp_update(&a->time);
-	time(&a->steer_time);
-
-	if (src_bssid)
-		memcpy(a->src_bssid, src_bssid, 6);
-
-	if (dst_bssid)
-		memcpy(a->dst_bssid, dst_bssid, 6);
-
-	a->trigger = trigger;
-	if (trigger == STEER_TRIGGER_LINK_QUALITY) {
-		a->src_rcpi = s->de_sta->rcpi;
-		a->dst_rcpi = dst_rcpi;
-	}
-
-	switch (mode) {
-	case STEER_MODE_ASSOC_CTL:
-		a->method = STEER_METHOD_ASSOC_CTL;
-		break;
-	case STEER_MODE_BTM_REQ:
-		a->method = STEER_METHOD_BTM_REQ;
-		/* Update SteeringSummaryStats - per STA & per Network */
-		s->de_sta->mapsta.stats.btm_attempt_cnt++;
-		c->dlem.network.steer_summary.btm_attempt_cnt++;
-		break;
-	case STEER_MODE_OPPORTUNITY:
-		a->method = STEER_METHOD_ASYNC_BTM;
-		/*TODO: add counter for opportunity (incl blacklis count) */
-		break;
-	default:
-		a->method = STEER_METHOD_UNKNOWN;
-		break;
-	}
-	a->duration = 0;
-
-	/* Record tsp for most recent steer attempt */
-	timestamp_update(&s->de_sta->mapsta.stats.last_attempt_tsp);
-	mapsta->num_steer_hist += 1;
-}
-
-void cntlr_notify_client_steer_req_evt(struct controller *c,
-			uint8_t *bssid, uint32_t sta_nr, uint8_t stas[][6],
-			uint32_t bssid_nr, uint8_t target_bssid[][6])
-{
-	char ev_data[1024] = {0};
-
-	snprintf(ev_data, sizeof(ev_data),
-			"{\"bssid\":\""MACFMT"\"",
-			MAC2STR(bssid));
-
-	if (sta_nr) {
-		char mac[64] = {0};
-
-		strncat(ev_data, ",\"sta_mac\":", sizeof(ev_data) - strlen(ev_data));
-		snprintf(mac, sizeof(mac), "\""MACFMT"\"", MAC2STR(stas[0]));
-		strncat(ev_data, mac, sizeof(ev_data) - strlen(ev_data));
-
-		// TODO: use blob_buf directly to provide further STA MACs
-	}
-
-	if (bssid_nr) {
-		char mac[64] = {0};
-
-		strncat(ev_data, ",\"target_bssid\":", sizeof(ev_data) - strlen(ev_data));
-		snprintf(mac, sizeof(mac), "\""MACFMT"\"", MAC2STR(target_bssid[0]));
-		strncat(ev_data, mac, sizeof(ev_data) - strlen(ev_data));
-
-		// TODO: use blob_buf directly to provide further target MACs
-	}
-
-	strncat(ev_data, "}", sizeof(ev_data) - strlen(ev_data));
-
-	cntlr_notify_event(c, "client_steer_request", ev_data);
-}
-
-void cntlr_notify_client_steer_result(struct controller *c,
-		uint8_t *sta_mac, int result)
-{
-	char ev_data[1024] = {0};
-
-	snprintf(ev_data, sizeof(ev_data),
-	         "{\"sta_mac\":\""MACFMT"\""
-	         ",\"status\":%d}",
-	         MAC2STR(sta_mac), result);
-
-	cntlr_notify_event(c, "client_steer_result", ev_data);
-}
-
-void cntlr_btm_req_timer_cb(atimer_t *t)
-{
-	trace("%s:--->\n", __func__);
-
-	struct sta *s = container_of(t, struct sta, btm_req_timer);
-	struct node *n = s->fh->agent;
-	struct controller *c = n->cntlr;
-
-	if (s->de_sta->mapsta.pending_btm_resp_num > 0) {
-		s->de_sta->mapsta.failed_steer_attempts +=
-				s->de_sta->mapsta.pending_btm_resp_num;
-		s->de_sta->mapsta.stats.btm_failure_cnt +=
-				s->de_sta->mapsta.pending_btm_resp_num;
-		c->dlem.network.steer_summary.btm_failure_cnt +=
-				s->de_sta->mapsta.pending_btm_resp_num;
-		s->de_sta->mapsta.pending_btm_resp_num = 0;
-
-		cntlr_notify_client_steer_result(c, s->de_sta->macaddr,
-				STEER_RESULT_FAIL_TIMEOUT);
-	}
-}
-
-static int cntlr_steer_sta(struct controller *c, struct sta *s,
-			   struct wifi_sta_meas_report *to, uint32_t mode,
-			   uint32_t reason)
-{
-	int ret = 0;
-	uint16_t mid;
-
-	trace("%s:--->\n", __func__);
-
-	if (!to || hwaddr_is_zero(to->bssid)) {
-		dbg("%s: steer verdict = OK, but target AP = NULL!\n", __func__);
-		return 0;
-	}
-
-	if (!memcmp(to->bssid, s->bssid, 6)) {
-		s->de_sta->mapsta.stats.no_candidate_cnt++;
-		c->dlem.network.steer_summary.no_candidate_cnt++;
-		dbg("%s: " MACFMT " connected to best AP! No steer needed.\n",
-		    __func__, MAC2STR(s->de_sta->macaddr));
-		return 0;
-	}
-
-	warn("%s: Try to steer " MACFMT " from " MACFMT " to " MACFMT "\n",
-	     __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(to->bssid));
-
-	UNUSED(reason);
-
-	switch (mode) {
-	case STEER_MODE_ASSOC_CTL:
-		ret = cntlr_send_client_assoc_ctrl_request(c,
-							   s->fh->agent->alid,
-							   s->bssid,
-							   0,
-							   10, /* block bssid for 10 sec */
-							   1,
-							   s->de_sta->macaddr,
-							   &mid);
-		if (ret) {
-			warn("%s: Failed to send cmdu for assoc control!\n", __func__);
-			//s->de_sta->mapsta.failed_steer_attempts++;
-			return ret;
-		}
-		/* Keep mid & check assoc control succesful in ACK msg */
-		s->latest_assoc_cntrl_mid = mid;
-		dbg("%s: cmdu->cdata->hdr.mid %u\n", __func__, mid);
-		break;
-	case STEER_MODE_BTM_REQ:
-	case STEER_MODE_OPPORTUNITY:
-		ret = cntlr_send_client_steer_request(c, s->fh->agent->almacaddr,
-					s->bssid, 0,
-					1, (uint8_t (*)[6])s->de_sta->macaddr,
-					1, (uint8_t (*)[6])to->bssid,
-					mode);
-		if (ret) {
-			warn("%s: Failed to send cmdu for steering sta!\n", __func__);
-			return ret;
-		}
-
-		/* Expect btm-resp from STA forwarded to cntlr */
-		s->de_sta->mapsta.pending_btm_resp_num++;
-		timer_set(&s->btm_req_timer, BTM_RESP_EXP_TIMEOUT * 1000);
-
-		break;
-	case STEER_MODE_UNDEFINED:
-	default:
-		dbg("%s: steer mode is undefined\n", __func__);
-		return 0;
-	}
-
-	cntlr_update_sta_steer_counters(c, s->de_sta->macaddr, s->bssid, to->bssid,
-				mode, STEER_TRIGGER_LINK_QUALITY, to->rcpi);
-
-	return 0;
-}
-
-void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type)
-{
-	//TODO: bSTA steer plugins
-}
-
-void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type)
-{
-	struct steer_control *sc = NULL;
-	struct steer_sta candidate = {
-		.sta = s->de_sta,
-		.nbrlist = NULL,
-		.meas_reportlist = &s->de_sta->meas_reportlist,
-		.unassoc_metriclist = &s->de_sta->umetriclist,
-		.best = NULL,
-	};
-	struct node *n = NULL;
-	struct netif_radio *r;
-
-	trace("%s:--->\n", __func__);
-	memcpy(candidate.bss.bssid, s->bssid, 6);
-	candidate.bss.opclass = s->fh->radio->radio_el->cur_opclass.opclass[0].id; //FIXME
-
-	r = find_radio_by_bssid(c, s->bssid);
-	if (r) {
-		struct radio_policy *rp;
-
-		rp = cntlr_get_radio_policy(&c->cfg, r->radio_el->macaddr);
-		if (rp) {
-			candidate.bss.rcpi_threshold = rp->rcpi_threshold;
-			candidate.bss.report_rcpi_threshold = rp->report_rcpi_threshold;
-			candidate.bss.report_rcpi_hysteresis_margin = rp->report_rcpi_hysteresis_margin;
-			candidate.bss.util_threshold = rp->util_threshold;
-			candidate.bss.report_util_threshold = rp->report_util_threshold;
-		}
-	}
-
-#if 0	//TODO
-	//TODO: candidate->nbrlist = cntlr->fbss_nbrlist
-	// Also, move nbrlist creation to cntlr main
-
-	INIT_LIST_HEAD(&candidate.nbrlist);
-	list_for_each_entry(n, &c->nodelist, list) {
-		struct netif_radio *r = NULL;
-		int ret;
-
-		list_for_each_entry(r, &n->radiolist, list) {
-			struct netif_iface *p = NULL;
-			uint8_t opclass = 0;
-			uint8_t ctrl_channel = 0;	/* 20MHz */
-
-			/* if (s->fh->band != r->radio_el->band) {
-				continue;
-			}
-			*/
-
-			ret = cntlr_radio_get_beacon_channel(r->radio_el, &opclass, &ctrl_channel);
-			if (ret)
-				continue;
-
-			list_for_each_entry(p, &r->iflist, list) {
-				struct steer_sta_target_bss *t;
-
-				if (!p->bss || !s->fh || !s->fh->bss)
-					continue;
-
-				if (memcmp(p->bss->ssid, s->fh->bss->ssid, 33))
-					continue;
-
-				t = calloc(1, sizeof(*t));
-				if (t) {
-					memcpy(t->bssid, p->bss->bssid, 6);
-					t->opclass = opclass;
-					t->channel = ctrl_channel;
-					list_add_tail(&t->list, &candidate.nbrlist);
-				}
-			}
-		}
-	}
-#endif
-
-	list_for_each_entry(sc, &c->sclist, list) {
-		cntlr_maybe_steer_sta(sc, &candidate, rxcmdu_type);
-
-		switch (candidate.verdict) {
-		case STEER_VERDICT_OK:
-			if (c->cfg.steer.plugin_policy == STEER_PLUGIN_POLICY_OR) {
-				cntlr_warn(LOG_STEER,
-					   "Steer STA: " MACFMT ", src-BSSID:" MACFMT
-					   ", target-BSSID:" MACFMT ", reason: %s\n",
-					   MAC2STR(s->de_sta->macaddr),
-					   MAC2STR(s->bssid),
-					   MAC2STR(candidate.best->bssid),
-					   candidate.reason == STEER_REASON_LOW_RCPI ? "link quality" :
-					   candidate.reason == STEER_REASON_LOW_THPUT ? "phyrate" :
-					   "unknown");
-
-				cntlr_steer_sta(c, s, candidate.best,
-						STEER_MODE_BTM_REQ,
-						candidate.reason);
-
-				return;
-			}
-
-			break;
-		case STEER_VERDICT_NOK:
-			if (c->cfg.steer.plugin_policy == STEER_PLUGIN_POLICY_AND)
-				return;
-
-			break;
-		default:
-			break;
-		}
-	}
-}
-
-int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu)
-{
-	struct steer_control *sc = NULL;
-	int ret = 0;
-	int i;
-
-	list_for_each_entry(sc, &c->sclist, list) {
-		for (i = 0; i < sc->num_cmdu; i++) {
-			if (cmdu_get_type(cmdu) == sc->cmdulist[i]) {
-				ret = cntlr_notify_steer_module(sc, cmdu);
-				break;
-			}
-		}
-	}
-
-	return ret;
-}
-
 void cntlr_bcn_metrics_timer_cb(atimer_t *t)
 {
 	struct sta *s = container_of(t, struct sta, bcn_metrics_timer);
@@ -833,89 +550,38 @@ void cntlr_bcn_metrics_timer_cb(atimer_t *t)
 	dbg("%s exiting\n", __func__);
 }
 
-static void node_free_sta(struct controller *c, struct sta *s)
-{
-	if (!s || !s->de_sta)
-		return;
-
-	s->de_sta->mapsta.stats = (struct wifi_steer_summary){0};
-
-	/* TODO: implement stats marked as NO_DATA */
-	s->de_sta->mapsta.stats.blacklist_attempt_cnt = STEER_STATS_NO_DATA;
-	s->de_sta->mapsta.stats.blacklist_success_cnt = STEER_STATS_NO_DATA;
-	s->de_sta->mapsta.stats.blacklist_failure_cnt = STEER_STATS_NO_DATA;
-}
-
-static struct wifi_sta_element *wifi_alloc_sta(uint8_t *macaddr)
-{
-	struct wifi_sta_element *wse = NULL;
-
-	wse = calloc(1, sizeof(struct wifi_sta_element));
-	if (!wse)
-		return NULL;
-
-	INIT_LIST_HEAD(&wse->meas_reportlist);
-	wse->num_meas_reports = 0;
-	memcpy(wse->macaddr, macaddr, 6);
-	wse->mapsta.pending_btm_resp_num = 0;
-
-	return wse;
-}
-
-void cntlr_toggle_sta_type(struct controller *c, struct sta *s)
-{
-	trace("%s: --->\n", __func__);
-
-	bool was_bsta = !!(s->type == IEEE1905);
-
-	/* remove old entry of previous type */
-	allmac_clean_entry(&c->mac_table, s->de_sta->macaddr, s->type);
-
-	/* change type */
-	s->type = was_bsta ? NON_IEEE1905 : IEEE1905;
-
-	/* add entry with new type */
-	allmac_insert(&c->mac_table, s->de_sta->macaddr,
-		was_bsta ? MAC_ENTRY_STA : MAC_ENTRY_BSTA,
-		(void *)s);
-}
-
-static void node_remove_sta(struct controller *c, struct node *n,
-			struct sta *s)
-{
-	enum device_type type = s->type;
-	uint8_t macaddr[6];
-
-	memcpy(macaddr, s->de_sta->macaddr, 6);
-
-	sta_free_bcn_metrics(c, s);
-	cntlr_clean_bcnreqlist_sta(c, s);
-	free(s->de_sta);
-	timer_del(&s->bcn_metrics_timer);
-	free(s);
-}
-
 void node_add_sta(struct node *n, struct sta *s)
 {
 	list_add(&s->list, &n->stalist);
 	n->sta_count++;
 }
 
-void cntlr_remove_sta(struct controller *c, struct sta *s)
+struct unassoc_sta_metrics *cntlr_find_usta_metric(struct controller *c,
+                                                   struct sta *s,
+                                                   uint8_t *agent_macaddr)
 {
-	//TODO: move sta to history
+	struct unassoc_sta_metrics *u = NULL;
 
-	sta_del(c->sta_table, s->macaddr);
+	list_for_each_entry(u, &s->de_sta->umetriclist, list) {
+		if (!memcmp(u->agent_macaddr, agent_macaddr, 6))
+			return u;
+	}
+
+	return NULL;
 }
 
-static void node_remove_sta(struct controller *c, struct node *n, struct sta *s)
+
+static void cntlr_remove_sta(struct controller *c, struct node *n, struct sta *s)
 {
-	list_del(&s->list);
-	n->sta_count--;
+        n->sta_count--;
+	timer_del(&s->bcn_metrics_timer);
 
-	node_free_sta(c, s);
+	sta_free_bcn_metrics(s);
+	cntlr_clean_bcnreqlist_sta(c, s);
 
-	cntlr_remove_sta(c, s);
+        list_del(&s->list);
+	free(s->de_sta);
+	sta_del(c->sta_table, s->macaddr);
 }
 
 struct cmdu_buff *_cntlr_gen_sta_metric_query(struct controller *c, struct sta *s)
@@ -1070,59 +736,6 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	return r;
 }
 
-void cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio)
-{
-	/*
-	 * Build initial preferred opclasses from supported opclasses
-	 * we receive in basic radio capabilities.
-	 */
-	memcpy(&radio->pref_opclass, &radio->supp_opclass, sizeof(radio->pref_opclass));
-	wifi_opclass_set_preferences(&radio->pref_opclass, 15 << 4);
-}
-
-int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
-				 uint8_t channel, uint8_t preference)
-{
-	struct wifi_radio_opclass_entry *entry;
-	struct wifi_radio_opclass_channel *chan;
-	struct wifi_radio_opclass_channel new_chan = {};
-	struct wifi_radio_opclass *opclass;
-
-	opclass = &radio->pref_opclass;
-
-	entry = wifi_opclass_find_entry(opclass, classid);
-	if (!entry)
-		return -1;
-
-	entry->id = classid;
-	entry->bandwidth = wifi_opclass_get_bw(classid);
-
-	new_chan.channel = channel;
-	new_chan.preference = preference;
-
-	timestamp_update(&opclass->entry_time);
-
-	/* Don't clean cac_methods/cac_time */
-        chan = wifi_opclass_find_channel(entry, channel);
-        if (chan) {
-		chan->channel = channel;
-		chan->preference = preference;
-		return 0;
-	}
-
-	return wifi_opclass_add_channel(entry, &new_chan);
-}
-
-void cntlr_radio_pref_opclass_dump(struct wifi_radio_element *radio)
-{
-	wifi_opclass_dump(&radio->pref_opclass);
-}
-
-void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio)
-{
-	wifi_opclass_reset(&radio->cur_opclass);
-}
-
 int cntlr_radio_get_beacon_channel(struct wifi_radio_element *radio,
 				   uint8_t *opclass, uint8_t *channel)
 {
@@ -1144,88 +757,6 @@ int cntlr_radio_get_beacon_channel(struct wifi_radio_element *radio,
 	return -1;
 }
 
-int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
-				uint8_t channel, uint8_t txpower)
-{
-	struct wifi_radio_opclass_entry *entry;
-	struct wifi_radio_opclass_channel chan = {};
-
-	entry = wifi_opclass_find_entry(&radio->cur_opclass, classid);
-	if (!entry)
-		entry = wifi_opclass_new_entry(&radio->cur_opclass);
-	if (!entry)
-		return -1;
-
-	entry->id = classid;
-	entry->bandwidth = wifi_opclass_get_bw(classid);
-	entry->max_txpower = txpower;
-
-	chan.channel = channel;
-	chan.preference = 15 << 4;
-
-	timestamp_update(&radio->cur_opclass.entry_time);
-	return wifi_opclass_add_channel(entry, &chan);
-}
-
-uint8_t ctrl_radio_cur_opclass_id(struct wifi_radio_element *radio)
-{
-	uint8_t id = 0;
-	int ret;
-
-	ret = wifi_opclass_get_max_bw(&radio->cur_opclass, NULL, NULL, &id);
-	if (ret)
-		return 0;
-	return id;
-}
-
-uint8_t ctrl_radio_cur_opclass_ctrl_chan(struct wifi_radio_element *radio)
-{
-	uint8_t ctrl_chan = 0;
-	int ret;
-
-	ret = wifi_opclass_get_max_bw(&radio->cur_opclass, &ctrl_chan, NULL, NULL);
-	if (ret)
-		return 0;
-	return ctrl_chan;
-}
-
-uint8_t ctrl_radio_cur_opclass_max_bw(struct wifi_radio_element *radio)
-{
-	uint32_t bw = 0;
-	int ret;
-
-	ret = wifi_opclass_get_max_bw(&radio->cur_opclass, NULL, &bw, NULL);
-	if (ret)
-		return 0;
-	return bw;
-}
-
-void cntlr_radio_pref_opclass_set_pref(struct wifi_radio_element *radio, uint8_t id, uint8_t preference)
-{
-	wifi_opclass_id_set_preferences(&radio->pref_opclass, id, preference);
-}
-
-void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio)
-{
-	wifi_opclass_dump(&radio->cur_opclass);
-}
-
-static bool cntlr_radio_pref_opclass_expired(struct wifi_radio_element *radio)
-{
-	return wifi_opclass_expired(&radio->pref_opclass, 120);
-}
-
-bool cntlr_node_pref_opclass_expired(struct node *node)
-{
-	struct netif_radio *r = NULL;
-	bool expired = false;
-
-	list_for_each_entry(r, &node->radiolist, list) {
-		expired |= cntlr_radio_pref_opclass_expired(r->radio_el);
-	}
-
-	return expired;
-}
 
 struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 {
@@ -1334,34 +865,6 @@ static void radio_clean_iflist(struct controller *c, struct netif_radio *r)
 }
 
 
-int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el)
-{
-	struct wifi_scanres_opclass_element *op = NULL, *otmp;
-	struct wifi_scanres_channel_element *ch = NULL, *ctmp;
-	struct wifi_scanres_neighbor_element *nbr = NULL, *ntmp;
-
-	if (!el)
-		return -1; /* error condition */
-
-	list_for_each_entry_safe(op, otmp, &el->opclass_scanlist, list) {
-		list_for_each_entry_safe(ch, ctmp, &op->channel_scanlist, list) {
-			list_for_each_entry_safe(nbr, ntmp, &ch->nbrlist, list) {
-				list_del(&nbr->list);
-				free(nbr);
-			}
-			list_del(&ch->list);
-			free(ch);
-		}
-		list_del(&op->list);
-		free(op);
-	}
-
-	list_del(&el->list);
-	free(el);
-
-	return 0;
-}
-
 static void radio_clean_radio_el(struct netif_radio *r)
 {
 	struct wifi_scanres_element *b = NULL, *tmp;
@@ -1393,7 +896,7 @@ static void node_clean_stalist(struct controller *c, struct node *n)
 		return;
 
 	list_for_each_entry_safe(s, tmp, &n->stalist, list) {
-		node_remove_sta(c, n, s);
+		cntlr_remove_sta(c, n, s);
 		n->sta_count--;
 	}
 
@@ -1417,33 +920,6 @@ static void cntlr_clean_nodelist(struct controller *c)
 		cntlr_clean_radiolist(c, n);
 		list_del(&n->list);
 		free(n);
-	}
-}
-
-void sta_free_bcn_metrics(struct controller *c, struct sta *s)
-{
-	dbg("%s: --->\n", __func__);
-	struct wifi_sta_meas_report *b = NULL, *tmp;
-
-	if (!s || !s->de_sta) {
-		dbg("%s: Unexpected empty STA reference!\n", __func__);
-		return;
-	}
-
-	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
-		list_del(&b->list);
-		free(b);
-		s->de_sta->num_meas_reports--;
-	}
-}
-
-void sta_free_usta_metrics(struct controller *c, struct sta *s)
-{
-	struct una_sta_metrics *u = NULL, *tmp;
-
-	list_for_each_entry_safe(u, tmp, &s->umetriclist, list) {
-		list_del(&u->list);
-		free(u);
 	}
 }
 
@@ -2265,7 +1741,7 @@ static void cntlr_remove_stale_sta(struct controller *c)
 					dbg("|%s:%d| Removing station " MACFMT " after %d seconds of disassociation\n",
 					    __func__, __LINE__,
 					    MAC2STR(s->de_sta->macaddr), c->cfg.stale_sta_timeout);
-					node_remove_sta(c, n, s);
+					cntlr_remove_sta(c, n, s);
 				}
 			}
 		}

@@ -31,6 +31,7 @@
 #include "utils/debug.h"
 #include "config.h"
 #include "sta.h"
+#include "steer.h"
 #include "cntlr.h"
 #include "cntlr_map.h"
 #include "cntlr_cmdu.h"

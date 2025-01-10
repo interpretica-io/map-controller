@@ -24,6 +24,8 @@
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "config.h"
+#include "sta.h"
+#include "steer.h"
 #include "cntlr.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_tlv.h"

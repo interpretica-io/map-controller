@@ -41,7 +41,8 @@
 
 #include "dpp.h"
 #endif
-
+#include "sta.h"
+#include "steer.h"
 #include "cntlr.h"
 #include "config.h"
 #include "easymesh.h"

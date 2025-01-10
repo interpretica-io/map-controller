@@ -5,7 +5,7 @@
 int send_dpp_cce_indication(struct controller *c, uint8_t *agent,
 			     bool advertise);
 int send_dpp_cce_indication_all(struct controller *c, bool advertise);
-
+int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s, bool match_band);
 
 extern bool is_cmdu_for_us(void *module, uint16_t type);
 

@@ -34,14 +34,154 @@
 #include "utils/debug.h"
 #include "config.h"
 #include "sta.h"
+#include "steer.h"
 #include "cntlr.h"
 #include "cntlr_map.h"
 #include "cntlr_ubus.h"
 #include "cntlr_tlv.h"
 
+#include "wifi_opclass.h"
 #include "cntlr_tlv.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_acs.h"
+
+
+void cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio)
+{
+	/*
+	 * Build initial preferred opclasses from supported opclasses
+	 * we receive in basic radio capabilities.
+	 */
+	memcpy(&radio->pref_opclass, &radio->supp_opclass, sizeof(radio->pref_opclass));
+	wifi_opclass_set_preferences(&radio->pref_opclass, 15 << 4);
+}
+
+int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
+				 uint8_t channel, uint8_t preference)
+{
+	struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass_channel *chan;
+	struct wifi_radio_opclass_channel new_chan = {};
+	struct wifi_radio_opclass *opclass;
+
+	opclass = &radio->pref_opclass;
+
+	entry = wifi_opclass_find_entry(opclass, classid);
+	if (!entry)
+		return -1;
+
+	entry->id = classid;
+	entry->bandwidth = wifi_opclass_get_bw(classid);
+
+	new_chan.channel = channel;
+	new_chan.preference = preference;
+
+	timestamp_update(&opclass->entry_time);
+
+	/* Don't clean cac_methods/cac_time */
+	chan = wifi_opclass_find_channel(entry, channel);
+	if (chan) {
+		chan->channel = channel;
+		chan->preference = preference;
+		return 0;
+	}
+
+	return wifi_opclass_add_channel(entry, &new_chan);
+}
+
+void cntlr_radio_pref_opclass_dump(struct wifi_radio_element *radio)
+{
+	wifi_opclass_dump(&radio->pref_opclass);
+}
+
+void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio)
+{
+	wifi_opclass_reset(&radio->cur_opclass);
+}
+
+int cntlr_radio_cur_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
+				uint8_t channel, uint8_t txpower)
+{
+	struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass_channel chan = {};
+
+	entry = wifi_opclass_find_entry(&radio->cur_opclass, classid);
+	if (!entry)
+		entry = wifi_opclass_new_entry(&radio->cur_opclass);
+	if (!entry)
+		return -1;
+
+	entry->id = classid;
+	entry->bandwidth = wifi_opclass_get_bw(classid);
+	entry->max_txpower = txpower;
+
+	chan.channel = channel;
+	chan.preference = 15 << 4;
+
+	timestamp_update(&radio->cur_opclass.entry_time);
+	return wifi_opclass_add_channel(entry, &chan);
+}
+
+uint8_t ctrl_radio_cur_opclass_id(struct wifi_radio_element *radio)
+{
+	uint8_t id = 0;
+	int ret;
+
+	ret = wifi_opclass_get_max_bw(&radio->cur_opclass, NULL, NULL, &id);
+	if (ret)
+		return 0;
+	return id;
+}
+
+uint8_t ctrl_radio_cur_opclass_ctrl_chan(struct wifi_radio_element *radio)
+{
+	uint8_t ctrl_chan = 0;
+	int ret;
+
+	ret = wifi_opclass_get_max_bw(&radio->cur_opclass, &ctrl_chan, NULL, NULL);
+	if (ret)
+		return 0;
+	return ctrl_chan;
+}
+
+uint8_t ctrl_radio_cur_opclass_max_bw(struct wifi_radio_element *radio)
+{
+	uint32_t bw = 0;
+	int ret;
+
+	ret = wifi_opclass_get_max_bw(&radio->cur_opclass, NULL, &bw, NULL);
+	if (ret)
+		return 0;
+	return bw;
+}
+
+void cntlr_radio_pref_opclass_set_pref(struct wifi_radio_element *radio, uint8_t id, uint8_t preference)
+{
+	wifi_opclass_id_set_preferences(&radio->pref_opclass, id, preference);
+}
+
+void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio)
+{
+	wifi_opclass_dump(&radio->cur_opclass);
+}
+
+static bool cntlr_radio_pref_opclass_expired(struct wifi_radio_element *radio)
+{
+	return wifi_opclass_expired(&radio->pref_opclass, 120);
+}
+
+bool cntlr_node_pref_opclass_expired(struct node *node)
+{
+	struct netif_radio *r = NULL;
+	bool expired = false;
+
+	list_for_each_entry(r, &node->radiolist, list) {
+		expired |= cntlr_radio_pref_opclass_expired(r->radio_el);
+	}
+
+	return expired;
+}
+
 
 int cntlr_acs_radio_channel_recalc(struct wifi_radio_element *radio, struct acs_params *params)
 {

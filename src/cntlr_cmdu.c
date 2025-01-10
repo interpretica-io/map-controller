@@ -49,6 +49,8 @@
 #if (EASYMESH_VERSION > 2)
 #include "dpp.h"
 #endif
+#include "sta.h"
+#include "steer.h"
 #include "cntlr.h"
 #include "cntlr_tlv.h"
 #include "cntlr_cmdu.h"
@@ -760,34 +762,6 @@ out:
 	return NULL;
 }
 
-int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node *n)
-{
-	struct cmdu_buff *cmdu;
-	struct netif_radio *r = NULL;
-	bool has_wifi7 = false;
-
-	if (!n)
-		return -1;
-
-	list_for_each_entry(r, &n->radiolist, list) {
-		if (cntlr_radio_support_bsta_wifi7(c, &r->wifi7_caps)) {
-			has_wifi7 = true;
-			break;
-		}
-	}
-
-	if (!has_wifi7)
-		return -1;
-
-	cmdu = cntlr_gen_bsta_mld_configuration_request(c, n->almacaddr, &r->wifi7_caps);
-	if (!cmdu)
-		return -1;
-
-	n->bstamldconf_mid = send_cmdu(c, cmdu);
-	cmdu_free(cmdu);
-
-	return 0;
-}
 
 struct cmdu_buff *cntlr_gen_ap_mld_configuration_request(struct controller *c,
 		uint8_t *agent_mac, struct wifi7_radio_capabilities *caps)
@@ -829,34 +803,7 @@ out:
 	return NULL;
 }
 
-int cntlr_send_ap_mld_configuration_request(struct controller *c, struct node *n)
-{
-	struct cmdu_buff *cmdu;
-	struct netif_radio *r = NULL;
-	bool has_wifi7 = false;
 
-	if (!n)
-		return -1;
-
-	list_for_each_entry(r, &n->radiolist, list) {
-		if (cntlr_radio_support_ap_wifi7(c, &r->wifi7_caps)) {
-			has_wifi7 = true;
-			break;
-		}
-	}
-
-	if (!has_wifi7)
-		return -1;
-
-	cmdu = cntlr_gen_ap_mld_configuration_request(c, n->almacaddr, &r->wifi7_caps);
-	if (!cmdu)
-		return -1;
-
-	n->apmldconf_mid = send_cmdu(c, cmdu);
-	cmdu_free(cmdu);
-
-	return 0;
-}
 #endif
 
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,

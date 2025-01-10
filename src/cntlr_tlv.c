@@ -47,7 +47,10 @@
 #if (EASYMESH_VERSION > 2)
 #include "dpp.h"
 #endif
+#include "sta.h"
+#include "steer.h"
 #include "cntlr.h"
+#include "cntlr_acs.h"
 #include "cntlr_ubus.h"
 
 #include "cntlr_map_debug.h"
@@ -601,22 +604,6 @@ int cntlr_gen_metric_report_policy(struct controller *c, struct node_policy *a,
 	return 0;
 }
 
-struct tlv_supported_role *cntlr_gen_supported_role(struct controller *c,
-		uint8_t role)
-{
-	return NULL;
-//	struct tlv_supported_role *p;
-//
-//	p = calloc(1, sizeof(struct tlv_supported_role));
-//	if (!p)
-//		return NULL;
-//
-//	p->tlv_type = TLV_TYPE_SUPPORTED_ROLE;
-//	p->role = role;
-//
-//	return p;
-}
-
 int cntlr_gen_client_info(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *sta, uint8_t *bssid)
 {
@@ -668,21 +655,6 @@ int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 		dbg("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
-
-	return 0;
-}
-
-static int cntlr_get_opc_ch_bssid(struct controller *c,
-		uint8_t *bssid, uint8_t *opc, uint8_t *ch)
-{
-	struct netif_radio *radio = NULL;
-
-	radio = cntlr_find_radio_with_bssid(c, bssid);
-	if (!radio)
-		return -1;
-
-	*opc = ctrl_radio_cur_opclass_id(radio->radio_el);
-	*ch = ctrl_radio_cur_opclass_ctrl_chan(radio->radio_el);
 
 	return 0;
 }
@@ -742,13 +714,16 @@ int cntlr_gen_tlv_steer_request(struct controller *c,
 	offset++;	/* sizeof(tbss->num) */
 	if (is_mandate) {
 		for (i = 0; i < num_target_bssid; i++) {
+			struct netif_radio *radio;
 			uint8_t opclass = 0;
 			uint8_t channel = 0;
 
-			ret = cntlr_get_opc_ch_bssid(c, target_bssid[i],
-						     &channel, &opclass);
-			if (ret)
+			radio = cntlr_find_radio_with_bssid(c, bssid);
+			if (!radio)
 				continue;
+
+			opclass = ctrl_radio_cur_opclass_id(radio->radio_el);
+			channel = ctrl_radio_cur_opclass_ctrl_chan(radio->radio_el);
 
 			tbss->num += 1;
 			memcpy(&t->data[offset], target_bssid[i], 6);

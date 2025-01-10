@@ -142,7 +142,7 @@ int sta_link_metrics_process(struct sta *s)
 	return 0;
 }
 
-void free_bcn_metrics(struct sta *s)
+void sta_free_bcn_metrics(struct sta *s)
 {
 	dbg("%s: --->\n", __func__);
 	struct wifi_sta_meas_report *b = NULL, *tmp;
@@ -159,7 +159,7 @@ void free_bcn_metrics(struct sta *s)
 	}
 }
 
-void free_usta_metrics(struct sta *s)
+void sta_free_usta_metrics(struct sta *s)
 {
 	struct unassoc_sta_metrics *u = NULL, *tmp;
 

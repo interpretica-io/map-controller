@@ -38,7 +38,10 @@
 #if (EASYMESH_VERSION > 2)
 #include "dpp.h"
 #endif
+#include "wifi_dataelements.h"
+#include "sta.h"
 #include "cntlr.h"
+#include "steer.h"
 #include "cntlr_map_debug.h"
 #include "cmdu_validate.h"
 #include "tlv_debug.h"

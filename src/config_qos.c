@@ -36,6 +36,8 @@
 #if (EASYMESH_VERSION > 2)
 #include "dpp.h"
 #endif
+#include "sta.h"
+#include "steer.h"
 #include "cntlr.h"
 #include "config.h"
 #include "easymesh.h"
