@@ -546,7 +546,17 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 	return ret;
 }
 
-int rcpi_steer(void *priv, struct steer_sta *s)
+void rcpi_reset_steer_sta_data(struct rcpi_steer_sta_data *st)
+{
+	st->bcn_metrics_processed = false;
+	st->bcn_query_sent = false;
+	st->check_bcn_report = false;
+	st->usta_query_sent = false;
+	st->usta_metrics_processed = false;
+	st->cleanup = false;
+}
+
+int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 {
 	struct rcpi_steer_control *sc = (struct rcpi_steer_control *)priv;
 	struct rcpi_steer_sta_data *st = rcpi_lookup_sta(sc, s->sta->macaddr);
@@ -756,6 +766,7 @@ uint16_t cmdu_notifylist[] = {
 	CMDU_TYPE_TOPOLOGY_NOTIFICATION,
 	CMDU_ASSOCIATION_STATUS_NOTIFICATION,
 	CMDU_CLIENT_STEERING_BTM_REPORT,
+	CMDU_STEERING_COMPLETED,
 };
 
 extern struct steer_control rcpi;

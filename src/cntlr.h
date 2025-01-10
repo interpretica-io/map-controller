@@ -461,8 +461,8 @@ void node_add_sta(struct node *n, struct sta *s);
 
 int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu);
 
-void cntlr_inform_steer_modules(struct controller *c, struct sta *s);
-void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s);
+void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type);
+void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type);
 
 int cntlr_register_steer_module(struct controller *c, const char *name);
 int cntlr_unregister_steer_module(struct controller *c, char *name);
@@ -472,7 +472,7 @@ void cntlr_unload_steer_modules(struct controller *c);
 void cntlr_reorder_steer_modules(struct controller *c);
 
 int cntlr_configure_steer_module(struct steer_control *sc, void *cfg);
-int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s);
+int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s, uint16_t rxcmdu_type);
 int cntlr_notify_steer_module(struct steer_control *sc, struct cmdu_buff *cmdu);
 
 #endif /* CNTLR_H */

@@ -2669,9 +2669,9 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		sta_link_metrics_process(s);
 
 		if (c->cfg.steer.enable_sta_steer && !s->is_bsta)
-			cntlr_inform_steer_modules(c, s);
+			cntlr_inform_steer_modules(c, s, CMDU_ASSOC_STA_LINK_METRICS_RESPONSE);
 		else if (c->cfg.steer.enable_bsta_steer && s->is_bsta)
-			cntlr_inform_bsteer_modules(c, s);
+			cntlr_inform_bsteer_modules(c, s, CMDU_ASSOC_STA_LINK_METRICS_RESPONSE);
 	}
 
 	return 0;
@@ -2881,9 +2881,9 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 		struct sta *s = inform_stalist[i];
 
 		if (!s->is_bsta)
-			cntlr_inform_steer_modules(c, s);
+			cntlr_inform_steer_modules(c, s, CMDU_UNASSOC_STA_LINK_METRIC_RESPONSE);
 		else
-			cntlr_inform_bsteer_modules(c, s);
+			cntlr_inform_bsteer_modules(c, s, CMDU_UNASSOC_STA_LINK_METRIC_RESPONSE);
 	}
 
 	return ret;
@@ -3101,8 +3101,9 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 
 	s = cntlr_find_sta(c->sta_table, resp->sta_macaddr);
 	if (!s) {
-		dbg("|%s:%d| steer btm report: sta "MACFMT" not found!\n",
-		    __func__, __LINE__, MAC2STR(resp->sta_macaddr));
+		cntlr_warn(LOG_STEER,
+			   "%s: Received Steer BTM Report from unknown STA "MACFMT"\n",
+			   __func__, MAC2STR(resp->sta_macaddr));
 		return -1;
 	}
 
@@ -3164,6 +3165,12 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 	/* Decrease expected (pending) responses count */
 	if (s->de_sta->mapsta.pending_btm_resp_num > 0)
 		s->de_sta->mapsta.pending_btm_resp_num--;
+
+	/* Inform steering plugins */
+	if (c->cfg.steer.enable_sta_steer && !s->is_bsta)
+		cntlr_inform_steer_modules(c, s, CMDU_CLIENT_STEERING_BTM_REPORT);
+	else if (c->cfg.steer.enable_bsta_steer && s->is_bsta)
+		cntlr_inform_bsteer_modules(c, s, CMDU_CLIENT_STEERING_BTM_REPORT);
 
 	return ret;
 }

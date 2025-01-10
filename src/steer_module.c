@@ -249,10 +249,10 @@ int cntlr_configure_steer_module(struct steer_control *sc, void *cfg)
 	return 0;
 }
 
-int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s)
+int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s, uint16_t rxcmdu_type)
 {
 	if (sc && sc->steer)
-		return sc->steer(sc->priv, s);
+		return sc->steer(sc->priv, s, rxcmdu_type);
 
 	return 0;
 }

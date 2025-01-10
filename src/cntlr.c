@@ -785,12 +785,12 @@ static int cntlr_steer_sta(struct controller *c, struct sta *s,
 	return 0;
 }
 
-void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s)
+void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type)
 {
 	//TODO: bSTA steer plugins
 }
 
-void cntlr_inform_steer_modules(struct controller *c, struct sta *s)
+void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type)
 {
 	struct steer_control *sc = NULL;
 	struct steer_sta candidate = {
@@ -866,7 +866,7 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s)
 #endif
 
 	list_for_each_entry(sc, &c->sclist, list) {
-		cntlr_maybe_steer_sta(sc, &candidate);
+		cntlr_maybe_steer_sta(sc, &candidate, rxcmdu_type);
 
 		switch (candidate.verdict) {
 		case STEER_VERDICT_OK:

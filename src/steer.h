@@ -104,7 +104,7 @@ struct steer_control {
 	/* callbacks from controller */
 	int (*init)(void **priv);
 	int (*exit)(void *priv);
-	int (*steer)(void *priv, struct steer_sta *candidate);
+	int (*steer)(void *priv, struct steer_sta *candidate, uint16_t rxcmdu_type);
 	int (*config)(void *priv, void *cfg);
 	int (*cmdu_notifier)(void *priv, struct cmdu_buff *cmdu);
 
