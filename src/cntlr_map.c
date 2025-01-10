@@ -3178,8 +3178,11 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 int handle_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu,
 			      struct node *n)
 {
-	/* TODO: implement CMDU_STEERING_COMPLETED */
 	trace("%s: --->\n", __func__);
+
+	/* TODO: close steering-opportunity window timer, if running. */
+
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
 	return 0;
 }
 
