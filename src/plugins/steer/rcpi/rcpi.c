@@ -71,6 +71,10 @@ struct rcpi_steer_sta_data {
 	uint8_t rcpi_high_trigger_cnt;
 	uint8_t diffsnr;
 
+	time_t lowrcpi_tstart;
+	time_t lowrcpi_tend;
+	bool lowrcpi_epoch;
+
 	time_t bcn_query_time;
 	time_t usta_query_time;
 
@@ -131,6 +135,8 @@ struct rcpi_steer_control {
 static int rcpi_steer_init(void **priv);
 static int rcpi_steer_configure(void *priv, void *config_section);
 static int rcpi_steer_exit(void *priv);
+
+static void rcpi_reset_steer_sta_data(struct rcpi_steer_sta_data *st);
 
 static int rcpi_query_sta_metrics(struct rcpi_steer_control *sc, struct steer_sta *s);
 
@@ -196,11 +202,13 @@ int rcpi_sta_table_entry_process(struct rcpi_steer_control *sc,
 	}
 
 	if (st->cleanup) {
-		//TODO: clean st state data
+		rcpi_reset_steer_sta_data(st);
 	}
 
 	if (st->bcn_query_sent && !st->bcn_metrics_processed) {
-		//TODO: extend time window
+		cntlr_dbg(LOG_STEER,
+			  "STA " MACFMT ": Beacon Report not available yet\n",
+			  MAC2STR(st->macaddr));
 	}
 
 	return action;
@@ -337,10 +345,8 @@ void rcpi_timer_cb(atimer_t *t)
 	}
 }
 
-static int is_meas_old(time_t t, uint32_t age)
+static int is_meas_old(time_t now, time_t t, uint32_t age)
 {
-	time_t now = time(NULL);
-
 	return (difftime(now, t) > age) ? 1 : 0;
 }
 
@@ -566,6 +572,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 	uint8_t *best_bssid = s->bss.bssid;
 	uint8_t best_rcpi = s->sta->rcpi;
 	bool best_found = false;
+	time_t now = time(NULL);
 
 	cntlr_trace(LOG_STEER, "%s: --------->\n", __func__);
 
@@ -613,12 +620,20 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 	if (s->sta->rcpi < sc->report_rcpi_threshold) {
 		int ret;
 
-		if (st->usta_query_sent && !st->usta_metrics_processed) {
-			//if time-elapsed > usta-metrics-wait-time, then
+		if (!st->lowrcpi_epoch) {
+			time(&st->lowrcpi_tstart);
+			st->lowrcpi_epoch = 1;
+		}
+
+		if (st->usta_query_sent) {
 			struct unassoc_sta_metrics *u = NULL;
 
 			list_for_each_entry(u, s->unassoc_metriclist, list) {
-				//TODO: if time(&now) - (time(recvd) - u->time_delta) > acceptable-limit, discard
+				time_t meas_time;
+
+				meas_time = u->rpt_time - u->time_delta;
+				if (is_meas_old(now, meas_time, 10))
+					continue;
 
 				if (!sc->bandsteer && u->channel != s->bss.channel)
 					continue;
@@ -632,6 +647,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 			}
 
 			st->usta_metrics_processed = 1;
+			rcpi_sta_timer_reset(sc, st);
 		}
 
 		if (best_found) {
@@ -645,15 +661,12 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 			}
 		}
 
-		//TODO: refactor if conditions; cntlr may call steer() with
-		//updated meas_reportlist for each new report received from the
-		//STA. Same with usta-metrics-report above.
-		if (st->bcn_query_sent && !st->bcn_metrics_processed) {
+		if (st->bcn_query_sent) {
 			struct wifi_sta_meas_report *b = NULL;
 			struct wifi_sta_meas_report *own_report = NULL;
 
 			list_for_each_entry(b, s->meas_reportlist, list) {
-				if (is_meas_old(b->rpt_time, 10))
+				if (is_meas_old(now, b->rpt_time, 10))
 					continue;
 
 				if (!sc->bandsteer &&
@@ -678,6 +691,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 			}
 
 			st->bcn_metrics_processed = 1;
+			rcpi_sta_timer_reset(sc, st);
 		}
 
 		if (best_found) {
@@ -714,7 +728,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 			if (!ret) {
 				time(&st->bcn_query_time);
 				st->bcn_query_sent = true;
-				rcpi_sta_timer_set(sc, st, 5 * 1000);	//FIXME: timeout
+				rcpi_sta_timer_set(sc, st, 10 * 1000);	//FIXME: timeout
 				//st->rcpi_low_trigger_cnt++;
 			}
 		}
@@ -730,6 +744,11 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		 */
 		st->cleanup = 1;
 		rcpi_sta_timer_set(sc, st, 2 * 1000);
+
+		if (st->lowrcpi_epoch) {
+			time(&st->lowrcpi_tend);
+			st->lowrcpi_epoch = 0;
+		}
 
 		s->verdict = STEER_VERDICT_NOK;
 		return 0;
