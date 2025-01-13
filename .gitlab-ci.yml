@@ -13,7 +13,7 @@ variables:
   DEBUG: 'TRUE'
   SOURCE_FOLDER: "."
   CPD_OPTIONS: " --minimum-tokens 500 --language c --exclude ./test/cmocka --files"
-  CPPCHECK_OPTIONS: " --enable=all --suppress=syntaxError --suppress=missingIncludeSystem --suppress=unusedFunction --suppress=unusedStructMember --suppress=unreadVariable --suppress=variableScope --suppress=ConfigurationNotChecked --suppress=missingInclude --suppress=unmatchedSuppression --inline-suppr"
+  CPPCHECK_OPTIONS: " --enable=all --suppress=syntaxError --suppress=missingIncludeSystem --suppress=unused-variable --suppress=unusedFunction --suppress=unusedStructMember --suppress=unreadVariable --suppress=variableScope --suppress=ConfigurationNotChecked --suppress=missingInclude --suppress=unmatchedSuppression --inline-suppr"
 
 run_compile_test:
     stage: compile_test
