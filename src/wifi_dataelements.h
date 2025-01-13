@@ -1,8 +1,8 @@
 /*
  * wifi_dataelements.h
- * WiFi DataElements-v2.0 definitions header.
+ * WiFi DataElements-v3.0 definitions header.
  *
- * Copyright (C) 2019-2022 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2019-2025 IOPSYS Software Solutions AB.
  *
  */
 
@@ -19,6 +19,7 @@ extern "C" {
 
 #define WIFI_DATAELEMENTS_VER_1_0	"1.0"
 #define WIFI_DATAELEMENTS_VER_2_0	"2.0"
+#define WIFI_DATAELEMENTS_VER_3_0	"3.0"
 
 
 typedef char timestamp_t[32];
@@ -26,9 +27,9 @@ typedef uint8_t guid_t[16];
 typedef uint8_t macaddr_t[6], node_id_t[6];
 
 enum wifi_bsstype {
-	AP_WIFI_FBSS,
-	AP_WIFI_BBSS,
-	AP_WIFI_COMBINED,
+	WIFI_BSSTYPE_FBSS,
+	WIFI_BSSTYPE_BBSS,
+	WIFI_BSSTYPE_COMBINED,
 };
 
 #define WIFI_RADIO_OPCLASS_MOST_PREFERRED    15 << 4
@@ -70,7 +71,6 @@ struct wifi_radio_opclass {
 struct wifi_sta_meas_report {
 	struct list_head list;
 
-	bool requested;           /* matching query sent by cntlr for this report */
 	time_t rpt_time;          /* time when this report is logged */
 
 	/* Measurement report for Beacon report follows */
@@ -99,21 +99,21 @@ struct unassoc_sta_metrics {
 struct wifi_cac_available_channel {
 	uint8_t opclass;
 	uint8_t channel;
-	uint32_t cleared;	// in minutes since available
+	uint32_t cleared;	/* in minutes since available; 0 for non-dfs */
 	struct list_head list;
 };
 
 struct wifi_cac_nop_channel {
 	uint8_t opclass;
 	uint8_t channel;
-	uint32_t remaining;	// in secs
+	uint32_t remaining;	/* in secs for NOP to finish */
 	struct list_head list;
 };
 
 struct wifi_cac_active_channel {
 	uint8_t opclass;
 	uint8_t channel;
-	uint32_t remaining;	// in secs
+	uint32_t remaining;	/* in secs to complete CAC */
 	struct list_head list;
 };
 
@@ -136,17 +136,15 @@ struct wifi_akm_suite {
 	uint8_t type;
 };
 
-//TODO_ redfine. why needed?
-struct wifi_mcs {
-	uint16_t vht_mcs_rxmap;
-	uint16_t vht_mcs_txmap;
-};
-
 struct wifi_wifi6_capabilities {
 	bool he160;
 	bool he8080;
-	//mcs
-	//nss
+	uint8_t mcs_nss_len;
+	union {
+		uint8_t mcs_nss_4[4];
+		uint8_t mcs_nss_8[8];
+		uint8_t mcs_nss_12[12];
+	};
 	bool su_beamformer;
 	bool su_beamformee;
 	bool mu_beamformer;
@@ -165,19 +163,41 @@ struct wifi_wifi6_capabilities {
 	bool mu_edca;
 	bool twt_requester;
 	bool twt_responder;
+	bool spatial_reuse;
+	bool anticipated_ch_usage;
+};
+
+struct wifi7_mlo_freqsep {
+	uint8_t ruid[6];
+	uint8_t sep;
+};
+
+struct wifi_wifi7_capabilities {
+	bool emlmr;
+	bool emlsr;
+	bool str;
+	bool nstr;
+	bool tidlinkmap;
+	uint32_t num_freqsep_str;
+	uint32_t num_freqsep_emlsr;
+	uint32_t num_freqsep_emlmr;
+#define MAX_NUM_MLO_FREQ_SEP	4
+	struct wifi7_mlo_freqsep str_freqsep[MAX_NUM_MLO_FREQ_SEP];
+	struct wifi7_mlo_freqsep emlsr_freqsep[MAX_NUM_MLO_FREQ_SEP];
+	struct wifi7_mlo_freqsep emlmr_freqsep[MAX_NUM_MLO_FREQ_SEP];
 };
 
 /* maps to capability bytes in respective TLVs */
 struct wifi_caps_element {
-#define HT_CAP_VALID       0x4
-#define VHT_CAP_VALID      0x8
-#define HE_CAP_VALID       0x20
+#define HT_CAP_VALID           0x01
+#define VHT_CAP_VALID          0x02
+#define HE_CAP_VALID           0x04
+#define WIFI6_AP_CAP_VALID     0x08
+#define WIFI6_BSTA_CAP_VALID   0x10
 	uint8_t ht;
 	uint8_t vht[6];
 	uint8_t he[15];		/* 1 (supp-mcs-len), 12 (Tx Rx mcs), 2 (others) */
-	uint8_t wifi6[20];	/* max bytes per-role */
-	uint32_t valid;		/* caps validity */
-	struct wifi_mcs mcs;
+	uint32_t valid;		/* bitmap of *_CAP_VALID */
 };
 
 struct wifi_opclass_supported_element {
@@ -207,22 +227,16 @@ struct wifi_opclass_disallowed_element {
 #define STEER_STATS_NO_DATA	UINT64_MAX
 
 struct wifi_steer_summary {
-	uint64_t no_candidate_cnt;
-	uint64_t blacklist_attempt_cnt;
-	uint64_t blacklist_success_cnt;
-	uint64_t blacklist_failure_cnt;
-	uint64_t btm_attempt_cnt;
-	uint64_t btm_success_cnt;
-	uint64_t btm_failure_cnt;
-	uint64_t btm_query_resp_cnt;
-
-	/* Time Associated Device was last attempted to be steered
-	 * Note: calculate delta from now (secs) for reporting.
-	 * Note: field not used for per Network statistics.
-	 */
-	struct timespec last_attempt_tsp;
-	/* Time Associated Device was last succesfully steered */
-	struct timespec last_steer_tsp;
+	uint64_t no_candidate_cnt;        /* num times STA couldn't be steered due to no suitable target AP */
+	uint64_t blacklist_attempt_cnt;   /* num times assoc-control based STA steering attempted */
+	uint64_t blacklist_success_cnt;   /* num times STA successfully steered via assoc-control */
+	uint64_t blacklist_failure_cnt;   /* num times assoc-control failed to steer STA */
+	uint64_t btm_attempt_cnt;         /* num times BTM based STA steering attempted */
+	uint64_t btm_success_cnt;         /* num times STA successfully steered via BTM */
+	uint64_t btm_failure_cnt;         /* num times BTM failed to steer STA */
+	uint64_t btm_query_resp_cnt;      /* num times BTM-requests sent upon receiving BTM-queries */
+	struct timespec last_attempt_tsp; /* Time when STA steering was last attempted */
+	struct timespec last_steer_tsp;   /* Time when STA was last steered succesfully */
 };
 
 enum steer_trigger {
@@ -272,9 +286,8 @@ struct wifi_sta_element {
 	int invalidate;
 	time_t tsp;
 	uint8_t macaddr[6];
-	//wifi6caps
-	//clientcaps
 	struct wifi_caps_element caps;
+	struct wifi_wifi6_capabilities wifi6caps;
 	uint32_t dl_rate;             /* latest data rate in Kbps: ap -> sta */
 	uint32_t ul_rate;             /* latest data rate in Kbps: sta -> ap */
 	unsigned long ul_utilization; /* time in msecs for receive from sta */
@@ -330,6 +343,12 @@ struct wifi_sta_events {
 
 enum counter_unit { COUNTER_UNIT_KB = 1, COUNTER_UNIT_MB = 2 };
 
+/* Estimated Service Parameters bitflags */
+#define ESP_AC_BE	0x80
+#define ESP_AC_BK	0x40
+#define ESP_AC_VO	0x20
+#define ESP_AC_VI	0x10
+
 struct wifi_bss_element {
 	struct list_head list;
 	int invalidate;
@@ -345,11 +364,9 @@ struct wifi_bss_element {
 	uint64_t tx_bcast_bytes;
 	uint64_t rx_bcast_bytes;
 	enum counter_unit unit;
-#define ESP_AC_BE	0x80
-#define ESP_AC_BK	0x40
-#define ESP_AC_VO	0x20
-#define ESP_AC_VI	0x10
-	uint8_t esp_ac;	/** Estimated Service Parameters Information */
+
+	/** Estimated Service Parameters Information */
+	uint8_t esp_ac;			/* bitmap of ESP_AC_* */
 	uint8_t est_wmm_be[3];
 	uint8_t est_wmm_bk[3];
 	uint8_t est_wmm_vi[3];
@@ -370,6 +387,147 @@ struct wifi_bss_element {
 	struct wifi_multiap_steering steer_stats;
 
 	uint8_t ch_util;
+};
+
+struct wifi_affiliated_ap_element {
+	struct list_head list;
+	int invalidate;
+	uint8_t ruid[6];
+	uint8_t bssid[6];
+	uint8_t linkid;
+	uint8_t punct_bitmap[2];
+
+	uint64_t tx_packets;
+	uint64_t rx_packets;
+	uint64_t tx_errors;
+	uint64_t tx_ucast_bytes;
+	uint64_t rx_ucast_bytes;
+	uint64_t tx_mcast_bytes;
+	uint64_t rx_mcast_bytes;
+	uint64_t tx_bcast_bytes;
+	uint64_t rx_bcast_bytes;
+
+	uint8_t esp_ac;			/* bitmap of ESP_AC_* */
+	uint8_t est_wmm_be[3];
+	uint8_t est_wmm_bk[3];
+	uint8_t est_wmm_vi[3];
+	uint8_t est_wmm_vo[3];
+};
+
+struct wifi_affiliated_sta_element {
+	struct list_head list;
+	uint8_t macaddr[6];
+	uint8_t bssid[6];
+	uint8_t ruid[6];              /* radio-id hosting the affiliated-bSTA */
+	uint64_t tx_bytes;            /* total bytes tx'd to this affiliated STA */
+	uint64_t rx_bytes;            /* total bytes rx'd to this affiliated STA */
+	uint64_t tx_packets;
+	uint64_t rx_packets;
+	uint64_t tx_errors;
+	uint64_t rx_errors;
+	uint8_t rcpi;
+	uint32_t dl_rate;             /* latest data rate in Kbps: ap -> sta */
+	uint32_t ul_rate;             /* latest data rate in Kbps: sta -> ap */
+	unsigned long ul_utilization; /* time in msecs for receive from sta */
+	unsigned long dl_utilization; /* time in msecs for transmit to sta */
+	uint32_t dl_est_thput;        /* in Mbps */
+	uint32_t ul_est_thput;        /* in Mbps */
+};
+
+struct wifi_ttlm_element {
+	struct list_head list;
+	uint8_t tid;
+	uint8_t dir;
+	uint8_t linkid;
+};
+
+struct wifi_stamld_element {
+	struct list_head list;
+	uint8_t mld_macaddr[6];
+	int invalidate;
+
+	bool emlmr_supported;
+	bool emlsr_supported;
+	bool str_supported;
+	bool nstr_supported;
+	bool ttlm_supported;
+
+	bool emlmr_enabled;
+	bool emlsr_enabled;
+	bool str_enabled;
+	bool nstr_enabled;
+	bool ttlm_enabled;
+
+	struct ip_address ipv4_addr;
+	struct ip_address ipv6_addr;
+	char hostname[256];
+	bool is_bsta;
+	uint32_t conn_time;           /* in secs since last associated */
+	uint64_t tx_bytes;            /* transmit bytes count: ap -> sta */
+	uint64_t rx_bytes;            /* receive bytes count: sta -> ap */
+	uint32_t tx_packets;
+	uint32_t rx_packets;
+	uint32_t tx_errors;
+	uint32_t rx_errors;
+	uint32_t rtx_packets;         /* total retransmitted packets */
+
+	uint8_t num_sta;              /* number of affiliated STAs */
+	uint8_t num_ttlm;
+
+	struct list_head stalist;     /* list of wifi_affiliated_sta_element */
+	struct list_head ttlmlist;    /* list of wifi_ttlm_element */
+};
+
+struct wifi_bstamld_element {
+	uint8_t mld_macaddr[6];
+	uint8_t bssid[6];
+
+	bool emlmr_enabled;
+	bool emlsr_enabled;
+	bool str_enabled;
+	bool nstr_enabled;
+	bool ttlm_enabled;
+
+	uint8_t num_aff_bsta;
+	struct list_head affbstalist;     /* list of wifi_affiliated_sta_element */
+};
+
+struct wifi_apmld_element {
+	struct list_head list;
+	uint8_t mld_macaddr[6];
+	uint8_t ssidlen;
+	char ssid[33];
+	bool enabled;
+	int invalidate;
+	timestamp_t tsp;
+
+	bool emlmr_enabled;
+	bool emlsr_enabled;
+	bool str_enabled;
+	bool nstr_enabled;
+	bool ttlm_enabled;
+
+	uint8_t num_ap;			/* number of affiliated AP */
+	uint32_t num_sta;		/* number of associated STA(MLD) */
+	uint32_t num_ttlm;
+	struct list_head aplist;	/* list of wifi_affiliated_ap_element */
+	struct list_head stamldlist;	/* list of wifi_stamld_element */
+	struct list_head ttlmlist;	/* list of wifi_ttlm_element */
+};
+
+struct wifi_radio_spatial_reuse_report {
+	uint32_t partial_bss_color;
+	uint32_t bss_color;
+	bool hesiga_val15_allowed;
+	bool srg_info_valid;
+	bool non_srg_offset_valid;
+	bool psr_disallowed;
+	uint32_t non_srg_obsspd_max_offset;
+	uint32_t srg_obsspd_min_offset;
+	uint32_t srg_obsspd_max_offset;
+	uint8_t srg_bss_color_bitmap[8];
+	uint8_t srg_partial_bssid_bitmap[8];
+	uint8_t neighbor_bss_color_in_use_bitmap[8];
 };
 
 struct wifi_radio_scan_capabilities {
@@ -393,6 +551,16 @@ struct wifi_scanres_neighbor_element {
 	char ssid[33];
 	int rssi;
 	uint32_t bw;
+	uint8_t mld_macaddr[6];
+
+	/* 0 = not part of Multi-BSSID, 1 = Tx-MBSSID, 2 = NonTX-MBSSID */
+	uint8_t multibss_type;
+	uint8_t rpt_bssid[6];	/* reporting-bssid */
+
+	uint8_t bss_color;
+	bool bss_color_disabled;
+
+	bool bssload_present;
 	uint8_t utilization;
 	uint32_t num_stations;
 };
@@ -406,6 +574,7 @@ struct wifi_scanres_channel_element {
 	uint32_t num_neighbors;
 	struct list_head nbrlist;	/* list of wifi_scanres_neighbor_element */
 	bool report_independent_scan;
+	uint8_t scan_status;		/* one of CH_SCAN_STATUS_* from easymesh.h */
 };
 
 struct wifi_scanres_opclass_element {
@@ -431,6 +600,8 @@ struct wifi_unassoc_sta_element {
 	struct list_head list;
 	uint8_t macaddr[6];
 	uint8_t rcpi;
+	uint8_t opclass;
+	uint8_t channel;
 	//struct wifi_sta_measurement meas;
 };
 
@@ -469,6 +640,12 @@ struct wifi_radio_element {
 	struct wifi_backhaul_element bsta;
 
 	struct wifi_caps_element caps;
+	struct wifi_wifi6_capabilities wifi6caps_ap;
+	struct wifi_wifi6_capabilities wifi6caps_bsta;
+
+	struct wifi_wifi7_capabilities wifi7caps_ap;
+	struct wifi_wifi7_capabilities wifi7caps_bsta;
+	bool wifi7caps_ap_support_nmlo_sta;	/* supports association of non-MLO STAs */
 
 	struct wifi_radio_opclass supp_opclass; /* supported opclasses reported by device */
 	struct wifi_radio_opclass pref_opclass;	/* preferred opclasses reported by device */
@@ -496,6 +673,7 @@ struct wifi_default_8021q {
 };
 
 struct ieee1905_security_caps {
+	bool caps_valid;
 	uint8_t onboarding_protocol;
 	uint8_t integrity;
 	uint8_t encryption;
@@ -507,6 +685,29 @@ struct wifi_sp_rule {
 	uint8_t output;
 	bool always_match;
 	struct list_head list;
+};
+
+struct anticipated_ch_usage_entry {
+	struct list_head list;
+	uint32_t burst_start_time;
+	uint32_t burst_length;
+	uint32_t repetitions;
+	uint32_t burst_interval;
+	uint8_t ru_bitmask_length;
+#define MAX_RU_BITMASK_LENGTH 10
+	uint8_t ru_bitmask[MAX_RU_BITMASK_LENGTH];
+	uint8_t transmitter_id[6];
+	uint8_t power_level;
+	uint8_t ch_usage_reason;
+};
+
+struct anticipated_ch_usage {
+	struct list_head list;
+	uint8_t op_class;
+	uint8_t channel;
+	uint8_t ref_bssid[6];
+	uint8_t num_of_usage_entries;
+	struct list_head entry_list;	/* list of struct anticipated_ch_usage_entry */
 };
 
 struct wifi_backhaul_stats {
@@ -521,6 +722,7 @@ struct wifi_backhaul_stats {
 	uint8_t rcpi;
 	uint32_t dl_rate;             /* latest data rate in Kbps: ap -> bsta */
 	uint32_t ul_rate;             /* latest data rate in Kbps: bsta -> ap */
+	uint32_t phyrate;             /* latest PHysical Layer (PHY) rate in Mbps */
 };
 
 enum network_link_type {
@@ -536,9 +738,9 @@ enum network_link_type {
 
 struct wifi_network_device_backhaul {
 	enum network_link_type linktype;
-	uint8_t bsta_macaddr[6];
-	uint8_t upstream_device_macaddr[6];
-	uint8_t upstream_bbss_macaddr[6];
+	uint8_t bsta_macaddr[6];		/* own local mac */
+	uint8_t upstream_device_macaddr[6];	/* upstream al mac */
+	uint8_t upstream_bbss_macaddr[6];	/* upstream local mac */
 	uint32_t num_curr_opclass;
 	struct list_head curr_opclasslist;	/* list of wifi_opclass_current_element */
 
@@ -560,6 +762,11 @@ struct wifi_multi_ap_device {
 	struct wifi_network_device_backhaul backhaul;
 };
 
+struct mac_address_element {
+	macaddr_t macaddr;
+	struct list_head list;
+};
+
 struct wifi_network_device {
 	void *priv;		/* application private opaque context data */
 	bool invalid;
@@ -567,7 +774,8 @@ struct wifi_network_device {
 	uint8_t multiap_caps;      /* from ap-capability tlv */
 	uint32_t collect_int;      /* data collection interval in msecs */
 	struct wifi_network_device_report {
-		uint8_t ap_metrics_int;      /* 0 = disable; 1-255 in seconds */
+		uint8_t ap_metrics_int;       /* 0 = disable; 1-255 in seconds */
+		uint8_t sta_metrics_int;       /* 0 = disable; 1-255 in seconds */
 		bool independent_scans;
 		uint32_t sta_assoc_fails;    /* 0 = disable; max-rate/minute */
 		bool include_wifi6_metrics;
@@ -590,8 +798,8 @@ struct wifi_network_device {
 	uint32_t num_cacstatus;
 	uint32_t num_sprules;
 
-	struct list_head sta_steer_disallowlist;
-	struct list_head sta_btmsteer_disallowlist;
+	struct list_head sta_steer_disallowlist;        /* list of mac_address_element */
+	struct list_head sta_btmsteer_disallowlist;     /* list of mac_address_element */
 	struct list_head default_8021qlist;		/* list of wifi_default_8021q */
 #define MAX_CAC_STATUS_HISTORY 3
 	struct list_head cac_statuslist;		/* list of wifi_cac_status */
@@ -600,7 +808,7 @@ struct wifi_network_device {
 	struct wifi_multi_ap_device multi_ap_device;
 
 	uint8_t dscp_mapping[64];
-	uint8_t max_prules;
+	uint8_t max_prules;		/* max number of SP rules supported */
 	bool support_sp;
 	bool support_dpp;
 	bool support_ts;
@@ -608,15 +816,28 @@ struct wifi_network_device {
 	struct ieee1905_security_caps i1905_seccap;
 	char country_code[4];
 	bool dfs_enabled;
-	bool sta_steering_state;
+	bool sta_steering_state;	/* Controller initiated STA steering allowed */
 	bool ts_allowed;
 	bool sp_allowed;
+	bool coordinated_cac_allowed;
 
 	uint32_t num_anticipated_channels;
 	//anticipated_chanlist
-	//anticipated_chanlist.usage
-	uint8_t has_easymesh_controller;	// 0, 1 or 2
-	uint8_t has_easymesh_agent;		// 0, 1 or 2
+	uint32_t num_anticipated_channel_usage;
+	struct list_head anticipated_channel_usagelist;	/* list of struct anticipated_ch_usage */
+
+	uint8_t has_easymesh_controller;	/* 0, 1 or 2 */
+	uint8_t has_easymesh_agent;		/* 0, 1 or 2 */
+
+	uint8_t max_mlds;
+	uint8_t max_apmld_links;		/* 0-14 */
+	uint8_t max_bstamld_links;		/* 0-14 */
+	uint8_t ttlm_cap;			/* 0, 1 or 2 */
+
+	uint8_t num_apmld;
+	struct list_head apmldlist;		/* list of struct wifi_apmld_element */
+
+	struct wifi_bstamld_element bstamld;
 
 	struct list_head list;
 };
@@ -631,16 +852,60 @@ struct wifi_network_ssid {
 	uint16_t vid;
 	uint8_t multi_ap;
 	enum wifi_bsstype type;
+	bool hidden;
+	uint8_t mfp;
+	uint16_t mobility_domain;
+	uint8_t mld_id;
 	struct list_head list;
+};
+
+/* ap-mlds in the multiap network */
+struct wifi_network_mld {
+	bool enabled;
+	uint8_t id;
+	size_t ssidlen;
+	char ssid[33];
+	uint32_t band;
+	uint32_t security;
+	uint8_t multi_ap;
+	enum wifi_bsstype type;
+	bool hidden;
+	struct list_head list;
+};
+
+#define MAX_NUM_STA_BLOCK_BSSID         12
+#define MAX_NUM_STA_BLOCK_SCHEDULE      7
+
+/* STA block through association control */
+struct wifi_sta_block {
+	struct list_head list;
+	uint8_t macaddr[6];
+	int num_bssid;
+	uint8_t bssid[MAX_NUM_STA_BLOCK_BSSID * 6];
+	int num_schedule;
+	struct wifi_sta_block_schedule {
+		uint8_t dow;
+		time_t starttime;
+		uint32_t duration;
+	} schedule[MAX_NUM_STA_BLOCK_SCHEDULE];
 };
 
 struct wifi_network {
 	void *priv;		/* application private opaque context data */
 	timestamp_t tsp;
-	char id[16];               /* network id: guid */
-	uint8_t cntlr_id[6];       /* controller id: macaddress */
+	char id[16];               /* network id (guid) */
+	uint8_t cntlr_id[6];       /* controller id (macaddress) */
+	uint8_t coagent_id[6];     /* colocated agent id (macaddress) */
+
 	uint32_t num_ssid;
 	struct list_head ssidlist; /* list of wifi_network_ssid */
+
+	uint32_t num_mld;
+	struct list_head mldlist;  /* list of wifi_network_mld */
+
+	uint32_t num_sta_block;
+	struct list_head blocklist;	/* list of wifi_sta_block */
+
 	uint16_t primary_vid;
 	uint16_t default_pcp;
 	macaddr_t *disallow_scslist;
@@ -658,6 +923,7 @@ struct wifi_data_element {
 
 struct wifi_assoc_event {
 	timestamp_t tsp;
+	time_t tm;
 	uint8_t macaddr[6];
 	uint8_t bssid[6];
 	uint16_t status_code;
@@ -667,10 +933,14 @@ struct wifi_assoc_event {
 
 struct wifi_disassoc_event {
 	timestamp_t tsp;
+	time_t tm;
 	uint8_t macaddr[6];
 	uint8_t bssid[6];
 	uint16_t reason_code;
 	struct wifi_sta_element sta;
+#define MAX_NUM_MLO_LINKS 3
+	int num_affiliated_sta;
+	struct wifi_affiliated_sta_element affsta[MAX_NUM_MLO_LINKS];
 	struct list_head list;
 };
 

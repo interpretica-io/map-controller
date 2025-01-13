@@ -2396,7 +2396,6 @@ static void add_array_meas_reportlist(struct blob_buf *bb, struct sta *s)
 		blobmsg_add_u16(bb, "rsni", bcn->rsni);
 		hwaddr_ntoa(bcn->bssid, bssstr);
 		blobmsg_add_string(bb, "bssid", bssstr);
-		blobmsg_add_u32(bb, "requested", bcn->requested);
 		tminfo = localtime(&bcn->rpt_time);
 		strftime(tmbuf, sizeof(tmbuf), "%Y-%m-%dT%H:%M:%S%z", tminfo);
 		blobmsg_add_string(bb, "report_time", tmbuf);
