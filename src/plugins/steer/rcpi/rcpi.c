@@ -350,7 +350,7 @@ static int is_meas_old(time_t now, time_t t, uint32_t age)
 	return (difftime(now, t) > age) ? 1 : 0;
 }
 
-static bool is_bandsteer_allowed(void *priv)
+bool is_bandsteer_allowed(void *priv)
 {
 	struct rcpi_steer_control *sc = (struct rcpi_steer_control *)priv;
 
@@ -650,6 +650,11 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 			rcpi_sta_timer_reset(sc, st);
 		}
 
+		//FIXME: suppress-warns
+		UNUSED(best_rcpi);
+		UNUSED(best_agent);
+		UNUSED(best_channel);
+
 		if (best_found) {
 			if (s->sta->rcpi <= sc->rcpi_threshold) {
 				//TODO: find fBSS from best_agent, best_channel and
@@ -693,6 +698,11 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 			st->bcn_metrics_processed = 1;
 			rcpi_sta_timer_reset(sc, st);
 		}
+
+		//FIXME: suppress-warns
+		UNUSED(best_rcpi);
+		UNUSED(best_agent);
+		UNUSED(best_channel);
 
 		if (best_found) {
 			if (s->sta->rcpi <= sc->rcpi_threshold) {
