@@ -1525,14 +1525,6 @@ out:
 	return NULL;
 }
 
-void free_watchnode_cleanup(struct controller *c, struct watchnode *wn)
-{
-	timer_del(&wn->scan_timer);
-	timer_del(&wn->scanres_timer);
-	list_del(&wn->list);
-	free(wn);
-}
-
 static void cntlr_radar_exit(atimer_t *t)
 {
 	/*TODO: before change channel due to radar, save old chandef.

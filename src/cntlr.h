@@ -238,21 +238,6 @@ struct uobj_struct {
 	void (*resp)(struct ubus_request *r, int t, struct blob_attr *m);
 };
 
-struct watchnode {
-	unsigned char hwaddr[6];
-	struct in_addr ipaddr;
-	/* char fh_ifname[16]; */
-	unsigned char fh_bssid[6];
-	char fh_ssid[33];
-	struct timeval tv;
-#define WATCHNODE_SCAN_RETRY_MAX   5
-	unsigned int scan_retry;
-	atimer_t scan_timer;
-	atimer_t scanres_timer;
-	struct controller *cntlr;
-	struct list_head list;
-};
-
 /* struct node - maps to a 1905 device */
 struct node {
 	uint8_t alid[6];
