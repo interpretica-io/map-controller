@@ -41,9 +41,8 @@
 #include "utils/debug.h"
 #include "utils/utils.h"
 #include "config.h"
-#include "sta.h"
-#include "steer.h"
 #include "cntlr.h"
+#include "steer_module.h"
 
 #define CNTLR_STEER_MODULE_PATH		"/usr/lib/mapcontroller"
 
@@ -191,6 +190,30 @@ void cntlr_load_steer_modules(struct controller *c)
 	}
 }
 
+int cntlr_configure_steer_module(struct steer_control *sc, void *cfg)
+{
+	if (sc && sc->config)
+		return sc->config(sc->priv, cfg);
+
+	return 0;
+}
+
+int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s, uint16_t rxcmdu_type)
+{
+	if (sc && sc->steer)
+		return sc->steer(sc->priv, s, rxcmdu_type);
+
+	return 0;
+}
+
+int cntlr_notify_steer_module(struct steer_control *sc, struct cmdu_buff *cmdu)
+{
+	if (sc && sc->cmdu_notifier)
+		return sc->cmdu_notifier(sc->priv, cmdu);
+
+	return 0;
+}
+
 void cntlr_unload_steer_modules(struct controller *c)
 {
 	struct steer_control *p = NULL, *tmp;
@@ -243,26 +266,20 @@ int cntlr_unregister_steer_module(struct controller *c, char *name)
 	return cntlr_unload_steer_module(sc);
 }
 
-int cntlr_configure_steer_module(struct steer_control *sc, void *cfg)
+int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu)
 {
-	if (sc && sc->config)
-		return sc->config(sc->priv, cfg);
+	struct steer_control *sc = NULL;
+	int ret = 0;
+	int i;
 
-	return 0;
-}
+	list_for_each_entry(sc, &c->sclist, list) {
+		for (i = 0; i < sc->num_cmdu; i++) {
+			if (cmdu_get_type(cmdu) == sc->cmdulist[i]) {
+				ret = cntlr_notify_steer_module(sc, cmdu);
+				break;
+			}
+		}
+	}
 
-int cntlr_maybe_steer_sta(struct steer_control *sc, struct steer_sta *s, uint16_t rxcmdu_type)
-{
-	if (sc && sc->steer)
-		return sc->steer(sc->priv, s, rxcmdu_type);
-
-	return 0;
-}
-
-int cntlr_notify_steer_module(struct steer_control *sc, struct cmdu_buff *cmdu)
-{
-	if (sc && sc->cmdu_notifier)
-		return sc->cmdu_notifier(sc->priv, cmdu);
-
-	return 0;
+	return ret;
 }

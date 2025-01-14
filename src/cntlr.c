@@ -49,6 +49,7 @@
 #include "sta.h"
 #include "cntlr.h"
 #include "steer.h"
+#include "steer_module.h"
 #include "allmac.h"
 #include "backhaul_topology.h"
 #include "cntlr_ubus.h"

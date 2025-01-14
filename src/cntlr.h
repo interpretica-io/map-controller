@@ -420,7 +420,11 @@ int cntlr_unregister_steer_module(struct controller *c, char *name);
 int cntlr_update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetric *txl, int len);
 int cntlr_update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetric *rxl, int len);
 
-
 void cntlr_send_max_wifi_bh_hops_policy(struct controller *c);
+
+void cntlr_load_steer_modules(struct controller *c);
+void cntlr_unload_steer_modules(struct controller *c);
+void cntlr_reorder_steer_modules(struct controller *c);
+int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu);
 
 #endif /* CNTLR_H */

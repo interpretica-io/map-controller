@@ -44,7 +44,7 @@
 #include "sta.h"
 #include "steer.h"
 #include "cntlr.h"
-#include "config.h"
+#include "steer_module.h"
 #include "easymesh.h"
 #include "config_helpers.h"
 

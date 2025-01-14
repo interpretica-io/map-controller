@@ -51,6 +51,7 @@
 #include "backhaul_topology.h"
 #include "config.h"
 #include "sta.h"
+#include "steer_module.h"
 #include "steer.h"
 #include "cntlr.h"
 #include "scan.h"
@@ -535,22 +536,4 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 			break;
 		}
 	}
-}
-
-int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu)
-{
-	struct steer_control *sc = NULL;
-	int ret = 0;
-	int i;
-
-	list_for_each_entry(sc, &c->sclist, list) {
-		for (i = 0; i < sc->num_cmdu; i++) {
-			if (cmdu_get_type(cmdu) == sc->cmdulist[i]) {
-				ret = cntlr_notify_steer_module(sc, cmdu);
-				break;
-			}
-		}
-	}
-
-	return ret;
 }

@@ -30,8 +30,7 @@
 #include "timer.h"
 #include "utils.h"
 #include "debug.h"
-#include "cntlr.h"
-#include "steer.h"
+#include "steer_module.h"
 #include "sta.h"
 
 #include "cntlr_commands_impl.h"
