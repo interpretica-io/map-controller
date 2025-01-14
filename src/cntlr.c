@@ -395,8 +395,9 @@ int cntlr_update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetr
 
 struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 {
-	struct node *n;
+	struct cmdu_buff *cmdu;
 	char mac_str[18] = {0};
+	struct node *n;
 	int ret;
 
 	if (!hwaddr_ntoa(almacaddr, mac_str))
@@ -435,6 +436,19 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 	}
 #endif
 
+	cmdu = cntlr_gen_bk_caps_query(c, n->almacaddr);
+	if (!cmdu)
+		return n;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	cmdu = cntlr_gen_ap_capability_query(c, n->almacaddr);
+	if (!cmdu)
+		return n;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
 	return n;
 }
 
@@ -761,7 +775,6 @@ int cntlr_radio_get_beacon_channel(struct wifi_radio_element *radio,
 struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 {
 	struct node *n;
-	struct cmdu_buff *cmdu;
 
 	n = calloc(1, sizeof(struct node));
 	if (!n) {
@@ -785,22 +798,6 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 	allmac_insert(&c->mac_table, almacaddr, MAC_ENTRY_ALID, (void *)n);
 
 	dbg("%s %d --------- " MACFMT "\n", __func__, __LINE__, MAC2STR(almacaddr));
-
-
-	cmdu = cntlr_gen_bk_caps_query(c, n->almacaddr);
-	if (!cmdu)
-		return n;
-
-	send_cmdu(c, cmdu);
-	cmdu_free(cmdu);
-
-	cmdu = cntlr_gen_ap_capability_query(c, n->almacaddr);
-	if (!cmdu)
-		return n;
-
-	send_cmdu(c, cmdu);
-	cmdu_free(cmdu);
-
 	return n;
 }
 
