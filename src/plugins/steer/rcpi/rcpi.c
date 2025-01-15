@@ -299,8 +299,9 @@ static void rcpi_sta_timer_cb(struct rcpi_steer_control *priv,
 				min_next_tmo->tv_sec = new_next_tmo.tv_sec;
 				min_next_tmo->tv_usec = new_next_tmo.tv_usec;
 				cntlr_dbg(LOG_STEER,
-					  "Adjusted next-tmo = (%lu.%lu)\n",
-					  min_next_tmo->tv_sec, min_next_tmo->tv_usec);
+					  "Adjusted next-tmo = (%jd.%jd)\n",
+					  (uintmax_t) min_next_tmo->tv_sec,
+					  (uintmax_t) min_next_tmo->tv_usec);
 			}
 			break;
 		}
@@ -327,9 +328,9 @@ void rcpi_timer_cb(atimer_t *t)
 	timeradd(&now, &min_next_tmo, &p->next_tmo);
 
 	cntlr_dbg(LOG_STEER,
-		  "\nNext timer: when = %lu.%lu, after = %lu.%lu, sta-cnt = %d\n",
-		  p->next_tmo.tv_sec, p->next_tmo.tv_usec,
-		  min_next_tmo.tv_sec, min_next_tmo.tv_usec,
+		  "\nNext timer: when = %jd.%jd, after = %jd.%jd, sta-cnt = %d\n",
+		  (uintmax_t) p->next_tmo.tv_sec, (uintmax_t) p->next_tmo.tv_usec,
+		  (uintmax_t) min_next_tmo.tv_sec, (uintmax_t) min_next_tmo.tv_usec,
 		  remain_cnt);
 
 	if (remain_cnt) {
