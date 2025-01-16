@@ -47,10 +47,10 @@
 #include "utils/debug.h"
 #include "utils/utils.h"
 #include "sta.h"
+#include "mactable.h"
 #include "cntlr.h"
 #include "steer.h"
 #include "steer_module.h"
-#include "allmac.h"
 #include "backhaul_topology.h"
 #include "cntlr_ubus.h"
 #include "cntlr_ubus_dbg.h"
@@ -67,91 +67,65 @@
 
 extern bool waitext;
 
-/* deprecated */
-struct netif_iface *_cntlr_find_iface_in_radio(struct controller *c,
-		struct netif_radio *r, uint8_t *macaddr)
+struct netif_iface *cntlr_find_iface(struct controller *c, uint8_t *macaddr)
 {
-	struct netif_iface *p = NULL;
+	struct macaddr_entry *entry = NULL;
 
-	list_for_each_entry(p, &r->iflist, list) {
-		if (!memcmp(p->bss->bssid, macaddr, 6))
-			return p;
-	}
-
-	return NULL;
-}
-
-/* find interface by macaddress */
-struct netif_iface *cntlr_find_iface_in_radio(struct controller *c,
-		struct netif_radio *r, uint8_t *macaddr)
-{
-	struct map_macaddr_entry *entry = NULL;
-
-	entry = allmac_lookup(&c->mac_table, macaddr, MAC_ENTRY_FBSS);
-
+	entry = mactable_lookup(c->mac_table, macaddr, MAC_ENTRY_FBSS);
 	if (WARN_ON(!entry))
-		/* fall back to old find - TODO: deprecate */
-		return _cntlr_find_iface_in_radio(c, r, macaddr);
+		return NULL;
 
-	return (struct netif_iface*)entry->data;
+	return (struct netif_iface *)entry->data;
 }
 
-/* deprecated */
-struct netif_radio *_cntlr_find_radio_in_node(struct controller *c, struct node *n,
-		uint8_t *macaddr)
-{
-	struct netif_radio *p = NULL;
-
-	list_for_each_entry(p, &n->radiolist, list) {
-		if (!memcmp(p->radio_el->macaddr, macaddr, 6))
-			return p;
-	}
-
-	return NULL;
-}
-
-/* find radio by node */
-struct netif_radio *cntlr_find_radio_in_node(struct controller *c, struct node *n,
-		uint8_t *macaddr)
-{
-	struct map_macaddr_entry *entry = NULL;
-
-	entry = allmac_lookup(&c->mac_table, macaddr, MAC_ENTRY_RADIO);
-
-	if (WARN_ON(!entry))
-		/* fall back to old find - TODO: deprecate */
-		return _cntlr_find_radio_in_node(c, n, macaddr);
-
-	return (struct netif_radio*)entry->data;
-}
-
-/* deprecated */
-struct netif_radio *_cntlr_find_radio(struct controller *c, uint8_t *macaddr)
-{
-	struct node *n = NULL;
-	struct netif_radio *r = NULL;
-
-	list_for_each_entry(n, &c->nodelist, list) {
-		r = cntlr_find_radio_in_node(c, n, macaddr);
-		if (r)
-			return r;
-	}
-
-	return NULL;
-}
-
-/* find radio by macaddress, search all nodes */
 struct netif_radio *cntlr_find_radio(struct controller *c, uint8_t *macaddr)
 {
-	struct map_macaddr_entry *entry = NULL;
+	struct macaddr_entry *entry = NULL;
 
-	entry = allmac_lookup(&c->mac_table, macaddr, MAC_ENTRY_RADIO);
-
+	entry = mactable_lookup(c->mac_table, macaddr, MAC_ENTRY_RADIO);
 	if (WARN_ON(!entry))
-		/* fall back to old find - TODO: deprecate */
-		return _cntlr_find_radio(c, macaddr);
+		return NULL;
 
-	return (struct netif_radio*)entry->data;
+	return (struct netif_radio *)entry->data;
+}
+
+struct node *cntlr_find_node(struct controller *c, uint8_t *macaddr)
+{
+	struct macaddr_entry *entry = NULL;
+
+	entry = mactable_lookup(c->mac_table, macaddr, MAC_ENTRY_ALID);
+	if (WARN_ON(!entry))
+		return NULL;
+
+	return (struct node *)entry->data;
+}
+
+//TODO: how used ?
+struct netif_iface *cntlr_find_iface_in_radio(struct controller *c,
+					      struct netif_radio *r,
+					      uint8_t *macaddr)
+{
+	struct macaddr_entry *entry = NULL;
+
+	entry = mactable_lookup(c->mac_table, macaddr, MAC_ENTRY_FBSS);
+	if (WARN_ON(!entry))
+		return NULL;
+
+	return (struct netif_iface *)entry->data;
+}
+
+//TODO: how used ?
+struct netif_radio *cntlr_find_radio_in_node(struct controller *c,
+					     struct node *n,
+					     uint8_t *macaddr)
+{
+	struct macaddr_entry *entry = NULL;
+
+	entry = mactable_lookup(c->mac_table, macaddr, MAC_ENTRY_RADIO);
+	if (WARN_ON(!entry))
+		return NULL;
+
+	return (struct netif_radio *)entry->data;
 }
 
 /* finds radio struct from interface macaddr */
@@ -200,33 +174,6 @@ struct netif_link *cntlr_find_link(struct controller *c, uint8_t *ul_macaddr, ui
 	return NULL;
 }
 
-/* deprecated */
-struct node *_cntlr_find_node(struct controller *c, uint8_t *almacaddr)
-{
-	struct node *n = NULL;
-
-	list_for_each_entry(n, &c->nodelist, list) {
-		if (!memcmp(n->almacaddr, almacaddr, 6))
-			return n;
-	}
-
-	return NULL;
-}
-
-/* find node by macaddress */
-struct node *cntlr_find_node(struct controller *c, uint8_t *macaddr)
-{
-	struct map_macaddr_entry *entry = NULL;
-
-	entry = allmac_lookup(&c->mac_table, macaddr, MAC_ENTRY_ALID);
-
-	if (WARN_ON(!entry))
-		/* fall back to old find - TODO: deprecate */
-		return _cntlr_find_node(c, macaddr);
-
-	return (struct node*)entry->data;
-}
-
 /* TODO: untested */
 int cntlr_get_node_assoclist(struct controller *c, uint8_t *node_alid,
 			     int *num_sta, uint8_t *sta_macaddrs)
@@ -270,17 +217,6 @@ struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *al
 	return NULL;
 }
 
-/* find fbss based on macaddr */
-struct netif_iface *cntlr_find_iface(struct controller *c, uint8_t *macaddr)
-{
-	struct map_macaddr_entry *entry = NULL;
-
-	entry = allmac_lookup(&c->mac_table, macaddr, MAC_ENTRY_FBSS);
-	if (WARN_ON(!entry))
-		return NULL;
-
-	return (struct netif_iface*)entry->data;
-}
 
 /* find node based on bssid */
 struct node *cntlr_find_node_with_bssid(struct controller *c, uint8_t *bssid)
@@ -697,7 +633,7 @@ struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 	cntlr_send_channel_selection(c, r->agent->almacaddr, r->radio_el->macaddr,
 				     0, 0, 0);
 #endif
-	allmac_insert(&c->mac_table, macaddr, MAC_ENTRY_FBSS, (void *)n);
+	mactable_add_entry(c->mac_table, macaddr, MAC_ENTRY_FBSS, (void *)n);
 
 	return n;
 }
@@ -741,7 +677,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 
 	memcpy(r->radio_el->macaddr, macaddr, 6);
 
-	allmac_insert(&c->mac_table, macaddr, MAC_ENTRY_RADIO, (void *)r);
+	mactable_add_entry(c->mac_table, macaddr, MAC_ENTRY_RADIO, (void *)r);
 
 	cntlr_send_channel_selection(c, n->almacaddr, macaddr, 0, 0, 0);
 
@@ -796,7 +732,7 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 	list_add(&n->list, &c->nodelist);
 	c->num_nodes++;
 
-	allmac_insert(&c->mac_table, almacaddr, MAC_ENTRY_ALID, (void *)n);
+	mactable_add_entry(c->mac_table, almacaddr, MAC_ENTRY_ALID, (void *)n);
 
 	dbg("%s %d --------- " MACFMT "\n", __func__, __LINE__, MAC2STR(almacaddr));
 	return n;
@@ -855,7 +791,7 @@ static void radio_clean_iflist(struct controller *c, struct netif_radio *r)
 			}
 		}
 
-		allmac_clean_entry(&c->mac_table, ni->bss->bssid, MAC_ENTRY_FBSS);
+		mactable_del_entry(c->mac_table, ni->bss->bssid, MAC_ENTRY_FBSS);
 		free(ni->bss);
 		list_del(&ni->list);
 		free(ni);
@@ -879,7 +815,7 @@ static void cntlr_clean_radiolist(struct controller *c, struct node *n)
 
 	list_for_each_entry_safe(r, tmp, &n->radiolist, list) {
 		radio_clean_iflist(c, r);
-		allmac_clean_entry(&c->mac_table, r->radio_el->macaddr, MAC_ENTRY_RADIO);
+		mactable_del_entry(c->mac_table, r->radio_el->macaddr, MAC_ENTRY_RADIO);
 		radio_clean_radio_el(r);
 		list_del(&r->list);
 		free(r);
@@ -906,7 +842,7 @@ static void node_clean_stalist(struct controller *c, struct node *n)
 
 static void cntlr_clean_mac_hashtable(struct controller *c)
 {
-	allmac_clean_table(&c->mac_table);
+	mactable_flush(c->mac_table);
 }
 
 static void cntlr_clean_nodelist(struct controller *c)
@@ -1298,7 +1234,7 @@ static void cntlr_ageout_nodes(struct controller *c)
 			remove_bh_topology_device(n->almacaddr);
 			node_clean_stalist(c, n);
 			cntlr_clean_radiolist(c, n);
-			allmac_clean_entry(&c->mac_table, n->almacaddr, MAC_ENTRY_ALID);
+			mactable_del_entry(c->mac_table, n->almacaddr, MAC_ENTRY_ALID);
 			list_del(&n->list);
 			free(n);
 			if (c->num_nodes > 0)
@@ -1805,7 +1741,6 @@ void run_controller(void *opts)
 	INIT_LIST_HEAD(&c->linklist);
 	INIT_LIST_HEAD(&c->sclist);
 
-	allmac_init_table(&c->mac_table);
 	init_bh_topology();
 
 	cmdu_ackq_init(&c->cmdu_ack_q);

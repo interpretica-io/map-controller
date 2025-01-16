@@ -42,7 +42,6 @@
 #endif
 #include "cntlr.h"
 #include "allsta.h"
-#include "allmac.h"
 #include "cntlr_map.h"
 #include "cntlr_ubus.h"
 #include "cntlr_tlv.h"
@@ -88,7 +87,7 @@ static int cntlr_dbg_list_macs(struct ubus_context *ctx, struct ubus_object *obj
 
 			hwaddr_ntoa(entry->macaddr, macaddrstr);
 			blobmsg_add_string(&bb, "macaddr", macaddrstr);
-			blobmsg_add_string(&bb, "type", allmac_type2str(entry->type));
+			blobmsg_add_string(&bb, "type", macaddr_type2str(entry->type));
 
 			blobmsg_close_table(&bb, tt);
 		}

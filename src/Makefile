@@ -10,7 +10,7 @@ OBJS = \
 	utils/utils.o \
 	wifi_opclass.o \
 	sta.o \
-	allmac.o \
+	mactable.o \
 	backhaul_topology.o \
 	backhaul_topology_dbg.o \
 	cntlr_commands.o \

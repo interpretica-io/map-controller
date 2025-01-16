@@ -22,9 +22,9 @@
 #include <libubox/utils.h>
 #include <libubus.h>
 
+#include "mactable.h"
 #include "wifi_dataelements.h"
 #include "config.h"
-#include "allmac.h"
 
 
 #ifndef EASYMESH_VENDOR_EXT_OUI_DEFAULT
@@ -316,7 +316,8 @@ struct controller {
 	uint32_t num_sta;
 	struct hlist_head sta_table[STA_HASHTABLE_SIZE];
 
-	struct allmac_htable mac_table; /* mac addr hash table */
+	struct hlist_head mac_table[MAC_HASHTABLE_SIZE];
+
 	struct controller_config cfg;
 	struct cmdu_ackq cmdu_ack_q;
 
