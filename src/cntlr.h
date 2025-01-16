@@ -376,16 +376,12 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 		uint8_t *macaddr);
 struct netif_radio *cntlr_find_radio(struct controller *c, uint8_t *macaddr);
 struct netif_radio *cntlr_find_radio_with_bssid(struct controller *c, uint8_t *bssid);
-struct netif_radio *cntlr_find_radio_in_node(struct controller *c, struct node *n,
-		uint8_t *macaddr);
 struct netif_radio *cntlr_find_radio_in_node_by_band(struct controller *c, struct node *n,
 				       enum wifi_band band);
 
 struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr);
 struct netif_iface *cntlr_find_iface(struct controller *c, uint8_t *macaddr);
-struct netif_iface *cntlr_find_iface_in_radio(struct controller *c,
-		struct netif_radio *r, uint8_t *hwaddr);
 
 #if (EASYMESH_VERSION >= 6)
 bool cntlr_radio_support_ap_wifi7(struct controller *c,

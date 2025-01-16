@@ -89,7 +89,7 @@ void cntlr_initial_channel_scan_from_caps(struct controller *c, struct node *n,
 	int i;
 
 	for (i = 0; i < num_radio; i++) {
-		r = cntlr_find_radio_in_node(c, n, macs[i]);
+		r = cntlr_find_radio(c, macs[i]);
 		if (!r)
 			/* no such radio - try next */
 			continue;
@@ -181,7 +181,7 @@ int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 		/* scan capabilities debug dump */
 		cntlr_scan_caps_opclass_dump(&caps);
 
-		nr = cntlr_find_radio_in_node(c, n, csr->radio);
+		nr = cntlr_find_radio(c, csr->radio);
 		if (!nr)
 			/* no such radio - try next */
 			continue;

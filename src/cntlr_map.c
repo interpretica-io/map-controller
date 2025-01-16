@@ -1611,7 +1611,7 @@ static int cntlr_parse_radio_cac_caps(struct controller *c, struct node *n, stru
 				(struct cac_cap_radio *)&t->data[offset];
 		offset += sizeof(*r);
 
-		nr = cntlr_find_radio_in_node(c, n, r->radio);
+		nr = cntlr_find_radio(c, r->radio);
 		if (!nr)
 			continue;
 
@@ -1687,7 +1687,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 			(struct tlv_ap_radio_basic_cap *)tv_data;
 		int j, k;
 
-		r = cntlr_find_radio_in_node(c, n, p->radio);
+		r = cntlr_find_radio(c, p->radio);
 		if (!r)
 			continue;
 
@@ -1759,7 +1759,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 		struct tlv_ap_ht_cap *ht_caps =
 			(struct tlv_ap_ht_cap *)tv_data;
 
-		r = cntlr_find_radio_in_node(c, n, ht_caps->radio);
+		r = cntlr_find_radio(c, ht_caps->radio);
 		if (!r)
 			continue;
 
@@ -1774,7 +1774,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 		struct tlv_ap_vht_cap *vht_caps =
 			(struct tlv_ap_vht_cap *)tv_data;
 
-		r = cntlr_find_radio_in_node(c, n, vht_caps->radio);
+		r = cntlr_find_radio(c, vht_caps->radio);
 		if (!r)
 			continue;
 
@@ -1792,7 +1792,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 		struct tlv_ap_he_cap *he_caps =
 			(struct tlv_ap_he_cap *)tv_data;
 
-		r = cntlr_find_radio_in_node(c, n, he_caps->radio);
+		r = cntlr_find_radio(c, he_caps->radio);
 		if (!r)
 			continue;
 
@@ -1849,7 +1849,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		offset += 6;
 		num_opclass = t->data[offset++];
 
-		r = cntlr_find_radio_in_node(cntlr, n, mac);
+		r = cntlr_find_radio(cntlr, mac);
 		if (!r)
 			continue;
 
@@ -1930,7 +1930,7 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		memcpy(mac, &p[offset], 6);
 		offset += 6;
 
-		r = cntlr_find_radio_in_node(c, n, mac);
+		r = cntlr_find_radio(c, mac);
 		if (!r) {
 			r = cntlr_node_add_radio(c, n, mac);
 			if (!r)
@@ -3160,7 +3160,7 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu,
 		tv_data = (uint8_t *)tv[0][num]->data;
 		p = (struct tlv_bsta_radio_cap *)tv_data;
 
-		r = cntlr_find_radio_in_node(c, n, p->radio);
+		r = cntlr_find_radio(c, p->radio);
 		if (!r) {
 			r = cntlr_node_add_radio(c, n, p->radio);
 			if (!r)
@@ -3589,7 +3589,7 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 					struct wifi7_radio_cap_record *cap_record = (struct wifi7_radio_cap_record *)&tv[7][0]->data[offset];
 					struct netif_radio *subr;
 
-					subr = cntlr_find_radio_in_node(c, n, cap_record->ruid);
+					subr = cntlr_find_radio(c, cap_record->ruid);
 					if (!subr) {
 						warn("|%s:%d| did not find subradio:"MACFMT"\n", __func__, __LINE__, MAC2STR(cap_record->ruid));
 						return -1;

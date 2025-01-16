@@ -100,34 +100,6 @@ struct node *cntlr_find_node(struct controller *c, uint8_t *macaddr)
 	return (struct node *)entry->data;
 }
 
-//TODO: how used ?
-struct netif_iface *cntlr_find_iface_in_radio(struct controller *c,
-					      struct netif_radio *r,
-					      uint8_t *macaddr)
-{
-	struct macaddr_entry *entry = NULL;
-
-	entry = mactable_lookup(c->mac_table, macaddr, MAC_ENTRY_FBSS);
-	if (WARN_ON(!entry))
-		return NULL;
-
-	return (struct netif_iface *)entry->data;
-}
-
-//TODO: how used ?
-struct netif_radio *cntlr_find_radio_in_node(struct controller *c,
-					     struct node *n,
-					     uint8_t *macaddr)
-{
-	struct macaddr_entry *entry = NULL;
-
-	entry = mactable_lookup(c->mac_table, macaddr, MAC_ENTRY_RADIO);
-	if (WARN_ON(!entry))
-		return NULL;
-
-	return (struct netif_radio *)entry->data;
-}
-
 /* finds radio struct from interface macaddr */
 struct netif_radio *cntlr_find_radio_with_bssid(struct controller *c, uint8_t *bssid)
 {
@@ -597,7 +569,7 @@ struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 {
 	struct netif_iface *n;
 
-	n = cntlr_find_iface_in_radio(c, r, macaddr);
+	n = cntlr_find_iface(c, macaddr);
 	if (n) {
 		n->bss->enabled = true;
 		return n;
@@ -657,7 +629,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	struct netif_radio *r;
 	struct radio_policy *p;
 
-	r = cntlr_find_radio_in_node(c, n, macaddr);
+	r = cntlr_find_radio(c, macaddr);
 	if (r)
 		return r;
 
