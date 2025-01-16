@@ -78,6 +78,28 @@ struct netif_iface *cntlr_find_iface(struct controller *c, uint8_t *macaddr)
 	return (struct netif_iface *)entry->data;
 }
 
+struct netif_iface *cntlr_find_iface_type(struct controller *c, uint8_t *macaddr,
+					  enum macaddr_type type)
+{
+	struct macaddr_entry *entry = NULL;
+
+	entry = mactable_lookup(c->mac_table, macaddr, type);
+	if (WARN_ON(!entry))
+		return NULL;
+
+	return (struct netif_iface *)entry->data;
+}
+
+struct netif_iface *cntlr_find_fbss(struct controller *c, uint8_t *macaddr)
+{
+	return cntlr_find_iface_type(c, macaddr, MAC_ENTRY_FBSS);
+}
+
+struct netif_iface *cntlr_find_bbss(struct controller *c, uint8_t *macaddr)
+{
+	return cntlr_find_iface_type(c, macaddr, MAC_ENTRY_BBSS);
+}
+
 struct netif_radio *cntlr_find_radio(struct controller *c, uint8_t *macaddr)
 {
 	struct macaddr_entry *entry = NULL;

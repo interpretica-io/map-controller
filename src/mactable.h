@@ -18,11 +18,12 @@
 
 enum macaddr_type {
 	MAC_ENTRY_UNKNOWN = 0,
-	MAC_ENTRY_FBSS,			/**< data points to struct netif_iface */
-	MAC_ENTRY_BSTA,			/**< data points to struct sta */
-	MAC_ENTRY_ALID,			/**< data points to struct node */
-	MAC_ENTRY_RADIO,		/**< data points to struct netif_radio */
-	_MAC_ENTRY_MAX
+	MAC_ENTRY_FBSS  = (1 << 0),  /**< data points to struct netif_iface */
+	MAC_ENTRY_BBSS  = (1 << 1),  /**< data points to struct netif_iface */
+	MAC_ENTRY_BSTA  = (1 << 2),  /**< data points to struct sta */
+	MAC_ENTRY_ALID  = (1 << 3),  /**< data points to struct node */
+	MAC_ENTRY_RADIO = (1 << 4),  /**< data points to struct netif_radio */
+	NUM_MAC_ENTRY_TYPES,
 };
 
 struct macaddr_entry {
