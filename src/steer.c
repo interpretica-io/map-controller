@@ -368,10 +368,10 @@ int cntlr_steer_sta(struct controller *c, struct sta *s,
 		return 0;
 	}
 
-	warn("%s: Try to steer " MACFMT " from " MACFMT " to " MACFMT "\n",
-	     __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid), MAC2STR(to->bssid));
-
-	UNUSED(reason);
+	cntlr_dbg(LOG_STEER,
+		  "%s: Try to steer " MACFMT " from " MACFMT " to " MACFMT "\n",
+		  __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid),
+		  MAC2STR(to->bssid));
 
 	switch (mode) {
 	case STEER_MODE_ASSOC_CTL:
@@ -384,23 +384,26 @@ int cntlr_steer_sta(struct controller *c, struct sta *s,
 							   s->de_sta->macaddr,
 							   &mid);
 		if (ret) {
-			warn("%s: Failed to send cmdu for assoc control!\n", __func__);
+			cntlr_dbg(LOG_STEER, "%s: Failed to send cmdu for assoc control!\n", __func__);
 			//s->de_sta->mapsta.failed_steer_attempts++;
 			return ret;
 		}
 		/* Keep mid & check assoc control succesful in ACK msg */
 		s->latest_assoc_cntrl_mid = mid;
-		dbg("%s: cmdu->cdata->hdr.mid %u\n", __func__, mid);
+		cntlr_dbg(LOG_STEER, "%s: STA assoc control mid = %u\n",
+			  __func__, mid);
 		break;
 	case STEER_MODE_BTM_REQ:
 	case STEER_MODE_OPPORTUNITY:
-		ret = cntlr_send_client_steer_request(c, s->fh->agent->almacaddr,
-					s->bssid, 0,
-					1, (uint8_t (*)[6])s->de_sta->macaddr,
-					1, (uint8_t (*)[6])to->bssid,
-					mode);
+		ret = cntlr_send_client_steer_request(c,
+						      s->fh->agent->almacaddr,
+						      s->bssid, 0,
+						      1, (uint8_t (*)[6])s->de_sta->macaddr,
+						      1, (uint8_t (*)[6])to->bssid,
+						      mode,
+						      reason);
 		if (ret) {
-			warn("%s: Failed to send cmdu for steering sta!\n", __func__);
+			cntlr_dbg(LOG_STEER, "%s: Failed to send cmdu for steering sta!\n", __func__);
 			return ret;
 		}
 

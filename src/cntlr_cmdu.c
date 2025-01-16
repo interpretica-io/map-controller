@@ -1140,11 +1140,16 @@ error:
 }
 
 struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
-		uint8_t *origin, uint8_t *bssid, uint32_t steer_timeout,
-		uint32_t sta_nr, uint8_t stas[][6], uint32_t bssid_nr,
-		uint8_t target_bssid[][6], bool btm_abridged,
-		bool btm_disassoc_imminent, uint32_t btm_disassoc_timeout,
-		uint8_t mbo_reason, bool is_mandate)
+						 uint8_t *origin,
+						 uint8_t *bssid,
+						 uint32_t steer_timeout,
+						 uint32_t sta_nr, uint8_t stas[][6],
+						 uint32_t bssid_nr, uint8_t target_bssid[][6],
+						 bool btm_abridged,
+						 bool btm_disassoc_imminent,
+						 uint32_t btm_disassoc_timeout,
+						 uint8_t mbo_reason,
+						 bool is_mandate)
 {
 	struct cmdu_buff *frm;
 	uint16_t mid = 0;
@@ -1152,13 +1157,13 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 
 	frm = cmdu_alloc_simple(CMDU_CLIENT_STEERING_REQUEST, &mid);
 	if (!frm) {
-		warn("%s: Failed to generate cmdu for steering sta!\n", __func__);
-		dbg("%s: -ENOMEM\n", __func__);
+		cntlr_warn(LOG_STEER,
+			   "%s: err = -ENOMEM, Failed to generate cmdu for steering sta!\n",
+			   __func__);
 		return NULL;
 	}
 
-	dbg("%s %d sta_id " MACFMT "\n", __func__, __LINE__, MAC2STR(stas[0]));
-
+	cntlr_dbg(LOG_STEER, "%s: sta = " MACFMT "\n", __func__, MAC2STR(stas[0]));
 	ret = cntlr_gen_tlv_steer_request(c, frm,
 					  MAP_TLV_STEERING_REQUEST,
 					  bssid,
@@ -1181,17 +1186,23 @@ error:
 }
 
 int cntlr_send_client_steer_request(struct controller *c,
-			uint8_t *agent_mac, uint8_t *bssid,
-			uint32_t steer_timeout, uint32_t sta_nr, uint8_t stas[][6],
-			uint32_t bssid_nr, uint8_t target_bssid[][6], uint32_t request_mode)
+				    uint8_t *agent_mac, uint8_t *bssid,
+				    uint32_t steer_timeout,
+				    uint32_t sta_nr, uint8_t stas[][6],
+				    uint32_t bssid_nr, uint8_t target_bssid[][6],
+				    uint32_t request_mode,
+				    uint32_t reason)
 {
 	struct cmdu_buff *cmdu_data = NULL;
-	bool btm_abridged = false, btm_disassoc_imminent = true, is_mandate = true;
-	uint32_t btm_disassoc_timeout = (steer_timeout * 1000 * 1000) / 1024; /* in TUs */;
-	uint8_t mbo_reason = 0; /* unspecified */
+	bool btm_disassoc_imminent = true;
+	uint8_t mbo_reason = (int)reason;
+	uint32_t btm_disassoc_timeout;
+	bool btm_abridged = false;
+	bool is_mandate = true;
 
 	trace("%s:--->\n", __func__);
 
+	btm_disassoc_timeout = (steer_timeout * 1000 * 1000) / 1024; /* in TUs */;
 	cmdu_data = cntlr_gen_client_steer_request(c, agent_mac, bssid,
 						   steer_timeout, sta_nr, stas,
 						   bssid_nr, target_bssid,
