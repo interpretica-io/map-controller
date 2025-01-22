@@ -324,7 +324,6 @@ void cntlr_notify_client_steer_result(struct controller *c,
 void cntlr_btm_req_timer_cb(atimer_t *t)
 {
 	trace("%s:--->\n", __func__);
-
 	struct sta *s = container_of(t, struct sta, btm_req_timer);
 	struct node *n = s->fh->agent;
 	struct controller *c = n->cntlr;
@@ -336,22 +335,21 @@ void cntlr_btm_req_timer_cb(atimer_t *t)
 					 STEER_RESULT_FAIL_TIMEOUT);
 }
 
-int cntlr_steer_sta(struct controller *c, struct sta *s,
-		    struct wifi_sta_meas_report *to, uint32_t mode,
-		    uint32_t reason)
+int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
+		    uint32_t mode, uint32_t reason)
 {
 	int ret = 0;
 	uint16_t mid;
 
 	trace("%s:--->\n", __func__);
 
-	if (!to || hwaddr_is_zero(to->bssid)) {
-		dbg("%s: steer verdict = OK, but target AP = NULL!\n", __func__);
+	if (!target_bssid || hwaddr_is_zero(target_bssid)) {
+		dbg("%s: steer verdict = OK, but target AP = NULL\n", __func__);
 		return 0;
 	}
 
-	if (!memcmp(to->bssid, s->bssid, 6)) {
-		s->de_sta->mapsta.stats.no_candidate_cnt++;
+	if (!memcmp(target_bssid, s->bssid, 6)) {
+		s->de_sta->mapsta.steer_summary.no_candidate_cnt++;
 		c->dlem.network.steer_summary.no_candidate_cnt++;
 		dbg("%s: " MACFMT " connected to best AP! No steer needed.\n",
 		    __func__, MAC2STR(s->de_sta->macaddr));
@@ -361,7 +359,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s,
 	cntlr_dbg(LOG_STEER,
 		  "%s: Try to steer " MACFMT " from " MACFMT " to " MACFMT "\n",
 		  __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid),
-		  MAC2STR(to->bssid));
+		  MAC2STR(target_bssid));
 
 	switch (mode) {
 	case STEER_MODE_ASSOC_CTL:
@@ -389,7 +387,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s,
 						      s->fh->agent->almacaddr,
 						      s->bssid, 0,
 						      1, (uint8_t (*)[6])s->de_sta->macaddr,
-						      1, (uint8_t (*)[6])to->bssid,
+						      1, (uint8_t (*)[6])target_bssid,
 						      mode,
 						      reason);
 		if (ret) {
@@ -397,10 +395,10 @@ int cntlr_steer_sta(struct controller *c, struct sta *s,
 			return ret;
 		}
 
-		/* Expect btm-resp from STA forwarded to cntlr */
-		s->de_sta->mapsta.pending_btm_resp_num++;
+		/* Expect Client Steering BTM Report message and
+		 * Tunneled BTM-Response message for the STA.
+		 */
 		timer_set(&s->btm_req_timer, BTM_RESP_EXP_TIMEOUT * 1000);
-
 		break;
 	case STEER_MODE_UNDEFINED:
 	default:
@@ -408,8 +406,10 @@ int cntlr_steer_sta(struct controller *c, struct sta *s,
 		return 0;
 	}
 
-	cntlr_update_sta_steer_counters(c, s->de_sta->macaddr, s->bssid, to->bssid,
-				mode, STEER_TRIGGER_LINK_QUALITY, to->rcpi);
+	cntlr_update_sta_steer_counters(c, s->de_sta->macaddr, s->bssid,
+					target_bssid, mode,
+					STEER_TRIGGER_LINK_QUALITY,
+					/* to->rcpi */ 255);	//FIXME
 
 	return 0;
 }
@@ -427,7 +427,6 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 		.nbrlist = NULL,
 		.meas_reportlist = &s->de_sta->meas_reportlist,
 		.unassoc_metriclist = &s->de_sta->umetriclist,
-		.best = NULL,
 	};
 #if 0	// TODO
 	struct node *n = NULL;
@@ -507,12 +506,12 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 					   ", target-BSSID:" MACFMT ", reason: %s\n",
 					   MAC2STR(s->de_sta->macaddr),
 					   MAC2STR(s->bssid),
-					   MAC2STR(candidate.best->bssid),
+					   MAC2STR(candidate.target.bssid),
 					   candidate.reason == STEER_REASON_LOW_RCPI ? "link quality" :
 					   candidate.reason == STEER_REASON_LOW_THPUT ? "phyrate" :
 					   "unknown");
 
-				cntlr_steer_sta(c, s, candidate.best,
+				cntlr_steer_sta(c, s, candidate.target.bssid,
 						STEER_MODE_BTM_REQ,
 						candidate.reason);
 

@@ -610,6 +610,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		  __func__, MAC2STR(s->sta->macaddr),
 		  s->sta->rcpi);
 
+#if 0	//TODO
 	if (sc->max_btm_attempt != DEFAULT_MAX_STEER_ATTEMPT &&
 	    s->sta->mapsta.failed_steer_attempts > sc->max_btm_attempt) {
 		cntlr_dbg(LOG_STEER,
@@ -621,6 +622,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		s->verdict = STEER_VERDICT_EXCLUDE;
 		return 0;
 	}
+#endif
 
 	if (s->sta->rcpi < sc->report_rcpi_threshold) {
 		int ret;
@@ -657,13 +659,13 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 
 		//FIXME: suppress-warns
 		UNUSED(best_rcpi);
-		UNUSED(best_agent);
-		UNUSED(best_channel);
 
 		if (best_found) {
 			if (s->sta->rcpi <= sc->rcpi_threshold) {
 				//TODO: find fBSS from best_agent, best_channel and
-				//update steer_sta->best.bssid
+				//memcpy(s->target.bssid, best_bssid, 6);
+				memcpy(s->target.agent, best_agent, 6);
+				s->target.channel = best_channel;
 				goto out_steer_ok;
 			} else {
 				s->verdict = STEER_VERDICT_NOK;
@@ -707,12 +709,10 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		//FIXME: suppress-warns
 		UNUSED(best_rcpi);
 		UNUSED(best_agent);
-		UNUSED(best_channel);
 
 		if (best_found) {
 			if (s->sta->rcpi <= sc->rcpi_threshold) {
-				//TODO: find fBSS from best_agent, best_channel and
-				//update steer_sta->best.bssid
+				//TODO: find agent from best_bssid
 				if (!memcmp(best_bssid, s->bss.bssid, 6)) {
 					cntlr_dbg(LOG_STEER,
 						  "%s: own BSS is best - no need to steer\n",
@@ -721,6 +721,8 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 					return 0;
 				}
 
+				memcpy(s->target.bssid, best_bssid, 6);
+				s->target.channel = best_channel;
 				goto out_steer_ok;
 			} else {
 				s->verdict = STEER_VERDICT_NOK;
@@ -778,7 +780,7 @@ out_steer_ok:
 		  "%s: decision to steer STA " MACFMT " to new AP " MACFMT " with RCPI = %u\n",
 		  __func__,
 		  MAC2STR(s->sta->macaddr),
-		  MAC2STR(best_bssid),
+		  MAC2STR(s->target.bssid),
 		  best_rcpi);
 
 	return 0;

@@ -29,9 +29,8 @@ void cntlr_notify_client_steer_result(struct controller *c,
 		uint8_t *sta_mac, int result);
 void cntlr_btm_req_timer_cb(atimer_t *t);
 
-int cntlr_steer_sta(struct controller *c, struct sta *s,
-			   struct wifi_sta_meas_report *to, uint32_t mode,
-			   uint32_t reason);
+int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
+		    uint32_t mode, uint32_t reason);
 
 void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type);
 void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type);

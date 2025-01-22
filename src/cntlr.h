@@ -93,13 +93,12 @@ struct bcn_meas_element {
 	uint8_t frame[];
 };
 
+/* represents an outstanding Beacon metrics request for STA to an Agent */
 struct bcnreq {
 	uint8_t sta_mac[6];
 	uint8_t agent_mac[6];
-	struct timespec tsp;	//TODO: deprecate
-	time_t req_time;
-	int request_num;
-
+	time_t req_time;	/* time when the request is send */
+	int num_channel;	/* num channel-report requested */
 	struct list_head list;
 };
 
@@ -399,7 +398,10 @@ struct unassoc_sta_metrics *cntlr_find_usta_metric(struct controller *c,
                                                    struct sta *s,
                                                    uint8_t *agent_macaddr);
 
-struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *alid);
+void cntlr_del_bcnreq(struct controller *c, uint8_t *sta_mac, uint8_t *agent_mac);
+struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta_mac, uint8_t *agent_mac);
+struct bcnreq *cntlr_add_bcnreq(struct controller *c, uint8_t *sta_mac, uint8_t *agent_mac, int num_channel);
+
 bool cntlr_resync_config(struct controller *c, bool reload);
 
 int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el);

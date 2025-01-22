@@ -2275,14 +2275,21 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s, bo
 			num_report, reports, 0, NULL);
 
 	if (bcn_cmdu) {
-		send_cmdu(c, bcn_cmdu);
+		uint16_t mid = send_cmdu(c, bcn_cmdu);
+
+		if (mid != 0xffff) {
+			cntlr_add_bcnreq(c, s->de_sta->macaddr,
+					 s->fh->agent->almacaddr,
+					 num_report);
+		}
+
 		cmdu_free(bcn_cmdu);
 	}
 
 	/* returns expected number of requests in agents */
 	return (num_report ? num_report : 1);
 }
-#endif
+#endif // #if 0
 
 /* selfdevice link metrics */
 int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
@@ -2705,10 +2712,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 	}
 
 	timer_del(&s->bcn_metrics_timer);
-
-
-	/* pop and free matching request(s) for the STA */
-	cntlr_clean_bcnreqlist_sta(c, s);
+	cntlr_del_bcnreq(c, s->macaddr, n->almacaddr);
 
 	ppos = resp->element;
 	for (i = 0; i < resp->num_element; i++) {

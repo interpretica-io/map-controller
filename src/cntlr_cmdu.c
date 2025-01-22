@@ -138,7 +138,7 @@ error:
 }
 
 struct bcnreq *cntlr_add_bcnreq(struct controller *c, uint8_t *sta_mac,
-		uint8_t *agent_mac, int num_req)
+				uint8_t *agent_mac, int num_chreport)
 {
 	struct bcnreq *br;
 
@@ -147,7 +147,7 @@ struct bcnreq *cntlr_add_bcnreq(struct controller *c, uint8_t *sta_mac,
 
 	br = cntlr_find_bcnreq(c, sta_mac, agent_mac);
 	if (br) {
-		timestamp_update(&br->tsp);
+		time(&br->req_time);
 		return br;
 	}
 
@@ -157,12 +157,24 @@ struct bcnreq *cntlr_add_bcnreq(struct controller *c, uint8_t *sta_mac,
 
 	memcpy(br->sta_mac, sta_mac, 6);
 	memcpy(br->agent_mac, agent_mac, 6);
-	timestamp_update(&br->tsp);
-	br->request_num = num_req;
-
+	br->num_channel = num_chreport;
 	list_add(&br->list, &c->bcnreqlist);
 
 	return br;
+}
+
+void cntlr_del_bcnreq(struct controller *c, uint8_t *sta_mac, uint8_t *agent_mac)
+{
+	struct bcnreq *br;
+
+	dbg("%s: --->\n", __func__);
+	br = cntlr_find_bcnreq(c, sta_mac, agent_mac);
+	if (br) {
+		dbg("%s Remove Beacon-Metrics request for STA " MACFMT "\n",
+		    __func__, MAC2STR(br->sta_mac));
+		list_del(&br->list);
+		free(br);
+	}
 }
 
 struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
@@ -202,7 +214,6 @@ struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 
 	cmdu_put_eom(resp);
 
-	cntlr_add_bcnreq(c, sta_addr, agent_mac, num_report ? num_report : 1);
 
 	return resp;
 fail:
