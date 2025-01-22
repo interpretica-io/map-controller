@@ -183,7 +183,7 @@ struct wifi_steer_history *sta_lookup_steer_attempt(struct sta *s,
 				break;
 
 			if (!memcmp(mapsta->steer_history[i].src_bssid, src_bssid, 6)) {
-				if (!dst_bssid && !memcmp(mapsta->steer_history[i].dst_bssid, dst_bssid, 6)) {
+				if (!dst_bssid || !memcmp(mapsta->steer_history[i].dst_bssid, dst_bssid, 6)) {
 					found = true;
 					break;
 				}
