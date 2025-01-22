@@ -151,57 +151,53 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 }
 #endif
 
-struct wifi_apsta_steer_history *sta_lookup_steer_attempt(
-		struct sta *s, uint8_t *src, uint8_t *dst)
+struct wifi_steer_history *sta_lookup_steer_attempt(struct sta *s,
+						    uint8_t *src_bssid,
+						    uint8_t *dst_bssid)
 {
+	struct wifi_multiap_sta *mapsta = &s->de_sta->mapsta;
+	bool found = false;
 	int i;
-	uint8_t num_attempts = s->de_sta->mapsta.num_steer_hist;
-	int size = (num_attempts < MAX_STEER_HISTORY) ?
-				num_attempts : MAX_STEER_HISTORY;
-	struct wifi_multiap_sta *mapsta;
 
-	trace("%s: --->\n", __func__);
+	dbg("%s: sta = " MACFMT", src-ap = "MACFMT"\n", __func__,
+	    MAC2STR(s->macaddr), MAC2STR(src_bssid));
 
-	mapsta = &s->de_sta->mapsta;
+	/* lookup latest steering attempt */
+	for (i = mapsta->next; i >= 0; ) {
+		if (mapsta->steer_history[i].complete)
+			continue;
 
-	/* Target BSSID is empty (error): use most recent unanswered attempt */
-	if (!dst) {
-		for (i = size - 1; i >= 0 ; i--) {
-			if (!mapsta->steer_history[i].duration &&
-					!memcmp(mapsta->steer_history[i].src_bssid, src, 6)) {
-				dbg("|%s:%d| empty dst bssid - updated first unused attempt!\n",
-				    __func__, __LINE__);
-				return &mapsta->steer_history[i];
+		if (!memcmp(mapsta->steer_history[i].src_bssid, src_bssid, 6)) {
+			if (!dst_bssid || !memcmp(mapsta->steer_history[i].dst_bssid, dst_bssid, 6)) {
+				found = true;
+				break;
 			}
 		}
-		return NULL;
+
+		i--;
+		if (i == -1)
+			i = MAX_STEER_HISTORY - 1;
+
+		if (i == mapsta->first) {
+			if (mapsta->steer_history[i].complete)
+				break;
+
+			if (!memcmp(mapsta->steer_history[i].src_bssid, src_bssid, 6)) {
+				if (!dst_bssid && !memcmp(mapsta->steer_history[i].dst_bssid, dst_bssid, 6)) {
+					found = true;
+					break;
+				}
+			}
+			break;
+		}
 	}
 
-	dbg("|%s:%d| src="MACFMT", dst="MACFMT"\n",
-	    __func__, __LINE__, MAC2STR(src), MAC2STR(dst));
-
-	/* Target BSSID non-empty - lookup attempt based on that */
-	for (i = 0; i < size; i++) {
-		if (!mapsta->steer_history[i].duration &&
-				!memcmp(mapsta->steer_history[i].src_bssid, src, 6) &&
-				!memcmp(mapsta->steer_history[i].dst_bssid, dst, 6))
-			return &mapsta->steer_history[i];
+	if (!found) {
+		dbg("%s: Steer attempt for sta = " MACFMT" not found\n",
+		    __func__, MAC2STR(s->macaddr));
 	}
 
-	dbg("|%s:%d| dst "MACFMT" not found on attempt list!\n",
-		__func__, __LINE__, MAC2STR(dst));
-
-	/* Target BSSID not found. Check if provided in an attempt */
-	for (i = 0; i < size; i++) {
-		if (!mapsta->steer_history[i].duration &&
-		    !memcmp(mapsta->steer_history[i].src_bssid, src, 6))
-			return &mapsta->steer_history[i];
-	}
-
-	dbg("|%s:%d| auto bssid not found on attempt list!\n",
-		__func__, __LINE__);
-
-	return NULL;
+	return found ? &mapsta->steer_history[i] : NULL;
 }
 
 void cntlr_update_sta_steer_counters(struct controller *c,
@@ -212,34 +208,26 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 				     enum steer_trigger trigger,
 				     uint8_t dst_rcpi)
 {
-	trace("%s:--->\n", __func__);
 	struct sta *s = cntlr_find_sta(c->sta_table, sta_mac);
-	struct wifi_apsta_steer_history *a;
 	struct wifi_multiap_sta *mapsta;
+	struct wifi_steer_history *a;
 
+	trace("%s:--->\n", __func__);
 	if (!s) {
-		dbg("|%s:%d| Unrecognized STA "MACFMT", skip!\n",
-		    __func__, __LINE__, MAC2STR(sta_mac));
+		cntlr_dbg(LOG_STA, "%s: Unknown STA "MACFMT"\n", __func__,
+			  MAC2STR(sta_mac));
 		return;
 	}
 
 	mapsta = &s->de_sta->mapsta;
-	if (mapsta->num_steer_hist >= MAX_STEER_HISTORY) {
-		int i;
 
-		for (i = 0; i < MAX_STEER_HISTORY - 1; i++) {
-			memcpy(&mapsta->steer_history[i], &mapsta->steer_history[i+1],
-					sizeof(struct wifi_apsta_steer_history));
-		}
-		a = &mapsta->steer_history[MAX_STEER_HISTORY - 1];
-	} else {
-		a = &mapsta->steer_history[mapsta->num_steer_hist];
-	}
+	/* update history entry */
+	mapsta->next = (mapsta->next + 1) % MAX_STEER_HISTORY;
+	a = &mapsta->steer_history[mapsta->next];
 
-	/* Update SteeringHistory */
+	memset(a, 0, sizeof(struct wifi_steer_history));
 	timestamp_update(&a->time);
 	time(&a->steer_time);
-
 	if (src_bssid)
 		memcpy(a->src_bssid, src_bssid, 6);
 
@@ -252,30 +240,39 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 		a->dst_rcpi = dst_rcpi;
 	}
 
+	mapsta->num_steer_hist = (mapsta->num_steer_hist + 1) % MAX_STEER_HISTORY;
+
+	if (mapsta->next == mapsta->first)
+		mapsta->first = (mapsta->next + 1) % MAX_STEER_HISTORY;
+
+	if (mapsta->first == -1)
+		mapsta->first = 0;
+
+
+	//FIXME: mode mappings
+
 	switch (mode) {
 	case STEER_MODE_ASSOC_CTL:
 		a->method = STEER_METHOD_ASSOC_CTL;
 		break;
 	case STEER_MODE_BTM_REQ:
 		a->method = STEER_METHOD_BTM_REQ;
-		/* Update SteeringSummaryStats - per STA & per Network */
-		s->de_sta->mapsta.stats.btm_attempt_cnt++;
+		s->de_sta->mapsta.steer_summary.btm_attempt_cnt++;
 		c->dlem.network.steer_summary.btm_attempt_cnt++;
 		break;
 	case STEER_MODE_OPPORTUNITY:
-		a->method = STEER_METHOD_ASYNC_BTM;
+		a->method = STEER_METHOD_BTM_REQ;
 		/*TODO: add counter for opportunity (incl blacklis count) */
 		break;
 	default:
-		a->method = STEER_METHOD_UNKNOWN;
+		a->method = STEER_METHOD_BTM_REQ;	/* default method */
 		break;
 	}
-	a->duration = 0;
 
 	/* Record tsp for most recent steer attempt */
-	timestamp_update(&s->de_sta->mapsta.stats.last_attempt_tsp);
-	mapsta->num_steer_hist += 1;
+	timestamp_update(&s->de_sta->mapsta.steer_summary.last_attempt_tsp);
 }
+
 void cntlr_notify_client_steer_req_evt(struct controller *c,
 			uint8_t *bssid, uint32_t sta_nr, uint8_t stas[][6],
 			uint32_t bssid_nr, uint8_t target_bssid[][6])
@@ -332,18 +329,11 @@ void cntlr_btm_req_timer_cb(atimer_t *t)
 	struct node *n = s->fh->agent;
 	struct controller *c = n->cntlr;
 
-	if (s->de_sta->mapsta.pending_btm_resp_num > 0) {
-		s->de_sta->mapsta.failed_steer_attempts +=
-				s->de_sta->mapsta.pending_btm_resp_num;
-		s->de_sta->mapsta.stats.btm_failure_cnt +=
-				s->de_sta->mapsta.pending_btm_resp_num;
-		c->dlem.network.steer_summary.btm_failure_cnt +=
-				s->de_sta->mapsta.pending_btm_resp_num;
-		s->de_sta->mapsta.pending_btm_resp_num = 0;
+	//TODO TODO
+	s->de_sta->mapsta.steer_summary.btm_failure_cnt += 1;
 
-		cntlr_notify_client_steer_result(c, s->de_sta->macaddr,
-				STEER_RESULT_FAIL_TIMEOUT);
-	}
+	cntlr_notify_client_steer_result(c, s->de_sta->macaddr,
+					 STEER_RESULT_FAIL_TIMEOUT);
 }
 
 int cntlr_steer_sta(struct controller *c, struct sta *s,

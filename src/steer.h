@@ -14,8 +14,7 @@
 
 void cntlr_check_usta_steer(struct controller *c, struct sta *s);
 
-struct wifi_apsta_steer_history *sta_lookup_steer_attempt(
-		struct sta *s, uint8_t *src, uint8_t *dst);
+struct wifi_steer_history *sta_lookup_steer_attempt(struct sta *s, uint8_t *src, uint8_t *dst);
 void cntlr_update_sta_steer_counters(struct controller *c,
 				     uint8_t *sta_mac,
 				     uint8_t *src_bssid,

@@ -63,10 +63,11 @@ static struct sta *sta_alloc(uint8_t *macaddr)
 	INIT_LIST_HEAD(&wse->meas_reportlist);
 	INIT_LIST_HEAD(&wse->umetriclist);
 	wse->num_meas_reports = 0;
-	wse->mapsta.pending_btm_resp_num = 0;
-	wse->mapsta.stats.blacklist_attempt_cnt = STEER_STATS_NO_DATA;
-	wse->mapsta.stats.blacklist_success_cnt = STEER_STATS_NO_DATA;
-	wse->mapsta.stats.blacklist_failure_cnt = STEER_STATS_NO_DATA;
+	wse->mapsta.steer_summary.blacklist_attempt_cnt = STEER_STATS_NO_DATA;
+	wse->mapsta.steer_summary.blacklist_success_cnt = STEER_STATS_NO_DATA;
+	wse->mapsta.steer_summary.blacklist_failure_cnt = STEER_STATS_NO_DATA;
+	wse->mapsta.first = -1;
+	wse->mapsta.next = -1;
 
 	return s;
 }

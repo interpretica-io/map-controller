@@ -252,30 +252,31 @@ enum steer_method {
 	STEER_METHOD_ASYNC_BTM,		/* BTM Query */
 };
 
-struct wifi_apsta_steer_history {
-	struct list_head list;
+/* history entry of a steering attempt */
+struct wifi_steer_history {
 	struct timespec time;
 	time_t steer_time;
 	uint8_t src_bssid[6];
 	enum steer_trigger trigger;
+	enum steer_method method;
+	uint8_t dst_bssid[6];	/* zero macaddr for failed attempt */
+	uint32_t duration;	/* 0s for failed attempt */
+
+	int complete;		/* not an ongoing attempt */
+
 	uint8_t src_rcpi;
 	uint8_t dst_rcpi;
-	enum steer_method method;
-	uint8_t dst_bssid[6];
-	/* Failed attempt will leave this 0 */
-	uint32_t duration; /* seconds */
 };
 
-struct wifi_multiap_sta {
-	time_t assoc_time;
-	uint8_t anpi;               /* avg noise to power indicator */
-	struct wifi_steer_summary stats;
-#define MAX_STEER_HISTORY 10
-	uint8_t num_steer_hist;
-	struct wifi_apsta_steer_history steer_history[MAX_STEER_HISTORY];
+#define MAX_STEER_HISTORY	10
 
-	int pending_btm_resp_num;
-	int failed_steer_attempts;  /* number of steer failures since last steered */
+struct wifi_multiap_sta {
+	struct wifi_steer_summary steer_summary;
+	uint8_t num_steer_hist;
+	struct wifi_steer_history steer_history[MAX_STEER_HISTORY];
+	int first, next;	/* indices in steer_history */
+
+	//int pending_btm_resp_num;
 	//int latest_assoc_cntrl_mid;
 };
 

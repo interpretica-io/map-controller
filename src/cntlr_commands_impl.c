@@ -2040,25 +2040,25 @@ int COMMAND(dump_steer_summary)(void *priv, void *args, void *out)
 
 		blobmsg_add_string(bb, "macaddr", sta_macstr);
 		blobmsg_add_u64(bb, "fail_no_candidate",
-				s->de_sta->mapsta.stats.no_candidate_cnt);
+				s->de_sta->mapsta.steer_summary.no_candidate_cnt);
 		blobmsg_add_u64(bb, "assoc_cntlr_attempts",
-				s->de_sta->mapsta.stats.blacklist_attempt_cnt);
+				s->de_sta->mapsta.steer_summary.blacklist_attempt_cnt);
 		blobmsg_add_u64(bb, "assoc_cntlr_success",
-				s->de_sta->mapsta.stats.blacklist_success_cnt);
+				s->de_sta->mapsta.steer_summary.blacklist_success_cnt);
 		blobmsg_add_u64(bb, "assoc_cntlr_fail",
-				s->de_sta->mapsta.stats.blacklist_failure_cnt);
+				s->de_sta->mapsta.steer_summary.blacklist_failure_cnt);
 		blobmsg_add_u64(bb, "btm_attempts",
-				s->de_sta->mapsta.stats.btm_attempt_cnt);
+				s->de_sta->mapsta.steer_summary.btm_attempt_cnt);
 		blobmsg_add_u64(bb, "btm_success",
-				s->de_sta->mapsta.stats.btm_success_cnt);
+				s->de_sta->mapsta.steer_summary.btm_success_cnt);
 		blobmsg_add_u64(bb, "btm_fail",
-				s->de_sta->mapsta.stats.btm_failure_cnt);
+				s->de_sta->mapsta.steer_summary.btm_failure_cnt);
 		blobmsg_add_u64(bb, "btm_query_resp",
-				s->de_sta->mapsta.stats.btm_query_resp_cnt);
+				s->de_sta->mapsta.steer_summary.btm_query_resp_cnt);
 		blobmsg_add_u32(bb, "time_since_steer_attempt",
-				timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_attempt_tsp));
+				timestamp_elapsed_sec(&s->de_sta->mapsta.steer_summary.last_attempt_tsp));
 		blobmsg_add_u32(bb, "time_since_steer",
-				timestamp_elapsed_sec(&s->de_sta->mapsta.stats.last_steer_tsp));
+				timestamp_elapsed_sec(&s->de_sta->mapsta.steer_summary.last_steer_tsp));
 	} else {
 		/* Combined steer summary of all STAs in the network */
 		blobmsg_add_u64(bb, "fail_no_candidate",
@@ -2101,7 +2101,7 @@ static void add_array_steer_sta(struct blob_buf *bb, struct sta *s)
 	num_attempts = s->de_sta->mapsta.num_steer_hist;
 	size = num_attempts < MAX_STEER_HISTORY ? num_attempts : MAX_STEER_HISTORY;
 	for (i = 0; i < size; i++) {
-		struct wifi_apsta_steer_history *attempt =
+		struct wifi_steer_history *attempt =
 				&s->de_sta->mapsta.steer_history[i];
 
 		tttt = blobmsg_open_table(bb, "");
@@ -3085,7 +3085,7 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 			blobmsg_add_u32(bb, "ul_est_thput", s->de_sta->ul_est_thput);
 			blobmsg_add_u32(bb, "ul_rcpi", s->de_sta->rcpi);
 			//blobmsg_add_u32(bb, "last_steer_time", s->stats.last_steer_time);
-			blobmsg_add_u32(bb, "failed_steer_attempts", s->de_sta->mapsta.failed_steer_attempts);
+			//blobmsg_add_u32(bb, "failed_steer_attempts", s->de_sta->mapsta.failed_steer_attempts);
 
 			add_array_meas_reportlist(bb, s);
 			blobmsg_close_table(bb, ttt);

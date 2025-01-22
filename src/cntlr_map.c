@@ -1548,8 +1548,7 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 			dbg("%s: cmdu->cdata->hdr.mid %u\n", __func__, mid);
 
 			if (s->latest_assoc_cntrl_mid == mid) {
-				s->de_sta->mapsta.failed_steer_attempts++;
-
+				//s->de_sta->mapsta.failed_steer_attempts++;
 				cntlr_notify_client_steer_result(c, s->de_sta->macaddr,
 						STEER_RESULT_FAIL_ASOC_CTRL);
 			}
@@ -2791,11 +2790,11 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 				struct node *n)
 {
 	struct controller *c = (struct controller *) cntlr;
+	struct wifi_steer_history *attempt;
 	struct tlv_steer_btm_report *resp;
 	struct tlv *tv[1][TLV_MAXNUM] = {0};
-	struct sta *s;
-	struct wifi_apsta_steer_history *attempt;
 	char ev_data[512] = {0};
+	struct sta *s;
 	int ret = 0;
 
 	trace("%s: --->\n", __func__);
@@ -2838,60 +2837,33 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 					   resp->status == 0 ? resp->target_bssid[0] : NULL);
 
 	if (!attempt) {
-		warn("|%s:%d| could not find an attempt matching this btm report\n",
-		    __func__, __LINE__);
+		cntlr_dbg(LOG_STEER,
+			  "%s: Steering attempt for " MACFMT " not found for this Steering BTM Report\n",
+			  __func__, MAC2STR(resp->sta_macaddr));
 		return 0;
 	}
 
-	if (resp->status != 0x00) { /* error code */
-		if (s->de_sta->mapsta.pending_btm_resp_num > 0) {
-			/* This is an expected btm response before btm timer
-			 * expired. Hence update Steering Stats already.
-			 */
-			s->de_sta->mapsta.failed_steer_attempts++;
-			s->de_sta->mapsta.stats.btm_failure_cnt++;
-			c->dlem.network.steer_summary.btm_failure_cnt++;
+	if (resp->status != 0x00) { /* steer failed */
+		s->de_sta->mapsta.steer_summary.btm_failure_cnt++;
+		c->dlem.network.steer_summary.btm_failure_cnt++;
+		attempt->complete = 1;
 
-			cntlr_notify_client_steer_result(c, s->de_sta->macaddr,
-					STEER_RESULT_FAIL_RSP);
-		}
-		/* else: counters already updated in cntlr_btm_req_timer_cb */
+		cntlr_notify_client_steer_result(c, s->de_sta->macaddr,
+						 STEER_RESULT_FAIL_RSP);
 
-		/* 'A failed steering attempt will leave this parameter 0' */
-		attempt->duration = 0;
-	} else { /* success */
-		s->de_sta->mapsta.failed_steer_attempts = 0;
-		/* Update Steering Summary Stats */
-		s->de_sta->mapsta.stats.btm_success_cnt++;
+	} else {
+		s->de_sta->mapsta.steer_summary.btm_success_cnt++;
 		c->dlem.network.steer_summary.btm_success_cnt++;
 
 		cntlr_notify_client_steer_result(c, s->de_sta->macaddr,
-				STEER_RESULT_SUCCESS);
-
-		if (s->de_sta->mapsta.pending_btm_resp_num == 0) {
-			/* Received succesful btm report, after the btm timeout,
-			 * meaning that failure counter have been increased
-			 * in cntlr_btm__req_timer_cb and must be decreased.
-			 */
-			s->de_sta->mapsta.stats.btm_failure_cnt--;
-			c->dlem.network.steer_summary.btm_failure_cnt--;
-		}
+						 STEER_RESULT_SUCCESS);
 
 		/* Record tsp for most recent steer success */
-		timestamp_update(&s->de_sta->mapsta.stats.last_steer_tsp);
-
+		timestamp_update(&s->de_sta->mapsta.steer_summary.last_steer_tsp);
 		attempt->duration = timestamp_elapsed_sec(&attempt->time);
+		memcpy(attempt->dst_bssid, resp->target_bssid[0], 6);
+		attempt->complete = 1;
 	}
-
-	/* Number of asynchronous BTM Queries for which a BTM
-	 * Request was issued to this Associated Device.
-	 */
-	s->de_sta->mapsta.stats.btm_query_resp_cnt++;
-	c->dlem.network.steer_summary.btm_query_resp_cnt++;
-
-	/* Decrease expected (pending) responses count */
-	if (s->de_sta->mapsta.pending_btm_resp_num > 0)
-		s->de_sta->mapsta.pending_btm_resp_num--;
 
 	/* Inform steering plugins */
 	if (c->cfg.steer.enable_sta_steer && !s->is_bsta)
