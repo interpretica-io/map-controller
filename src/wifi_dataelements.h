@@ -246,12 +246,10 @@ enum steer_trigger {
 	STEER_TRIGGER_BK_UTIL
 };
 
-//FIXME: why enums are different?
 enum steer_method {
-	STEER_METHOD_UNKNOWN,
-	STEER_METHOD_ASYNC_BTM,
-	STEER_METHOD_BTM_REQ,
-	STEER_METHOD_ASSOC_CTL
+	STEER_METHOD_ASSOC_CTL,		/* STA association-control */
+	STEER_METHOD_BTM_REQ,		/* BTM Request */
+	STEER_METHOD_ASYNC_BTM,		/* BTM Query */
 };
 
 struct wifi_apsta_steer_history {
