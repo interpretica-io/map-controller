@@ -37,7 +37,7 @@ struct macaddr_entry {
 
 struct macaddr_entry *mactable_lookup(struct hlist_head *table,
 				      uint8_t *macaddr,
-				      enum macaddr_type type);
+				      uint32_t type);
 
 struct macaddr_entry *mactable_add_entry(struct hlist_head *table,
 					  uint8_t *macaddr,

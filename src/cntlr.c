@@ -79,7 +79,7 @@ struct netif_iface *cntlr_find_iface(struct controller *c, uint8_t *macaddr)
 }
 
 struct netif_iface *cntlr_find_iface_type(struct controller *c, uint8_t *macaddr,
-					  enum macaddr_type type)
+					  uint32_t type)
 {
 	struct macaddr_entry *entry = NULL;
 

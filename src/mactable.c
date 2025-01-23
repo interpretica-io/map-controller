@@ -36,7 +36,7 @@ const char *macaddr_type2str(enum macaddr_type type)
 }
 
 struct macaddr_entry *mactable_lookup(struct hlist_head *table, uint8_t *macaddr,
-				      enum macaddr_type type)
+				      uint32_t type)
 {
 	struct macaddr_entry *e = NULL;
 	int idx;
@@ -51,7 +51,8 @@ struct macaddr_entry *mactable_lookup(struct hlist_head *table, uint8_t *macaddr
 		return NULL;
 
 	hlist_for_each_entry(e, &table[idx], hlist) {
-		if (!memcmp(e->macaddr, macaddr, 6) && e->type == type)
+		if (!memcmp(e->macaddr, macaddr, 6) &&
+		    (type == MAC_ENTRY_UNKNOWN || !!(e->type & type)))
 			return e;
 	}
 

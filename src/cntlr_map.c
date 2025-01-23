@@ -638,7 +638,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 		offset += 1; /* num_bss */
 
 		for (i = 0; i < tlv->num_bss; i++) {
-			struct netif_iface *fh;
+			struct netif_iface *bss_iface;
 			uint8_t bssid[6] = {0};
 			uint16_t num_client = 0;
 			int j;
@@ -651,29 +651,25 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 			offset += 2; /* num_client */
 
-			fh = cntlr_find_iface(c, bssid);
-			if (!fh) {
+			bss_iface = cntlr_find_iface_type(c, bssid, MAC_ENTRY_UNKNOWN);
+			if (!bss_iface) {
 				/* num_client * (macaddr + conntime) */
 				offset += (num_client * 8);
-
 				continue;
 			}
 
 			for (j = 0; j < num_client; j++) {
+				struct netif_iface *bsta_iface = NULL;
 				uint8_t macaddr[6] = {0};
 				uint16_t conntime;
 				struct sta *s;
-				struct netif_iface *bsta = NULL;
 
 				memcpy(macaddr, &tv_data[offset], 6);
-
 				offset += 6; /* macaddr */
-
 				conntime = BUF_GET_BE16(tv_data[offset]);
-
 				offset += 2; /* conntime */
 
-				bsta = cntlr_find_iface(c, macaddr);
+				bsta_iface = cntlr_find_iface_type(c, macaddr, MAC_ENTRY_BSTA);
 
 				s = cntlr_find_sta(c->sta_table, macaddr);
 				if (!s) {
@@ -687,9 +683,9 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					node_add_sta(n, s);
 				}
 
-				s->is_bsta = bsta ? true : false;
+				s->is_bsta = bsta_iface ? true : false;
 				memcpy(s->bssid, bssid, 6);
-				s->fh = fh;
+				s->fh = bss_iface;
 				s->de_sta->conn_time = conntime;
 				s->associated = conntime != 0;
 				if (s->associated) {
@@ -700,16 +696,15 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					s->state = STA_DISCONNECTED;
 				}
 
-				if (bsta) {
+				if (bsta_iface) {
 					/* The client is an agent and the iface is a bSTA */
-					memcpy(bsta->upstream_bssid, bssid, 6);
-					/* bsta - unmark bbss & fbss */
-					bsta->bss->is_bbss = false;
-					bsta->bss->is_fbss = false;
-					bsta->bss->enabled = true;
-					s->agent = bsta->agent;
-					//s->de_sta->mapsta.failed_steer_attempts = 0;
-					//timestamp_reset(s->stats.last_steer_time);
+					memcpy(bsta_iface->upstream_bssid, bssid, 6);
+					s->agent = bsta_iface->agent;
+
+					/* Since bsta interface, unset bbss & fbss */
+					bsta_iface->bss->is_bbss = false;
+					bsta_iface->bss->is_fbss = false;
+					bsta_iface->bss->enabled = true;
 				}
 			}
 		}

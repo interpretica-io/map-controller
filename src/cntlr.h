@@ -103,31 +103,14 @@ struct bcnreq {
 };
 
 
-enum media_type {
-	ETH,
-	WIFI
-};
-
-/* This struct maps to fronthaul AP-BSS interface
- * of neighboring nodes.
- */
+/* represents fBSS, bBSS or bSTA interface */
 struct netif_iface {
 	char ifname[16];
-
 	enum wifi_band band;
-	enum media_type med_type;	/* TODO unused */
-	uint32_t bssid_info;		/* TODO unused */
-	uint8_t reg;				/* TODO unused */
-	uint8_t phy;				/* TODO unused */
-	int channel;				/* TODO unused */
-	int capacity;				/* TODO unused */
-
 	struct node *agent;
 	struct netif_radio *radio;
-	uint8_t upstream_bssid[6]; /* in the case of the interface is a bsta interface */
-
+	uint8_t upstream_bssid[6]; /* valid for bSTA interface */
 	struct wifi_bss_element *bss;
-
 	struct list_head list;
 };
 
@@ -381,8 +364,7 @@ struct netif_radio *cntlr_find_radio_in_node_by_band(struct controller *c, struc
 struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 		struct netif_radio *r, uint8_t *hwaddr);
 struct netif_iface *cntlr_find_iface(struct controller *c, uint8_t *macaddr);
-struct netif_iface *cntlr_find_iface_type(struct controller *c, uint8_t *macaddr,
-					  enum macaddr_type type);
+struct netif_iface *cntlr_find_iface_type(struct controller *c, uint8_t *macaddr, uint32_t type);
 struct netif_iface *cntlr_find_fbss(struct controller *c, uint8_t *macaddr);
 struct netif_iface *cntlr_find_bbss(struct controller *c, uint8_t *macaddr);
 
