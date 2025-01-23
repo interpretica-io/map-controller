@@ -471,28 +471,9 @@ void cntlr_bcn_metrics_timer_cb(atimer_t *t)
 		timer_set(&s->bcn_metrics_timer, 30 * 1000);
 		cntlr_dbg(LOG_STA, "%s: Wait for 30s more.\n", __func__);
 	} else {
-		/* pop and free matching request(s) for the STA */
-		cntlr_clean_bcnreqlist_sta(c, s);
+		cntlr_del_bcnreq(c, s->macaddr, n->almacaddr);
 		s->bcn_response_tmo = false;
 	}
-
-#if 0
-	list_for_each_entry_safe(b, tmp, &s->de_sta->meas_reportlist, list) {
-		dbg("bcn-report from " MACFMT "\n", MAC2STR(b->bssid));
-
-		/* Skip entry not in our network */
-		bss = cntlr_find_iface(c, b->bssid);
-		if (!bss) {
-			dbg("%s: Delete alien entry " MACFMT "\n",
-			    __func__, MAC2STR(b->bssid));
-			list_del(&b->list);
-			free(b);
-			s->de_sta->num_meas_reports--;
-			continue;
-		}
-	}
-#endif
-	dbg("%s exiting\n", __func__);
 }
 
 void node_add_sta(struct node *n, struct sta *s)

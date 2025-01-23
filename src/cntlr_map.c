@@ -2677,7 +2677,6 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_beacon_metrics_resp *resp;
 	struct tlv *tv[1][TLV_MAXNUM] = {0};
-	//struct bcnreq *br;
 	uint8_t *ppos;
 	struct sta *s;
 	int i, ret = 0;
@@ -2703,8 +2702,9 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 
 	s = cntlr_find_sta(c->sta_table, resp->sta_macaddr);
 	if (!s) {
-		dbg("%s: Ignore beacon report for unknown STA "MACFMT"\n",
-		    __func__, MAC2STR(resp->sta_macaddr));
+		cntlr_dbg(LOG_STA,
+			  "%s: Ignore Beacon-Report for unknown STA "MACFMT"\n",
+			  __func__, MAC2STR(resp->sta_macaddr));
 		return -1;
 	}
 
@@ -2717,9 +2717,9 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		struct wifi_sta_meas_report *b;
 
 		elem = (struct bcn_meas_element *)ppos;
-
 		if (elem->tag_number != 0x27) {
-			warn("%s: Skip meas-report element != 0x27\n", __func__);
+			cntlr_dbg(LOG_STA,
+				  "%s: Skip meas-report element != 0x27\n", __func__);
 			ppos = ppos + elem->tag_length + 2;
 			continue;
 		}
@@ -2729,30 +2729,40 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			continue;
 		}
 
-		cntlr_err(LOG_STEER, "beacon report: {STA:"MACFMT", bssid:"
-			  MACFMT", rcpi:%u, opclass:%u, channel:%u}\n",
-			  MAC2STR(s->de_sta->macaddr), MAC2STR(elem->bssid),
-			  elem->rcpi, elem->op_class, elem->channel);
+		if (!cntlr_find_iface_type(c, elem->bssid, MAC_ENTRY_FBSS | MAC_ENTRY_BBSS)) {
+			cntlr_dbg(LOG_STA, "%s: Skip Beacon-Report for alien AP " MACFMT"\n",
+				  __func__, MAC2STR(elem->bssid));
 
-		if (!wifi_opclass_has_channel(elem->op_class, elem->channel)) {
-			cntlr_err(LOG_STEER, "%s: skip beacon report"
-				  " with invalid channel/opclass combination: "
-				  "{%u/%u}\n", __func__, elem->channel,
-				  elem->op_class);
 			ppos = ppos + elem->tag_length + 2;
 			continue;
 		}
 
+		if (!wifi_opclass_has_channel(elem->op_class, elem->channel)) {
+			cntlr_err(LOG_STA, "%s: Skip Beacon-Report with invalid channel/opclass: {%u/%u}\n",
+				  __func__, elem->channel, elem->op_class);
+
+			ppos = ppos + elem->tag_length + 2;
+			continue;
+		}
+
+		cntlr_dbg(LOG_STA, "Beacon-Report: {STA:"MACFMT", bssid:"
+			  MACFMT", rcpi:%u, opclass:%u, channel:%u}\n",
+			  MAC2STR(s->de_sta->macaddr), MAC2STR(elem->bssid),
+			  elem->rcpi, elem->op_class, elem->channel);
+
+
 		b = calloc(1, sizeof(*b));
-		if (!b)
+		if (!b) {
+			cntlr_dbg(LOG_STA, "%s: -ENOMEM\n", __func__);
 			return -ENOMEM;
+		}
 
 		/* limit number of saved meas-reports per STA */
 		if (s->de_sta->num_meas_reports >= c->cfg.bcn_metrics_max_num) {
 			struct wifi_sta_meas_report *rep = NULL;
 
-			dbg("%s: dropping oldest beacon report for STA" MACFMT "\n",
-			    __func__, MAC2STR(s->de_sta->macaddr));
+			cntlr_dbg(LOG_STA, "%s: dropping oldest Beacon-Report for STA" MACFMT "\n",
+				  __func__, MAC2STR(s->de_sta->macaddr));
 
 			rep = list_last_entry(&s->de_sta->meas_reportlist, struct wifi_sta_meas_report, list);
 			if (rep) {
@@ -2762,8 +2772,8 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			}
 		}
 
-		dbg("%s: adding beacon report for STA" MACFMT "\n",
-		    __func__, MAC2STR(s->de_sta->macaddr));
+		cntlr_dbg(LOG_STA, "%s: adding new Beacon-Report for STA" MACFMT "\n",
+			  __func__, MAC2STR(s->de_sta->macaddr));
 
 		memcpy(b->bssid, elem->bssid, 6);
 		b->channel = elem->channel;
@@ -2781,11 +2791,15 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		ppos = ppos + elem->tag_length + 2;
 	}
 
-	ret = cntlr_notify_plugins(c, cmdu);
+	if (!s->is_bsta)
+		cntlr_inform_steer_modules(c, s, CMDU_BEACON_METRICS_RESPONSE);
+	else
+		cntlr_inform_bsteer_modules(c, s, CMDU_BEACON_METRICS_RESPONSE);
 
-	return ret;
+	//ret = cntlr_notify_plugins(c, cmdu);
+
+	return 0;
 }
-
 
 int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 				struct node *n)
