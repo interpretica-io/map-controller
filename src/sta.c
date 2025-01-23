@@ -19,8 +19,9 @@
 #include <wifidefs.h>
 
 #include "utils/debug.h"
-#include "wifi_dataelements.h"
 #include "timer.h"
+#include "wifi_dataelements.h"
+#include "steer_module.h"
 #include "sta.h"
 
 
@@ -45,10 +46,11 @@ struct sta *cntlr_find_sta(struct hlist_head *table, uint8_t *macaddr)
 
 static struct sta *sta_alloc(uint8_t *macaddr)
 {
-	struct sta *s;
 	struct wifi_sta_element *wse = NULL;
+	struct steer_sta *ss;
+	struct sta *s;
 
-	s = calloc(1, sizeof(*s) + sizeof(*wse));
+	s = calloc(1, sizeof(*s) + sizeof(*wse) + sizeof(*ss));
 	if (!s)
 		return NULL;
 
@@ -68,6 +70,12 @@ static struct sta *sta_alloc(uint8_t *macaddr)
 	wse->mapsta.steer_summary.blacklist_failure_cnt = STEER_STATS_NO_DATA;
 	wse->mapsta.first = -1;
 	wse->mapsta.next = -1;
+
+	s->steer_data = (struct steer_sta *)(wse + 1);
+	ss = s->steer_data;
+	ss->sta = wse;
+	ss->meas_reportlist = &s->de_sta->meas_reportlist;
+	ss->unassoc_metriclist = &s->de_sta->umetriclist;
 
 	return s;
 }

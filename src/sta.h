@@ -49,7 +49,7 @@ struct sta {
 
 	struct netif_iface *fh; /* the AP interface the sta is connected at */
 
-	struct node *agent; /* the agent representing an IEEE1905 device, only applicable for backhaul stations */
+	struct node *agent; /* valid only when is_bSTA = true */
 
 	bool bcn_response_tmo;
 	atimer_t bcn_metrics_timer;
@@ -61,6 +61,8 @@ struct sta {
 	atimer_t btm_req_timer;
 
 	time_t lookup_time;
+
+	struct steer_sta *steer_data;
 
 	struct hlist_node hlist;	/* link in sta_table */
 	struct list_head list;		/* link in node */

@@ -427,19 +427,19 @@ int rcpi_query_sta_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
 int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
 {
 	void *cntlr = ((struct steer_control *)(sc->self))->controller;
-	struct steer_sta_target_bss *nbr = NULL;
 	char stamac[18] = {0};
 	int ret = 0;
 
 	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
 
-	if (!s->nbrlist)
+	if (s->num_nbr == 0)
 		return -1;
 
 	hwaddr_ntoa(s->sta->macaddr, stamac);
 
 	/* Request unassoc-sta-metrics reports from all neighbor fBSSs */
-	list_for_each_entry(nbr, s->nbrlist, list) {
+	for (int i = 0; i < s->num_nbr; i++) {
+		struct steer_sta_target_bss *nbr = &s->nbrlist[i];
 		struct blob_buf bi = { 0 };
 		struct blob_buf bo = { 0 };
 		char agent[18] = {0};
@@ -487,7 +487,6 @@ int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct steer_s
 int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
 {
 	void *cntlr = ((struct steer_control *)(sc->self))->controller;
-	struct steer_sta_target_bss *nbr = NULL;
 	struct blob_buf bi = { 0 };
 	struct blob_buf bo = { 0 };
 	char stamac[18] = {0};
@@ -498,7 +497,7 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
 
 	/* controller has not passed nbr fBSS list yet */
-	if (!s->nbrlist)
+	if (s->num_nbr == 0)
 		return -1;
 
 	blob_buf_init(&bi, 0);
@@ -512,7 +511,8 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 
 	/* Request beacon reports from all neighbor fBSSs */
 	arr = blobmsg_open_array(&bi, "channel_report");
-	list_for_each_entry(nbr, s->nbrlist, list) {
+	for (int i = 0; i < s->num_nbr; i++) {
+		struct steer_sta_target_bss *nbr = &s->nbrlist[i];
 		//char bssid[18] = {0};
 		void *tt;
 

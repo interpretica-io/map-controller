@@ -706,6 +706,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					bsta_iface->bss->is_fbss = false;
 					bsta_iface->bss->enabled = true;
 				}
+
+				cntlr_update_sta_steer_data(c, s);
 			}
 		}
 	}

@@ -82,12 +82,15 @@ struct steer_sta_current_bss {
 	uint8_t report_util_threshold;
 };
 
+#define MAX_NUM_NBRS	24
+
 /* Steering candiate */
 struct steer_sta {
 	struct wifi_sta_element *sta;
 	struct steer_sta_current_bss bss;
 	struct steer_sta_target_bss target;
-	struct list_head *nbrlist;		/* list of struct steer_sta_target_bss */
+	uint8_t num_nbr;
+	struct steer_sta_target_bss nbrlist[MAX_NUM_NBRS];
 	struct list_head *meas_reportlist;
 	struct list_head *unassoc_metriclist;
 

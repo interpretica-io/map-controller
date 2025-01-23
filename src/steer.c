@@ -344,15 +344,16 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 	trace("%s:--->\n", __func__);
 
 	if (!target_bssid || hwaddr_is_zero(target_bssid)) {
-		dbg("%s: steer verdict = OK, but target AP = NULL\n", __func__);
+		cntlr_dbg(LOG_STEER, "%s: steer verdict = OK, but target AP = NULL\n", __func__);
 		return 0;
 	}
 
 	if (!memcmp(target_bssid, s->bssid, 6)) {
 		s->de_sta->mapsta.steer_summary.no_candidate_cnt++;
 		c->dlem.network.steer_summary.no_candidate_cnt++;
-		dbg("%s: " MACFMT " connected to best AP! No steer needed.\n",
-		    __func__, MAC2STR(s->de_sta->macaddr));
+		cntlr_dbg(LOG_STEER,
+			  "%s: " MACFMT " connected to best AP! No steer needed.\n",
+			  __func__, MAC2STR(s->de_sta->macaddr));
 		return 0;
 	}
 
@@ -414,28 +415,15 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 	return 0;
 }
 
-void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type)
+void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 {
-	//TODO: bSTA steer plugins
-}
-
-void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type)
-{
-	struct steer_control *sc = NULL;
-	struct steer_sta candidate = {
-		.sta = s->de_sta,
-		.nbrlist = NULL,
-		.meas_reportlist = &s->de_sta->meas_reportlist,
-		.unassoc_metriclist = &s->de_sta->umetriclist,
-	};
-#if 0	// TODO
+	struct steer_sta *ss = s->steer_data;
 	struct node *n = NULL;
-#endif
 	struct netif_radio *r;
 
 	trace("%s:--->\n", __func__);
-	memcpy(candidate.bss.bssid, s->bssid, 6);
-	candidate.bss.opclass = s->fh->radio->radio_el->cur_opclass.opclass[0].id; //FIXME
+	memcpy(ss->bss.bssid, s->bssid, 6);
+	ss->bss.opclass = s->fh->radio->radio_el->cur_opclass.opclass[0].id; //FIXME
 
 	r = cntlr_find_radio_with_bssid(c, s->bssid);
 	if (r) {
@@ -443,27 +431,25 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 
 		rp = cntlr_get_radio_policy(&c->cfg, r->radio_el->macaddr);
 		if (rp) {
-			candidate.bss.rcpi_threshold = rp->rcpi_threshold;
-			candidate.bss.report_rcpi_threshold = rp->report_rcpi_threshold;
-			candidate.bss.report_rcpi_hysteresis_margin = rp->report_rcpi_hysteresis_margin;
-			candidate.bss.util_threshold = rp->util_threshold;
-			candidate.bss.report_util_threshold = rp->report_util_threshold;
+			ss->bss.rcpi_threshold = rp->rcpi_threshold;
+			ss->bss.report_rcpi_threshold = rp->report_rcpi_threshold;
+			ss->bss.report_rcpi_hysteresis_margin = rp->report_rcpi_hysteresis_margin;
+			ss->bss.util_threshold = rp->util_threshold;
+			ss->bss.report_util_threshold = rp->report_util_threshold;
 		}
 	}
 
-#if 0	//TODO
-	//TODO: candidate->nbrlist = cntlr->fbss_nbrlist
-	// Also, move nbrlist creation to cntlr main
+	/* update nbrlist */
+	memset(ss->nbrlist, 0, ss->num_nbr * sizeof(struct steer_sta_target_bss));
+	ss->num_nbr = 0;
 
-	INIT_LIST_HEAD(&candidate.nbrlist);
 	list_for_each_entry(n, &c->nodelist, list) {
-		struct netif_radio *r = NULL;
 		int ret;
 
 		list_for_each_entry(r, &n->radiolist, list) {
 			struct netif_iface *p = NULL;
-			uint8_t opclass = 0;
 			uint8_t ctrl_channel = 0;	/* 20MHz */
+			uint8_t opclass = 0;
 
 			/* if (s->fh->band != r->radio_el->band) {
 				continue;
@@ -475,7 +461,7 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 				continue;
 
 			list_for_each_entry(p, &r->iflist, list) {
-				struct steer_sta_target_bss *t;
+				struct steer_sta_target_bss *t = &ss->nbrlist[ss->num_nbr];
 
 				if (!p->bss || !s->fh || !s->fh->bss)
 					continue;
@@ -483,22 +469,40 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 				if (memcmp(p->bss->ssid, s->fh->bss->ssid, 33))
 					continue;
 
-				t = calloc(1, sizeof(*t));
-				if (t) {
-					memcpy(t->bssid, p->bss->bssid, 6);
-					t->opclass = opclass;
-					t->channel = ctrl_channel;
-					list_add_tail(&t->list, &candidate.nbrlist);
-				}
+				//TODO: appropriate check when 'is_bsta = true'
+
+				if (!p->bss->is_fbss || !p->bss->sta_assoc_allowed)
+					continue;
+
+				memcpy(t->bssid, p->bss->bssid, 6);
+				memcpy(t->agent, n->almacaddr, 6);
+				t->opclass = opclass;
+				t->channel = ctrl_channel;
+				ss->num_nbr++;
+
+				if (ss->num_nbr >= MAX_NUM_NBRS)
+					return;
 			}
 		}
 	}
-#endif
+}
 
+void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type)
+{
+	//TODO: bSTA steer plugins
+}
+
+void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type)
+{
+	struct steer_control *sc = NULL;
+
+	trace("%s:--->\n", __func__);
 	list_for_each_entry(sc, &c->sclist, list) {
-		cntlr_maybe_steer_sta(sc, &candidate, rxcmdu_type);
+		struct steer_sta *ss = s->steer_data;
 
-		switch (candidate.verdict) {
+		cntlr_maybe_steer_sta(sc, ss, rxcmdu_type);
+
+		switch (ss->verdict) {
 		case STEER_VERDICT_OK:
 			if (c->cfg.steer.plugin_policy == STEER_PLUGIN_POLICY_OR) {
 				cntlr_warn(LOG_STEER,
@@ -506,14 +510,14 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 					   ", target-BSSID:" MACFMT ", reason: %s\n",
 					   MAC2STR(s->de_sta->macaddr),
 					   MAC2STR(s->bssid),
-					   MAC2STR(candidate.target.bssid),
-					   candidate.reason == STEER_REASON_LOW_RCPI ? "link quality" :
-					   candidate.reason == STEER_REASON_LOW_THPUT ? "phyrate" :
+					   MAC2STR(ss->target.bssid),
+					   ss->reason == STEER_REASON_LOW_RCPI ? "link quality" :
+					   ss->reason == STEER_REASON_LOW_THPUT ? "phyrate" :
 					   "unknown");
 
-				cntlr_steer_sta(c, s, candidate.target.bssid,
+				cntlr_steer_sta(c, s, ss->target.bssid,
 						STEER_MODE_BTM_REQ,
-						candidate.reason);
+						ss->reason);
 
 				return;
 			}
