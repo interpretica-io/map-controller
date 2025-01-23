@@ -367,8 +367,8 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 		ret = cntlr_send_client_assoc_ctrl_request(c,
 							   s->fh->agent->almacaddr,
 							   s->bssid,
-							   0,
-							   10, /* block bssid for 10 sec */
+							   ASSOC_CTRL_TIMED_BLOCK,
+							   10, /* validity period */
 							   1,
 							   s->de_sta->macaddr,
 							   &mid);

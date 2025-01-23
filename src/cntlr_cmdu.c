@@ -1103,15 +1103,19 @@ error:
 }
 
 int cntlr_send_client_assoc_ctrl_request(struct controller *c,
-		uint8_t *agent_mac, uint8_t *bssid,
-		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
-		uint8_t sta_nr, uint8_t *stalist, uint16_t *mid)
+					 uint8_t *agent_mac, uint8_t *bssid,
+					 uint8_t ctrl_mode,
+					 uint16_t validity_period,
+					 uint8_t sta_nr, uint8_t *stalist,
+					 uint16_t *mid)
 {
 	struct cmdu_buff *cmdu_data = NULL;
 
 	cmdu_data = cntlr_gen_client_assoc_ctrl_request(c, agent_mac,
-					bssid, assoc_cntl_mode, assoc_timeout,
-					sta_nr, stalist);
+							bssid,
+							ctrl_mode,
+							validity_period,
+							sta_nr, stalist);
 
 	if (!cmdu_data)
 		return -1;
