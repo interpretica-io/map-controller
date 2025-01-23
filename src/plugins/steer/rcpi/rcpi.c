@@ -91,9 +91,12 @@ struct rcpi_steer_sta_data {
 	uint32_t interval;	/* in ms */
 	struct timeval tm;
 
+	/* num attempts in a connection session */
+	uint32_t num_steer_attempt;
+
 	struct hlist_node hlist;
-	void *priv;
-	void *sta;	/* steer_sta */
+	void *priv;	/* struct rcpi_steer_control */
+	void *sta;	/* struct steer_sta */
 };
 
 /* rcpi plugin private config options.
@@ -185,7 +188,7 @@ static int getcurrtime(struct timeval *out)
 int rcpi_sta_table_entry_process(struct rcpi_steer_control *sc,
 				 struct rcpi_steer_sta_data *st)
 {
-	struct steer_sta *s = (struct steer_sta *)st->sta;  //TODO: st->sta
+	struct steer_sta *s = (struct steer_sta *)st->sta;
 	int action = STA_TIMER_NOP;
 
 
@@ -582,47 +585,53 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 	cntlr_trace(LOG_STEER, "%s: --------->\n", __func__);
 
 	if (!st) {
+		int idx = sta_table_hash(s->sta->macaddr);
+
 		/* initialize steer state data for the STA */
 		st = calloc(1, sizeof(*st));
-		if (st) {
-			int idx = sta_table_hash(s->sta->macaddr);
-
-			st->priv = sc;
-			memcpy(st->macaddr, s->sta->macaddr, 6);
-			//st->rcpi[st->rcpi_idx++] = s->sta->rcpi;
-			st->diffsnr = sc->diffsnr;
-			st->rcpi_hysteresis = sc->rcpi_hysteresis;
-			st->rcpi_low_trigger_cnt = DEFAULT_RCPI_LOW_CNT;
-			st->rcpi_high_trigger_cnt = DEFAULT_RCPI_HIGH_CNT;
-
-			sc->sta_count++;
-			hlist_add_head(&st->hlist, &sc->sta_table[idx]);
-
-			rcpi_sta_timer_reset(sc, st);
+		if (!st) {
+			cntlr_dbg(LOG_STEER, "%s: -ENOMEM\n", __func__);
+			return -1;
 		}
+
+		st->priv = sc;
+		st->sta = s;
+		memcpy(st->macaddr, s->sta->macaddr, 6);
+		//st->rcpi[st->rcpi_idx++] = s->sta->rcpi;
+		st->diffsnr = sc->diffsnr;
+		st->rcpi_hysteresis = sc->rcpi_hysteresis;
+		st->rcpi_low_trigger_cnt = DEFAULT_RCPI_LOW_CNT;
+		st->rcpi_high_trigger_cnt = DEFAULT_RCPI_HIGH_CNT;
+
+		sc->sta_count++;
+		hlist_add_head(&st->hlist, &sc->sta_table[idx]);
 
 		s->verdict = STEER_VERDICT_UNDECIDED;
 		s->reason = STEER_REASON_UNDEFINED;
+
+		rcpi_sta_timer_reset(sc, st);
 	}
+
+	/* shouldn't happen */
+	if (WARN_ON(st->sta != s))
+		st->sta = s;
 
 	cntlr_dbg(LOG_STEER,
 		  "%s: STA " MACFMT " has RCPI = %u\n",
 		  __func__, MAC2STR(s->sta->macaddr),
 		  s->sta->rcpi);
 
-#if 0	//TODO
 	if (sc->max_btm_attempt != DEFAULT_MAX_STEER_ATTEMPT &&
-	    s->sta->mapsta.failed_steer_attempts > sc->max_btm_attempt) {
+	    st->num_steer_attempt > sc->max_btm_attempt) {
 		cntlr_dbg(LOG_STEER,
 			  "%s: STA " MACFMT " has been steered %d times."
-			  " Mark it sticky and skip\n",
+			  " Mark sticky and skip\n",
 			  __func__, MAC2STR(s->sta->macaddr),
-			  s->sta->mapsta.failed_steer_attempts);
+			  st->num_steer_attempt);
 
 		s->verdict = STEER_VERDICT_EXCLUDE;
 		return 0;
 	}
-#endif
 
 	if (s->sta->rcpi < sc->report_rcpi_threshold) {
 		int ret;
