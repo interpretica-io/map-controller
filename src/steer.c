@@ -496,11 +496,16 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 {
 	struct steer_control *sc = NULL;
 
-	trace("%s:--->\n", __func__);
+	cntlr_trace(LOG_STEER, "%s: for " MACFMT", and cmdu = %s\n", __func__,
+		    MAC2STR(s->de_sta->macaddr), map_cmdu_type2str(rxcmdu_type));
+
 	list_for_each_entry(sc, &c->sclist, list) {
 		struct steer_sta *ss = s->steer_data;
+		int ret;
 
-		cntlr_maybe_steer_sta(sc, ss, rxcmdu_type);
+		ret = cntlr_maybe_steer_sta(sc, ss, rxcmdu_type);
+		if (ret)
+			continue;
 
 		switch (ss->verdict) {
 		case STEER_VERDICT_OK:
