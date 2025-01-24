@@ -678,9 +678,11 @@ int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node *
 	return 0;
 }
 
-int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
+int debug_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	struct tlv *tv[CLIENT_CAPABILITY_REPORT_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
+	struct tlv_client_info *p;
+	struct tlv_client_cap_report *r;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
 		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
@@ -688,46 +690,42 @@ int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 		return -1;
 	}
 
-	if (tv[CLIENT_CAPABILITY_REPORT_CLIENT_INFO_IDX][0]) {
-		struct tlv_client_info *p =
-			(struct tlv_client_info *)tv[CLIENT_CAPABILITY_REPORT_CLIENT_INFO_IDX][0]->data;
+	/* One Client Info TLV */
+	p = (struct tlv_client_info *)tv[CLIENT_CAPABILITY_REPORT_CLIENT_INFO_IDX][0]->data;
+	trace("MAP_TLV_CLIENT_INFO:\n");
+	trace("\tbssid: " MACFMT "\n", MAC2STR(p->bssid));
+	trace("\tmacaddr: "MACFMT "\n", MAC2STR(p->macaddr));
 
-		trace("MAP_TLV_CLIENT_INFO:\n");
-		trace("\tbssid: " MACFMT "\n", MAC2STR(p->bssid));
-		trace("\tmacaddr: "MACFMT "\n", MAC2STR(p->macaddr));
-	}
+	/* One Client Capability Report TLV */
+	r = (struct tlv_client_cap_report *)
+			tv[CLIENT_CAPABILITY_REPORT_CLIENT_CAPABILITY_IDX][0]->data;
 
-	if (tv[CLIENT_CAPABILITY_REPORT_CLIENT_CAPABILITY_IDX][0]) {
-		struct tlv *t = tv[CLIENT_CAPABILITY_REPORT_CLIENT_CAPABILITY_IDX][0];
-		struct tlv_client_cap_report *p =
-			(struct tlv_client_cap_report *)t->data;
+	trace("MAP_TLV_CLIENT_CAPABILITY_REPORT\n");
+	trace("\tresult: 0x%02x\n", r->result);
+	if (r->result == 0x00) {
+		char *frame;
+		uint16_t len = 0;
 
-		trace("MAP_TLV_CLIENT_CAPABILITY_REPORT\n");
-		trace("\tresult: 0x%02x\n", p->result);
-		if (p->result == 0x00) {
-			char *frame;
-			uint16_t len = 0;
+		/* -1 for result code */
+		len = BUF_GET_BE16(tv[CLIENT_CAPABILITY_REPORT_CLIENT_CAPABILITY_IDX][0]->len) - 1;
+		trace("\tframe len: %d\n", len);
 
-			len = BUF_GET_BE16(t->len) - 1; /* result code */
-			trace("\tframe len: %d\n", len);
-
-			frame = (char *)calloc(sizeof(char),
-					((2 * len) + 1));
-			if (frame) {
-				btostr(p->frame, len, frame);
-				trace("\tframe: %s\n", frame);
-				free(frame);
-			}
+		frame = (char *)calloc(sizeof(char), ((2 * len) + 1));
+		if (frame) {
+			btostr(r->frame, len, frame);
+			trace("\tframe: %s\n", frame);
+			free(frame);
 		}
 	}
 
 	if (tv[CLIENT_CAPABILITY_REPORT_ERROR_CODE_IDX][0]) {
-		struct tlv_error_code *p =
-			(struct tlv_error_code *)tv[CLIENT_CAPABILITY_REPORT_ERROR_CODE_IDX][0]->data;
+		struct tlv_error_code *e = (struct tlv_error_code *)
+			tv[CLIENT_CAPABILITY_REPORT_ERROR_CODE_IDX][0]->data;
 
 		trace("MAP_TLV_ERROR_CODE\n");
-		trace("\treason: 0x%02x\n", p->reason);
-		trace("\tmacaddr: " MACFMT "\n", MAC2STR(p->macaddr));
+		trace("\treason: 0x%02x\n", e->reason);
+		trace("\tmacaddr: " MACFMT "\n", MAC2STR(e->macaddr));
+
 	}
 
 	return 0;

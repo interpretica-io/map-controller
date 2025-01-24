@@ -180,3 +180,15 @@ void sta_free_usta_metrics(struct sta *s)
 		free(u);
 	}
 }
+
+void sta_free_assoc_frame(struct sta *s)
+{
+	dbg("%s: --->\n", __func__);
+
+	if (!s || !s->de_sta) {
+		cntlr_dbg(LOG_STA, "%s: Unexpected empty STA reference!\n", __func__);
+		return;
+	}
+
+	free(s->de_sta->reassoc_frame);
+}

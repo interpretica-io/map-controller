@@ -2028,11 +2028,70 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	return 0;
 }
 
-int handle_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
+int handle_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
-//	trace("parsing AP capabilities of |%s:" MACFMT "|\n",
-//			cmdu->intf_name, MAC2STR(cmdu->origin));
+
+	struct controller *c = (struct controller *)cntlr;
+	struct tlv *tv[3][TLV_MAXNUM] = {0};
+	struct tlv_client_info *p;
+	struct sta *s;
+	struct tlv_client_cap_report *r;
+	uint16_t frame_len = 0;
+
+	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
+		dbg("%s: map_cmdu_validate_parse failed, err = (%d) '%s'\n",
+		    __func__, map_error, map_strerror(map_error));
+
+		return -1;
+	}
+
+	/* One Client Info TLV */
+	p = (struct tlv_client_info *)tv[0][0]->data;
+
+	s = cntlr_find_sta(c->sta_table, p->macaddr);
+	if (!s) {
+		dbg("%s: client capability for alien sta " MACFMT "\n",
+		    __func__, MAC2STR(p->macaddr));
+		return -1;
+	}
+
+	/* One Client Capability Report TLV */
+	r = (struct tlv_client_cap_report *)tv[1][0]->data;
+
+	if (r->result != 0x00) {
+		/* Zero or one Error Code TLV */
+		if (tv[2][0]) {
+			struct tlv_error_code *e =
+				(struct tlv_error_code *)tv[2][0]->data;
+
+			dbg("%s: failed getting client capability for " MACFMT ": %s\n",
+			    __func__, MAC2STR(e->macaddr), e->reason == 0x02 ?
+				"STA not_associated" : "unspecified reason" /* 0x03 */);
+
+			return 0;
+		}
+
+		dbg("%s: failed getting client capability for " MACFMT ": missing error code\n",
+		    __func__, MAC2STR(p->macaddr));
+
+		return -1;
+	}
+
+	/* Success. Store the frame in the sta */
+	frame_len = BUF_GET_BE16(tv[1][0]->len) - 1; /* result code */
+
+	if(s->de_sta->reassoc_frame)
+		free(s->de_sta->reassoc_frame);
+
+	s->de_sta->reassoc_frame = calloc(frame_len, sizeof(uint8_t));
+	if (!s->de_sta->reassoc_frame) {
+		trace("calloc of frame failed\n");
+		return -1;
+	}
+	s->de_sta->reassoc_framelen = frame_len;
+	memcpy(s->de_sta->reassoc_frame, tv[1][0]->data + 1, frame_len);
+
 	return 0;
 }
 
@@ -3977,8 +4036,8 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 		.debug = debug_oper_channel_report
 	},
 	[0x0a] = {
-		.handle = handle_sta_caps_report,
-		.debug = debug_sta_caps_report
+		.handle = handle_client_cap_report,
+		.debug = debug_client_cap_report
 	},
 	[0x0c] = {
 		.handle = handle_ap_metrics_response,

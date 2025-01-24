@@ -524,6 +524,7 @@ static void cntlr_freeze_sta(struct controller *c, struct sta *s)
 	timer_del(&s->bcn_metrics_timer);
 	timer_del(&s->btm_req_timer);
 
+	sta_free_assoc_frame(s);
 	sta_free_bcn_metrics(s);
 	cntlr_clean_bcnreqlist_sta(c, s);
 }

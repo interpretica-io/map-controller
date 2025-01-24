@@ -23,7 +23,7 @@ int debug_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
-int debug_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
+int debug_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 int debug_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
