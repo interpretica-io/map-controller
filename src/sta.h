@@ -70,7 +70,7 @@ struct sta {
 
 struct sta *cntlr_find_sta(struct hlist_head *table, uint8_t *macaddr);
 struct sta *sta_add(struct hlist_head *table, uint8_t *macaddr);
-void sta_del(struct hlist_head *table, uint8_t *macaddr);
+void cntlr_del_sta(struct hlist_head *table, uint8_t *macaddr);
 
 int sta_link_metrics_process(struct sta *s);
 void sta_free_bcn_metrics(struct sta *s);

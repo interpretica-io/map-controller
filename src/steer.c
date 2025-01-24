@@ -84,7 +84,7 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 	}
 
 	dbg("%s %d for "MACFMT" attached to bssid " MACFMT " node = " \
-	    MACFMT "\n", __func__, __LINE__, MAC2STR(s->de_sta->macaddr),
+	    MACFMT "\n", __func__, __LINE__, MAC2STR(s->macaddr),
 	    MAC2STR(s->bssid), MAC2STR(n->almacaddr));
 
 	list_for_each_entry(u, &s->umetriclist, list) {
@@ -121,19 +121,19 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		    (s->type == NON_IEEE1905 && !scc->enable_sta_steer)) {
 			trace("|%s:%d| better bssid found, but will not steer "MACFMT",\
 			       because the 'enable_(b)sta_steer' is not set!\n",
-			       __func__, __LINE__, MAC2STR(s->de_sta->macaddr));
+			       __func__, __LINE__, MAC2STR(s->macaddr));
 			return;
 		}
 
 		dbg("%s %d better bssid found! try to steer " MACFMT " \
 		    from " MACFMT " to " MACFMT "\n",
 		    __func__, __LINE__,
-		    MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid),
+		    MAC2STR(s->macaddr), MAC2STR(s->bssid),
 		    MAC2STR(best_fh->bss->bssid));
 
 		if (s->type == IEEE1905) {
 			cmdu = cntlr_gen_backhaul_steer_request(c, s->agent->almacaddr,
-					s->de_sta->macaddr, best_fh->bss->bssid, 0, 0);
+					s->macaddr, best_fh->bss->bssid, 0, 0);
 			if (cmdu) {
 				send_cmdu(c, cmdu);
 				cmdu_free(cmdu);
@@ -141,7 +141,7 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		} else {
 			ret = cntlr_send_client_steer_request(c, s->fh->agent->almacaddr,
 					s->bssid, 0,
-					1, (uint8_t (*)[6])s->de_sta->macaddr,
+					1, (uint8_t (*)[6])s->macaddr,
 					1, (uint8_t (*)[6])best_fh->bss->bssid,
 					STEER_MODE_BTM_REQ); /* mandate */
 			if (ret)
@@ -331,7 +331,7 @@ void cntlr_btm_req_timer_cb(atimer_t *t)
 	//TODO TODO
 	s->de_sta->mapsta.steer_summary.btm_failure_cnt += 1;
 
-	cntlr_notify_client_steer_result(c, s->de_sta->macaddr,
+	cntlr_notify_client_steer_result(c, s->macaddr,
 					 STEER_RESULT_FAIL_TIMEOUT);
 }
 
@@ -353,13 +353,13 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 		c->dlem.network.steer_summary.no_candidate_cnt++;
 		cntlr_dbg(LOG_STEER,
 			  "%s: " MACFMT " connected to best AP! No steer needed.\n",
-			  __func__, MAC2STR(s->de_sta->macaddr));
+			  __func__, MAC2STR(s->macaddr));
 		return 0;
 	}
 
 	cntlr_dbg(LOG_STEER,
 		  "%s: Try to steer " MACFMT " from " MACFMT " to " MACFMT "\n",
-		  __func__, MAC2STR(s->de_sta->macaddr), MAC2STR(s->bssid),
+		  __func__, MAC2STR(s->macaddr), MAC2STR(s->bssid),
 		  MAC2STR(target_bssid));
 
 	switch (mode) {
@@ -370,7 +370,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 							   ASSOC_CTRL_TIMED_BLOCK,
 							   10, /* validity period */
 							   1,
-							   s->de_sta->macaddr,
+							   s->macaddr,
 							   &mid);
 		if (ret) {
 			cntlr_dbg(LOG_STEER, "%s: Failed to send cmdu for assoc control!\n", __func__);
@@ -387,7 +387,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 		ret = cntlr_send_client_steer_request(c,
 						      s->fh->agent->almacaddr,
 						      s->bssid, 0,
-						      1, (uint8_t (*)[6])s->de_sta->macaddr,
+						      1, (uint8_t (*)[6])s->macaddr,
 						      1, (uint8_t (*)[6])target_bssid,
 						      mode,
 						      reason);
@@ -407,7 +407,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 		return 0;
 	}
 
-	cntlr_update_sta_steer_counters(c, s->de_sta->macaddr, s->bssid,
+	cntlr_update_sta_steer_counters(c, s->macaddr, s->bssid,
 					target_bssid, mode,
 					STEER_TRIGGER_LINK_QUALITY,
 					/* to->rcpi */ 255);	//FIXME
@@ -497,7 +497,7 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 	struct steer_control *sc = NULL;
 
 	cntlr_trace(LOG_STEER, "%s: for " MACFMT", and cmdu = %s\n", __func__,
-		    MAC2STR(s->de_sta->macaddr), map_cmdu_type2str(rxcmdu_type));
+		    MAC2STR(s->macaddr), map_cmdu_type2str(rxcmdu_type));
 
 	list_for_each_entry(sc, &c->sclist, list) {
 		struct steer_sta *ss = s->steer_data;
@@ -513,7 +513,7 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 				cntlr_warn(LOG_STEER,
 					   "Steer STA: " MACFMT ", src-BSSID:" MACFMT
 					   ", target-BSSID:" MACFMT ", reason: %s\n",
-					   MAC2STR(s->de_sta->macaddr),
+					   MAC2STR(s->macaddr),
 					   MAC2STR(s->bssid),
 					   MAC2STR(ss->target.bssid),
 					   ss->reason == STEER_REASON_LOW_RCPI ? "link quality" :

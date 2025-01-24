@@ -398,6 +398,7 @@ void cntrl_send_max_wifi_bh_hops_policy(struct controller *c);
 
 
 void node_add_sta(struct node *n, struct sta *s);
+void node_del_sta(struct node *n, struct sta *s);
 
 int cntlr_register_steer_module(struct controller *c, const char *name);
 int cntlr_unregister_steer_module(struct controller *c, char *name);

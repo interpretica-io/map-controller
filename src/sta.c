@@ -125,7 +125,7 @@ struct sta *sta_add(struct hlist_head *table, uint8_t *macaddr)
 	return s;
 }
 
-void sta_del(struct hlist_head *table, uint8_t *macaddr)
+void cntlr_del_sta(struct hlist_head *table, uint8_t *macaddr)
 {
 	struct hlist_node *tmp;
 	struct sta *s = NULL;

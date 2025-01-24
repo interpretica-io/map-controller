@@ -186,7 +186,7 @@ int cntlr_get_node_assoclist(struct controller *c, uint8_t *node_alid,
 
 	list_for_each_entry(s, &n->stalist, list) {
 		if (i < limit)
-			memcpy(&sta_macaddrs[i*6], s->de_sta->macaddr, 6);
+			memcpy(&sta_macaddrs[i*6], s->macaddr, 6);
 		else
 			ret = -E2BIG;
 
@@ -464,7 +464,7 @@ void cntlr_bcn_metrics_timer_cb(atimer_t *t)
 	struct controller *c = n->cntlr;
 
 	cntlr_dbg(LOG_STA, "%s: No Beacon Report from STA " MACFMT" yet.\n",
-		  __func__, MAC2STR(s->de_sta->macaddr));
+		  __func__, MAC2STR(s->macaddr));
 
 	if (!s->bcn_response_tmo) {
 		s->bcn_response_tmo = true;
@@ -482,6 +482,12 @@ void node_add_sta(struct node *n, struct sta *s)
 	n->sta_count++;
 }
 
+void node_del_sta(struct node *n, struct sta *s)
+{
+	list_del(&s->list);
+	n->sta_count--;
+}
+
 struct unassoc_sta_metrics *cntlr_find_usta_metric(struct controller *c,
                                                    struct sta *s,
                                                    uint8_t *agent_macaddr)
@@ -496,38 +502,30 @@ struct unassoc_sta_metrics *cntlr_find_usta_metric(struct controller *c,
 	return NULL;
 }
 
-
-static void cntlr_remove_sta(struct controller *c, struct node *n, struct sta *s)
+static void cntlr_freeze_sta(struct controller *c, struct sta *s)
 {
-        n->sta_count--;
 	timer_del(&s->bcn_metrics_timer);
+	timer_del(&s->btm_req_timer);
 
 	sta_free_bcn_metrics(s);
 	cntlr_clean_bcnreqlist_sta(c, s);
-
-        list_del(&s->list);
-	sta_del(c->sta_table, s->macaddr);
 }
 
-struct cmdu_buff *_cntlr_gen_sta_metric_query(struct controller *c, struct sta *s)
+static void cntlr_remove_sta(struct controller *c, struct node *n, struct sta *s)
 {
-	struct cmdu_buff *cmdu = NULL;
+	cntlr_freeze_sta(c, s);
+	node_del_sta(n, s);
+	cntlr_del_sta(c->sta_table, s->macaddr);
+}
 
+struct cmdu_buff *cntlr_query_sta_metric(struct controller *c, struct sta *s)
+{
 	if (!s->fh || !s->fh->agent || hwaddr_is_zero(s->fh->agent->almacaddr)) {
-		warn("%s: unable to determine target node almacaddr!\n", __func__);
+		cntlr_warn(LOG_STA, "%s: Unknown Agent node\n", __func__);
 		return NULL;
 	}
 
-	if (!s->de_sta || hwaddr_is_zero(s->de_sta->macaddr)) {
-		warn("%s: unable to determine STA macaddr!\n", __func__);
-		return NULL;
-	}
-
-	cmdu = cntlr_gen_sta_metric_query(c, s->fh->agent->almacaddr, s->de_sta->macaddr);
-	if (!cmdu)
-		return NULL;
-
-	return cmdu;
+	return cntlr_gen_sta_metric_query(c, s->fh->agent->almacaddr, s->macaddr);
 }
 
 static void cntlr_get_all_sta_metrics(struct controller *c)
@@ -540,7 +538,7 @@ static void cntlr_get_all_sta_metrics(struct controller *c)
 		list_for_each_entry(s, &n->stalist, list) {
 			struct cmdu_buff *cmdu;
 
-			cmdu = _cntlr_gen_sta_metric_query(c, s);
+			cmdu = cntlr_query_sta_metric(c, s);
 			if (!cmdu)
 				continue;
 
@@ -729,7 +727,7 @@ void cntlr_clean_bcnreqlist_sta(struct controller *c, struct sta *s)
 	struct bcnreq *b = NULL, *tmp;
 
 	list_for_each_entry_safe(b, tmp, &c->bcnreqlist, list) {
-		if (!memcmp(b->sta_mac, s->de_sta->macaddr, 6)) {
+		if (!memcmp(b->sta_mac, s->macaddr, 6)) {
 			dbg("%s Remove Beacon Request for STA " MACFMT "\n",
 			    __func__, MAC2STR(b->sta_mac));
 			list_del(&b->list);
@@ -805,7 +803,6 @@ static void node_clean_stalist(struct controller *c, struct node *n)
 
 	list_for_each_entry_safe(s, tmp, &n->stalist, list) {
 		cntlr_remove_sta(c, n, s);
-		n->sta_count--;
 	}
 
 	if (n->sta_count != 0) {
@@ -1631,6 +1628,7 @@ static void cntlr_event_handler(struct ubus_context *ctx,
 	free(str);
 }
 
+//FIXME: move to history
 static void cntlr_remove_stale_sta(struct controller *c)
 {
 	struct node *n = NULL;
@@ -1646,9 +1644,11 @@ static void cntlr_remove_stale_sta(struct controller *c)
 		list_for_each_entry_safe(s, tmp, &n->stalist, list) {
 			if (!s->associated && s->disassoc_time != 0) {
 				if ((curr_time - s->disassoc_time) >= c->cfg.stale_sta_timeout) {
-					dbg("|%s:%d| Removing station " MACFMT " after %d seconds of disassociation\n",
-					    __func__, __LINE__,
-					    MAC2STR(s->de_sta->macaddr), c->cfg.stale_sta_timeout);
+					cntlr_dbg(LOG_STA,
+						  "%s: Delete STA " MACFMT " after %ds of disassociation\n",
+						  __func__, MAC2STR(s->macaddr),
+						  c->cfg.stale_sta_timeout);
+
 					cntlr_remove_sta(c, n, s);
 				}
 			}
