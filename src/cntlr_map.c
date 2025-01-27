@@ -500,24 +500,25 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 			offset += 1; /* num_bss */
 
 			for (j = 0; j < num_bss; j++) {
-				uint8_t ssidlen = 0, len;
+				uint8_t *macaddr = &tv_data[offset];
 				struct netif_iface *fh;
+				uint8_t ssidlen = 0;
 
-				fh = cntlr_radio_add_iface(c, r, &tv_data[offset]);
+				offset += 6; /* macaddr */
+				memcpy(&ssidlen, &tv_data[offset], 1);
+				if (ssidlen > 32) {
+					dbg("%s: Discard Topology Response. Invalid ssidlen %d in AP Operational BSS TLV\n",
+					    __func__, ssidlen);
+					return -1;
+				}
+				offset += 1; /* ssidlen */
+
+				fh = cntlr_radio_add_iface(c, r, macaddr);
 				if (!fh)
 					return -1; /* FIXME: continue + proper offset shift */
 
-				offset += 6; /* macaddr */
-
-				memcpy(&ssidlen, &tv_data[offset], 1);
-
-				offset += 1; /* ssidlen */
-
 				memset(fh->bss->ssid, 0, sizeof(fh->bss->ssid));
-				len = (ssidlen > sizeof(fh->bss->ssid) - 1
-						? sizeof(fh->bss->ssid) - 1 : ssidlen);
-				memcpy(fh->bss->ssid, &tv_data[offset], len);
-
+				memcpy(fh->bss->ssid, &tv_data[offset], ssidlen);
 				offset += ssidlen; /* ssid */
 
 				/* Update measurement time */
