@@ -234,16 +234,17 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 	if (tv[1][0]) {
 		struct tlv_client_assoc_event *assoc_event;
+		struct netif_iface *bsta_iface;
+		struct netif_iface *fh, *bh;
 		bool associated;
-		bool is_bsta;
-		struct netif_iface *fh;
 		struct sta *s;
 
 		assoc_event = (struct tlv_client_assoc_event *) tv[1][0]->data;
 		associated = ((assoc_event->event >> 7) & 1) != 0;
 
-		fh = cntlr_find_iface(c, assoc_event->bssid);
-		if (!fh) {
+		fh = cntlr_find_fbss(c, assoc_event->bssid);
+		bh = cntlr_find_bbss(c, assoc_event->bssid);
+		if (!fh && !bh) {
 			cntlr_dbg(LOG_STA, "%s: ignore STA " MACFMT
 				  " %sassociation event on bssid " MACFMT
 				  " because it is not known\n",
@@ -251,10 +252,14 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				  MAC2STR(assoc_event->macaddr),
 				  associated ? "" : "dis",
 				  MAC2STR(assoc_event->bssid));
-			return -1;
+			return 0;
 		}
 
-		is_bsta = cntlr_find_iface(c, assoc_event->macaddr) != NULL;
+		bsta_iface = cntlr_find_iface_type(c, assoc_event->macaddr, MAC_ENTRY_BSTA);
+		if (!bsta_iface && bh) {
+			//TODO: create one here ?
+		}
+
 		s = cntlr_find_sta(c->sta_table, assoc_event->macaddr);
 		if (!s) {
 			s = sta_add(c->sta_table, assoc_event->macaddr);
@@ -267,8 +272,8 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 			node_add_sta(n, s);
 		}
 
-		s->is_bsta = is_bsta;
-		s->fh = fh;
+		s->is_bsta = bsta_iface || bh ? true : false;
+		s->fh = fh ? fh : bh;
 
 		s->associated = associated;
 		if (s->associated) {
@@ -280,13 +285,13 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 		}
 
 		if (s->is_bsta) {
-			if (is_bsta) {
+			if (bsta_iface) {
 				s->agent = n;
-				/* FIXME: differs from handle_topology_response: */
 			} else {
-				warn("%s: got STA while BSTA is expected\n",
-				     __func__);
-				return -1;
+				cntlr_warn(LOG_STA,
+					   "%s: BSTA " MACFMT " interface not present\n",
+					   __func__, MAC2STR(s->macaddr));
+				return 0;
 			}
 		}
 	}
