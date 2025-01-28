@@ -258,6 +258,11 @@ struct node {
 	struct list_head list;
 };
 
+#define node_for_each_bss(p, r, n)				\
+		list_for_each_entry(r, &n->radiolist, list)	\
+			list_for_each_entry(p, &r->iflist, list)
+
+
 #define NODE_STATS_INTERVAL		30000       /** 30 secs */
 
 enum cntlr_state {
