@@ -557,7 +557,6 @@ struct wifi_bss_element *cntlr_alloc_wifi_bss(struct controller *c,
 	if (!bss)
 		return NULL;
 
-	//INIT_LIST_HEAD(&bss->stalist);
 	memcpy(bss->bssid, macaddr, 6);
 
 	return bss;

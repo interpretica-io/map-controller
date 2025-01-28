@@ -371,7 +371,6 @@ struct wifi_bss_element {
 	uint8_t est_wmm_vi[3];
 	uint8_t est_wmm_vo[3];
 	uint32_t num_stations;
-	struct list_head stalist;	/* list of wifi_sta_element */
 
 	bool p1_bsta_disallowed;
 	bool p2_bsta_disallowed;
