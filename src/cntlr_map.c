@@ -2628,6 +2628,8 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 				(struct unassoc_sta_link_metrics_sta *)&tv_data[offset];
 			/* TODO: use wifi_radio_element.unassoc_stalist */
 			struct unassoc_sta_metrics *u;
+			struct netif_iface *fh = NULL;
+			struct netif_radio *r = NULL;
 			struct sta *s;
 
 			s = cntlr_find_sta(c->sta_table, b->macaddr);
@@ -2635,6 +2637,13 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 				cntlr_dbg(LOG_STA,
 					  "%s: Ignore unknown STA "MACFMT" in Unassoc STA Metrics Response\n",
 					  __func__, MAC2STR(b->macaddr));
+				continue;
+			}
+
+			if (!wifi_opclass_has_channel(resp->opclass, b->channel)) {
+				cntlr_dbg(LOG_STA,
+					  "%s: Skip Unassoc-STA Metrics Response with invalid opclass/channel {%u/%u}\n",
+					  __func__, resp->opclass, b->channel);
 				continue;
 			}
 
@@ -2646,6 +2655,14 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 
 				list_add(&u->list, &s->de_sta->umetriclist);
 				memcpy(u->agent_macaddr, cmdu->origin, 6);
+			}
+
+			node_for_each_bss(fh, r, n) {
+				if (fh->bss->is_fbss) {
+					//TODO: also check vlanid */
+					memcpy(u->bssid, fh->bss->bssid, 6);
+					break;
+				}
 			}
 
 			u->channel = b->channel;

@@ -89,6 +89,7 @@ struct wifi_sta_meas_report {
 
 struct unassoc_sta_metrics {
 	uint8_t agent_macaddr[6];
+	uint8_t bssid[6];
 	uint8_t channel;
 	uint32_t time_delta;
 	uint8_t ul_rcpi;
