@@ -658,6 +658,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 				if (u->ul_rcpi >= s->sta->rcpi + st->diffsnr) {
 					best_rcpi = u->ul_rcpi;
 					best_agent = u->agent_macaddr;
+					best_bssid = u->bssid;
 					best_channel = u->channel;
 				}
 			}
@@ -671,8 +672,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 
 		if (best_found) {
 			if (s->sta->rcpi <= sc->rcpi_threshold) {
-				//TODO: find fBSS from best_agent, best_channel and
-				//memcpy(s->target.bssid, best_bssid, 6);
+				memcpy(s->target.bssid, best_bssid, 6);
 				memcpy(s->target.agent, best_agent, 6);
 				s->target.channel = best_channel;
 				goto out_steer_ok;
