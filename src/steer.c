@@ -423,7 +423,6 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 
 	trace("%s:--->\n", __func__);
 	memcpy(ss->bss.bssid, s->bssid, 6);
-	ss->bss.opclass = s->fh->radio->radio_el->cur_opclass.opclass[0].id; //FIXME
 
 	r = cntlr_find_radio_with_bssid(c, s->bssid);
 	if (r) {
@@ -437,6 +436,8 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 			ss->bss.util_threshold = rp->util_threshold;
 			ss->bss.report_util_threshold = rp->report_util_threshold;
 		}
+
+		ss->bss.opclass = r->radio_el->cur_opclass.opclass[0].id;
 	}
 
 	/* update nbrlist */
