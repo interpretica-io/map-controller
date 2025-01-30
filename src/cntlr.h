@@ -291,9 +291,9 @@ struct controller {
 	int num_nodes;
 	int num_tx_links;
 	int num_rx_links;
-	struct list_head nodelist;
-	struct list_head bcnreqlist;
-	struct list_head linklist;
+	struct list_head nodelist;      /* struct node list */
+	struct list_head bcnreqlist;    /* struct bcnreq list */
+	struct list_head linklist;      /* struct netif_link list */
 	atimer_t radar_timer;
 	atimer_t discovery_timer;
 	atimer_t start_timer;
@@ -318,7 +318,7 @@ struct controller {
 	void *subscriber;
 	bool subscribed;
 
-	struct list_head sclist;	/* struct steer_control plugin list */
+	struct list_head sclist;	/* struct steer_control list */
 
 #if (EASYMESH_VERSION > 2)
 	void *dpp;

@@ -91,8 +91,8 @@ struct steer_sta {
 	struct steer_sta_target_bss target;
 	uint8_t num_nbr;
 	struct steer_sta_target_bss nbrlist[MAX_NUM_NBRS];
-	struct list_head *meas_reportlist;
-	struct list_head *unassoc_metriclist;
+	struct list_head *meas_reportlist;          /* list of struct wifi_sta_meas_report */
+	struct list_head *unassoc_metriclist;       /* list of struct wifi_sta_unassoc_metrics */
 
 	steer_verdict_t verdict;
 	steer_reason_t reason;

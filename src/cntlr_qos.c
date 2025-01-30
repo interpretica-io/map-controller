@@ -59,7 +59,6 @@
 #include "cntlr_map_debug.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_tlv.h"
-#include "cmdu_validate.h"
 #include "wifi_opclass.h"
 #include "cntlr_map.h"
 

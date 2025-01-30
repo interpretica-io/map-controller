@@ -307,13 +307,13 @@ struct wifi_sta_element {
 	struct ip_address ipv6_addr;
 	char hostname[256];
 	uint8_t num_meas_reports;
-	struct list_head meas_reportlist;  /* list of wifi_sta_meas_report */
+	struct list_head meas_reportlist;   /* list of wifi_sta_meas_report */
 
-	struct list_head umetriclist;      /* list of struct unassoc_sta_metrics */
+	struct list_head umetriclist;       /* list of struct unassoc_sta_metrics */
 
 	size_t reassoc_framelen;
 	uint8_t *reassoc_frame;
-	struct list_head tid_qsizelist;	/* list of wifi_tid_queuesize */
+	struct list_head tid_qsizelist;     /* list of wifi_tid_queuesize */
 	struct wifi_multiap_sta mapsta;
 };
 
@@ -335,9 +335,9 @@ struct wifi_sta_events {
 	uint32_t num_assoc;
 	uint32_t num_disassoc;
 	uint32_t num_fail;
-	struct list_head assoclist;
-	struct list_head disassoclist;
-	struct list_head failconnlist;
+	struct list_head assoclist;     /* list of wifi_sta_element */
+	struct list_head disassoclist;  /* list of wifi_sta_element */
+	struct list_head failconnlist;  /* list of wifi_sta_element */
 };
 
 

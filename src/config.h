@@ -116,9 +116,9 @@ struct node_policy {
 
 	struct list_head list;                /* attached to nodelist */
 	/* custom policies follow */
-	struct list_head radiolist;           /* list of configured radio sections */
-	struct list_head steer_exlist;	      /* exclude stas from steering */
-	struct list_head btmsteer_exlist;     /* exclude stas from BTM steering */
+	struct list_head radiolist;           /* struct radio_policy list */
+	struct list_head steer_exlist;	      /* struct stax list */
+	struct list_head btmsteer_exlist;     /* struct stax list */
 };
 
 struct radio_policy {
@@ -214,13 +214,13 @@ struct qos_mgmt_policy_elem {
 };
 
 struct qos_mgmt_policy {
-	struct list_head mscs_disallowed;
-	struct list_head scs_disallowed;
+	struct list_head mscs_disallowed; /* struct qos_mgmt_policy_elem list */
+	struct list_head scs_disallowed; /* struct qos_mgmt_policy_elem list */
 };
 
 struct qos_control_config {
 	bool enabled;
-	struct list_head rule;
+	struct list_head rule; /* struct qos_rule list */
 	struct qos_mgmt_policy policy;
 };
 
@@ -265,16 +265,16 @@ struct controller_config {
 #if (EASYMESH_VERSION >= 6)
 	int num_mlds;
 #endif
-	struct list_head nodelist;
-	struct list_head aplist;
-	struct list_head radiolist;
+	struct list_head nodelist;      /* struct node_policy list */
+	struct list_head aplist;        /* struct iface_credential list */
+	struct list_head radiolist;     /* struct radio_policy list */
 	struct steer_policy steer;		/* global STA steering config */
-	struct list_head steerplugins;          /* list of struct steer_plugin_name */
+	struct list_head steerplugins;  /* struct steer_plugin_name list */
 #if (EASYMESH_VERSION >= 6)
-	struct list_head mldlist;
+	struct list_head mldlist;	    /* struct mld_credential list */
 #endif
 #if (EASYMESH_VERSION > 2)
-	struct list_head dpp_cntlrlist;
+	struct list_head dpp_cntlrlist; /* struct dpp_controller_cfg list */
 	struct qos_control_config qos;
 #endif
 	struct timespec	last_change;		/* timestamp of most recent config change */
