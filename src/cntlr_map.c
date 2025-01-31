@@ -3171,10 +3171,17 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu,
 int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu,
 			      struct node *n)
 {
+	trace("%s: --->\n", __func__);
+
 	struct tlv *tv[STA_DISASSOC_STATS_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	struct controller *c = (struct controller *) cntlr;
-
-	trace("%s: --->\n", __func__);
+	struct tlv_sta_mac *p;
+	struct tlv_reason_code *r;
+	struct tlv_assoc_sta_traffic_stats *stats;
+	struct sta *s = NULL;
+#if (EASYMESH_VERSION >= 6)
+	int idx = 0;
+#endif
 
 	if (!cntlr || !cmdu)
 		return -1;
@@ -3185,21 +3192,47 @@ int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu,
 		return -1;
 	}
 
-	if (tv[STA_DISASSOC_STATS_STA_MAC_ADDR_IDX][0]) {
-		struct tlv_sta_mac *p =
-			(struct tlv_sta_mac *)tv[STA_DISASSOC_STATS_STA_MAC_ADDR_IDX][0]->data;
-		struct sta *s = NULL;
-
-		s = cntlr_find_sta(c->sta_table, p->macaddr);
-		if (!s)
-			return -1;
-
-		/* Remove all measurements */
-		sta_free_bcn_metrics(s);
-
-		/* Clean measurement request list */
-		cntlr_clean_bcnreqlist_sta(c, s);
+	/* One STA MAC Address TLV per STA */
+	p = (struct tlv_sta_mac *)tv[STA_DISASSOC_STATS_STA_MAC_ADDR_IDX][0]->data;
+	s = cntlr_find_sta(c->sta_table, p->macaddr);
+	if (!s) {
+		dbg("%s: Unaccounted STA " MACFMT "!\n", __func__, MAC2STR(p->macaddr));
+		return -1;
 	}
+
+	/* One Reason Code TLV per Associated STA */
+	r = (struct tlv_reason_code *)tv[STA_DISASSOC_STATS_REASON_CODE_IDX][0]->data;
+	s->disassoc_reason = BUF_GET_BE16(r->code);
+
+	/* One Associated STA Traffic Stats TLV per STA */
+	stats = (struct tlv_assoc_sta_traffic_stats *)
+		tv[STA_DISASSOC_STATS_ASSOCIATED_STA_TRAFFIC_STATS_IDX][0]->data;
+	if (!hwaddr_equal(p->macaddr, stats->macaddr)) {
+		dbg("%s: MAC mismatch in STA Traffic Stats TLV\n", __func__);
+		return -1;
+	}
+
+	/* Update STA stats */
+	s->de_sta->tx_bytes = BUF_GET_BE32(stats->tx_bytes);
+	s->de_sta->rx_bytes = BUF_GET_BE32(stats->rx_bytes);
+	s->de_sta->tx_pkts = BUF_GET_BE32(stats->tx_packets);
+	s->de_sta->rx_pkts = BUF_GET_BE32(stats->rx_packets);
+	s->de_sta->tx_errors = BUF_GET_BE32(stats->tx_err_packets);
+	s->de_sta->rx_errors = BUF_GET_BE32(stats->rx_err_packets);
+	s->de_sta->rtx_pkts = BUF_GET_BE32(stats->rtx_packets);
+
+#if (EASYMESH_VERSION >= 6)
+	//TODO: Use wifi_stamld_element for MLD station, once supported
+
+	/* Zero or more Affiliated STA Metrics TLV per STA */
+	while (idx < TLV_MAXNUM &&
+		   tv[STA_DISASSOC_STATS_AFFILIATED_STA_METRICS_IDX][idx]) {
+		struct tlv_affiliated_sta_metrics *aff = (struct tlv_affiliated_sta_metrics *)
+			tv[3][0]->data;
+
+		UNUSED(aff);
+	}
+#endif
 
 	return 0;
 }

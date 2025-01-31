@@ -1277,17 +1277,15 @@ int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	trace("%s: --->\n", __func__);
 
 	struct tlv *tv[STA_DISASSOC_STATS_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
+#if (EASYMESH_VERSION >= 6)
+	int idx = 0;
+#endif
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
 		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
 		return -1;
 	}
-
-	if (!tv[STA_DISASSOC_STATS_STA_MAC_ADDR_IDX][0]
-			|| !tv[STA_DISASSOC_STATS_REASON_CODE_IDX][0]
-			|| !tv[STA_DISASSOC_STATS_ASSOCIATED_STA_TRAFFIC_STATS_IDX][0])
-		return -1;
 
 	if (tv[STA_DISASSOC_STATS_STA_MAC_ADDR_IDX][0]) {
 		struct tlv_sta_mac *p =
@@ -1316,6 +1314,21 @@ int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 		trace("\trx_packets_err: %d\n", BUF_GET_BE32(p->tx_err_packets));
 		trace("\tretransmission_cnt: %d\n", BUF_GET_BE32(p->rtx_packets));
 	}
+
+#if (EASYMESH_VERSION >= 6)
+	/* Zero or more Affiliated STA Metrics TLV per STA */
+	while (idx < TLV_MAXNUM && tv[STA_DISASSOC_STATS_AFFILIATED_STA_METRICS_IDX][idx]) {
+		struct tlv_affiliated_sta_metrics *aff = (struct tlv_affiliated_sta_metrics *)
+			tv[STA_DISASSOC_STATS_AFFILIATED_STA_METRICS_IDX][0]->data;
+
+		trace("\taffiliated sta addr: " MACFMT "\n", MAC2STR(aff->macaddr));
+		trace("\taffiliated sta bytes_sent: %d\n", BUF_GET_BE32(aff->tx_bytes));
+		trace("\taffiliated sta bytes_received: %d\n", BUF_GET_BE32(aff->rx_bytes));
+		trace("\taffiliated sta packets_sent: %d\n", BUF_GET_BE32(aff->tx_packets));
+		trace("\taffiliated sta packets_received: %d\n", BUF_GET_BE32(aff->rx_packets));
+		trace("\taffiliated sta tx_packets_err: %d\n", BUF_GET_BE32(aff->tx_err_packets));
+	}
+#endif
 
 	return 0;
 }

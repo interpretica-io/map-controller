@@ -41,6 +41,7 @@ struct sta {
 	int associated;
 	time_t assoc_time;
 	time_t disassoc_time;
+	uint16_t disassoc_reason;
 
 	/* est-rate calc timestamp = s->de_sta->tsp - time_delta */
 	uint32_t time_delta;
