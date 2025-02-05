@@ -1526,10 +1526,18 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 	struct tlv_ap_radio_basic_cap *ap_caps;
 	uint8_t wildcard[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 	struct node_policy *np;
+	uint8_t wsc_mtype = 0;
 
 	if (!map_cmdu_validate_parse(rx_cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
 		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
 		    __func__, map_error, map_strerror(map_error));
+		return -1;
+	}
+
+	wsc_mtype = wsc_get_message_type(tv[AP_AUTOCONFIGURATION_WSC_WSC_IDX][0]->data,
+					 tlv_length(tv[AP_AUTOCONFIGURATION_WSC_WSC_IDX][0]));
+	if (wsc_mtype != WPS_M1) {
+		dbg("%s: WSC msg not M1, drop\n", __func__);
 		return -1;
 	}
 
