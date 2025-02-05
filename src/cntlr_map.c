@@ -3726,7 +3726,8 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 					subr = cntlr_find_radio(c, cap_record->ruid);
 					if (!subr) {
 						warn("|%s:%d| did not find subradio:"MACFMT"\n", __func__, __LINE__, MAC2STR(cap_record->ruid));
-						return -1;
+						offset += 7;
+						continue;
 					}
 
 					if (cap_iter == 0)
