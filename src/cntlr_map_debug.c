@@ -1319,7 +1319,7 @@ int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	/* Zero or more Affiliated STA Metrics TLV per STA */
 	while (idx < TLV_MAXNUM && tv[STA_DISASSOC_STATS_AFFILIATED_STA_METRICS_IDX][idx]) {
 		struct tlv_affiliated_sta_metrics *aff = (struct tlv_affiliated_sta_metrics *)
-			tv[STA_DISASSOC_STATS_AFFILIATED_STA_METRICS_IDX][0]->data;
+			tv[STA_DISASSOC_STATS_AFFILIATED_STA_METRICS_IDX][idx]->data;
 
 		trace("\taffiliated sta addr: " MACFMT "\n", MAC2STR(aff->macaddr));
 		trace("\taffiliated sta bytes_sent: %d\n", BUF_GET_BE32(aff->tx_bytes));
@@ -1327,6 +1327,7 @@ int debug_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 		trace("\taffiliated sta packets_sent: %d\n", BUF_GET_BE32(aff->tx_packets));
 		trace("\taffiliated sta packets_received: %d\n", BUF_GET_BE32(aff->rx_packets));
 		trace("\taffiliated sta tx_packets_err: %d\n", BUF_GET_BE32(aff->tx_err_packets));
+		idx++;
 	}
 #endif
 

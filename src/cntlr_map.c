@@ -3236,9 +3236,10 @@ int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu,
 	while (idx < TLV_MAXNUM &&
 		   tv[STA_DISASSOC_STATS_AFFILIATED_STA_METRICS_IDX][idx]) {
 		struct tlv_affiliated_sta_metrics *aff = (struct tlv_affiliated_sta_metrics *)
-			tv[3][0]->data;
+			tv[3][idx]->data;
 
 		UNUSED(aff);
+		idx++;
 	}
 #endif
 
