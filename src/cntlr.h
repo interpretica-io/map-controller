@@ -379,7 +379,6 @@ bool cntlr_radio_support_ap_wifi7(struct controller *c,
 bool cntlr_radio_support_bsta_wifi7(struct controller *c,
 				     struct wifi7_radio_capabilities *wifi7_caps);
 #endif
-struct sta *cntlr_add_sta(struct controller *c, struct node *n, uint8_t *macaddr, bool is_bsta);
 
 struct unassoc_sta_metrics *cntlr_find_usta_metric(struct controller *c,
                                                    struct sta *s,
@@ -404,6 +403,7 @@ void cntrl_send_max_wifi_bh_hops_policy(struct controller *c);
 
 void node_add_sta(struct node *n, struct sta *s);
 void node_del_sta(struct node *n, struct sta *s);
+struct sta *node_find_sta(struct node *n, uint8_t *sta_macaddr);
 
 int cntlr_register_steer_module(struct controller *c, const char *name);
 int cntlr_unregister_steer_module(struct controller *c, char *name);

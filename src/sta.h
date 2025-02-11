@@ -35,6 +35,8 @@ enum sta_state {
 struct sta {
 	uint8_t macaddr[6];
 	uint8_t bssid[6];
+	uint8_t ssidlen;
+	uint8_t ssid[33];
 	bool is_bsta;
 	enum sta_state state;
 
@@ -48,7 +50,7 @@ struct sta {
 
 	struct wifi_sta_element *de_sta;
 
-	struct netif_iface *fh; /* the AP interface the sta is connected at */
+	uint8_t agent_almacaddr[6];
 
 	struct node *agent; /* valid only when is_bSTA = true */
 
@@ -65,12 +67,13 @@ struct sta {
 
 	struct steer_sta *steer_data;
 
+	void *cntlr;
 	struct hlist_node hlist;	/* link in sta_table */
 	struct list_head list;		/* link in node */
 };
 
 struct sta *cntlr_find_sta(struct hlist_head *table, uint8_t *macaddr);
-struct sta *sta_add(struct hlist_head *table, uint8_t *macaddr);
+struct sta *cntlr_add_sta(void *cntlr, struct hlist_head *table, uint8_t *macaddr);
 void cntlr_del_sta(struct hlist_head *table, uint8_t *macaddr);
 
 int sta_link_metrics_process(struct sta *s);

@@ -325,8 +325,8 @@ void cntlr_btm_req_timer_cb(atimer_t *t)
 {
 	trace("%s:--->\n", __func__);
 	struct sta *s = container_of(t, struct sta, btm_req_timer);
-	struct node *n = s->fh->agent;
-	struct controller *c = n->cntlr;
+	//struct node *n = s->fh->agent;
+	struct controller *c = s->cntlr;
 
 	//TODO TODO
 	s->de_sta->mapsta.steer_summary.btm_failure_cnt += 1;
@@ -365,7 +365,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 	switch (mode) {
 	case STEER_MODE_ASSOC_CTL:
 		ret = cntlr_send_client_assoc_ctrl_request(c,
-							   s->fh->agent->almacaddr,
+							   s->agent_almacaddr,
 							   s->bssid,
 							   ASSOC_CTRL_TIMED_BLOCK,
 							   10, /* validity period */
@@ -385,7 +385,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 	case STEER_MODE_BTM_REQ:
 	case STEER_MODE_OPPORTUNITY:
 		ret = cntlr_send_client_steer_request(c,
-						      s->fh->agent->almacaddr,
+						      s->agent_almacaddr,
 						      s->bssid, 0,
 						      1, (uint8_t (*)[6])s->macaddr,
 						      1, (uint8_t (*)[6])target_bssid,
@@ -464,10 +464,10 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 			list_for_each_entry(p, &r->iflist, list) {
 				struct steer_sta_target_bss *t = &ss->nbrlist[ss->num_nbr];
 
-				if (!p->bss || !s->fh || !s->fh->bss)
+				if (!p->bss)
 					continue;
 
-				if (memcmp(p->bss->ssid, s->fh->bss->ssid, 33))
+				if (memcmp(p->bss->ssid, s->ssid, s->ssidlen))
 					continue;
 
 				//TODO: appropriate check when 'is_bsta = true'

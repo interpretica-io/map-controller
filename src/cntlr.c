@@ -460,8 +460,8 @@ void cntlr_send_max_wifi_bh_hops_policy(struct controller *c)
 void cntlr_bcn_metrics_timer_cb(atimer_t *t)
 {
 	struct sta *s = container_of(t, struct sta, bcn_metrics_timer);
-	struct node *n = s->fh->agent;
-	struct controller *c = n->cntlr;
+	struct controller *c = s->cntlr;
+
 
 	cntlr_dbg(LOG_STA, "%s: No Beacon Report from STA " MACFMT" yet.\n",
 		  __func__, MAC2STR(s->macaddr));
@@ -471,7 +471,7 @@ void cntlr_bcn_metrics_timer_cb(atimer_t *t)
 		timer_set(&s->bcn_metrics_timer, 30 * 1000);
 		cntlr_dbg(LOG_STA, "%s: Wait for 30s more.\n", __func__);
 	} else {
-		cntlr_del_bcnreq(c, s->macaddr, n->almacaddr);
+		cntlr_del_bcnreq(c, s->macaddr, s->agent_almacaddr);
 		s->bcn_response_tmo = false;
 	}
 }
@@ -486,6 +486,18 @@ void node_del_sta(struct node *n, struct sta *s)
 {
 	list_del(&s->list);
 	n->sta_count--;
+}
+
+struct sta *node_find_sta(struct node *n, uint8_t *macaddr)
+{
+	struct sta *s = NULL;
+
+	list_for_each_entry(s, &n->stalist, list) {
+		if (!memcmp(s->macaddr, macaddr, 6))
+			return s;
+	}
+
+	return NULL;
 }
 
 struct unassoc_sta_metrics *cntlr_find_usta_metric(struct controller *c,
@@ -520,12 +532,15 @@ static void cntlr_remove_sta(struct controller *c, struct node *n, struct sta *s
 
 struct cmdu_buff *cntlr_query_sta_metric(struct controller *c, struct sta *s)
 {
-	if (!s->fh || !s->fh->agent || hwaddr_is_zero(s->fh->agent->almacaddr)) {
-		cntlr_warn(LOG_STA, "%s: Unknown Agent node\n", __func__);
+	if (!c || !s)
+		return NULL;
+
+	if (hwaddr_is_zero(s->agent_almacaddr)) {
+		cntlr_warn(LOG_STA, "%s: Agent macaddr is zero\n", __func__);
 		return NULL;
 	}
 
-	return cntlr_gen_sta_metric_query(c, s->fh->agent->almacaddr, s->macaddr);
+	return cntlr_gen_sta_metric_query(c, s->agent_almacaddr, s->macaddr);
 }
 
 static void cntlr_get_all_sta_metrics(struct controller *c)

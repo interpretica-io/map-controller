@@ -85,7 +85,7 @@ static void sta_free(struct sta *s)
 	free(s);
 }
 
-struct sta *sta_add(struct hlist_head *table, uint8_t *macaddr)
+struct sta *cntlr_add_sta(void *cntlr, struct hlist_head *table, uint8_t *macaddr)
 {
 	struct sta *s;
 	int idx;
@@ -122,6 +122,8 @@ struct sta *sta_add(struct hlist_head *table, uint8_t *macaddr)
 
 	idx = sta_hash(macaddr);
 	hlist_add_head(&s->hlist, &table[idx]);
+	s->cntlr = cntlr;
+
 	return s;
 }
 
@@ -138,6 +140,7 @@ void cntlr_del_sta(struct hlist_head *table, uint8_t *macaddr)
 	hlist_for_each_entry_safe(s, tmp, &table[idx], hlist) {
 		if (!memcmp(s->macaddr, macaddr, 6)) {
 			hlist_del(&s->hlist, &table[idx]);
+			s->cntlr = NULL;
 			sta_free(s);
 			return;
 		}

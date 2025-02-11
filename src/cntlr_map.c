@@ -219,6 +219,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 		return -1;
 	}
 
+	//newnode = cntlr_find_node(c, almacaddr);
 	n = cntlr_add_node(c, almacaddr);
 	if (!n) {
 		err("|%s:%d| node allocation for "MACFMT" failed!\n",
@@ -233,62 +234,78 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 	}
 
 	if (tv[TOPOLOGY_NOTIFICATION_CLIENT_ASSOCIATION_EVENT_IDX][0]) {
-		struct tlv_client_assoc_event *assoc_event;
+		struct tlv_client_assoc_event *ev;
 		struct netif_iface *bsta_iface;
 		struct netif_iface *fh, *bh;
 		bool associated;
 		struct sta *s;
 
-		assoc_event = (struct tlv_client_assoc_event *)
-			tv[TOPOLOGY_NOTIFICATION_CLIENT_ASSOCIATION_EVENT_IDX][0]->data;
-		associated = ((assoc_event->event >> 7) & 1) != 0;
+		ev = (struct tlv_client_assoc_event *)tv[TOPOLOGY_NOTIFICATION_CLIENT_ASSOCIATION_EVENT_IDX][0]->data;
+		associated = !!(ev->event & BIT(7)) ? true : false;
 
-		fh = cntlr_find_fbss(c, assoc_event->bssid);
-		bh = cntlr_find_bbss(c, assoc_event->bssid);
+		fh = cntlr_find_fbss(c, ev->bssid);
+		bh = cntlr_find_bbss(c, ev->bssid);
 		if (!fh && !bh) {
-			cntlr_dbg(LOG_STA, "%s: ignore STA " MACFMT
-				  " %sassociation event on bssid " MACFMT
-				  " because it is not known\n",
+			cntlr_dbg(LOG_STA, "%s: Ignore unknown STA " MACFMT " %sassociation event on bssid " MACFMT "\n",
 				  __func__,
-				  MAC2STR(assoc_event->macaddr),
+				  MAC2STR(ev->macaddr),
 				  associated ? "" : "dis",
-				  MAC2STR(assoc_event->bssid));
+				  MAC2STR(ev->bssid));
 			return 0;
 		}
 
-		bsta_iface = cntlr_find_iface_type(c, assoc_event->macaddr, MAC_ENTRY_BSTA);
+		bsta_iface = cntlr_find_iface_type(c, ev->macaddr, MAC_ENTRY_BSTA);
 		if (!bsta_iface && bh) {
 			//TODO: create one here ?
 		}
 
-		s = cntlr_find_sta(c->sta_table, assoc_event->macaddr);
-		if (!s) {
-			s = sta_add(c->sta_table, assoc_event->macaddr);
+		s = cntlr_find_sta(c->sta_table, ev->macaddr);
+		if (associated) {
 			if (!s) {
-				cntlr_dbg(LOG_STA, "%s: failed to add STA " MACFMT "\n",
-					  __func__, MAC2STR(assoc_event->macaddr));
-				return -1;
+				s = cntlr_add_sta(c, c->sta_table, ev->macaddr);
+				if (!s) {
+					cntlr_dbg(LOG_STA, "%s: failed to add STA " MACFMT "\n",
+						  __func__, MAC2STR(ev->macaddr));
+					return -1;
+				}
+
+				time(&s->assoc_time);
+				s->state = STA_ASSOCIATED;
+				node_add_sta(n, s);
+				//s->fh = fh ? fh : bh;	 //TODO
+				return 0;
 			}
 
-			node_add_sta(n, s);
-		}
+			/* remove sta from current bss and add to new bss */
+			if (!node_find_sta(n, ev->macaddr)) {
+				time(&s->assoc_time);
+				s->state = STA_ASSOCIATED;
+				node_add_sta(n, s);
+				//s->fh = fh ? fh : bh;
+			}
+		} else {
+			if (!s) {
+				cntlr_dbg(LOG_STA,
+					  "Ignore unknown STA " MACFMT " disassoc event\n",
+					  MAC2STR(ev->macaddr));
+				return 0;
+			}
 
-		s->is_bsta = bsta_iface || bh ? true : false;
-		s->fh = fh ? fh : bh;
+			if (node_find_sta(n, ev->macaddr)) {
+				time(&s->disassoc_time);
+				s->state = STA_DISCONNECTED;
+				node_del_sta(n, s);
+			}
+		}
 
 		s->associated = associated;
-		if (s->associated) {
-			time(&s->assoc_time);
-			s->state = STA_ASSOCIATED;
-		} else {
-			time(&s->disassoc_time);
-			s->state = STA_DISCONNECTED;
-		}
+		s->is_bsta = bsta_iface || bh ? true : false;
 
 		if (s->is_bsta) {
 			if (bsta_iface) {
 				s->agent = n;
 			} else {
+				s->agent = NULL;
 				cntlr_warn(LOG_STA,
 					   "%s: BSTA " MACFMT " interface not present\n",
 					   __func__, MAC2STR(s->macaddr));
@@ -690,7 +707,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 				s = cntlr_find_sta(c->sta_table, macaddr);
 				if (!s) {
-					s = sta_add(c->sta_table, macaddr);
+					s = cntlr_add_sta(c, c->sta_table, macaddr);
 					if (!s) {
 						cntlr_dbg(LOG_STA, "%s: failed to add STA " MACFMT "\n",
 							  __func__, MAC2STR(macaddr));
@@ -702,7 +719,11 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 				s->is_bsta = bsta_iface ? true : false;
 				memcpy(s->bssid, bssid, 6);
-				s->fh = bss_iface;
+				cntlr_dbg(LOG_STA,
+					  "%s: update Agent-ID of STA " MACFMT " to " MACFMT "\n",
+					  __func__, MAC2STR(s->macaddr),
+					  MAC2STR(n->almacaddr));
+				memcpy(s->agent_almacaddr, n->almacaddr, 6);
 				s->de_sta->conn_time = conntime;
 				s->associated = conntime != 0;
 				if (s->associated) {
@@ -2152,63 +2173,73 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	return 0;
 }
 
-int cntlr_request_usta_metrics(struct controller *c, struct node *n, struct sta *s)
+int cntlr_request_usta_metrics(struct controller *c, uint8_t *agent_almacaddr,
+			       uint8_t *sta_macaddr, enum wifi_band band)
 {
-	struct cmdu_buff *usta_cmdu = NULL;
 	struct unassoc_sta_metric metrics[1] = {};
+	struct cmdu_buff *cmdu = NULL;
 	struct netif_radio *r;
+	struct node *n;
 	int j;
 
 	trace("%s: --->\n", __func__);
-
-	if (!n || !s)
+	if (!c)
 		return -1;
 
-	trace("%s %d ap_cap = 0x%02x\n", __func__, __LINE__, n->ap_cap);
+	n = cntlr_find_node(c, agent_almacaddr);
+	if (!n)
+		return -1;
 
-	if (n->ap_cap & UNASSOC_STA_REPORTING_OFFCHAN)
-		/* TODO: off channel measurements */
-		dbg("%s: Offchannel Unassoc STA metric not supported", __func__);
+	dbg("%s: Node " MACFMT ": ap_cap = 0x%02x\n", __func__, MAC2STR(n->almacaddr), n->ap_cap);
 
-	if (n->ap_cap & UNASSOC_STA_REPORTING_ONCHAN) {
+	if (n->ap_cap & UNASSOC_STA_REPORTING_OFFCHAN) {
+		dbg("%s: Node " MACFMT " does not support Off-Channel USTA metric collection",
+		    __func__, MAC2STR(n->almacaddr));
+	}
 
-		r = cntlr_find_radio_in_node_by_band(c, n, s->fh->band);
-		if (!r)
-			return -1;
-
-		for (j = 0; j < r->radio_el->cur_opclass.num_opclass; j++) {
-			/* TODO: refactor to allow more than one channel */
-			metrics[0].channel = r->radio_el->cur_opclass.opclass[0].channel[0].channel;
-			metrics[0].num_sta = 1;
-			memcpy(metrics[0].sta[0].macaddr, s->de_sta->macaddr, 6);
-
-			usta_cmdu = cntlr_gen_unassoc_sta_metric_query(c,
-					n->almacaddr, r->radio_el->cur_opclass.opclass[j].id, 1, metrics);
-
-			if (usta_cmdu) {
-				send_cmdu(c, usta_cmdu);
-				cmdu_free(usta_cmdu);
-			}
-		}
-
-	} else {
+	if (!(n->ap_cap & UNASSOC_STA_REPORTING_ONCHAN)) {
 		dbg("%s: Unassoc STA metric not supported by " MACFMT "\n",
 		    __func__, MAC2STR(n->almacaddr));
+
+		return 0;
+	}
+
+
+	r = cntlr_find_radio_in_node_by_band(c, n, band);
+	if (!r)
+		return -1;
+
+	for (j = 0; j < r->radio_el->cur_opclass.num_opclass; j++) {
+		/* TODO: allow more than one channel */
+		metrics[0].channel = r->radio_el->cur_opclass.opclass[0].channel[0].channel;
+		metrics[0].num_sta = 1;
+		memcpy(metrics[0].sta[0].macaddr, sta_macaddr, 6);
+
+		cmdu = cntlr_gen_unassoc_sta_metric_query(c,
+							  n->almacaddr,
+							  r->radio_el->cur_opclass.opclass[j].id,
+							  1, metrics);
+
+		if (cmdu) {
+			send_cmdu(c, cmdu);
+			cmdu_free(cmdu);
+		}
 	}
 
 	return 0;
 }
 
-void cntlr_request_bcn_metrics_bsta(struct controller *c, struct sta *s)
+void cntlr_request_bcn_metrics_bsta(struct controller *c, struct sta *s, char *ssid)
 {
 	struct cmdu_buff *bcn_cmdu;
-	uint8_t wildcard[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+	uint8_t wildcard_bssid[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 
 	dbg("%s: --->\n", __func__);
 
-	bcn_cmdu = cntlr_gen_beacon_metrics_query(c,
-			s->fh->agent->almacaddr, s->de_sta->macaddr, 0, 0,
-			wildcard, 0, s->fh->bss->ssid, 0, NULL, 0, NULL);
+	bcn_cmdu = cntlr_gen_beacon_metrics_query(c, s->agent_almacaddr,
+						  s->macaddr, 0, 0,
+						  wildcard_bssid, 0,
+						  ssid, 0, NULL, 0, NULL);
 
 	if (bcn_cmdu) {
 		send_cmdu(c, bcn_cmdu);
@@ -2470,8 +2501,14 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				offset += sizeof(*b);
 				continue;
                         }
+
+			if (memcmp(s->bssid, b->bssid, 6)) {
+				cntlr_dbg(LOG_STA,
+					  "%s: STA " MACFMT " has new bssid in Assoc-Link-Metrics-Resp\n",
+					  __func__, MAC2STR(s->macaddr));
+			}
+
 			memcpy(s->bssid, b->bssid, 6);
-			s->fh = fh;
 			s->de_sta->dl_est_thput = BUF_GET_BE32(b->dl_thput);
 			s->de_sta->ul_est_thput = BUF_GET_BE32(b->ul_thput);
 			s->time_delta = BUF_GET_BE32(b->time_delta);
@@ -2512,9 +2549,14 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				offset += sizeof(*b);
 				continue;
 			}
-			s->fh = fh;
-			memcpy(s->bssid, b->bssid, 6);
 
+			if (memcmp(s->bssid, b->bssid, 6)) {
+				cntlr_dbg(LOG_STA,
+					  "%s: STA " MACFMT " has new bssid in Assoc-Link-Metrics-Resp\n",
+					  __func__, MAC2STR(s->macaddr));
+			}
+
+			memcpy(s->bssid, b->bssid, 6);
 			s->de_sta->dl_rate = BUF_GET_BE32(b->dl_rate);
 			s->de_sta->ul_rate = BUF_GET_BE32(b->ul_rate);
 			s->de_sta->dl_utilization = BUF_GET_BE32(b->rx_util);
