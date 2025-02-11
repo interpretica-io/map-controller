@@ -157,34 +157,29 @@ int send_dpp_cce_indication_all(struct controller *c, bool advertise)
 int handle_topology_discovery(void *cntlr, struct cmdu_buff *cmdu,
 				  struct node *n)
 {
-	uint8_t almacaddr[6] = {0};
 	struct controller *c = (struct controller *) cntlr;
+	uint8_t almacaddr[6] = {0};
 	struct tlv_aladdr *aladdr;
 	struct tlv *t;
 	trace("%s: --->\n", __func__);
 
 	t = map_cmdu_get_tlv(cmdu, TLV_TYPE_AL_MAC_ADDRESS_TYPE);
 	if (!t) {
-		dbg("|%s:%d| Malformed topology notification!\n", __func__,
-		    __LINE__);
+		dbg("%s: Ignore malformed Topology Discovery\n", __func__);
 		return -1;
 	}
 
-	aladdr = (struct tlv_aladdr *) t->data;
-
+	aladdr = (struct tlv_aladdr *)t->data;
 	memcpy(almacaddr, aladdr->macaddr, 6);
-
 	if (hwaddr_is_zero(almacaddr)) {
-		trace("%s: Discard topology notification from aladdr = 0!\n",
-			__func__);
-
+		trace("%s: Discard Topology Discovery from aladdr = 0\n", __func__);
 		return -1;
 	}
 
 	n = cntlr_add_node(c, almacaddr);
 	if (!n) {
-		err("|%s:%d| node allocation for "MACFMT" failed!\n",
-		      __func__, __LINE__, MAC2STR(almacaddr));
+		err("%s: node allocation for "MACFMT" failed!\n", __func__,
+		    MAC2STR(almacaddr));
 		return -1;
 	}
 
