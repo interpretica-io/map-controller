@@ -300,18 +300,6 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 		s->associated = associated;
 		s->is_bsta = bsta_iface || bh ? true : false;
-
-		if (s->is_bsta) {
-			if (bsta_iface) {
-				s->agent = n;
-			} else {
-				s->agent = NULL;
-				cntlr_warn(LOG_STA,
-					   "%s: BSTA " MACFMT " interface not present\n",
-					   __func__, MAC2STR(s->macaddr));
-				return 0;
-			}
-		}
 	}
 
 	return 0;
@@ -719,6 +707,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 				s->is_bsta = bsta_iface ? true : false;
 				memcpy(s->bssid, bssid, 6);
+				//TODO: update s->ssid from bssid ?
+
 				cntlr_dbg(LOG_STA,
 					  "%s: update Agent-ID of STA " MACFMT " to " MACFMT "\n",
 					  __func__, MAC2STR(s->macaddr),
@@ -735,9 +725,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				}
 
 				if (bsta_iface) {
-					/* The client is an agent and the iface is a bSTA */
 					memcpy(bsta_iface->upstream_bssid, bssid, 6);
-					s->agent = bsta_iface->agent;
 
 					/* Since bsta interface, unset bbss & fbss */
 					bsta_iface->bss->is_bbss = false;
@@ -2672,8 +2660,10 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		    MAC2STR(best_fh->bss->bssid));
 
 		if (s->type == IEEE1905) {
-			cmdu = cntlr_gen_backhaul_steer_request(c, s->agent->almacaddr,
-					s->de_sta->macaddr, best_fh->bss->bssid, 0, 0);
+			cmdu = cntlr_gen_backhaul_steer_request(c, s->agent_almacaddr,
+								s->de_sta->macaddr,
+								best_fh->bss->bssid,
+								0, 0);
 			if (cmdu) {
 				send_cmdu(c, cmdu);
 				cmdu_free(cmdu);

@@ -52,8 +52,6 @@ struct sta {
 
 	uint8_t agent_almacaddr[6];
 
-	struct node *agent; /* valid only when is_bSTA = true */
-
 	bool bcn_response_tmo;
 	atimer_t bcn_metrics_timer;
 	struct timespec last_bcn_metrics_query;

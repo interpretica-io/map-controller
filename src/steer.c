@@ -132,8 +132,10 @@ void cntlr_check_usta_steer(struct controller *c, struct sta *s)
 		    MAC2STR(best_fh->bss->bssid));
 
 		if (s->type == IEEE1905) {
-			cmdu = cntlr_gen_backhaul_steer_request(c, s->agent->almacaddr,
-					s->macaddr, best_fh->bss->bssid, 0, 0);
+			cmdu = cntlr_gen_backhaul_steer_request(c, s->agent_almacaddr,
+								s->macaddr,
+								best_fh->bss->bssid,
+								0, 0);
 			if (cmdu) {
 				send_cmdu(c, cmdu);
 				cmdu_free(cmdu);
