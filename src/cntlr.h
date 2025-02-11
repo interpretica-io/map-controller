@@ -24,6 +24,7 @@
 
 #include "mactable.h"
 #include "wifi_dataelements.h"
+#include "sta.h"
 #include "config.h"
 
 
