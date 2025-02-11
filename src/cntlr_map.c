@@ -656,11 +656,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 			int j;
 
 			memcpy(bssid, &tv_data[offset], 6);
-
 			offset += 6; /* bss_id */
-
 			num_client = BUF_GET_BE16(tv_data[offset]);
-
 			offset += 2; /* num_client */
 
 			bss_iface = cntlr_find_iface_type(c, bssid, MAC_ENTRY_UNKNOWN);
@@ -695,7 +692,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					node_add_sta(n, s);
 				}
 
-				s->is_bsta = bsta_iface ? true : false;
+				s->is_bsta = bsta_iface || bss_iface->bss->is_bbss ? true : false;
 				memcpy(s->bssid, bssid, 6);
 				memset(s->ssid, 0, sizeof(s->ssid));
 				memcpy(s->ssid, bss_iface->bss->ssid, bss_iface->bss->ssidlen);
