@@ -198,27 +198,21 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 	t = map_cmdu_get_tlv(cmdu, TLV_TYPE_AL_MAC_ADDRESS_TYPE);
 	if (!t) {
-		dbg("|%s:%d| Malformed topology notification!\n", __func__,
-		    __LINE__);
+		dbg("%s: Ignore malformed Topology Notification\n", __func__);
 		return -1;
 	}
 
-	aladdr = (struct tlv_aladdr *) t->data;
-
+	aladdr = (struct tlv_aladdr *)t->data;
 	memcpy(almacaddr, aladdr->macaddr, 6);
-
 	if (hwaddr_is_zero(almacaddr)) {
-		trace("%s: Discard topology notification from aladdr = 0!\n",
-			__func__);
-
+		trace("%s: Discard Topology Notification from aladdr = 0\n", __func__);
 		return -1;
 	}
 
-	//newnode = cntlr_find_node(c, almacaddr);
 	n = cntlr_add_node(c, almacaddr);
 	if (!n) {
-		err("|%s:%d| node allocation for "MACFMT" failed!\n",
-		      __func__, __LINE__, MAC2STR(almacaddr));
+		err("%s: node allocation for "MACFMT" failed!\n", __func__,
+		    MAC2STR(almacaddr));
 		return -1;
 	}
 
@@ -250,12 +244,11 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 		}
 
 		bsta_iface = cntlr_find_iface_type(c, ev->macaddr, MAC_ENTRY_BSTA);
-		if (!bsta_iface && bh) {
-			//TODO: create one here ?
-		}
 
 		s = cntlr_find_sta(c->sta_table, ev->macaddr);
 		if (associated) {
+			struct node *old_n = NULL;
+
 			if (!s) {
 				s = cntlr_add_sta(c, c->sta_table, ev->macaddr);
 				if (!s) {
@@ -267,16 +260,23 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				time(&s->assoc_time);
 				s->state = STA_ASSOCIATED;
 				node_add_sta(n, s);
-				//s->fh = fh ? fh : bh;	 //TODO
 				return 0;
 			}
 
-			/* remove sta from current bss and add to new bss */
+			/* remove sta from old-node and add to new-node */
+			old_n = cntlr_find_node(c, s->agent_almacaddr);
+			if (old_n) {
+				if (node_find_sta(old_n, s->macaddr)) {
+					time(&s->disassoc_time);
+					s->state = STA_DISCONNECTED;
+					node_del_sta(old_n, s);
+				}
+			}
+
 			if (!node_find_sta(n, ev->macaddr)) {
 				time(&s->assoc_time);
 				s->state = STA_ASSOCIATED;
 				node_add_sta(n, s);
-				//s->fh = fh ? fh : bh;
 			}
 		} else {
 			if (!s) {
