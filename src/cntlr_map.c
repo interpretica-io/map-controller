@@ -517,7 +517,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				uint8_t ssidlen = 0;
 
 				offset += 6; /* macaddr */
-				memcpy(&ssidlen, &tv_data[offset], 1);
+				ssidlen = tv_data[offset];
 				if (ssidlen > 32) {
 					dbg("%s: Discard Topology Response. Invalid ssidlen %d in AP Operational BSS TLV\n",
 					    __func__, ssidlen);
@@ -531,6 +531,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 				memset(fh->bss->ssid, 0, sizeof(fh->bss->ssid));
 				memcpy(fh->bss->ssid, &tv_data[offset], ssidlen);
+				fh->bss->ssidlen = ssidlen;
 				offset += ssidlen; /* ssid */
 
 				/* Update measurement time */
@@ -596,8 +597,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 			dbg("\t\tbss_nr: %d\n", num_bss);
 			for (j = 0; j < num_bss; j++) {
-				uint8_t ssidlen = 0, len;
 				struct netif_iface *fh;
+				uint8_t ssidlen = 0;
 				uint8_t report = 0;
 
 				dbg("\t\t\tbssid: " MACFMT "\n",
@@ -623,19 +624,15 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 				offset += 1; /* reserved byte*/
 
-				memcpy(&ssidlen, &tv_data[offset], 1);
-				dbg("\t\t\tssid_len: %d\n",
-					ssidlen);
+				ssidlen = tv_data[offset];
 				offset += 1; /* ssidlen */
 
-				memset(fh->bss->ssid, 0, sizeof(fh->bss->ssid));
-				len = (ssidlen > sizeof(fh->bss->ssid) - 1
-					? sizeof(fh->bss->ssid) - 1 : ssidlen);
-				memcpy(fh->bss->ssid, &tv_data[offset], len);
-				dbg("\t\t\tssid: %.*s\n",
-					ssidlen,
-					&tv_data[offset]);
+				if (warn_on(ssidlen > 32))
+					return -1;
 
+				memset(fh->bss->ssid, 0, sizeof(fh->bss->ssid));
+				fh->bss->ssidlen = ssidlen;
+				memcpy(fh->bss->ssid, &tv_data[offset], fh->bss->ssidlen);
 				offset += ssidlen; /* ssid */
 
 				/* Update measurement time */
@@ -707,7 +704,9 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 				s->is_bsta = bsta_iface ? true : false;
 				memcpy(s->bssid, bssid, 6);
-				//TODO: update s->ssid from bssid ?
+				memset(s->ssid, 0, sizeof(s->ssid));
+				memcpy(s->ssid, bss_iface->bss->ssid, bss_iface->bss->ssidlen);
+				s->ssidlen = bss_iface->bss->ssidlen;
 
 				cntlr_dbg(LOG_STA,
 					  "%s: update Agent-ID of STA " MACFMT " to " MACFMT "\n",

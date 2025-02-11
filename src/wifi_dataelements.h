@@ -354,6 +354,7 @@ struct wifi_bss_element {
 	int invalidate;
 	time_t tsp;
 	uint8_t bssid[6];
+	uint8_t ssidlen;
 	char ssid[33];
 	bool enabled;
 	uint32_t uptime; /* 'LastChange' in TR-181 */
