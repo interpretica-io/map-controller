@@ -1656,7 +1656,7 @@ static void cntlr_remove_stale_sta(struct controller *c)
 		struct sta *s = NULL, *tmp;
 
 		list_for_each_entry_safe(s, tmp, &n->stalist, list) {
-			if (!s->associated && s->disassoc_time != 0) {
+			if (s->state != STA_ASSOCIATED && s->disassoc_time != 0) {
 				if ((curr_time - s->disassoc_time) >= c->cfg.stale_sta_timeout) {
 					cntlr_dbg(LOG_STA,
 						  "%s: Delete STA " MACFMT " after %ds of disassociation\n",

@@ -293,7 +293,6 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 			}
 		}
 
-		s->associated = associated;
 		s->is_bsta = bsta_iface || bh ? true : false;
 	}
 
@@ -703,15 +702,13 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					  __func__, MAC2STR(s->macaddr),
 					  MAC2STR(n->almacaddr));
 				memcpy(s->agent_almacaddr, n->almacaddr, 6);
+
 				s->de_sta->conn_time = conntime;
-				s->associated = conntime != 0;
-				if (s->associated) {
+				s->state = conntime != 0 ? STA_ASSOCIATED : STA_DISCONNECTED;
+				if (s->state == STA_ASSOCIATED)
 					time(&s->assoc_time);
-					s->state = STA_ASSOCIATED;
-				} else {
+				else
 					time(&s->disassoc_time);
-					s->state = STA_DISCONNECTED;
-				}
 
 				if (bsta_iface) {
 					memcpy(bsta_iface->upstream_bssid, bssid, 6);

@@ -40,7 +40,6 @@ struct sta {
 	bool is_bsta;
 	enum sta_state state;
 
-	int associated;
 	time_t assoc_time;
 	time_t disassoc_time;
 	uint16_t disassoc_reason;
