@@ -616,15 +616,13 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				fh->bss->multi_bssid = (report & BSS_CONFIG_MBSSID) ? 1 : 0 ;
 				fh->bss->transmitted_bssid = (report & BSS_CONFIG_TX_MBSSID) ? 1 : 0 ;
 				offset += 1; /*report*/
-
 				offset += 1; /* reserved byte*/
 
 				ssidlen = tv_data[offset];
-				offset += 1; /* ssidlen */
-
-				if (warn_on(ssidlen > 32))
+				if (ssidlen > 32)
 					return -1;
 
+				offset += 1; /* ssidlen */
 				memset(fh->bss->ssid, 0, sizeof(fh->bss->ssid));
 				fh->bss->ssidlen = ssidlen;
 				memcpy(fh->bss->ssid, &tv_data[offset], fh->bss->ssidlen);
