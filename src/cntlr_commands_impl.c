@@ -3074,7 +3074,7 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 			blobmsg_add_string(bb, "assoc_time", t_assoc);
 			blobmsg_add_string(bb, "disassoc_time", t_disassoc);
 			blobmsg_add_u32(bb, "disassoc_reason", s->disassoc_reason);
-			blobmsg_add_u32(bb, "time_delta", s->time_delta);
+			blobmsg_add_u32(bb, "time_delta", s->de_sta->time_delta);
 			blobmsg_add_u32(bb, "dl_rate", s->de_sta->dl_rate);
 			blobmsg_add_u32(bb, "ul_rate", s->de_sta->ul_rate);
 			blobmsg_add_u32(bb, "dl_utilization", s->de_sta->dl_utilization);

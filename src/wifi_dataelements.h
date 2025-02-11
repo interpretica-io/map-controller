@@ -282,9 +282,9 @@ struct wifi_multiap_sta {
 };
 
 struct wifi_sta_element {
-	//struct list_head list;
 	int invalidate;
-	time_t tsp;
+	time_t tsp;                   /* when the last STA-Link metrics response received */
+	uint32_t time_delta;          /* tsp - time_delta (in ms) = when STA's metrics actually collected */
 	uint8_t macaddr[6];
 	struct wifi_caps_element caps;
 	struct wifi_wifi6_capabilities wifi6caps;

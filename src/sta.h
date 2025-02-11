@@ -44,9 +44,6 @@ struct sta {
 	time_t disassoc_time;
 	uint16_t disassoc_reason;
 
-	/* est-rate calc timestamp = s->de_sta->tsp - time_delta */
-	uint32_t time_delta;
-
 	struct wifi_sta_element *de_sta;
 
 	uint8_t agent_almacaddr[6];

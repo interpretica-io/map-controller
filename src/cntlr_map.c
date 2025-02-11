@@ -2485,7 +2485,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			memcpy(s->bssid, b->bssid, 6);
 			s->de_sta->dl_est_thput = BUF_GET_BE32(b->dl_thput);
 			s->de_sta->ul_est_thput = BUF_GET_BE32(b->ul_thput);
-			s->time_delta = BUF_GET_BE32(b->time_delta);
+			s->de_sta->time_delta = BUF_GET_BE32(b->time_delta);
 			/* record link-metrics-response receive time */
 			time(&s->de_sta->tsp);
 			s->de_sta->rcpi = b->ul_rcpi;
