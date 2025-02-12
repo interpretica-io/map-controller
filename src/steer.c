@@ -327,11 +327,10 @@ void cntlr_btm_req_timer_cb(atimer_t *t)
 {
 	trace("%s:--->\n", __func__);
 	struct sta *s = container_of(t, struct sta, btm_req_timer);
-	//struct node *n = s->fh->agent;
 	struct controller *c = s->cntlr;
 
-	//TODO TODO
-	s->de_sta->mapsta.steer_summary.btm_failure_cnt += 1;
+	s->de_sta->mapsta.steer_summary.btm_failure_cnt++;
+	c->dlem.network.steer_summary.btm_failure_cnt++;
 
 	cntlr_notify_client_steer_result(c, s->macaddr,
 					 STEER_RESULT_FAIL_TIMEOUT);

@@ -2931,8 +2931,17 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 	 */
 	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
 
-	resp =
-		(struct tlv_steer_btm_report *) tv[STEERING_BTM_REPORT_BTM_REPORT_IDX][0]->data;
+	resp = (struct tlv_steer_btm_report *)tv[STEERING_BTM_REPORT_BTM_REPORT_IDX][0]->data;
+
+	s = cntlr_find_sta(c->sta_table, resp->sta_macaddr);
+	if (!s) {
+		cntlr_warn(LOG_STEER,
+			   "%s: Received Steer BTM Report from unknown STA "MACFMT"\n",
+			   __func__, MAC2STR(resp->sta_macaddr));
+		return -1;
+	}
+
+	timer_del(&s->btm_req_timer);
 
 	snprintf(ev_data, sizeof(ev_data),
 			 "{\"bssid\":\""MACFMT"\""
@@ -2943,13 +2952,6 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 			 MAC2STR(resp->target_bssid[0]), resp->status);
 	cntlr_notify_event(c, "client_steer_report", ev_data);
 
-	s = cntlr_find_sta(c->sta_table, resp->sta_macaddr);
-	if (!s) {
-		cntlr_warn(LOG_STEER,
-			   "%s: Received Steer BTM Report from unknown STA "MACFMT"\n",
-			   __func__, MAC2STR(resp->sta_macaddr));
-		return -1;
-	}
 
 	attempt = sta_lookup_steer_attempt(s, resp->bssid,
 					   resp->status == 0 ? resp->target_bssid[0] : NULL);
