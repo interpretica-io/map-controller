@@ -525,7 +525,7 @@
                     "type": "integer",
                     "required": "no",
                     "default": "0",
-                    "description": "Threshold at which hysteresis will be reported."
+                    "description": "Indicates a Margin value (in dB) used to smooth out RCPI threshold fluctuations."
                 },
                 {
                     "name": "include_sta_stats",
