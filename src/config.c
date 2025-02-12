@@ -1697,7 +1697,10 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 	if (tb[RADIO_RPT_HYS_MARGIN]) {
 		int val = atoi(tb[RADIO_RPT_HYS_MARGIN]->v.string);
 
-		rp->report_rcpi_hysteresis_margin = min(val, 5);
+		if (rp->report_rcpi_threshold - (2 * val) > 0 &&
+		    rp->report_rcpi_threshold + (2 * val) <= 220) {
+			rp->report_rcpi_hysteresis_margin = val;
+		}
 	}
 
 	if (tb[RADIO_INCL_STA_STATS]) {
