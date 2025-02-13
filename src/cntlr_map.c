@@ -294,6 +294,11 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 		}
 
 		s->is_bsta = bsta_iface || bh ? true : false;
+
+		cntlr_info(LOG_STA, "%s: STA " MACFMT " %s Node " MACFMT"\n",
+			   __func__, MAC2STR(s->macaddr),
+			   s->state == STA_ASSOCIATED ? "associated to" : "disconnected from",
+			   MAC2STR(s->agent_almacaddr));
 	}
 
 	return 0;
