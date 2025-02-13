@@ -696,6 +696,9 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					}
 
 					node_add_sta(n, s);
+					memcpy(s->agent_almacaddr, n->almacaddr, 6);
+					cntlr_dbg(LOG_STA, "%s: STA " MACFMT " connected to Node " MACFMT "\n",
+						  __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
 				}
 
 				s->is_bsta = bsta_iface || bss_iface->bss->is_bbss ? true : false;
@@ -703,12 +706,6 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				memset(s->ssid, 0, sizeof(s->ssid));
 				memcpy(s->ssid, bss_iface->bss->ssid, bss_iface->bss->ssidlen);
 				s->ssidlen = bss_iface->bss->ssidlen;
-
-				cntlr_dbg(LOG_STA,
-					  "%s: update Agent-ID of STA " MACFMT " to " MACFMT "\n",
-					  __func__, MAC2STR(s->macaddr),
-					  MAC2STR(n->almacaddr));
-				memcpy(s->agent_almacaddr, n->almacaddr, 6);
 
 				s->de_sta->conn_time = conntime;
 				s->state = conntime != 0 ? STA_ASSOCIATED : STA_DISCONNECTED;
