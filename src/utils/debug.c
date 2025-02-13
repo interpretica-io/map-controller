@@ -48,6 +48,9 @@ uint32_t logfeature_to_enum(const char *s)
 	if (!strncmp(s, "apconfig", 8))
 		return BIT(LOG_APCFG);
 
+	if (!strncmp(s, "sta", 3))
+		return BIT(LOG_STA);
+
 	if (!strncmp(s, "dyncntlr", 8))
 		return BIT(LOG_DCNTLR);
 
@@ -79,6 +82,7 @@ const char *logfeature_to_string(uint32_t e)
 	case LOG_STEER:   return "steer";
 	case LOG_BSTEER:  return "bsteer";
 	case LOG_APCFG:   return "apconfig";
+	case LOG_STA:     return "sta";
 	case LOG_DPP:     return "dpp";
 	case LOG_DCNTLR:  return "dyncntlr";
 	case LOG_TS:      return "ts";
