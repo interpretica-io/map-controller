@@ -373,6 +373,7 @@ struct netif_iface *cntlr_find_iface(struct controller *c, uint8_t *macaddr);
 struct netif_iface *cntlr_find_iface_type(struct controller *c, uint8_t *macaddr, uint32_t type);
 struct netif_iface *cntlr_find_fbss(struct controller *c, uint8_t *macaddr);
 struct netif_iface *cntlr_find_bbss(struct controller *c, uint8_t *macaddr);
+struct netif_iface *cntlr_find_bss(struct controller *c, uint8_t *macaddr);
 
 #if (EASYMESH_VERSION >= 6)
 bool cntlr_radio_support_ap_wifi7(struct controller *c,

@@ -100,6 +100,11 @@ struct netif_iface *cntlr_find_bbss(struct controller *c, uint8_t *macaddr)
 	return cntlr_find_iface_type(c, macaddr, MAC_ENTRY_BBSS);
 }
 
+struct netif_iface *cntlr_find_bss(struct controller *c, uint8_t *macaddr)
+{
+	return cntlr_find_iface_type(c, macaddr, MAC_ENTRY_FBSS | MAC_ENTRY_BBSS);
+}
+
 struct netif_radio *cntlr_find_radio(struct controller *c, uint8_t *macaddr)
 {
 	struct macaddr_entry *entry = NULL;
