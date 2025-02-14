@@ -309,11 +309,6 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 int handle_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
-#if 0 // Disable due to ieee1905 topology plugin sending without profile
-	struct controller *c = (struct controller *) cntlr;
-
-	cntlr_set_link_profile(c, n, cmdu);
-#endif
 	return 0;
 }
 
@@ -2044,23 +2039,11 @@ int handle_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
-	int idx, index;
-	struct controller *c = (struct controller *) cntlr;
-	//struct netif_radio *r;
-	struct netif_iface *ifc;
-	struct wifi_bss_element *b;
-	//struct link_metrics *link;
 	struct tlv *tv[AP_METRICS_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
-	struct tlv_ap_metrics *p;
+	struct controller *c = (struct controller *)cntlr;
+	int idx;
 
-	if (!cmdu) {
-		trace("error: NO CMDU\n");
-		return -1;
-	}
-
-	trace("Storing AP metrics of |" MACFMT "|\n", MAC2STR(cmdu->origin));
-
-	// todo: tv[6] i.e. MAP_TLV_ASSOCIATED_WIFI6_STA_STATUS
+	trace("AP Metrics Response from Node " MACFMT "\n", MAC2STR(cmdu->origin));
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
 		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
@@ -2068,85 +2051,153 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		return -1;
 	}
 
-	/* Storing AP Metrics TLV */
+	/* AP Metrics TLV */
 	idx = 0;
-	while (idx < TLV_MAXNUM && tv[AP_METRICS_RESP_AP_METRICS_IDX][idx]) {
-		p = (struct tlv_ap_metrics *) tv[AP_METRICS_RESP_AP_METRICS_IDX][idx++]->data;
-		if (!p)
+	while (idx < TLV_MAXNUM && tv[0][idx]) {
+		struct tlv_ap_metrics *p = (struct tlv_ap_metrics *)tv[0][idx++]->data;
+		struct netif_iface *bss;
+
+		/* ESP_AC_BE is mandatory */
+		if (!(p->esp_ac & ESP_AC_BE))
 			continue;
 
-		ifc = cntlr_find_iface(c, p->bssid);
-		if (!ifc)
+		bss = cntlr_find_bss(c, p->bssid);
+		if (!bss)
 			continue;
 
-		b = ifc->bss;
-		b->ch_util = p->channel_utilization;
-		b->num_stations = p->num_station;
-		/* Estimated service parameter fields for AC */
-		b->esp_ac = p->esp_ac;
+		bss->bss->ch_util = p->channel_utilization;
+		bss->bss->num_stations = p->num_station;
+		bss->bss->esp_ac = p->esp_ac;
 
-		/* AC=BE is mandatory */
-		if (p->esp_ac & ESP_AC_BE)
-			memcpy(b->est_wmm_be, p->esp_be, 3);
-		else
-			/* Easy Mesh Spec 17.2.22: "This field shall be set to one" */
-			dbg("|%s %d| AC=BE is not set in TLV\n", __func__, __LINE__);
+		memcpy(bss->bss->est_wmm_be, p->esp_be, 3);
+		if (p->esp_ac & ESP_AC_BK)
+			memcpy(bss->bss->est_wmm_bk, &p->esp[0], 3);
 
-		/* Optional (0 or 3 octets) for AC=BK, AC=VO & AC=VI */
-		index = 0;
-		if (p->esp_ac & ESP_AC_BK) {
-			memcpy(b->est_wmm_bk, p->esp + index, 3);
-			index += 3;
-		}
-		if (p->esp_ac & ESP_AC_VO) {
-			memcpy(b->est_wmm_vo, p->esp + index, 3);
-			index += 3;
-		}
+		if (p->esp_ac & ESP_AC_VO)
+			memcpy(bss->bss->est_wmm_vo, &p->esp[3], 3);
+
 		if (p->esp_ac & ESP_AC_VI)
-			memcpy(b->est_wmm_vi, p->esp + index, 3);
+			memcpy(bss->bss->est_wmm_vi, &p->esp[6], 3);
 	}
 
-		/* trying to print out what is stored */
-		// size_t out_len;
-		// index = 0;
-		// list_for_each_entry(n, &c->nodelist, list) {
-		// list_for_each_entry(r, &n->radiolist, list) {
-		// list_for_each_entry(ifc, &r->iflist, list) {
+	/* Associated STA Traffic Stats TLV */
+	idx = 0;
+	while (idx < TLV_MAXNUM && tv[1][idx]) {
+		struct tlv_assoc_sta_traffic_stats *p =
+			(struct tlv_assoc_sta_traffic_stats *)tv[1][idx++]->data;
+		struct sta *s;
 
-		// b = ifc->bss;
-		// unsigned char est_str[16];
-		// trace("STORED:\n");
-		// trace("\tbssid: " MACFMT "\n", MAC2STR(p->bssid));
-		// trace("\tchannel_utilization: %d\n", b->ch_util);
-		// trace("\tnum_station: %d\n", BUF_GET_BE16(b->num_stations));
-		// trace("\tesp_ac: %d\n", b->esp_ac);
-		// if (b->esp_ac & ESP_AC_BE) {
-		// 	out_len = sizeof(est_str);
-		// 	memset(est_str, 0, sizeof(est_str));
-		// 	base64_encode(b->est_wmm_be, 3, est_str, &out_len);
-		// 	trace("\tservice_param_info_be:%s\n", (char *)est_str);
-		// }
-		// if (b->esp_ac & ESP_AC_BK) {
-		// 	out_len = sizeof(est_str);
-		// 	memset(est_str, 0, sizeof(est_str));
-		// 	base64_encode(b->est_wmm_bk, 3, est_str, &out_len);
-		// 	trace("\tservice_param_info_bk:%s\n", (char *)est_str);
-		// 	index += 3;
-		// }
-		// if (b->esp_ac & ESP_AC_VO) {
-		// 	out_len = sizeof(est_str);
-		// 	memset(est_str, 0, sizeof(est_str));
-		// 	base64_encode(b->est_wmm_vo, 3, est_str, &out_len);
-		// 	trace("\tservice_param_info_vo:%s\n", (char *)est_str);
-		// 	index += 3;
-		// }
-		// if (b->esp_ac & ESP_AC_VI) {
-		// 	out_len = sizeof(est_str);
-		// 	memset(est_str, 0, sizeof(est_str));
-		// 	base64_encode(a->est_wmm_vi, 3, est_str, &out_len);
-		// 	trace("\tservice_param_info_vi:%s\n", (char *)est_str);
-		// }
-		// }}}
+		s = cntlr_find_sta(c->sta_table, p->macaddr);
+		if (s) {
+			s->de_sta->tx_bytes = BUF_GET_BE32(p->tx_bytes);
+			s->de_sta->rx_bytes = BUF_GET_BE32(p->rx_bytes);
+			s->de_sta->tx_pkts = BUF_GET_BE32(p->tx_packets);
+			s->de_sta->rx_pkts = BUF_GET_BE32(p->rx_packets);
+			s->de_sta->tx_errors = BUF_GET_BE32(p->tx_err_packets);
+			s->de_sta->rx_errors = BUF_GET_BE32(p->rx_err_packets);
+			s->de_sta->rtx_pkts = BUF_GET_BE32(p->rtx_packets);
+		}
+	}
+
+	/* Associated STA Link Metrics TLV */
+	idx = 0;
+	while (idx < TLV_MAXNUM && tv[2][idx]) {
+		uint8_t *tv_data = (uint8_t *)tv[2][idx++]->data;
+		struct tlv_assoc_sta_link_metrics *p =
+				(struct tlv_assoc_sta_link_metrics *)tv_data;
+		struct netif_iface *bss = NULL;
+		uint32_t dl_est_thput = 0;
+		uint32_t ul_est_thput = 0;
+		uint8_t rcpi = 0;
+		struct sta *s;
+		int offset;
+		int i;
+
+		offset = sizeof(*p);
+		for (i = 0; i < p->num_bss; i++) {
+			struct assoc_sta_link_metrics_bss *b =
+				(struct assoc_sta_link_metrics_bss *)&tv_data[offset];
+
+			bss = cntlr_find_bss(c, b->bssid);
+			if (!bss)
+				break;
+
+			dl_est_thput = BUF_GET_BE32(b->dl_thput);
+			ul_est_thput = BUF_GET_BE32(b->ul_thput);
+			rcpi = b->ul_rcpi;
+
+			offset += sizeof(*b);
+		}
+
+		/* skip the STA's link metrics when bss is unknown */
+		if (!bss)
+			continue;
+
+		s = cntlr_find_sta(c->sta_table, p->macaddr);
+		if (s) {
+			s->de_sta->dl_est_thput = dl_est_thput;
+			s->de_sta->ul_est_thput = ul_est_thput;
+			s->de_sta->rcpi = rcpi;
+		}
+	}
+
+	/* AP Extended Metrics TLV */
+	idx = 0;
+	while (idx < TLV_MAXNUM && tv[3][idx]) {
+		struct tlv_ap_ext_metrics *p =
+			(struct tlv_ap_ext_metrics *)tv[3][idx++]->data;
+		struct netif_iface *bss;
+
+		bss = cntlr_find_bss(c, p->bssid);
+		if (bss) {
+			bss->bss->tx_ucast_bytes = BUF_GET_BE32(p->tx_bytes_ucast);
+			bss->bss->rx_ucast_bytes = BUF_GET_BE32(p->rx_bytes_ucast);
+			bss->bss->tx_mcast_bytes = BUF_GET_BE32(p->tx_bytes_mcast);
+			bss->bss->rx_mcast_bytes = BUF_GET_BE32(p->rx_bytes_mcast);
+			bss->bss->tx_bcast_bytes = BUF_GET_BE32(p->tx_bytes_bcast);
+			bss->bss->rx_bcast_bytes = BUF_GET_BE32(p->rx_bytes_bcast);
+		}
+	}
+
+	/* Radio Metrics TLV */
+	idx = 0;
+	while (idx < TLV_MAXNUM && tv[4][idx]) {
+		struct tlv_radio_metrics *p = (struct tlv_radio_metrics *)tv[4][idx++]->data;
+		struct netif_radio *radio;
+
+		radio = cntlr_find_radio(c, p->radio);
+		if (radio) {
+			radio->radio_el->anpi = p->noise;
+			radio->radio_el->tx_utilization = p->transmit;
+			radio->radio_el->rx_utilization = p->receive_self;
+			radio->radio_el->other_utilization = p->receive_other;
+		}
+	}
+
+	/* Associated STA Extended Link Metrics TLV */
+	idx = 0;
+	while (idx < TLV_MAXNUM && tv[5][idx]) {
+		uint8_t *tv_data = (uint8_t *)tv[5][idx++]->data;
+		struct tlv_sta_ext_link_metric *p = (struct tlv_sta_ext_link_metric *)tv_data;
+		int offset = sizeof(*p);
+		struct sta *s;
+		int i;
+
+		for (i = 0; i < p->num_bss; i++) {
+			struct sta_ext_link_metric_bss *b =
+				(struct sta_ext_link_metric_bss *)&tv_data[offset];
+
+			s = cntlr_find_sta(c->sta_table, p->macaddr);
+			if (s && !memcmp(s->bssid, b->bssid, 6)) {
+				s->de_sta->dl_rate = BUF_GET_BE32(b->dl_rate);
+				s->de_sta->ul_rate = BUF_GET_BE32(b->ul_rate);
+				s->de_sta->dl_utilization = BUF_GET_BE32(b->rx_util);
+				s->de_sta->ul_utilization = BUF_GET_BE32(b->tx_util);
+			}
+
+			offset += sizeof(*b);
+		}
+	}
 
 	return 0;
 }
