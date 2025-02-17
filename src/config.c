@@ -1162,8 +1162,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_ENABLED])
 		ap->enabled = atoi(tb[CRED_ENABLED]->v.string);
 
-#ifndef EASYMESH_VENDOR_EXT
-	if (!(ap->enabled)) {
+#ifndef PROVISION_DISABLED_AP
+        if (!(ap->enabled)) {
 		free(ap);
 		return -1;
 	}
@@ -1303,6 +1303,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 
 #ifdef EASYMESH_VENDOR_EXT
+#ifdef PROVISION_DISABLED_AP
 	do {
 		/* add iopsys vendor_ies for ap->enabled option */
 		struct wsc_vendor_ie *ext;
@@ -1337,7 +1338,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 		ap->num_ven_ies++;
 	} while (0);
-#endif /*EASYMESH_VENDOR_EXT*/
+#endif /* PROVISION_DISABLED_AP */
+#endif /* EASYMESH_VENDOR_EXT */
 	if (tb[CRED_VENDOR_IE]) {
 		struct uci_element *x;
 
