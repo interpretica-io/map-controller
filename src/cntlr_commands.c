@@ -85,12 +85,12 @@ DEFINE_ATTR(query_sta_caps) = {
 		.help = "AL-address of Agent to which STA-Capability Query is to be sent",
 	},
 	[STA_CAPS_ATTR_STA] = {
-		.optional = 1,
+		.optional = 0,
 		.pol = {
 			.name = "sta",
 			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "STA's macaddress. If not passed, assume all STAs in query.",
+		.help = "STA's macaddress.", /* TODO: if not passed assume all STAs */
 	},
 	[STA_CAPS_ATTR_BSSID] = {
 		.optional = 1,
