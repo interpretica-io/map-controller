@@ -2331,14 +2331,35 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 	/* get bitmap of what sections changed */
 	diff = cntlr_config_diff(cfg, &old);
 
-	if (diff & CONFIG_DIFF_CREDENTIALS || diff & CONFIG_DIFF_VLAN)
-		timestamp_update(&cfg->last_change);
 #if (EASYMESH_VERSION >= 6)
-	if (diff & CONFIG_DIFF_AP_MLD || diff & CONFIG_DIFF_PUNCT_BITMAP)
+	if (diff & CONFIG_DIFF_AP_MLD) {
+		bool nonwifi7_node = false;
+		struct node *n;
+
+		list_for_each_entry(n, &c->nodelist, list) {
+			if (!cntlr_node_support_ap_wifi7(n)) {
+				nonwifi7_node = true;
+				break;
+			}
+		}
+
+		if (!nonwifi7_node) {
+			timestamp_update(&cfg->last_apmld_change);
+		} else {
+			/* unset DIFF_AP_MLD and instead use AP-Autoconfiguration Renew
+			 * so update will reach non-wifi7 nodes as well
+			 */
+			diff = ~CONFIG_DIFF_AP_MLD;
+			diff |= CONFIG_DIFF_CREDENTIALS;
+		}
+	}
+	if (diff & diff & CONFIG_DIFF_PUNCT_BITMAP)
 		timestamp_update(&cfg->last_apmld_change);
 	if (diff & CONFIG_DIFF_BSTA_MLD)
 		timestamp_update(&cfg->last_bstamld_change);
 #endif
+	if (diff & CONFIG_DIFF_CREDENTIALS || diff & CONFIG_DIFF_VLAN)
+		timestamp_update(&cfg->last_change);
 
 
 	/* clean old lists */

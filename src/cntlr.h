@@ -376,10 +376,9 @@ struct netif_iface *cntlr_find_bbss(struct controller *c, uint8_t *macaddr);
 struct netif_iface *cntlr_find_bss(struct controller *c, uint8_t *macaddr);
 
 #if (EASYMESH_VERSION >= 6)
-bool cntlr_radio_support_ap_wifi7(struct controller *c,
-				   struct wifi7_radio_capabilities *wifi7_caps);
-bool cntlr_radio_support_bsta_wifi7(struct controller *c,
-				     struct wifi7_radio_capabilities *wifi7_caps);
+bool cntlr_radio_support_ap_wifi7(struct wifi7_radio_capabilities *wifi7_caps);
+bool cntlr_radio_support_bsta_wifi7(struct wifi7_radio_capabilities *wifi7_caps);
+bool cntlr_node_support_ap_wifi7(struct node *n);
 #endif
 
 struct unassoc_sta_metrics *cntlr_find_usta_metric(struct controller *c,

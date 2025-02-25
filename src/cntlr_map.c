@@ -3910,7 +3910,7 @@ int cntlr_send_ap_mld_configuration_request(struct controller *c, struct node *n
 		return -1;
 
 	list_for_each_entry(r, &n->radiolist, list) {
-		if (cntlr_radio_support_ap_wifi7(c, &r->wifi7_caps)) {
+		if (cntlr_radio_support_ap_wifi7(&r->wifi7_caps)) {
 			has_wifi7 = true;
 			break;
 		}
@@ -3939,7 +3939,7 @@ int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node 
 		return -1;
 
 	list_for_each_entry(r, &n->radiolist, list) {
-		if (cntlr_radio_support_bsta_wifi7(c, &r->wifi7_caps)) {
+		if (cntlr_radio_support_bsta_wifi7(&r->wifi7_caps)) {
 			has_wifi7 = true;
 			break;
 		}
