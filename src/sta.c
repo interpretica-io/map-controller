@@ -191,4 +191,5 @@ void sta_free_assoc_frame(struct sta *s)
 	}
 
 	free(s->de_sta->reassoc_frame);
+	s->de_sta->reassoc_framelen = 0;
 }

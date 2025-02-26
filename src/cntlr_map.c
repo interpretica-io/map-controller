@@ -2079,10 +2079,10 @@ int handle_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	}
 
 	/* Success. Store the frame in the sta */
-	frame_len = BUF_GET_BE16(tv[1][0]->len) - 1; /* result code */
+	frame_len = tlv_length(tv[1][0]) - 1; /* result code */
 
 	if(s->de_sta->reassoc_frame)
-		free(s->de_sta->reassoc_frame);
+		sta_free_assoc_frame(s);
 
 	s->de_sta->reassoc_frame = calloc(frame_len, sizeof(uint8_t));
 	if (!s->de_sta->reassoc_frame) {
@@ -2090,7 +2090,7 @@ int handle_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 		return -1;
 	}
 	s->de_sta->reassoc_framelen = frame_len;
-	memcpy(s->de_sta->reassoc_frame, tv[1][0]->data + 1, frame_len);
+	memcpy(s->de_sta->reassoc_frame, r->frame, frame_len);
 
 	return 0;
 }
