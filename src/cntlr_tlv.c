@@ -1735,10 +1735,6 @@ int cntlr_gen_dpp_message_tlv(struct controller *c, struct cmdu_buff *frm,
 	return 0;
 }
 
-/* TODO: fill the following fields
- * Encap DPP flag (DPP Frame indicator & MAC addr present)
- * Enrollee MAC, Frame Type & Encapsulated Frame
- */
 int cntlr_gen_1905_encap_dpp_tlv(struct controller *c, struct cmdu_buff *frm,
 				 uint8_t *enrollee, uint8_t frametype,
 				 uint16_t framelen, uint8_t *frame)
@@ -1997,7 +1993,7 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 			caps_flag |= AP_MLD_CONFIG_EMLSR;
 		if (caps->ap.emlmr_support)
 			caps_flag |= AP_MLD_CONFIG_EMLMR;
-		t->data[len++] = caps_flag; /* TODO: base on pair rather than radio */
+		t->data[len++] = caps_flag;
 
 		len += 20; /* reserved */
 

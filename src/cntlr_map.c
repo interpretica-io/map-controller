@@ -1182,6 +1182,8 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 				int res;
 
 				trace("Disable and exit\n");
+				/* disable using UCI to avoid init.d reported issues */
+				/* TODO: remove UCI commit invokes */
 				set_value_by_string("mapcontroller",
 						"controller",
 						"enabled", "0",
@@ -1208,7 +1210,7 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 					blob_buf_free(&bb);
 				}
 
-				exit(0); /* TODO: exiting! */
+				exit(0);
 			} else {
 				char data[128] = {0};
 
@@ -1220,8 +1222,6 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 					__func__, __LINE__);
 			return -1;
 		}
-
-		break; /* TODO: why do we need to break? */
 	}
 
 	return 0;
@@ -1428,15 +1428,7 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct
 		    __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
-	/*
-	 * todo:
-	 * 4: MAP_TLV_1905_SECURITY_CAPS
-	 * 5: MAP_TLV_DPP_CHIRP_VALUE\
-	 * 6: MAP_TLV_CONTROLLER_CAPS
-	 *
-	 */
 
-	/* find if supported services containts controller */
 	if (tv[AP_AUTOCONFIGURATION_RESP_SUPPORTED_SERVICE_IDX][0]) {
 		int i;
 
@@ -1448,14 +1440,6 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct
 			}
 		}
 	}
-
-	/*
-	 * TODO:
-	 * 4: MAP_TLV_1905_SECURITY_CAPS
-	 * 5: MAP_TLV_DPP_CHIRP_VALUE\
-	 * 6: MAP_TLV_CONTROLLER_CAPS
-	 *
-	 */
 
 	/* if does not support controller - return */
 	if (!has_cntlr) {
@@ -2821,7 +2805,6 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 		for (i = 0; i < resp->num_sta; i++) {
 			struct unassoc_sta_link_metrics_sta *b =
 				(struct unassoc_sta_link_metrics_sta *)&tv_data[offset];
-			/* TODO: use wifi_radio_element.unassoc_stalist */
 			struct unassoc_sta_metrics *u;
 			struct netif_iface *fh = NULL;
 			struct netif_radio *r = NULL;
@@ -2854,7 +2837,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 
 			node_for_each_bss(fh, r, n) {
 				if (fh->bss->is_fbss) {
-					//TODO: also check vlanid */
+					/* TODO: also check vlanid */
 					memcpy(u->bssid, fh->bss->bssid, 6);
 					break;
 				}
@@ -3486,9 +3469,6 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 
 	/* Destination STA MAC Address */
 	if (!mac_present) {
-		/* TODO: what do we do if there is no mac address?
-		 * for which frames is this applicable?
-		 */
 		err("DPP: Proxied encap are expected to contain enrollee MAC\n");
 		return -1;
 	}
@@ -3868,7 +3848,7 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 
 					subr = cntlr_find_radio(c, cap_record->ruid);
 					if (!subr) {
-						warn("|%s:%d| did not find subradio:"MACFMT"\n", __func__, __LINE__, MAC2STR(cap_record->ruid));
+						trace("|%s:%d| did not find subradio:"MACFMT"\n", __func__, __LINE__, MAC2STR(cap_record->ruid));
 						offset += 7;
 						continue;
 					}
@@ -4230,8 +4210,6 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 
 	if (n)
 		timestamp_update(&n->last_cmdu);
-
-	//TODO: check ret
 
 	cmdu_free(cmdu);
 	return ret;

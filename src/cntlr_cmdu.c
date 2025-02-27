@@ -1273,7 +1273,6 @@ struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c,
 	struct cmdu_buff *frm;
 	uint16_t mid = 0;
 
-	/* TODO: Pass direct_encap_dpp_data parameter */
 	frm = cmdu_alloc_frame(5000);
 	if (!frm) {
 		trace("%s: -ENOMEM\n", __func__);

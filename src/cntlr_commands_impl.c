@@ -1646,8 +1646,6 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 		}
 	}
 
-	//TODO: other cases
-
 	if (cmdu) {
 		mid = send_cmdu(c, cmdu);
 		cmdu_free(cmdu);
@@ -2105,7 +2103,6 @@ static void add_array_steer_sta(struct blob_buf *bb, struct sta *s)
 				&s->de_sta->mapsta.steer_history[i];
 
 		tttt = blobmsg_open_table(bb, "");
-		/* TODO: fix dummy values */
 
 		tmp_t = attempt->steer_time;
 		info = localtime(&tmp_t);
@@ -3123,50 +3120,6 @@ int COMMAND(timers)(void *priv, void *args, void *out)
 }
 
 #if (EASYMESH_VERSION > 2)
-#if 0
-int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
-{
-	struct controller *c = (struct controller *)priv;
-	struct blob_attr *tb[NUM_ATTRS_DPP_ENROLLEE_URI];
-	struct dpp_enrollee *e;
-	char *uri;
-	int ret;
-
-/*
-DPP:C:81/1;M:b0dd74001c32;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgACtPpZTi2FPf1eMeu6hvPHVMmxam4iHPvmekZXnACsqNA=;;
-*/
-
-	ret = controller_command_parse("dpp_enrollee_uri", args, tb);
-	if (ret) {
-		err("%s: Error (ret = %d)\n", __func__, ret);
-		return -EINVAL;
-	}
-
-	if (blobmsg_data_len(tb[DPP_ENROLLEE_URI_ATTR_URI]) > 127) {
-		dbg("|%s:%d| URI too long!\n", __func__, __LINE__);
-		return UBUS_STATUS_INVALID_ARGUMENT;
-	}
-
-	uri = blobmsg_data(tb[DPP_ENROLLEE_URI_ATTR_URI]);
-	if (!uri)
-		return UBUS_STATUS_UNKNOWN_ERROR;
-
-	e = dpp_process_new_uri(c, uri);
-	if (!e)
-		return UBUS_STATUS_UNKNOWN_ERROR;
-
-	/* TODO: parse correctly */
-	if (tb[DPP_ENROLLEE_URI_ATTR_TYPE])
-		e->type = DPP_BOOTSTRAP_QR_CODE_WIFI;
-	else
-		e->type = DPP_BOOTSTRAP_QR_CODE_WIFI;
-
-	dbg("|%s:%d| MAC "MACFMT" has URI %s\n", __func__, __LINE__, MAC2STR(e->mac), e->uri);
-
-	//dpp_append_uri_file(c, e->uri);
-	return 0;
-}
-#endif
 #ifdef USE_LIBDPP
 int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 {

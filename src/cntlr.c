@@ -1041,19 +1041,6 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 		struct node_policy *p = NULL;
 		struct node *n = NULL;
 
-
-		/* TODO/CLEANUP:
-		 * as of now, no information is being stored about
-		 * the specific agent's radios & BSS,
-		 * Also few information i.e. exclude stalist,
-		 * rcpi/util threshold is sent along with
-		 * 17.2.11 & 17.2.12 tlv.
-		 * So for now, dummy radio id & bss id is being used for this
-		 * purpose.
-		 * ((later on radio id & bss id info for specific agent
-		 * will be stored using in Topology Response CMDU.))
-		 */
-
 		trace("agent policy config changed\n");
 
 		/* send the policy config cmdu to the marked agent */
@@ -1708,7 +1695,6 @@ void run_controller(void *opts)
 	struct log_options *lopts = (struct log_options *)opts;
 	struct controller *c;
 	struct ubus_context *ctx;
-	/* struct ubus_event_handler *ev; */
 	sigset_t base_mask;
 	int ret;
 
@@ -1790,8 +1776,9 @@ void run_controller(void *opts)
 		goto out_exit;
 
 	{
-		/* TODO: diff always 1 after first round, will cause failures on
-		 * first reload */
+		/* diff always 1 after first round, will cause failures on
+		 * first reload if not un-set
+		 */
 		struct node_policy *np = NULL;
 
 		list_for_each_entry(np, &c->cfg.nodelist, list) {
@@ -1806,9 +1793,6 @@ void run_controller(void *opts)
 
 		}
 	}
-
-
-	//cntlr_register_events(c);
 
 	c->state = CNTLR_INIT;
 	timer_init(&c->discovery_timer, cntlr_discovery);

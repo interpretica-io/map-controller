@@ -185,7 +185,6 @@ struct wifi7_radio_capabilities {
 };
 #endif
 
-/* TODO - fill this structure */
 struct netif_radio {
 	char name[16];
 
