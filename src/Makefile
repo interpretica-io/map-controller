@@ -22,12 +22,10 @@ OBJS = \
 	cntlr_tlv_qos.o \
 	cntlr_cmdu.o \
 	cntlr_acs.o \
-	cntlr_map_debug.o \
 	cntlr_qos.o \
 	config.o \
 	config_qos.o \
 	main.o \
-	tlv_debug.o \
 	dpp.o \
 	scan.o \
 	steer.o

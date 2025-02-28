@@ -65,7 +65,6 @@
 #include "scan.h"
 #include "cntlr_ubus.h"
 
-#include "cntlr_map_debug.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_tlv.h"
 #include "wifi_opclass.h"
@@ -87,7 +86,6 @@ typedef int (*map_cmdu_handler_t)(void *cntlr, struct cmdu_buff *cmdu,
 
 struct map_cmdu_calltable_t {
 	map_cmdu_handler_t handle;
-	map_cmdu_handler_t debug;
 };
 
 struct tlv *map_cmdu_get_tlv(struct cmdu_buff *cmdu, uint8_t type)
@@ -3957,39 +3955,30 @@ int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node 
 static const struct map_cmdu_calltable_t i1905ftable[] = {
 	[0x00] = {
 		.handle = handle_topology_discovery,
-		.debug = debug_topology_discovery
 	},
 	[0x01] = {
 		.handle = handle_topology_notification,
-		.debug = debug_topology_notification
 	},
 	[0x02] = {
 		.handle = handle_topology_query,
-		.debug = debug_topology_query
 	},
 	[0x03] = {
 		.handle = handle_topology_response,
-		.debug = debug_topology_response
 	},
 	[0x04] = {
 		.handle = handle_vendor_specific,
-		.debug = debug_vendor_specific
 	},
 	// [0x06] = {
 	// 	.handle = handle_link_metric_response,
-	// 	.debug = debug_link_metrics_response
 	// },
 	[0x07] = {
 		.handle = handle_ap_autoconfig_search,
-		.debug = debug_ap_autoconfig_search
 	},
 	[0x08] = {
 		.handle = handle_ap_autoconfig_response,
-		.debug = debug_ap_autoconfig_response
 	},
 	[0x09] = {
 		.handle = handle_ap_autoconfig_wsc,
-		.debug = debug_ap_autoconfig_wsc
 	},
 };
 
@@ -3997,116 +3986,89 @@ static const struct map_cmdu_calltable_t i1905ftable[] = {
 static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 	[0x00] = {
 		.handle = handle_1905_ack,
-		.debug = debug_1905_ack
 	},
 	[0x02] = {
 		.handle = handle_ap_caps_report,
-		.debug = debug_ap_caps_report
 	},
 	[0x05] = {
 		.handle = handle_channel_pref_report,
-		.debug = debug_channel_pref_report
 	},
 	[0x07] = {
 		.handle = handle_channel_sel_response,
-		.debug = debug_channel_sel_response
 	},
 	[0x08] = {
 		.handle = handle_oper_channel_report,
-		.debug = debug_oper_channel_report
 	},
 	[0x0a] = {
 		.handle = handle_client_cap_report,
-		.debug = debug_client_cap_report
 	},
 	[0x0c] = {
 		.handle = handle_ap_metrics_response,
-		.debug = debug_ap_metrics_response
 	},
 	[0x0e] = {
 		.handle = handle_sta_link_metrics_response,
-		.debug = debug_sta_link_metrics_response
 	},
 	[0x10] = {
 		.handle = handle_unassoc_sta_link_metrics_response,
-		.debug = debug_unassoc_sta_link_metrics_response
 	},
 	[0x12] = {
 		.handle = handle_beacon_metrics_response,
-		.debug = debug_beacon_metrics_response
 	},
 	[0x15] = {
 		.handle = handle_sta_steer_btm_report,
-		.debug = debug_sta_steer_btm_report
 	},
 	[0x17] = {
 		.handle = handle_sta_steer_complete,
-		.debug = debug_sta_steer_complete
 	},
 	[0x18] = {
 		.handle = handle_hld_message,
-		.debug = debug_hld_message
 	},
 	[0x1a] = {
 		.handle = handle_backhaul_sta_steer_response,
-		.debug = debug_backhaul_sta_steer_response
 	},
 	[0x1c] = {
 		.handle = handle_channel_scan_report,
-		.debug = debug_channel_scan_report
 	},
 	[0x22] = {
 		.handle = handle_sta_disassoc_stats,
-		.debug = debug_sta_disassoc_stats
 	},
 	[0x25] = {
 		.handle = handle_assoc_status_notification,
-		.debug = debug_assoc_status_notification
 	},
 	[0x26] = {
 		.handle = handle_tunneled_message,
-		.debug = debug_tunneled_message
 	},
 	[0x28] = {
 		.handle = handle_backhaul_sta_caps_report,
-		.debug = debug_backhaul_sta_caps_report
 	},
 #if (EASYMESH_VERSION > 2)
 	[0x29] = {
 		.handle = handle_proxied_encap_dpp,
-		.debug = debug_proxied_encap_dpp
 	},
 	[0x2a] = {
 		.handle = handle_direct_encap_dpp,
-		.debug = debug_direct_encap_dpp
 	},
 	[0x2c] = {
 		.handle = handle_bss_configuration_request,
-		.debug = debug_bss_configuration_request
 	},
 	[0x2e] = {
 		.handle = handle_bss_configuration_result,
-		.debug = debug_bss_configuration_result
 	},
 #ifdef USE_LIBDPP
 	[0x2f] = {
 		.handle = handle_dpp_chirp_notification,
-		.debug = debug_dpp_chirp_notification
 	},
 	[0x31] = {
 		.handle = handle_dpp_bootstraping_uri_notificiation,
-		.debug = debug_dpp_bootstraping_uri_notificiation
 	},
 #endif /* USE_LIBDPP */
 #endif
 	[0x33] = {
 		.handle = handle_failed_connection_msg,
-		.debug = debug_failed_connection_msg
 	},
 #if (EASYMESH_VERSION > 5)
 	[0x43] = {
 		.handle = handle_early_ap_cap_report,
-		.debug = debug_early_ap_cap_report
 	}
 #endif
 
@@ -4201,9 +4163,6 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 
 	if (f[idx].handle)
 		ret = f[idx].handle(c, cmdu, n);
-
-	if (f[idx].debug)
-		ret = f[idx].debug(c, cmdu, n);
 
 	if (!n)
 		n = cntlr_find_node(c, origin);
