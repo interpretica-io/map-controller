@@ -18,12 +18,10 @@ OBJS = \
 	cntlr.o \
 	cntlr_map.o \
 	cntlr_tlv.o \
-	cntlr_tlv_qos.o \
 	cntlr_cmdu.o \
 	cntlr_acs.o \
-	cntlr_qos.o \
+	qos.o \
 	config.o \
-	config_qos.o \
 	main.o \
 	dpp.o \
 	scan.o \

@@ -418,4 +418,23 @@ void cntlr_unload_steer_modules(struct controller *c);
 void cntlr_reorder_steer_modules(struct controller *c);
 int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu);
 
+#if (EASYMESH_VERSION > 2)
+/**
+ * Return QoS rule type as string.
+ *
+ * @param      type    The QoS rule type
+ */
+const char *cntlr_qos_type2str(enum qos_rule_type type);
+
+/**
+ * Synchronize QoS-related options to a node with given @p origin.
+ *
+ * @param      c       Controller data
+ * @param      origin  The node hardware address
+ */
+void cntlr_qos_sync_node(struct controller *c,
+                         uint8_t *origin);
+#endif /* EASYMESH_VERSION > 2 */
+
+
 #endif /* CNTLR_H */

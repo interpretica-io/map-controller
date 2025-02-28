@@ -57,9 +57,6 @@
 #include "cntlr_map.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_acs.h"
-#if (EASYMESH_VERSION > 2)
-#include "cntlr_qos.h"
-#endif
 #include "wifi_opclass.h"
 
 #define map_plugin	"ieee1905.map"
@@ -377,9 +374,8 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 #endif
 
 #if (EASYMESH_VERSION > 2)
-	if (c->cfg.qos.enabled) {
+	if (c->cfg.qos.enabled)
 		cntlr_qos_sync_node(c, n->almacaddr);
-	}
 #endif
 
 	cmdu = cntlr_gen_bk_caps_query(c, n->almacaddr);
@@ -1092,7 +1088,7 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 	if ((diff & CONFIG_DIFF_QOS) && c->cfg.qos.enabled) {
 		struct node *n = NULL;
 
-		trace("qos config changed\n");
+		cntlr_dbg(LOG_QOS, "qos config changed\n");
 
 		/* send the policy config cmdu to the marked agent */
 		list_for_each_entry(n, &c->nodelist, list) {

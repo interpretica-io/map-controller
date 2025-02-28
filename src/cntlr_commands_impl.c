@@ -38,9 +38,6 @@
 #include "cntlr_tlv.h"
 #include "cntlr_acs.h"
 #include "wifi_opclass.h"
-#if (EASYMESH_VERSION > 2)
-#include "cntlr_qos.h"
-#endif
 #include "cntlr_commands.h"
 #include "cntlr_commands_impl.h"
 
