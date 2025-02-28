@@ -54,7 +54,6 @@
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "utils/liblist.h"
-#include "backhaul_topology.h"
 #include "config.h"
 #include "sta.h"
 #include "steer.h"
@@ -63,6 +62,7 @@
 #include "steer.h"
 #include "steer_module.h"
 #include "scan.h"
+#include "topology.h"
 #include "cntlr_ubus.h"
 
 #include "cntlr_cmdu.h"

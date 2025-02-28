@@ -46,8 +46,7 @@
 #include "cntlr_ubus.h"
 #include "cntlr_tlv.h"
 #include "cntlr_cmdu.h"
-#include "backhaul_topology.h"
-#include "backhaul_topology_dbg.h"
+#include "topology.h"
 #include "cntlr_ubus.h"
 
 #define OBJECT_INVALID	((uint32_t)-1)

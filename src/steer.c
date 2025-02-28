@@ -48,7 +48,7 @@
 #include "utils/utils.h"
 #include "utils/debug.h"
 #include "utils/liblist.h"
-#include "backhaul_topology.h"
+#include "topology.h"
 #include "config.h"
 #include "sta.h"
 #include "steer_module.h"

@@ -51,7 +51,7 @@
 #include "cntlr.h"
 #include "steer.h"
 #include "steer_module.h"
-#include "backhaul_topology.h"
+#include "topology.h"
 #include "cntlr_ubus.h"
 #include "cntlr_ubus_dbg.h"
 #include "cntlr_map.h"
