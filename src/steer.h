@@ -1,5 +1,5 @@
 /*
- * steer.h - header for defining a new steering module
+ * steer.h - steering functions.
  *
  * Copyright (C) 2022 IOPSYS Software Solutions AB. All rights reserved.
  *
