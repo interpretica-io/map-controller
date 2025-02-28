@@ -64,7 +64,7 @@
 #if (EASYMESH_VERSION > 2)
 
 
-const char *cntlr_qos_type2str(uint8_t type)
+const char *cntlr_qos_type2str(enum qos_rule_type type)
 {
 	if (type == QOS_RULE_TYPE_DSCP_PCP)
 		return "dscp_pcp";
@@ -74,6 +74,7 @@ const char *cntlr_qos_type2str(uint8_t type)
 		return "scs";
 	else if (type == QOS_RULE_TYPE_MGMT)
 		return "mgmt";
+
 	return "Unknown";
 }
 

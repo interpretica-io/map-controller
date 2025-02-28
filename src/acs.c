@@ -43,7 +43,7 @@
 #include "wifi_opclass.h"
 #include "cntlr_tlv.h"
 #include "cntlr_cmdu.h"
-#include "cntlr_acs.h"
+#include "acs.h"
 
 
 void cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio)

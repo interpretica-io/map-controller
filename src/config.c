@@ -2927,7 +2927,7 @@ int cntlr_config_clean(struct controller_config *cfg)
 	clean_agent_policies(cfg); /* cleans nodelist */
 	clean_radio_list(&cfg->radiolist);
 #if (EASYMESH_VERSION > 2)
-	list_flush(&cfg.qos.rule, struct qos_rule, list);
+	list_flush(&cfg->qos.rule, struct qos_rule, list);
 	list_flush(&cfg->qos.policy.mscs_disallowed, struct qos_mgmt_policy_elem, list);
 	list_flush(&cfg->qos.policy.scs_disallowed, struct qos_mgmt_policy_elem, list);
 #endif

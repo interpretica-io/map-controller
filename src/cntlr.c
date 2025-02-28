@@ -56,7 +56,7 @@
 #include "cntlr_ubus_dbg.h"
 #include "cntlr_map.h"
 #include "cntlr_cmdu.h"
-#include "cntlr_acs.h"
+#include "acs.h"
 #include "wifi_opclass.h"
 
 #define map_plugin	"ieee1905.map"

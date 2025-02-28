@@ -56,7 +56,7 @@
 #include "cntlr_tlv.h"
 #include "cntlr_cmdu.h"
 
-#include "cntlr_acs.h"
+#include "acs.h"
 #include "wifi_opclass.h"
 
 #include "cntlr_commands.h"

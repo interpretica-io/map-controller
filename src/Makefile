@@ -3,6 +3,11 @@ CFLAGS+=-I. -Iutils -D_GNU_SOURCE
 #CFLAGS+= -g -Wall -Werror
 CFLAGS+= -g -Wall
 
+ifeq (,$(findstring EASYMESH_VERSION,$(CFLAGS)))
+$(info 'EASYMESH_VERSION is not set. Build for 6')
+CFLAGS+=-DEASYMESH_VERSION=6
+endif
+
 OBJS = \
 	timer.o \
 	utils/debug.o \
@@ -19,7 +24,7 @@ OBJS = \
 	cntlr_map.o \
 	cntlr_tlv.o \
 	cntlr_cmdu.o \
-	cntlr_acs.o \
+	acs.o \
 	qos.o \
 	config.o \
 	main.o \
@@ -46,7 +51,6 @@ HOOKS = pre-commit
 
 all: $(EXECS) plugins
 
-
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
 
@@ -55,7 +59,7 @@ mapcontroller: $(OBJS)
 
 plugins:
 	@echo "$(plugin_subdirs)"
-	for i in $(plugin_subdirs); do [ -d $$i ] && $(MAKE) -C $$i all; done
+	for i in $(plugin_subdirs); do [ -d $$i ] && CFLAGS="$(CFLAGS)" $(MAKE) -C $$i all; done
 
 install-hooks:
 	$(foreach hook, $(HOOKS), ln -s -f ../../hooks/$(hook) ../.git/hooks/$(hook);)
