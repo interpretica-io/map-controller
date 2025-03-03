@@ -1004,7 +1004,7 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		[STEER_RPT_RCPI_TH_6G] = { .name = "report_rcpi_threshold_6g", .type = UCI_TYPE_STRING },
 		[STEER_PLUGIN_ENABLED] = { .name = "plugins_enabled", .type = UCI_TYPE_STRING },
 		[STEER_PLUGIN_POLICY] = { .name = "plugins_policy", .type = UCI_TYPE_STRING },
-		[STEER_PLUGINS] = { .name = "plugins", .type = UCI_TYPE_STRING },
+		[STEER_PLUGINS] = { .name = "plugins", .type = UCI_TYPE_LIST },
 	};
 	struct uci_option *tb[NUM_STEER_ATTRS];
 	struct steer_policy *sc = &cc->steer;
