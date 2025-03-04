@@ -230,18 +230,8 @@ We’re currently working on removal of that check in ESL, so that neighbor_list
 
 Function(s) from where the steering method of the steer plugin gets called & how the result/verdict is handled
 
-if (RCPI < rcfg.report_rcpi_threshold)
-then send 'Associated STA Link Metrics Response' to the Controller
-
-**src/agent.c**
-``` C
-w->rcpi_threshold_timer.cb = agent_rcpi_thresold_timer_cb;
-agent_rcpi_thresold_timer_cb()
-	list_for_each_entry(s, &fh->stalist, list) {
-		rcpi = rssi_to_rcpi(s->rssi[0]);
-            	if (rcpi < rcfg->rcpi_threshold) {
-			cmdu = agent_gen_assoc_sta_metric_responsex(a, a->cntlr_almac, s, fh);
-```
+If a stations RCPI drops beneath the configured `report_rcpi_threshold` of the respective radio,
+then the agent is expected send 'Associated STA Link Metrics Response' to the Controller
 
 **src/cntlr_map.c**
 ``` C
