@@ -633,7 +633,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		return 0;
 	}
 
-	if (s->sta->rcpi < sc->report_rcpi_threshold) {
+	if (s->sta->rcpi < s->bss.report_rcpi_threshold) {
 		int ret;
 
 		if (!st->lowrcpi_epoch) {
@@ -671,7 +671,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		UNUSED(best_rcpi);
 
 		if (best_found) {
-			if (s->sta->rcpi <= sc->rcpi_threshold) {
+			if (s->sta->rcpi <= s->bss.rcpi_threshold) {
 				memcpy(s->target.bssid, best_bssid, 6);
 				memcpy(s->target.agent, best_agent, 6);
 				s->target.channel = best_channel;
@@ -720,7 +720,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		UNUSED(best_agent);
 
 		if (best_found) {
-			if (s->sta->rcpi <= sc->rcpi_threshold) {
+			if (s->sta->rcpi <= s->bss.rcpi_threshold) {
 				//TODO: find agent from best_bssid
 				if (!memcmp(best_bssid, s->bss.bssid, 6)) {
 					cntlr_dbg(LOG_STEER,
