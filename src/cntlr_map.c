@@ -1229,7 +1229,6 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 				struct node *n)
 {
 	trace("%s: --->\n", __func__);
-
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_autoconfig_band *freq;
 	struct tlv_aladdr *aladdr;
@@ -1242,57 +1241,58 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	uint8_t hashlen;
 	uint8_t *hash;
 #endif
-	struct tlv *t;
-	struct cmdu_buff *cmdu;
-	uint8_t almacaddr[6] = {0};
 	struct tlv *tv[7][TLV_MAXNUM] = {0};
-	int ret = 0;
+	uint8_t almacaddr[6] = {0};
 	char freq_band[8] = {0};
+	struct cmdu_buff *cmdu;
+	struct tlv *t;
+	int ret = 0;
 
 	if (cmdu_get_mid(rx_cmdu) == c->mid_5g ||
 	    cmdu_get_mid(rx_cmdu) == c->mid_2g) {
-		dbg("|%s:%d| Drop search from self!\n", __func__,
-		    __LINE__);
+		cntlr_dbg(LOG_APCFG, "%s: Ignore AP-autoconfig search from self\n",
+			  __func__);
 		return -1;
 	}
 
 	t = map_cmdu_get_tlv(rx_cmdu, TLV_TYPE_AL_MAC_ADDRESS_TYPE);
 	if (!t) {
-		dbg("|%s:%d| Malformed topology notification!\n", __func__,
-		    __LINE__);
+		cntlr_dbg(LOG_APCFG,
+			  "%s: Ignore AP-autoconfig search missing AL-macaddress TLV\n",
+			  __func__);
 		return -1;
 	}
 
 	aladdr = (struct tlv_aladdr *) t->data;
-
 	memcpy(almacaddr, aladdr->macaddr, 6);
-
 	if (hwaddr_is_zero(almacaddr)) {
-		trace("%s: Discard ap-autoconfig search from aladdr = 0!\n",
-			__func__);
-
+		cntlr_dbg(LOG_APCFG,
+			  "%s: Ignore AP-autoconfig search with AL-macaddress = 0\n",
+			  __func__);
 		return -1;
 	}
 
 	n = cntlr_add_node(c, almacaddr);
 	if (!n) {
-		err("|%s:%d| node allocation for "MACFMT" failed!\n",
-		      __func__, __LINE__, MAC2STR(almacaddr));
+		cntlr_err(LOG_APCFG, "%s: node allocation for "MACFMT" failed!\n",
+			  __func__, MAC2STR(almacaddr));
 		return -1;
 	}
 
 	cntlr_set_link_profile(c, n, rx_cmdu);
 
 	if (!map_cmdu_validate_parse(rx_cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		cntlr_dbg(LOG_APCFG,
+			  "%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+			  __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
 	if (tv[AP_AUTOCONFIGURATION_SEARCH_SEARCHED_ROLE_IDX][0]->data[0]
 			!= IEEE80211_ROLE_REGISTRAR) {
-		trace("%s: Discard ap-autoconfig search for role != registrar\n",
-			__func__);
+		cntlr_dbg(LOG_APCFG,
+			  "%s: Ignore AP-autoconfig search for role != registrar\n",
+			  __func__);
 		return -1;
 	}
 
@@ -1301,8 +1301,9 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	if (freq->band != IEEE80211_FREQUENCY_BAND_2_4_GHZ &&
 	    freq->band != IEEE80211_FREQUENCY_BAND_5_GHZ &&
 	    freq->band != IEEE80211_FREQUENCY_BAND_6_GHZ) {
-		trace("%s: Discard ap-autoconfig search for invalid WiFi band %d\n",
-			__func__, freq->band);
+		cntlr_dbg(LOG_APCFG,
+			  "%s: Ignore AP-autoconfig search for unsupported WiFi band %d\n",
+			  __func__, freq->band);
 		return -1;
 	}
 
@@ -1358,10 +1359,11 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 		hashlen = tv[6][0]->data[offset++];
 		hash = &tv[6][0]->data[offset];
 
-		dump(hash, hashlen, "autoconf search chirp hash");
+		dump(hash, hashlen, "AP-autoconfig search chirp hash");
 #ifdef USE_LIBDPP
 		hash_known = dpp_is_peer_bootstrap_hash_known(c->dpp, hash, NULL);
 		if (hash_known) {
+			cntlr_dbg(LOG_DPP, "%s: Hash of DPP peer is known!\n", __func__);
 			ret = dpp_process_presence_announcement(c->dpp,
 								rx_cmdu->origin,
 								hash, hashlen, NULL);
@@ -1369,17 +1371,18 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 				event = dpp_sm_create_event(c->dpp, rx_cmdu->origin,
 								DPP_EVENT_RX_FRAME,
 								0, NULL);
-			} else
-				err("%s: Failed to process virt presence announcement!\n", __func__);
-		} else {
-			err("%s: Hash was not known!\n", __func__);
+			} else {
+				cntlr_dbg(LOG_DPP,
+					  "%s: Failed to process virt presence announcement!\n",
+					  __func__);
+			}
 		}
 #endif
 	}
 #endif
 
-	trace("%s: sending autoconfig response for band = %d, node %p\n",
-			__func__, freq->band, n);
+	cntlr_dbg(LOG_APCFG, "%s: sending AP-autoconfig response for band = %d to node %p\n",
+		  __func__, freq->band, n);
 
 	cmdu = cntlr_gen_ap_autoconfig_response(cntlr,
 #if (EASYMESH_VERSION >= 3)
@@ -1401,7 +1404,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 #if (EASYMESH_VERSION >= 3)
 #ifdef USE_LIBDPP
 	if (event) {
-		dbg("|%s:%d| Trigger dpp event\n", __func__, __LINE__);
+		cntlr_dbg(LOG_DPP, "%s: Trigger DPP event\n", __func__);
 		dpp_trigger(c->dpp, rx_cmdu->origin, event);
 	}
 #endif
@@ -1414,10 +1417,13 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
-	struct controller *c = (struct controller *) cntlr;
-	bool has_cntlr = false;
 	struct tlv *tv[AP_AUTOCONFIGURATION_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
-	int self_response = !memcmp(rx_cmdu->origin, c->almacaddr, 6);
+	struct controller *c = (struct controller *)cntlr;
+	bool has_cntlr = false;
+	int self_response;
+
+
+	self_response = !memcmp(rx_cmdu->origin, c->almacaddr, 6);
 
 	cntlr_set_link_profile(c, n, rx_cmdu);
 
@@ -1441,7 +1447,7 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct
 
 	/* if does not support controller - return */
 	if (!has_cntlr) {
-		dbg("autoconfig response does not support controller!\n");
+		cntlr_dbg(LOG_APCFG, "Ignore AP-autoconfig response from non-controller device\n");
 		return -1;
 	}
 
@@ -1450,13 +1456,14 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct
 	if (self_response)
 		return 0;
 
-	trace("Received AP-Autoconfig Response which was not from self, EMP %d\n", n->map_profile);
+	cntlr_dbg(LOG_APCFG, "%s: Received AP-autoconfig response from remote supporting EM-profile %d\n",
+		  __func__, n->map_profile);
 
 	if (c->state == CNTLR_INIT) {
 		uint32_t uci_obj;
 		int res;
 
-		trace("Disable and exit\n");
+		cntlr_dbg(LOG_APCFG, "%s: Disable and exit\n", __func__);
 		set_value_by_string("mapcontroller", "controller", "enabled", "0",
 				UCI_TYPE_STRING);
 		res = ubus_lookup_id(c->ubus_ctx, "uci", &uci_obj);
@@ -1474,9 +1481,11 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct
 					"commit", bb.head,
 					NULL, NULL,
 					2 * 1000);
-			if (res)
-				err("Failed to get 'commit' (ret = %d), "\
-					"exit anyway\n", res);
+			if (res) {
+				cntlr_err(LOG_APCFG,
+					  "%s: Failed to 'ubus uci commit {mapcontroller}' (ret = %d), "
+					  "exit anyway\n", __func__, res);
+			}
 			blob_buf_free(&bb);
 		}
 
@@ -1495,13 +1504,12 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 			     struct node *n)
 {
 	trace("%s: --->\n", __func__);
-
-	struct controller *c = (struct controller *) cntlr;
-	struct cmdu_buff *cmdu;
 	struct tlv *tv[AP_AUTOCONFIGURATION_WSC_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
-	struct tlv_ap_radio_basic_cap *ap_caps;
 	uint8_t wildcard[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+	struct controller *c = (struct controller *)cntlr;
+	struct tlv_ap_radio_basic_cap *ap_caps;
 	struct node_policy *np;
+	struct cmdu_buff *cmdu;
 	uint8_t wsc_mtype = 0;
 
 	if (!map_cmdu_validate_parse(rx_cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
@@ -1513,14 +1521,14 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 	wsc_mtype = wsc_get_message_type(tv[AP_AUTOCONFIGURATION_WSC_WSC_IDX][0]->data,
 					 tlv_length(tv[AP_AUTOCONFIGURATION_WSC_WSC_IDX][0]));
 	if (wsc_mtype != WPS_M1) {
-		dbg("%s: WSC msg not M1, drop\n", __func__);
+		cntlr_dbg(LOG_APCFG, "%s: Ignore WSC msg not M1\n", __func__);
 		return -1;
 	}
 
 	ap_caps = (struct tlv_ap_radio_basic_cap *)
 		tv[AP_AUTOCONFIGURATION_WSC_AP_RADIO_BASIC_CAPS_IDX][0]->data;
 
-	trace("%s: prepare autoconfig wsc response\n", __func__);
+	cntlr_dbg(LOG_APCFG, "%s: prepare AP-autoconfig WSC response\n", __func__);
 	cmdu = cntlr_gen_ap_autoconfig_wsc(cntlr, n, rx_cmdu, ap_caps->radio,
 					   tv[AP_AUTOCONFIGURATION_WSC_WSC_IDX][0],
 					   cmdu_get_mid(rx_cmdu));
@@ -1528,21 +1536,19 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 		return -1;
 
 	send_cmdu(c, cmdu);
-
 	cmdu_free(cmdu);
 
 	n->last_config = c->cfg.last_change;
 
-
 	np = cntlr_get_node_policy(&c->cfg, rx_cmdu->origin);
 	if (!np) {
-		dbg("|%s:%d| missing node policy for node almaaddrc:" MACFMT \
-		    "not sending policy config request\n", __func__, __LINE__,
-		    MAC2STR(rx_cmdu->origin));
+		cntlr_dbg(LOG_APCFG, "%s: missing policy for node " MACFMT
+			  "not sending policy config request\n", __func__,
+			  MAC2STR(rx_cmdu->origin));
 		return -1;
 	}
 
-	trace("%s: sending policy config request\n", __func__);
+	cntlr_dbg(LOG_APCFG, "%s: sending policy config request\n", __func__);
 	cmdu = cntlr_gen_policy_config_req(cntlr, rx_cmdu->origin, np, 1,
 			ap_caps->radio, 1, wildcard);
 	if (!cmdu)
