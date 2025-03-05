@@ -46,7 +46,7 @@
 #include "acs.h"
 
 
-void cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio)
+int cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio)
 {
 	/*
 	 * Build initial preferred opclasses from supported opclasses
@@ -54,6 +54,8 @@ void cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio)
 	 */
 	memcpy(&radio->pref_opclass, &radio->supp_opclass, sizeof(radio->pref_opclass));
 	wifi_opclass_set_preferences(&radio->pref_opclass, 15 << 4);
+
+	return radio->pref_opclass.num_opclass;
 }
 
 int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
@@ -91,7 +93,7 @@ int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t class
 
 void cntlr_radio_pref_opclass_dump(struct wifi_radio_element *radio)
 {
-	wifi_opclass_dump(&radio->pref_opclass);
+	wifi_opclass_dump(&radio->pref_opclass, "dev_pref_opclass", radio->macaddr);
 }
 
 void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio)
@@ -162,7 +164,7 @@ void cntlr_radio_pref_opclass_set_pref(struct wifi_radio_element *radio, uint8_t
 
 void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio)
 {
-	wifi_opclass_dump(&radio->cur_opclass);
+	wifi_opclass_dump(&radio->cur_opclass, "dev_cur_opclass", radio->macaddr);
 }
 
 static bool cntlr_radio_pref_opclass_expired(struct wifi_radio_element *radio)
@@ -197,7 +199,7 @@ int cntlr_acs_radio_channel_recalc(struct wifi_radio_element *radio, struct acs_
 
 	opclass = &radio->pref_opclass;
 
-	dbg("acs radio channel recalc " MACFMT " opclass %d bw %d skip_dfs %d\n",
+	cntlr_dbg(LOG_CHANNEL, "acs radio channel recalc " MACFMT " opclass %d bw %d skip_dfs %d\n",
 	    MAC2STR(radio->macaddr),
 	    params->opclass, params->bw, params->skip_dfs);
 
@@ -259,12 +261,12 @@ int cntlr_acs_radio_channel_recalc(struct wifi_radio_element *radio, struct acs_
 	if (!pref_best)
 		return -1;
 
-	dbg("acs radio " MACFMT " best pref %d vs current pref %d\n",
+	cntlr_dbg(LOG_CHANNEL, "acs radio " MACFMT " best pref %d vs current pref %d\n",
 	    MAC2STR(radio->macaddr), pref_best, pref_cur);
 
 	/* If current channel equal to best don't switch */
 	if (pref_cur == pref_best) {
-		dbg("acs skip - current channel %d is the best\n", params->best_channel);
+		cntlr_dbg(LOG_CHANNEL, "acs skip - current channel %d is the best\n", params->best_channel);
 		return -1;
 	}
 
@@ -287,7 +289,7 @@ int cntlr_acs_radio_channel_recalc(struct wifi_radio_element *radio, struct acs_
 	srand(time(NULL));
 	r = rand() % j;
 
-	dbg("acs radio " MACFMT " table size %d - rand %d, index %d\n",
+	cntlr_dbg(LOG_CHANNEL, "acs radio " MACFMT " table size %d - rand %d, index %d\n",
 	    MAC2STR(radio->macaddr), j, r, prefered[r]);
 
 	if (prefered[r] >= acs_params_num)
@@ -297,7 +299,7 @@ int cntlr_acs_radio_channel_recalc(struct wifi_radio_element *radio, struct acs_
 	params->best_bw = acs_params[prefered[r]].best_bw;
 	params->best_opclass = acs_params[prefered[r]].best_opclass;
 
-	dbg("acs radio " MACFMT " best chan %d/%d opclass %d\n",
+	cntlr_dbg(LOG_CHANNEL, "acs radio " MACFMT " best chan %d/%d opclass %d\n",
 	    MAC2STR(radio->macaddr),
 	    params->best_channel, params->best_bw, params->best_opclass);
 
@@ -348,7 +350,7 @@ void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs)
 
 	acs_params.skip_dfs = skip_dfs;
 
-	dbg("acs node channel recalc " MACFMT " skip_dfs %d\n",
+	cntlr_dbg(LOG_CHANNEL, "acs node channel recalc " MACFMT " skip_dfs %d\n",
 	    MAC2STR(node->almacaddr), acs_params.skip_dfs);
 
 	list_for_each_entry(r, &node->radiolist, list) {
@@ -362,7 +364,7 @@ void cntlr_acs_node_channel_recalc(struct node *node, bool skip_dfs)
 		if (WARN_ON(ret))
 			continue;
 
-		dbg("acs node " MACFMT " radio " MACFMT " new %d/%d opclass %d vs old %d/%d opclass %d\n",
+		cntlr_dbg(LOG_CHANNEL, "acs node " MACFMT " radio " MACFMT " new %d/%d opclass %d vs old %d/%d opclass %d\n",
 		    MAC2STR(node->almacaddr), MAC2STR(r->radio_el->macaddr), acs_params.best_channel,
 		    acs_params.best_bw, acs_params.best_opclass, cur_acs_params.best_channel,
 		    cur_acs_params.bw, cur_acs_params.opclass);
@@ -484,18 +486,18 @@ void cntlr_dfs_radio_cleanup(struct node *node, struct netif_radio *radio)
 {
 	struct cac_data cac_data = {};
 
-	dbg("dfs radio preCAC cleanup " MACFMT "\n", MAC2STR(radio->radio_el->macaddr));
+	cntlr_dbg(LOG_CHANNEL, "dfs radio preCAC cleanup " MACFMT "\n", MAC2STR(radio->radio_el->macaddr));
 	if (!cntlr_radio_is_ap_iface(radio)) {
-		dbg("dfs radio preCAC no AP ifaces, skip radio\n");
+		cntlr_dbg(LOG_CHANNEL, "dfs radio preCAC no AP ifaces, skip radio\n");
 		return;
 	}
 
 	if (!cntlr_dfs_get_cac_data(radio->radio_el, &cac_data)) {
-		dbg("dfs radio preCAC cleanup no channels left\n");
+		cntlr_dbg(LOG_CHANNEL, "dfs radio preCAC cleanup no channels left\n");
 		return;
 	}
 
-	dbg("dfs radio preCAC run chan %d opclass %d\n", cac_data.channel, cac_data.opclass);
+	cntlr_dbg(LOG_CHANNEL, "dfs radio preCAC run chan %d opclass %d\n", cac_data.channel, cac_data.opclass);
 	WARN_ON(cntlr_send_cac_req(node->cntlr, node->almacaddr, 1, &cac_data));
 }
 
@@ -503,7 +505,7 @@ void cntlr_dfs_node_cleanup(struct node *node)
 {
 	struct netif_radio *radio = NULL;
 
-	dbg("dfs node preCAC cleanup " MACFMT "\n", MAC2STR(node->almacaddr));
+	cntlr_dbg(LOG_CHANNEL, "dfs node preCAC cleanup " MACFMT "\n", MAC2STR(node->almacaddr));
 
 	list_for_each_entry(radio, &node->radiolist, list) {
 		cntlr_dfs_radio_cleanup(node, radio);

@@ -24,6 +24,7 @@ enum {
 	LOG_TS,		/* L2 Traffic Separation */
 	LOG_QOS,	/* QoS and Service Prioritization */
 	LOG_MISC,	/* Misc logs to aid debugging */
+	LOG_CHANNEL,	/* Channel preferences */
 	LOG_DEFAULT,	/* uncategorized messages */
 };
 

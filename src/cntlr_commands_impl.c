@@ -1119,7 +1119,7 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	wifi_opclass_dump(&opclass);
+	wifi_opclass_dump(&opclass, "chan_selection", radio_mac);
 
 	cmdu = cntlr_gen_channel_sel_request(c, agent_mac, radio_mac, &opclass);
 	if (!cmdu) {

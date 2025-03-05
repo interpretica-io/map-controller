@@ -1497,7 +1497,7 @@ int cntlr_gen_channel_pref(struct controller *c, struct cmdu_buff *frm,
 	for (i = 0; i < channel_nr; i++)
 		wifi_opclass_id_set_channel_preferences(&opclass, class_id, chanlist[i], pref << 4);
 
-	wifi_opclass_dump(&opclass);
+	wifi_opclass_dump(&opclass, "send_chan_pref", radio->radio_el->macaddr);
 
 	t = cmdu_reserve_tlv(frm, 1024);
 	if (!t)

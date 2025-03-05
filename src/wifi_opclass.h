@@ -14,7 +14,7 @@ int wifi_opclass_add_entry(struct wifi_radio_opclass *opclass, struct wifi_radio
 
 bool wifi_opclass_expired(struct wifi_radio_opclass *opclass, uint32_t seconds);
 void wifi_opclass_reset(struct wifi_radio_opclass *opclass);
-void wifi_opclass_dump(struct wifi_radio_opclass *opclass);
+void wifi_opclass_dump(struct wifi_radio_opclass *opclass, const char *name, uint8_t *radio);
 
 uint8_t wifi_opclass_get_id(struct wifi_radio_opclass *opclass, uint8_t channel, int bandwidth);
 void wifi_opclass_set_preferences(struct wifi_radio_opclass *opclass, uint8_t preference);

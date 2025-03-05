@@ -609,23 +609,27 @@ void wifi_opclass_reset(struct wifi_radio_opclass *opclass)
 	memset(opclass->opclass, 0, sizeof(opclass->opclass));
 }
 
-void wifi_opclass_dump(struct wifi_radio_opclass *opclass)
+void wifi_opclass_dump(struct wifi_radio_opclass *opclass, const char *name, uint8_t *radio)
 {
 	struct wifi_radio_opclass_entry *entry;
+	char radio_str[18] = {};
 	int i, j;
 
-	dbg(">>> opclass num: %d\n", opclass->num_opclass);
+	if (radio)
+		hwaddr_ntoa(radio, radio_str);
+
+	cntlr_dbg(LOG_CHANNEL, ">>> %s %s opclass num: %d\n", radio_str, name ? name : "", opclass->num_opclass);
 	for (i = 0; i < opclass->num_opclass; i++) {
 		entry = &opclass->opclass[i];
-		dbg("opclass: %u\n", entry->id);
+		cntlr_dbg(LOG_CHANNEL, "opclass: %u\n", entry->id);
 		for (j = 0; j < entry->num_channel; j++) {
-			dbg("\tchan %u pref %u reason %u\n",
+			cntlr_dbg(LOG_CHANNEL, "\tchan %u pref %u reason %u\n",
 			    entry->channel[j].channel,
 			    (entry->channel[j].preference & CHANNEL_PREF_MASK) >> 4,
 			    entry->channel[j].preference & CHANNEL_PREF_REASON);
 		}
 	}
-	dbg("<<<\n");
+	cntlr_dbg(LOG_CHANNEL, "<<<\n");
 }
 
 uint8_t wifi_opclass_get_id(struct wifi_radio_opclass *opclass, uint8_t channel, int bandwidth)

@@ -723,7 +723,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 	/* Check opclass preferency age */
 	if (cntlr_node_pref_opclass_expired(n)) {
-		trace("node " MACFMT " pref opclass expired\n", MAC2STR(n->almacaddr));
+		cntlr_trace(LOG_CHANNEL, "node " MACFMT " pref opclass expired\n", MAC2STR(n->almacaddr));
 		cntlr_send_channel_preference_query(c, n->almacaddr);
 	}
 
@@ -1791,7 +1791,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 			offset += sizeof(*op) + op->num_nonop_channel;
 		}
 
-		wifi_opclass_dump(opclass);
+		wifi_opclass_dump(opclass, "dev_supp_opclass", re->macaddr);
 	}
 
 
@@ -1897,7 +1897,8 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		if (!r)
 			continue;
 
-		cntlr_radio_pref_opclass_reset(r->radio_el);
+		if (!cntlr_radio_pref_opclass_reset(r->radio_el))
+			continue;
 
 		for (i = 0; i < num_opclass; i++) {
 			uint8_t opclass;
