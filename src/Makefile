@@ -4,8 +4,12 @@ CFLAGS+=-I. -Iutils -D_GNU_SOURCE
 CFLAGS+= -g -Wall
 
 ifeq (,$(findstring EASYMESH_VERSION,$(CFLAGS)))
-$(info 'EASYMESH_VERSION is not set. Build for 6')
+$(info EASYMESH_VERSION is not set. Build for 6)
+EASYMESH_VERSION=6
 CFLAGS+=-DEASYMESH_VERSION=6
+else
+EASYMESH_VERSION=$(patsubst -DEASYMESH_VERSION=%,%,$(filter -DEASYMESH_VERSION=%,$(CFLAGS)))
+$(info EASYMESH_VERSION passed is $(EASYMESH_VERSION))
 endif
 
 OBJS = \
@@ -47,12 +51,23 @@ plugin_sofile = $(wildcard $(d)/*.so)
 plugin_files = $(foreach d, $(plugin_subdirs), $(plugin_sofile))
 HOOKS = pre-commit
 
-.PHONY: all check clean plugins FORCE
+.PHONY: all version.h check clean plugins FORCE
 
-all: $(EXECS) plugins
+all: version $(EXECS) plugins
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
+
+version.h:
+	@(\
+	[ command -v git > /dev/null 2>&1 ] || { \
+		h=$(shell git rev-parse --short=8 HEAD); \
+	}; \
+	echo "const char *verstring = \"6.0\";" > $@; \
+	echo "const char *githash = \"$$h\";" >> $@; \
+	)
+
+version: version.h
 
 mapcontroller: $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
