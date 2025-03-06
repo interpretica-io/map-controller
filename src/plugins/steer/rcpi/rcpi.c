@@ -450,6 +450,7 @@ int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct steer_s
 
 		hwaddr_ntoa(nbr->agent, agent);
 		blobmsg_add_string(&bi, "agent", agent);
+		blobmsg_add_u32(&bi, "opclass", s->bss.opclass);
 		arr = blobmsg_open_array(&bi, "stalist");
 		blobmsg_add_string(&bi, "", stamac);
 		blobmsg_close_array(&bi, arr);
