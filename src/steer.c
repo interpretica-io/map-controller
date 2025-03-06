@@ -472,7 +472,7 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 
 				//TODO: appropriate check when 'is_bsta = true'
 
-				if (!p->bss->is_fbss || !p->bss->sta_assoc_allowed)
+				if (!p->bss->is_fbss /* || !p->bss->sta_assoc_allowed */)
 					continue;
 
 				memcpy(t->bssid, p->bss->bssid, 6);
