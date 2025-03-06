@@ -100,6 +100,7 @@ int cntlr_load_steer_module(struct controller *priv, const char *name,
 	memcpy(p, pp, sizeof(struct steer_control));
 	p->handle = handle;
 	p->controller = priv;
+	pp->controller = priv;
 	*sc = p;
 
 	if (p->init)

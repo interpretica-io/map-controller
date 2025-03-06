@@ -811,7 +811,6 @@ uint16_t cmdu_notifylist[] = {
 	CMDU_STEERING_COMPLETED,
 };
 
-extern struct steer_control rcpi;
 struct steer_control rcpi = {
 	.name = RCPI_PLUGIN_NAME,
 	.init = rcpi_steer_init,
