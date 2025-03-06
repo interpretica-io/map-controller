@@ -310,87 +310,11 @@ int handle_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	return 0;
 }
 
-#ifdef EASYMESH_VENDOR_EXT
-static int topology_response_vext(struct controller *c, struct node *n, struct tlv *tv[TLV_MAXNUM])
-{
-	const uint8_t vendor_oui[4] = {0};
-	uint32_t oui = 0;
-	int num = 0;
-
-
-	BUF_PUT_BE24(vendor_oui, EASYMESH_VENDOR_EXT_OUI_DEFAULT);
-#ifdef EASYMESH_VENDOR_EXT_OUI
-	oui = EASYMESH_VENDOR_EXT_OUI;
-	BUF_PUT_BE24(vendor_oui, oui);
-#endif
-
-	/* vendor tlv containing backhaul interfaces only */
-	while (num < TLV_MAXNUM && tv[num]) {
-		struct tlv_vendor_bbss *tlv;
-		int i, offset = 0;
-
-		tlv = (struct tlv_vendor_bbss *)tv[num]->data;
-		if (!tlv)
-			return -1;
-
-		if (memcmp(tlv->vendor_impl.vendor.oui, vendor_oui, 3) ||
-			tlv->vendor_impl.vendor_type != TLV_VENDOR_TYPE_IMPL_BBSS) {
-			num++;
-			continue;
-		}
-
-		offset += sizeof(struct tlv_vendor_impl); /* vendor header */
-
-		offset += 1; /* num_radios */
-
-		for (i = 0; i < tlv->num_radios; i++) {
-			uint8_t num_bss = 0;
-			struct netif_radio *r;
-			int j;
-
-			r = cntlr_node_add_radio(c, n,
-					(uint8_t *)&tv[num]->data[offset]);
-			if (!r)
-				return -1; /* FIXME: continue + proper offset shift */
-
-			offset += 6; /* macaddr */
-
-			memcpy(&num_bss, &tv[num]->data[offset], 1);
-
-			offset += 1; /* num_bss */
-
-			for (j = 0; j < num_bss; j++) {
-				struct netif_iface *fh;
-
-				fh = cntlr_radio_add_iface(c, r,
-						(uint8_t *)&tv[num]->data[offset]);
-				if (!fh)
-					return -1; /* FIXME: continue + proper offset shift */
-
-				fh->bss->is_bbss = true;
-				fh->bss->is_fbss = false;
-
-				fh->radio = r;
-
-				offset += 6; /* macaddr */
-			}
-		}
-
-		num++;
-	}
-
-	return 0;
-}
-#endif
 
 int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	struct controller *c = (struct controller *) cntlr;
-#ifdef EASYMESH_VENDOR_EXT
-	struct tlv *tv[TOPOLOGY_RESPONSE_NUM_OF_TLV_TYPES + 1][TLV_MAXNUM] = {0};
-#else
 	struct tlv *tv[TOPOLOGY_RESPONSE_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
-#endif
 	struct bh_topology_dev *bh_topo_dev = NULL;
 	const struct tlv_1905neighbor *neighbor_tlvs[TLV_MAXNUM] = { NULL };
 	uint8_t neigh_tlv_cnt = 0;
@@ -537,14 +461,6 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	/* map profile info stored for each node */
 	if (tv[TOPOLOGY_RESPONSE_MULTIAP_PROFILE_IDX][0])
 		dbg("\t agent profile %d\n", n->map_profile);
-
-#ifdef EASYMESH_VENDOR_EXT
-#define TOPOLOGY_RESPONSE_VENDOR_EXT TOPOLOGY_RESPONSE_NUM_OF_TLV_TYPES
-	// EASYMESH_VENDOR_EXT is always last (no matter cmdu matches R2 or R4 profile),
-	// validate_topology_response() works this way
-	if (topology_response_vext(c, n, tv[TOPOLOGY_RESPONSE_VENDOR_EXT]))
-		return -1;
-#endif /*EASYMESH_VENDOR_EXT*/
 
 #if (EASYMESH_VERSION >= 3)
 	if (tv[TOPOLOGY_RESPONSE_BSS_CONFIGURATION_REPORT_IDX][0]
