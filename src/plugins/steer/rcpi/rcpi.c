@@ -488,10 +488,9 @@ int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct steer_s
 int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
 {
 	void *cntlr = ((struct steer_control *)(sc->self))->controller;
+	struct steer_sta_target_bss *nbr;
 	struct blob_buf bi = { 0 };
 	struct blob_buf bo = { 0 };
-	char stamac[18] = {0};
-	char agent[18] = {0};
 	int ret = 0;
 	void *arr;
 
@@ -504,22 +503,26 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 	blob_buf_init(&bi, 0);
 	blob_buf_init(&bo, 0);
 
-	hwaddr_ntoa(s->bss.agent, agent);
-	blobmsg_add_string(&bi, "agent", agent);
+	blobmsg_add_macaddr(&bi, "agent", s->bss.agent);
+	blobmsg_add_macaddr(&bi, "sta", s->sta->macaddr);
+	blobmsg_add_u32(&bi, "opclass", s->bss.opclass);
+	blobmsg_add_u32(&bi, "channel", s->bss.channel);
 
-	hwaddr_ntoa(s->sta->macaddr, stamac);
-	blobmsg_add_string(&bi, "sta", stamac);
+	/* One/first Nbr bssid to be queried is added directly in the request */
+	nbr = &s->nbrlist[0];
+	blobmsg_add_macaddr(&bi, "bssid", nbr->bssid);
+	blobmsg_add_u32(&bi, "opclass", nbr->opclass);
+	blobmsg_add_u32(&bi, "channel", nbr->channel);
 
-	/* Request beacon reports from all neighbor fBSSs */
+	/* Additional bssids queried are added in channel-report in the request */
 	arr = blobmsg_open_array(&bi, "channel_report");
-	for (int i = 0; i < s->num_nbr; i++) {
-		struct steer_sta_target_bss *nbr = &s->nbrlist[i];
-		//char bssid[18] = {0};
+	for (int i = 1; i < s->num_nbr; i++) {
 		void *tt;
 
+		nbr = &s->nbrlist[i];
+
 		tt = blobmsg_open_table(&bi, "");
-		//hwaddr_ntoa(nbr->bssid, bssid);
-		//blobmsg_add_string(&bi, "bssid", bssid);
+		blobmsg_add_macaddr(&bi, "bssid", nbr->bssid);
 		blobmsg_add_u32(&bi, "opclass", nbr->opclass);
 		blobmsg_add_u32(&bi, "channel", nbr->channel);
 		blobmsg_close_table(&bi, tt);
