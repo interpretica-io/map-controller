@@ -384,6 +384,7 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 
 	trace("%s:--->\n", __func__);
 	memcpy(ss->bss.bssid, s->bssid, 6);
+	memcpy(ss->bss.agent, s->agent_almacaddr, 6);
 
 	r = cntlr_find_radio_with_bssid(c, s->bssid);
 	if (r) {
