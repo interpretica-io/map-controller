@@ -505,8 +505,6 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 
 	blobmsg_add_macaddr(&bi, "agent", s->bss.agent);
 	blobmsg_add_macaddr(&bi, "sta", s->sta->macaddr);
-	blobmsg_add_u32(&bi, "opclass", s->bss.opclass);
-	blobmsg_add_u32(&bi, "channel", s->bss.channel);
 
 	/* One/first Nbr bssid to be queried is added directly in the request */
 	nbr = &s->nbrlist[0];
