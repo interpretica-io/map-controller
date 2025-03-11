@@ -502,6 +502,9 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 		struct blob_buf bo = { 0 };
 		//void *arr;
 
+		cntlr_dbg(LOG_STEER, "%s: Nbr-AP " MACFMT ", opclass = %d, channel = %d\n",
+			  __func__, MAC2STR(nbr->bssid), nbr->opclass, nbr->channel);
+
 		/* skip off-channel request now */
 		if (s->bss.channel != nbr->channel)
 			continue;
@@ -625,9 +628,13 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		st->sta = s;
 
 	cntlr_dbg(LOG_STEER,
-		  "%s: STA " MACFMT " has RCPI = %u\n",
-		  __func__, MAC2STR(s->sta->macaddr),
-		  s->sta->rcpi);
+		  "%s: Params: rcpi-report-threshold = %u, rcpi-steer-threshold = %u\n",
+		  __func__, s->bss.report_rcpi_threshold, s->bss.rcpi_threshold);
+
+	cntlr_dbg(LOG_STEER,
+		  "%s: STA " MACFMT " connected to " MACFMT " on Channel %d has RCPI = %u\n",
+		  __func__, MAC2STR(s->sta->macaddr), MAC2STR(s->bss.bssid),
+		  s->bss.channel, s->sta->rcpi);
 
 	if (sc->max_btm_attempt != DEFAULT_MAX_STEER_ATTEMPT &&
 	    st->num_steer_attempt > sc->max_btm_attempt) {
