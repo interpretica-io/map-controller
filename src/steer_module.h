@@ -74,6 +74,8 @@ struct steer_sta_current_bss {
 	uint8_t opclass;	/* operating opclass */
 	uint8_t channel;	/* beacon channel (20MHz) */
 	uint8_t agent[6];	/* agent AL-macaddress this bss belongs to */
+	uint8_t ssidlen;
+	uint8_t ssid[33];
 
 	/* following are filled-in from radio-policy of the agent node */
 	uint8_t rcpi_threshold;
