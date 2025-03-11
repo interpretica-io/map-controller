@@ -488,11 +488,7 @@ int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct steer_s
 int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
 {
 	void *cntlr = ((struct steer_control *)(sc->self))->controller;
-	struct steer_sta_target_bss *nbr;
-	struct blob_buf bi = { 0 };
-	struct blob_buf bo = { 0 };
 	int ret = 0;
-	void *arr;
 
 	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
 
@@ -500,60 +496,70 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 	if (s->num_nbr == 0)
 		return -1;
 
-	blob_buf_init(&bi, 0);
-	blob_buf_init(&bo, 0);
+	for (int i = 0; i < s->num_nbr; i++) {
+		struct steer_sta_target_bss *nbr = &s->nbrlist[i];
+		struct blob_buf bi = { 0 };
+		struct blob_buf bo = { 0 };
+		//void *arr;
 
-	blobmsg_add_macaddr(&bi, "agent", s->bss.agent);
-	blobmsg_add_macaddr(&bi, "sta", s->sta->macaddr);
-	blobmsg_add_string(&bi, "ssid", s->bss.ssid);
+		/* skip off-channel request now */
+		if (s->bss.channel != nbr->channel)
+			continue;
 
-	/* One/first Nbr bssid to be queried is added directly in the request */
-	nbr = &s->nbrlist[0];
-	blobmsg_add_u32(&bi, "opclass", nbr->opclass);
-	blobmsg_add_u32(&bi, "channel", nbr->channel);
+		blob_buf_init(&bi, 0);
+		blob_buf_init(&bo, 0);
 
-	/* Additional bssids queried are added in channel-report in the request */
-	arr = blobmsg_open_array(&bi, "channel_report");
-	for (int i = 1; i < s->num_nbr; i++) {
-		void *tt, *arr2;
+		blobmsg_add_macaddr(&bi, "agent", s->bss.agent);
+		blobmsg_add_macaddr(&bi, "sta", s->sta->macaddr);
+		blobmsg_add_string(&bi, "ssid", (char *)s->bss.ssid);
 
-		nbr = &s->nbrlist[i];
-
-		tt = blobmsg_open_table(&bi, "");
-		//blobmsg_add_macaddr(&bi, "bssid", nbr->bssid);
+		blobmsg_add_macaddr(&bi, "bssid", nbr->bssid);
 		blobmsg_add_u32(&bi, "opclass", nbr->opclass);
-		arr2 = blobmsg_open_array(&bi, "channels");
-		blobmsg_add_u32(&bi, "", nbr->channel);
-		blobmsg_close_array(&bi, arr2);
+		blobmsg_add_u32(&bi, "channel", nbr->channel);
 
-		blobmsg_close_table(&bi, tt);
-	}
-	blobmsg_close_array(&bi, arr);
+		/*
+		arr = blobmsg_open_array(&bi, "channel_report");
+		for (int i = 1; i < s->num_nbr; i++) {
+			void *tt, *arr2;
 
-	ret = COMMAND(query_beacon_metrics)(cntlr, bi.head, &bo);
-	if (!ret) {
-		struct blob_attr *tb[2];
-		const struct blobmsg_policy rattr[2] = {
-			[0] = { .name = "mid", .type = BLOBMSG_TYPE_INT32 },
-			[1] = { .name = "status", .type = BLOBMSG_TYPE_STRING }
-		};
+			nbr = &s->nbrlist[i];
 
-		blobmsg_parse(rattr, 2, tb, blob_data(bo.head), blob_len(bo.head));
+			tt = blobmsg_open_table(&bi, "");
+			blobmsg_add_u32(&bi, "opclass", nbr->opclass);
+			arr2 = blobmsg_open_array(&bi, "channels");
+			blobmsg_add_u32(&bi, "", nbr->channel);
+			blobmsg_close_array(&bi, arr2);
 
-		if (tb[0]) {
-			uint16_t req_mid = blobmsg_get_u32(tb[0]);
-
-			cntlr_dbg(LOG_STEER,
-				  "%s: req-bcn-metrics cmdu mid = %hu\n",
-				  __func__, req_mid);
+			blobmsg_close_table(&bi, tt);
 		}
-	} else {
-		cntlr_dbg(LOG_STEER,
-			  "%s: failed to send request-beacon-metrics\n", __func__);
-	}
+		blobmsg_close_array(&bi, arr);
+		*/
 
-	blob_buf_free(&bi);
-	blob_buf_free(&bo);
+		ret = COMMAND(query_beacon_metrics)(cntlr, bi.head, &bo);
+		if (!ret) {
+			struct blob_attr *tb[2];
+			const struct blobmsg_policy rattr[2] = {
+				[0] = { .name = "mid", .type = BLOBMSG_TYPE_INT32 },
+				[1] = { .name = "status", .type = BLOBMSG_TYPE_STRING }
+			};
+
+			blobmsg_parse(rattr, 2, tb, blob_data(bo.head), blob_len(bo.head));
+
+			if (tb[0]) {
+				uint16_t req_mid = blobmsg_get_u32(tb[0]);
+
+				cntlr_dbg(LOG_STEER,
+					  "%s: req-bcn-metrics cmdu mid = %hu\n",
+					  __func__, req_mid);
+			}
+		} else {
+			cntlr_dbg(LOG_STEER,
+				  "%s: failed to send request-beacon-metrics\n", __func__);
+		}
+
+		blob_buf_free(&bi);
+		blob_buf_free(&bo);
+	}
 
 	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
 	return ret;
