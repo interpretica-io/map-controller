@@ -401,7 +401,8 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 			ss->bss.report_util_threshold = rp->report_util_threshold;
 		}
 
-		ss->bss.opclass = r->radio_el->cur_opclass.opclass[0].id;
+		ss->bss.opclass = ctrl_radio_cur_opclass_id(r->radio_el);
+		ss->bss.channel = ctrl_radio_cur_opclass_ctrl_chan(r->radio_el);
 	}
 
 	/* update nbrlist */
