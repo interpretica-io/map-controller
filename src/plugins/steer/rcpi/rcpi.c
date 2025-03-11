@@ -505,24 +505,27 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 
 	blobmsg_add_macaddr(&bi, "agent", s->bss.agent);
 	blobmsg_add_macaddr(&bi, "sta", s->sta->macaddr);
+	blobmsg_add_string(&bi, "ssid", s->bss.ssid);
 
 	/* One/first Nbr bssid to be queried is added directly in the request */
 	nbr = &s->nbrlist[0];
-	blobmsg_add_macaddr(&bi, "bssid", nbr->bssid);
 	blobmsg_add_u32(&bi, "opclass", nbr->opclass);
 	blobmsg_add_u32(&bi, "channel", nbr->channel);
 
 	/* Additional bssids queried are added in channel-report in the request */
 	arr = blobmsg_open_array(&bi, "channel_report");
 	for (int i = 1; i < s->num_nbr; i++) {
-		void *tt;
+		void *tt, *arr2;
 
 		nbr = &s->nbrlist[i];
 
 		tt = blobmsg_open_table(&bi, "");
-		blobmsg_add_macaddr(&bi, "bssid", nbr->bssid);
+		//blobmsg_add_macaddr(&bi, "bssid", nbr->bssid);
 		blobmsg_add_u32(&bi, "opclass", nbr->opclass);
-		blobmsg_add_u32(&bi, "channel", nbr->channel);
+		arr2 = blobmsg_open_array(&bi, "channels");
+		blobmsg_add_u32(&bi, "", nbr->channel);
+		blobmsg_close_array(&bi, arr2);
+
 		blobmsg_close_table(&bi, tt);
 	}
 	blobmsg_close_array(&bi, arr);
