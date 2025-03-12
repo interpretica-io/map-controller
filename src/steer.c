@@ -23,7 +23,6 @@
 #include "timer.h"
 #include "wifi_dataelements.h"
 
-
 #if 0 // unused
 /* use unassociated STA measurements to steer */
 void cntlr_check_usta_steer(struct controller *c, struct sta *s)
@@ -383,6 +382,12 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 	struct netif_radio *r;
 
 	trace("%s:--->\n", __func__);
+	if (s->state == STA_DISCONNECTED) {
+		ss->bss.connected = 0;
+		return;
+	}
+
+	ss->bss.connected = 1;
 	memcpy(ss->bss.bssid, s->bssid, 6);
 	memcpy(ss->bss.agent, s->agent_almacaddr, 6);
 	memset(ss->bss.ssid, 0, sizeof(ss->bss.ssid));

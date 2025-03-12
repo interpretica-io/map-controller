@@ -173,13 +173,14 @@ int handle_topology_discovery(void *cntlr, struct cmdu_buff *cmdu,
 int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				  struct node *n)
 {
-	uint8_t almacaddr[6] = {0};
+	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tv[2][TLV_MAXNUM] = {0};
-	struct controller *c = (struct controller *) cntlr;
-	struct tlv *t;
+	uint8_t almacaddr[6] = {0};
 	struct tlv_aladdr *aladdr;
-	trace("%s: --->\n", __func__);
+	struct sta *s = NULL;
+	struct tlv *t;
 
+	trace("%s: --->\n", __func__);
 	t = map_cmdu_get_tlv(cmdu, TLV_TYPE_AL_MAC_ADDRESS_TYPE);
 	if (!t) {
 		dbg("%s: Ignore malformed Topology Notification\n", __func__);
@@ -206,20 +207,20 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 		return -1;
 	}
 
-	if (tv[TOPOLOGY_NOTIFICATION_CLIENT_ASSOCIATION_EVENT_IDX][0]) {
+	if (tv[1][0]) {
 		struct tlv_client_assoc_event *ev;
 		struct netif_iface *bsta_iface;
 		struct netif_iface *fh, *bh;
 		bool associated;
-		struct sta *s;
 
-		ev = (struct tlv_client_assoc_event *)tv[TOPOLOGY_NOTIFICATION_CLIENT_ASSOCIATION_EVENT_IDX][0]->data;
+		ev = (struct tlv_client_assoc_event *)tv[1][0]->data;
 		associated = !!(ev->event & BIT(7)) ? true : false;
 
 		fh = cntlr_find_fbss(c, ev->bssid);
 		bh = cntlr_find_bbss(c, ev->bssid);
 		if (!fh && !bh) {
-			cntlr_dbg(LOG_STA, "%s: Ignore unknown STA " MACFMT " %sassociation event on bssid " MACFMT "\n",
+			cntlr_dbg(LOG_STA,
+				  "%s: Ignore unknown STA " MACFMT " %sassociation event on bssid " MACFMT "\n",
 				  __func__,
 				  MAC2STR(ev->macaddr),
 				  associated ? "" : "dis",
@@ -245,7 +246,8 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				s->state = STA_ASSOCIATED;
 				memcpy(s->agent_almacaddr, almacaddr, 6);
 				node_add_sta(n, s);
-				return 0;
+
+				goto inform_steer_plugins;
 			}
 
 			/* remove sta from old-node and add to new-node */
@@ -285,6 +287,16 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 			   __func__, MAC2STR(s->macaddr),
 			   s->state == STA_ASSOCIATED ? "associated to" : "disconnected from",
 			   MAC2STR(s->agent_almacaddr));
+	}
+
+inform_steer_plugins:
+	if (s) {
+		cntlr_update_sta_steer_data(c, s);
+
+		if (c->cfg.steer.enable_sta_steer && !s->is_bsta)
+			cntlr_inform_steer_modules(c, s, CMDU_TYPE_TOPOLOGY_NOTIFICATION);
+		else if (c->cfg.steer.enable_bsta_steer && s->is_bsta)
+			cntlr_inform_bsteer_modules(c, s, CMDU_TYPE_TOPOLOGY_NOTIFICATION);
 	}
 
 	return 0;
@@ -2791,7 +2803,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			}
 		}
 
-		cntlr_dbg(LOG_STA, "%s: adding new Beacon-Report for STA" MACFMT "\n",
+		cntlr_dbg(LOG_STA, "%s: adding new Beacon-Report for STA " MACFMT "\n",
 			  __func__, MAC2STR(s->de_sta->macaddr));
 
 		memcpy(b->bssid, elem->bssid, 6);
