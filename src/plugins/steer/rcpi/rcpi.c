@@ -468,6 +468,11 @@ int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct steer_s
 		struct blob_buf bo = { 0 };
 		void *arr;
 
+
+		/* Skip querying STA's current Agent as it will return error */
+		if (!memcmp(s->bss.agent, nbr->agent, 6))
+			continue;
+
 		blob_buf_init(&bi, 0);
 		blob_buf_init(&bo, 0);
 
