@@ -473,6 +473,12 @@ int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct steer_s
 		if (!memcmp(s->bss.agent, nbr->agent, 6))
 			continue;
 
+		/* also skip querying for different band if bandsteer disabled */
+		if (!sc->bandsteer &&
+		    wifi_opclass_get_band(nbr->opclass) != wifi_opclass_get_band(s->bss.opclass)) {
+			continue;
+		}
+
 		blob_buf_init(&bi, 0);
 		blob_buf_init(&bo, 0);
 
