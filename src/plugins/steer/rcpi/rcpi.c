@@ -733,6 +733,9 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		  __func__, MAC2STR(s->sta->macaddr), MAC2STR(s->bss.bssid),
 		  s->bss.channel, s->sta->rcpi);
 
+	//debug
+	rcpi_dump_sta_table(sc);
+
 	if (sc->max_btm_attempt != DEFAULT_MAX_STEER_ATTEMPT &&
 	    st->num_steer_attempt > sc->max_btm_attempt) {
 		cntlr_dbg(LOG_STEER,
