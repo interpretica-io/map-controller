@@ -651,7 +651,7 @@ void rcpi_print_steer_sta_data(struct rcpi_steer_sta_data *st)
 	}
 }
 
-void rcpi_dump_sta_table(void *priv)
+void rcpi_dump_sta_table(void *priv, uint8_t *macaddr)
 {
 	struct rcpi_steer_control *ctl = (struct rcpi_steer_control *)priv;
 	struct rcpi_steer_sta_data *st = NULL;
@@ -663,8 +663,10 @@ void rcpi_dump_sta_table(void *priv)
 			continue;
 
 		hlist_for_each_entry(st, &ctl->sta_table[i], hlist) {
-			rcpi_print_steer_sta_data(st);
-			cntlr_dbg(LOG_STEER, "\n");
+			if (!macaddr || !memcmp(macaddr, st->macaddr, 6)) {
+				rcpi_print_steer_sta_data(st);
+				cntlr_dbg(LOG_STEER, "\n");
+			}
 		}
 	}
 	cntlr_dbg(LOG_STEER, "----------------------------\n");
@@ -740,7 +742,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		  s->bss.channel, s->sta->rcpi);
 
 	//debug
-	rcpi_dump_sta_table(sc);
+	rcpi_dump_sta_table(sc, s->sta->macaddr);
 
 	if (sc->max_btm_attempt != DEFAULT_MAX_STEER_ATTEMPT &&
 	    st->num_steer_attempt > sc->max_btm_attempt) {
@@ -765,6 +767,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		if (st->usta_query_sent) {
 			struct unassoc_sta_metrics *u = NULL;
 
+			cntlr_dbg(LOG_STEER, "%s: STA " MACFMT " s->unassoc_metriclist = %p\n", __func__, MAC2STR(s->sta->macaddr), s->unassoc_metriclist);
 			//debug
 			if (list_empty(s->unassoc_metriclist)) {
 				cntlr_dbg(LOG_STEER, "%s: STA " MACFMT " Unassoc-Measlist is empty\n",

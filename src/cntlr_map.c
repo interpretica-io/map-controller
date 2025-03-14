@@ -2661,6 +2661,12 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 				if (!u)
 					continue;
 
+				cntlr_dbg(LOG_STA,
+					  "%s: Adding Unassoc-metric for STA " MACFMT " add to list %p (%p)\n",
+					  __func__, MAC2STR(s->de_sta->macaddr),
+					  &s->de_sta->umetriclist,
+					  s->steer_data->unassoc_metriclist);
+
 				list_add(&u->list, &s->de_sta->umetriclist);
 				memcpy(u->agent_macaddr, cmdu->origin, 6);
 			}
@@ -2678,10 +2684,13 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 			u->ul_rcpi = b->ul_rcpi;
 			time(&u->rpt_time);
 
-			trace("\t\tu->agent.alid: " MACFMT "\n", MAC2STR(u->agent_macaddr));
-			trace("\t\tu->channel: %d\n", u->channel);
-			trace("\t\tu->time_delta: %u\n",BUF_GET_BE32(u->time_delta));
-			trace("\t\tu->ul_rcpi: %d\n", u->ul_rcpi);
+			cntlr_dbg(LOG_STA,
+				  "%s: STA " MACFMT " Agent = " MACFMT ", Ch = %u, ul-rcpi = %u\n",
+				  __func__,
+				  MAC2STR(s->de_sta->macaddr),
+				  MAC2STR(u->agent_macaddr),
+				  u->channel,
+				  u->ul_rcpi);
 
 			if (iidx < INFORM_STA_MAXNUM - 1)
 				inform_stalist[iidx++] = s;
