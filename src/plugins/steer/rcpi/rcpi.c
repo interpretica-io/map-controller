@@ -64,7 +64,11 @@ enum {
 /* per-sta steer context data */
 struct rcpi_steer_sta_data {
 	uint8_t macaddr[6];
-	uint8_t rcpi[NUM_RCPI_SAMPLES];	/* lastest rcpi samples */
+	time_t t0, tprev;
+	struct {
+		uint8_t sample;
+		uint8_t dt;
+	} rcpi[NUM_RCPI_SAMPLES];
 	uint8_t t;
 	uint8_t rcpi_hysteresis;
 	uint8_t rcpi_low_trigger_cnt;
@@ -616,15 +620,25 @@ void rcpi_reset_steer_sta_data(struct rcpi_steer_sta_data *st)
 
 void rcpi_print_steer_sta_data(struct rcpi_steer_sta_data *st)
 {
+#define NUM_USTA_METRICS	16
+#define NUM_BCN_METRICS		16
 	cntlr_dbg(LOG_STEER, "STA = " MACFMT "\n", MAC2STR(st->macaddr));
 	cntlr_dbg(LOG_STEER, "lowrcpi = %d\n", st->lowrcpi_epoch);
 	cntlr_dbg(LOG_STEER, "usta-query-sent = %d\n", st->usta_query_sent);
 	cntlr_dbg(LOG_STEER, "bcn-query-sent = %d\n", st->bcn_query_sent);
 	cntlr_dbg(LOG_STEER, "usta-metrics-processed = %d\n", st->usta_metrics_processed);
 	cntlr_dbg(LOG_STEER, "bcn-metrics-processed = %d\n", st->bcn_metrics_processed);
+	cntlr_dbg(LOG_STEER, "config: rcpi-report-threshold = %u\n",
+		  ((struct steer_sta *)st->sta)->bss.report_rcpi_threshold);
+	cntlr_dbg(LOG_STEER, "config: rcpi-steering-threshold = %u\n",
+		  ((struct steer_sta *)st->sta)->bss.rcpi_threshold);
+	cntlr_dbg(LOG_STEER, "config: rcpi-hysteresis = %u\n", st->rcpi_hysteresis);
+	cntlr_dbg(LOG_STEER, "config: rcpi-low-trigger-cnt = %u\n", st->rcpi_low_trigger_cnt);
+	cntlr_dbg(LOG_STEER, "config: rcpi-high-trigger-cnt = %u\n", st->rcpi_high_trigger_cnt);
+	cntlr_dbg(LOG_STEER, "config: diffsnr = %u\n", st->diffsnr);
 
 	if (st->t != 0) {
-		char rbuf[NUM_RCPI_SAMPLES * 4 + 64] = {0};
+		char rbuf[NUM_RCPI_SAMPLES * 10 + 64] = {0};
 		char buf[1024] = {0};
 		int comma = 0;
 		int start = 0;
@@ -634,19 +648,68 @@ void rcpi_print_steer_sta_data(struct rcpi_steer_sta_data *st)
 		if (st->t >= NUM_RCPI_SAMPLES)
 			start = st->t % NUM_RCPI_SAMPLES;
 
-		snprintf(buf, sizeof(buf) - 1, "rcpi = {");
+		snprintf(buf, sizeof(buf) - 1, "rcpi = [");
 
 		do {
 			snprintf(rbuf + strlen(rbuf),
-				 sizeof(rbuf) - 1 - strlen(rbuf), "%u,", st->rcpi[start]);
+				 sizeof(rbuf) - 1 - strlen(rbuf), "(%u,%u),",
+				 st->rcpi[start].dt, st->rcpi[start].sample);
 
 			start = (start + 1) % NUM_RCPI_SAMPLES;
 			comma = 1;
 		} while (start != end);
 
 		snprintf(buf + strlen(buf), sizeof(buf) - 1 - strlen(buf), "%s", rbuf);
-		snprintf(buf + strlen(buf) -comma , sizeof(buf) - 1 - strlen(buf), "%s", "}");
+		snprintf(buf + strlen(buf) -comma , sizeof(buf) - 1 - strlen(buf), "%s", "]");
 
+		cntlr_dbg(LOG_STEER, "%s\n", buf);
+	}
+
+	if (list_empty(((struct steer_sta *)st->sta)->unassoc_metriclist)) {
+		cntlr_dbg(LOG_STEER, "usta-metrics-list = []\n");
+	} else {
+		char ubuf[25 * NUM_USTA_METRICS] = {0};
+		struct unassoc_sta_metrics *u = NULL;
+		char buf[1024] = {0};
+		int comma = 1;
+		int cnt = 0;
+
+		snprintf(buf, sizeof(buf) - 1, "usta-metrics-list = [");
+		list_for_each_entry(u, ((struct steer_sta *)st->sta)->unassoc_metriclist, list) {
+			snprintf(ubuf + strlen(ubuf),
+				 sizeof(ubuf) - 1 - strlen(ubuf), "("MACFMT",%u),",
+				 MAC2STR(u->bssid), u->ul_rcpi);
+
+			cnt++;
+			if (cnt >= NUM_USTA_METRICS)
+				break;
+		}
+		snprintf(buf + strlen(buf), sizeof(buf) - 1 - strlen(buf), "%s", ubuf);
+		snprintf(buf + strlen(buf) - comma , sizeof(buf) - 1 - strlen(buf), "%s", "]");
+		cntlr_dbg(LOG_STEER, "%s\n", buf);
+	}
+
+	if (list_empty(((struct steer_sta *)st->sta)->meas_reportlist)) {
+		cntlr_dbg(LOG_STEER, "beacon-metrics-list = []\n");
+	} else {
+		char bbuf[25 * NUM_BCN_METRICS] = {0};
+		struct wifi_sta_meas_report *b = NULL;
+		char buf[1024] = {0};
+		int comma = 1;
+		int cnt = 0;
+
+		snprintf(buf, sizeof(buf) - 1, "beacon-metrics-list = [");
+		list_for_each_entry(b, ((struct steer_sta *)st->sta)->meas_reportlist, list) {
+			snprintf(bbuf + strlen(bbuf),
+				 sizeof(bbuf) - 1 - strlen(bbuf), "("MACFMT",%u),",
+				 MAC2STR(b->bssid), b->rcpi);
+
+			cnt++;
+			if (cnt >= NUM_BCN_METRICS)
+				break;
+		}
+		snprintf(buf + strlen(buf), sizeof(buf) - 1 - strlen(buf), "%s", bbuf);
+		snprintf(buf + strlen(buf) - comma , sizeof(buf) - 1 - strlen(buf), "%s", "]");
 		cntlr_dbg(LOG_STEER, "%s\n", buf);
 	}
 }
@@ -665,7 +728,6 @@ void rcpi_dump_sta_table(void *priv, uint8_t *macaddr)
 		hlist_for_each_entry(st, &ctl->sta_table[i], hlist) {
 			if (!macaddr || !memcmp(macaddr, st->macaddr, 6)) {
 				rcpi_print_steer_sta_data(st);
-				cntlr_dbg(LOG_STEER, "\n");
 			}
 		}
 	}
@@ -701,6 +763,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		st->sta = s;
 		memcpy(st->macaddr, s->sta->macaddr, 6);
 		st->t = 0;
+		time(&st->t0);
 		st->diffsnr = sc->diffsnr;
 		st->rcpi_hysteresis = sc->rcpi_hysteresis;
 		st->rcpi_low_trigger_cnt = DEFAULT_RCPI_LOW_CNT;
@@ -729,12 +792,14 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		return 0;
 	}
 
-	st->rcpi[st->t % NUM_RCPI_SAMPLES] = s->sta->rcpi;
-	st->t++;
-
-	cntlr_dbg(LOG_STEER,
-		  "%s: Params: rcpi-report-threshold = %u, rcpi-steer-threshold = %u\n",
-		  __func__, s->bss.report_rcpi_threshold, s->bss.rcpi_threshold);
+	/* update STA's rcpi samples */
+	if (rxcmdu_type == CMDU_ASSOC_STA_LINK_METRICS_RESPONSE ||
+	    rxcmdu_type == CMDU_AP_METRICS_RESPONSE) {
+		st->rcpi[st->t % NUM_RCPI_SAMPLES].sample = s->sta->rcpi;
+		st->rcpi[st->t % NUM_RCPI_SAMPLES].dt = st->tprev ? difftime(now, st->tprev) : 0;
+		st->t++;
+		st->tprev = now;
+	}
 
 	cntlr_dbg(LOG_STEER,
 		  "%s: STA " MACFMT " connected to " MACFMT " on channel %d has RCPI = %u\n",
@@ -767,7 +832,6 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		if (st->usta_query_sent) {
 			struct unassoc_sta_metrics *u = NULL;
 
-			cntlr_dbg(LOG_STEER, "%s: STA " MACFMT " s->unassoc_metriclist = %p\n", __func__, MAC2STR(s->sta->macaddr), s->unassoc_metriclist);
 			//debug
 			if (list_empty(s->unassoc_metriclist)) {
 				cntlr_dbg(LOG_STEER, "%s: STA " MACFMT " Unassoc-Measlist is empty\n",
