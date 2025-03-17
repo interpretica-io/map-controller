@@ -828,6 +828,9 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 
 	cntlr_trace(LOG_STEER, "%s: STA " MACFMT " --------->\n", __func__, MAC2STR(s->sta->macaddr));
 
+	s->verdict = STEER_VERDICT_UNDECIDED;
+	s->reason = STEER_REASON_UNDEFINED;
+
 	if (!st) {
 		int idx = sta_table_hash(s->sta->macaddr);
 
