@@ -634,6 +634,7 @@ void rcpi_reset_steer_sta_data(struct rcpi_steer_sta_data *st)
 	st->lowrcpi_epoch = 0;
 	st->cleanup = false;
 	st->steer_attempt_pending = false;
+	st->num_steer_attempt = 0;
 }
 
 void rcpi_print_steer_sta_data(struct rcpi_steer_sta_data *st)
@@ -812,6 +813,23 @@ int rcpi_sta_trigger_check(struct rcpi_steer_sta_data *st)
 	return RCPI_TRIGGER_NOP;
 }
 
+int rcpi_steer_ok(struct rcpi_steer_sta_data *st)
+{
+	struct steer_sta *s = ((struct steer_sta *)st->sta);
+
+	s->reason = STEER_REASON_LOW_RCPI;
+	s->verdict = STEER_VERDICT_OK;
+	st->num_steer_attempt++;
+	st->steer_attempt_pending = true;
+
+	cntlr_dbg(LOG_STEER,
+		  "rcpi_steer: decision is steer STA " MACFMT " to new AP " MACFMT "\n",
+		  MAC2STR(s->sta->macaddr),
+		  MAC2STR(s->target.bssid));
+
+	return 0;
+}
+
 int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 {
 	struct rcpi_steer_control *sc = (struct rcpi_steer_control *)priv;
@@ -890,7 +908,8 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 
 		rcpi_trigger = rcpi_sta_trigger_check(st);
 		cntlr_dbg(LOG_STEER, "%s: rcpi-trigger = %s\n", __func__,
-			  rcpi_trigger == RCPI_TRIGGER_LOW ? "LOW" : rcpi_trigger == RCPI_TRIGGER_HIGH ? "HIGH" : "NOP");
+			  rcpi_trigger == RCPI_TRIGGER_LOW ? "LOW" :
+			  rcpi_trigger == RCPI_TRIGGER_HIGH ? "HIGH" : "NOP");
 	}
 
 	cntlr_dbg(LOG_STEER,
@@ -902,19 +921,17 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 	if (sc->max_btm_attempt != DEFAULT_MAX_STEER_ATTEMPT &&
 	    st->num_steer_attempt > sc->max_btm_attempt) {
 		cntlr_dbg(LOG_STEER,
-			  "%s: STA " MACFMT " has been steered %d times."
-			  " Mark sticky and skip\n",
+			  "%s: Skip STA " MACFMT " steer check. "
+			  "Num-attempts (%d) > max-attempts (%d)\n",
 			  __func__, MAC2STR(s->sta->macaddr),
-			  st->num_steer_attempt);
-
-		s->verdict = STEER_VERDICT_EXCLUDE;
+			  st->num_steer_attempt, sc->max_btm_attempt);
 		return 0;
 	}
 
 	if (st->lowrcpi_epoch) {
 		int ret;
 
-		/* return early if last steer attempt is pending */
+		/* return if the last steer attempt is pending */
 		if (st->steer_attempt_pending)
 			return 0;
 
@@ -933,34 +950,37 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 				if (!sc->bandsteer && u->channel != s->bss.channel)
 					continue;
 
-				best_found = true;
-				if (u->ul_rcpi >= s->sta->rcpi + st->diffsnr) {
+				if (!memcmp(u->bssid, s->bss.bssid, 6))
+					continue;
+
+				if (u->ul_rcpi >= best_rcpi + st->diffsnr) {
+					best_found = true;
 					best_rcpi = u->ul_rcpi;
 					best_agent = u->agent_macaddr;
 					best_bssid = u->bssid;
 					best_channel = u->channel;
 				}
 			}
-
-			//rcpi_sta_timer_reset(sc, st);
 		}
 
 		if (best_found) {
+			/* better AP found using beacon-report */
 			if (s->sta->rcpi <= s->bss.rcpi_threshold) {
 				memcpy(s->target.bssid, best_bssid, 6);
 				memcpy(s->target.agent, best_agent, 6);
 				s->target.channel = best_channel;
-				goto out_steer_ok;
-			} else {
-				s->verdict = STEER_VERDICT_NOK;
-				return 0;
+
+				return rcpi_steer_ok(st);
 			}
+
+			return 0;
 		}
 
 		if (st->bcn_query_sent) {
-			struct wifi_sta_meas_report *b = NULL;
 			struct wifi_sta_meas_report *own_report = NULL;
+			struct wifi_sta_meas_report *b = NULL;
 
+			/* 1. find bcn-report for STA's current BSS */
 			list_for_each_entry(b, s->meas_reportlist, list) {
 				cntlr_dbg(LOG_STEER,
 					  "%s: STA " MACFMT " BCN-Rpt: bss = " MACFMT", rcpi = %u, ch = %d, opclass = %d\n",
@@ -979,47 +999,59 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 
 				st->bcn_metrics_processed = 1;
 
-				if (!memcmp(b->bssid, s->bss.bssid, 6))
+				if (!memcmp(b->bssid, s->bss.bssid, 6)) {
 					own_report = b;
+					break;
+				}
+			}
 
-				best_found = true;
-				if (b->rcpi >= s->sta->rcpi + st->diffsnr) {
+			if (!own_report)
+				return 0;
+
+			/* 2. compare own bcn-report with others' */
+			best_rcpi = own_report->rcpi;
+			best_bssid = own_report->bssid;
+			best_channel = own_report->channel;
+			best_agent = own_report->agent_macaddr;
+
+			list_for_each_entry(b, s->meas_reportlist, list) {
+				if (is_meas_old(now, b->rpt_time, BEACON_METRICS_AGEOUT)) {
+					cntlr_dbg(LOG_STEER, "%s: Ignore old bcn-report\n", __func__);
+					continue;
+				}
+
+				if (!sc->bandsteer &&
+				    wifi_opclass_get_band(b->opclass) != wifi_opclass_get_band(s->bss.opclass)) {
+					continue;
+				}
+
+				if (!memcmp(b->bssid, s->bss.bssid, 6))
+					continue;
+
+				if (b->rcpi >= best_rcpi + st->diffsnr) {
+					best_found = true;
 					best_rcpi = b->rcpi;
 					best_bssid = b->bssid;
 					best_channel = b->channel;
+					best_agent = b->agent_macaddr;
 				}
 			}
-
-			if (!own_report) {
-				s->verdict = STEER_VERDICT_NOK;
-				return 0;
-			}
-
-			//rcpi_sta_timer_reset(sc, st);
 		}
 
 		if (best_found) {
+			/* better AP found using beacon-report */
 			if (s->sta->rcpi <= s->bss.rcpi_threshold) {
-				//TODO: find agent from best_bssid
-				if (!memcmp(best_bssid, s->bss.bssid, 6)) {
-					cntlr_dbg(LOG_STEER,
-						  "%s: own BSS is best - no need to steer\n",
-						  __func__);
-					s->verdict = STEER_VERDICT_NOK;
-					return 0;
-				}
-
 				memcpy(s->target.bssid, best_bssid, 6);
+				memcpy(s->target.agent, best_agent, 6);
 				s->target.channel = best_channel;
-				goto out_steer_ok;
-			} else {
-				s->verdict = STEER_VERDICT_NOK;
-				return 0;
+
+				return rcpi_steer_ok(st);
 			}
+
+			return 0;
 		}
 
 		if (!st->usta_query_sent) {
-			/* CNTLR_CMD(query-unassoc-sta-metrics) */
 			ret = rcpi_query_unassoc_sta_metrics(sc, s);
 			if (!ret) {
 				time(&st->usta_query_time);
@@ -1028,7 +1060,6 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 				rcpi_sta_timer_set(sc, st, 5 * 1000);
 			}
 		} else if (st->check_bcn_report && !st->bcn_query_sent) {
-			/* CNTLR_CMD(send-beacon-metrics-request) */
 			ret = rcpi_query_beacon_metrics(sc, s);
 			if (!ret) {
 				time(&st->bcn_query_time);
@@ -1039,30 +1070,13 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		}
 
 		return 0;
-
-	} else {
-		/* curr-rcpi >= report_rcpi_threshold */
-		if (rcpi_trigger == RCPI_TRIGGER_HIGH) {
-			st->cleanup = 1;
-			rcpi_reset_steer_sta_data(st);
-		}
-
-		return 0;
 	}
 
-
-out_steer_ok:
-	s->reason = STEER_REASON_LOW_RCPI;
-	s->verdict = STEER_VERDICT_OK;
-	st->num_steer_attempt++;
-	st->steer_attempt_pending = true;
-
-	cntlr_dbg(LOG_STEER,
-		  "%s: decision to steer STA " MACFMT " to new AP " MACFMT " with RCPI = %u\n",
-		  __func__,
-		  MAC2STR(s->sta->macaddr),
-		  MAC2STR(s->target.bssid),
-		  best_rcpi);
+	/* curr-rcpi >= report_rcpi_threshold */
+	if (rcpi_trigger == RCPI_TRIGGER_HIGH) {
+		st->cleanup = 1;
+		rcpi_reset_steer_sta_data(st);
+	}
 
 	return 0;
 }
