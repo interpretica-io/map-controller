@@ -71,6 +71,7 @@ struct wifi_radio_opclass {
 struct wifi_sta_meas_report {
 	struct list_head list;
 
+	uint8_t agent_macaddr[6]; /* AL-macaddr of sender */
 	time_t rpt_time;          /* time when this report is logged */
 
 	/* Measurement report for Beacon report follows */

@@ -2826,6 +2826,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		b->parent_tsf = BUF_GET_LE32(elem->tsf);
 		memcpy(&b->meas_start_time, &elem->start_time, 8);
 		time(&b->rpt_time);
+		memcpy(b->agent_macaddr, n->almacaddr, 6);
 
 		list_add(&b->list, &s->de_sta->meas_reportlist);
 		s->de_sta->num_meas_reports++;
