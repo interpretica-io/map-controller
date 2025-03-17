@@ -52,8 +52,8 @@ enum {
 #define DEFAULT_RCPI_HYSTERESIS      10	/* = 5dBm */
 #define DEFAULT_RCPI_DIFFSNR         16	/* = 8dB */
 
-#define DEFAULT_RCPI_LOW_CNT         4
-#define DEFAULT_RCPI_HIGH_CNT        7
+#define DEFAULT_RCPI_LOW_CNT         3
+#define DEFAULT_RCPI_HIGH_CNT        5
 
 #define DEFAULT_STEER_RETRY_INT      30        /* 30s */
 #define DEFAULT_STEER_INT            180       /* 180s */
@@ -82,6 +82,7 @@ struct rcpi_steer_sta_data {
 	time_t bcn_query_time;
 	time_t usta_query_time;
 
+	uint8_t connected;
 	bool bcn_metrics_processed;
 	bool bcn_query_sent;
 	bool check_bcn_report;
@@ -96,6 +97,8 @@ struct rcpi_steer_sta_data {
 
 	/* num attempts in a connection session */
 	uint32_t num_steer_attempt;
+
+	bool steer_attempt_pending;
 
 	struct hlist_node hlist;
 	void *priv;	/* struct rcpi_steer_control */
@@ -609,6 +612,11 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 
 void rcpi_reset_steer_sta_data(struct rcpi_steer_sta_data *st)
 {
+	st->t = 0;
+	memset(st->rcpi, 0, sizeof(st->rcpi));
+	st->tprev = 0;
+
+	st->connected = ((struct steer_sta *)st->sta)->bss.connected;
 	st->bcn_metrics_processed = false;
 	st->bcn_query_sent = false;
 	st->check_bcn_report = false;
@@ -616,6 +624,7 @@ void rcpi_reset_steer_sta_data(struct rcpi_steer_sta_data *st)
 	st->usta_metrics_processed = false;
 	st->lowrcpi_epoch = 0;
 	st->cleanup = false;
+	st->steer_attempt_pending = false;
 }
 
 void rcpi_print_steer_sta_data(struct rcpi_steer_sta_data *st)
@@ -782,14 +791,18 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 	if (WARN_ON(st->sta != s))
 		st->sta = s;
 
-	if (!s->bss.connected) {
-		cntlr_dbg(LOG_STEER,
-			  "%s: STA " MACFMT " disconnected from " MACFMT "\n",
-			  __func__, MAC2STR(s->sta->macaddr), MAC2STR(s->bss.bssid));
+	if (rxcmdu_type == CMDU_TYPE_TOPOLOGY_NOTIFICATION) {
+		if (s->bss.connected != st->connected) {
+			cntlr_dbg(LOG_STEER,
+				  "%s: STA " MACFMT " %s " MACFMT "\n", __func__,
+				  MAC2STR(s->sta->macaddr),
+				  s->bss.connected == 0 ? "disconnected from" : "connected to",
+				  MAC2STR(s->bss.bssid));
 
-		rcpi_reset_steer_sta_data(st);
-		rcpi_sta_timer_reset(sc, st);
-		return 0;
+			rcpi_reset_steer_sta_data(st);
+			rcpi_sta_timer_reset(sc, st);
+			return 0;
+		}
 	}
 
 	/* update STA's rcpi samples */
@@ -823,6 +836,10 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 
 	if (s->sta->rcpi < s->bss.report_rcpi_threshold) {
 		int ret;
+
+		/* return early if last steer attempt is pending */
+		if (st->steer_attempt_pending)
+			return 0;
 
 		if (!st->lowrcpi_epoch) {
 			time(&st->lowrcpi_tstart);
@@ -949,7 +966,6 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 				st->usta_query_sent = true;
 				st->usta_metrics_processed = 0;
 				rcpi_sta_timer_set(sc, st, 5 * 1000);
-				//st->rcpi_low_trigger_cnt++;
 			}
 		} else if (st->check_bcn_report && !st->bcn_query_sent) {
 			/* CNTLR_CMD(send-beacon-metrics-request) */
@@ -959,7 +975,6 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 				st->bcn_query_sent = true;
 				st->bcn_metrics_processed = 0;
 				rcpi_sta_timer_set(sc, st, 10 * 1000);	//FIXME: timeout
-				//st->rcpi_low_trigger_cnt++;
 			}
 		}
 
@@ -988,6 +1003,8 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 out_steer_ok:
 	s->reason = STEER_REASON_LOW_RCPI;
 	s->verdict = STEER_VERDICT_OK;
+	st->num_steer_attempt++;
+	st->steer_attempt_pending = true;
 
 	cntlr_dbg(LOG_STEER,
 		  "%s: decision to steer STA " MACFMT " to new AP " MACFMT " with RCPI = %u\n",
