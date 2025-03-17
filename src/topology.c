@@ -1,16 +1,14 @@
 #include "topology.h"
-#include "timer.h"
-#include "utils/debug.h"
-#include "utils/utils.h"
 
-#include <easy/easy.h>
 #include <1905_tlvs.h>
-
 #include <libubox/list.h>
-
-#include <stdio.h>
+#include <easy/easy.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
+
+#include "utils/debug.h"
+#include "utils/utils.h"
 
 /** Used to store all discovered easy mesh devices and model tree topology. */
 struct bh_topology_data {

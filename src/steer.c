@@ -1,66 +1,27 @@
 /*
  * Copyright (C) 2025 IOPSYS Software Solutions AB. All rights reserved.
  */
-#include <stdio.h>
-#include <stdlib.h>
-#include <unistd.h>
-#include <signal.h>
-#include <arpa/inet.h>
-#include <sys/ioctl.h>
-#include <net/if_arp.h>
-#include <pthread.h>
-#include <inttypes.h>
 
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
-#include <json-c/json.h>
-#include <libubox/blobmsg.h>
-#include <libubox/blobmsg_json.h>
-#include <libubox/uloop.h>
-#include <libubox/ustream.h>
-#include <libubox/utils.h>
-#include <libubus.h>
-#include <uci.h>
+#include "steer.h"
 
-#include <easy/easy.h>
 
-#include <cmdu.h>
-#include <i1905_wsc.h>
-#ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
-#include <cntlrsync.h>
-#endif
-#include <1905_tlvs.h>
 #include <easymesh.h>
+#include <libubox/list.h>
 #include <map_module.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
 
-#include <wifidefs.h>
-#include "wifi_dataelements.h"
-
-#include "timer.h"
-#if (EASYMESH_VERSION > 2)
-#ifdef USE_LIBDPP
-#include <dpp_api.h>
-#endif
-#include "dpp.h"
-#endif
-
-#include "utils/utils.h"
 #include "utils/debug.h"
-#include "utils/liblist.h"
-#include "topology.h"
+#include "cntlr.h"
+#include "cntlr_cmdu.h"
+#include "cntlr_ubus.h"
 #include "config.h"
 #include "sta.h"
 #include "steer_module.h"
-#include "steer.h"
-#include "cntlr.h"
-#include "scan.h"
-#include "cntlr_ubus.h"
-
-#include "cntlr_cmdu.h"
-#include "cntlr_tlv.h"
-#include "wifi_opclass.h"
-#include "cntlr_map.h"
+#include "timer.h"
+#include "wifi_dataelements.h"
 
 
 #if 0 // unused

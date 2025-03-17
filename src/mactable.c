@@ -7,15 +7,14 @@
  *
  */
 
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
+#include "mactable.h"
 
+#include <stdlib.h>
+#include <string.h>
 #include <easy/easy.h>
-#include "utils/utils.h"
+
 #include "utils/debug.h"
 
-#include "mactable.h"
 
 
 const char *macaddr_type2str(enum macaddr_type type)

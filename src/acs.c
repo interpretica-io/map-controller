@@ -4,46 +4,22 @@
  * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
  *
  */
-#include <stdio.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
-
-#include <libubox/blobmsg.h>
-#include <libubox/blobmsg_json.h>
-#include <libubox/uloop.h>
-#include <libubox/ustream.h>
-#include <libubox/utils.h>
-#include <libubus.h>
-#include <uci.h>
-
-#include <easy/easy.h>
-#include <timer_impl.h>
-#include <cmdu.h>
-#include <1905_tlvs.h>
-#include <i1905_wsc.h>
-#include <easymesh.h>
-#include <map_module.h>
-
-#include <wifidefs.h>
-#include "wifi_dataelements.h"
-
-#if (EASYMESH_VERSION > 2)
-#include "dpp.h"
-#endif
-#include "utils/utils.h"
-#include "utils/debug.h"
-#include "config.h"
-#include "sta.h"
-#include "steer.h"
-#include "cntlr.h"
-#include "cntlr_map.h"
-#include "cntlr_ubus.h"
-#include "cntlr_tlv.h"
-
-#include "wifi_opclass.h"
-#include "cntlr_tlv.h"
-#include "cntlr_cmdu.h"
 #include "acs.h"
+
+#include <easymesh.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+#include <easy/easy.h>
+#include <libubox/list.h>
+#include <wifidefs.h>
+#include <time.h>
+
+#include "cntlr.h"
+#include "cntlr_cmdu.h"
+#include "utils/debug.h"
+#include "wifi_dataelements.h"
+#include "wifi_opclass.h"
 
 
 int cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio)

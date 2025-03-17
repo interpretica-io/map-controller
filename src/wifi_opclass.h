@@ -1,6 +1,14 @@
 #ifndef _WIFI_RADIO_OPCLASS_H_
 #define _WIFI_RADIO_OPCLASS_H_
 
+#include <stdint.h>
+#include <stdbool.h>
+
+struct wifi_radio_opclass;
+struct wifi_radio_opclass_channel;
+struct wifi_radio_opclass_entry;
+
+
 const struct wifi_radio_opclass *wifi_opclass_e4(struct wifi_radio_opclass *dst);
 
 struct wifi_radio_opclass_entry *wifi_opclass_find_entry(struct wifi_radio_opclass *opclass, uint8_t id);

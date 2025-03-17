@@ -6,55 +6,26 @@
  * Author: jakob.olsson@iopsys.eu
  *
  */
+#include "cntlr_cmdu.h"
+
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
-#include <signal.h>
-#include <arpa/inet.h>
-#include <sys/ioctl.h>
-#include <net/if_arp.h>
-#include <pthread.h>
-
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
-#include <json-c/json.h>
-#include <libubox/blobmsg.h>
-#include <libubox/blobmsg_json.h>
-#include <libubox/uloop.h>
-#include <libubox/ustream.h>
-#include <libubox/utils.h>
-#include <libubus.h>
-
+#include <string.h>
+#include <stdbool.h>
+#include <time.h>
+#include <libubox/list.h>
 #include <i1905_wsc.h>
-
-#include <uci.h>
-
-#include <easy/easy.h>
-
-#include <timer_impl.h>
 #include <cmdu.h>
 #include <1905_tlvs.h>
 #include <easymesh.h>
-#include <map_module.h>
 
-#include <wifidefs.h>
-#include "wifi_dataelements.h"
-
-#include "utils/utils.h"
-#include "utils/debug.h"
-#include "utils/liblist.h"
-#include "timer.h"
 #include "config.h"
-#if (EASYMESH_VERSION > 2)
-#include "dpp.h"
-#endif
-#include "sta.h"
-#include "steer.h"
+#include "utils/debug.h"
 #include "cntlr.h"
-#include "cntlr_tlv.h"
-#include "cntlr_cmdu.h"
 #include "cntlr_map.h"
+#include "cntlr_tlv.h"
+#include "steer.h"
+#include "wifi_dataelements.h"
 
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,

@@ -10,6 +10,11 @@
 #ifndef DEBUG_H
 #define DEBUG_H
 
+#include <stddef.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <easy/utils.h>
+
 #define DEBUG_COLOR	1
 
 /* log feature categories */

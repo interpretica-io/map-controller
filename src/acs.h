@@ -7,6 +7,14 @@
 #ifndef CNTLR_ACS_
 #define CNTLR_ACS_
 
+#include <stdint.h>
+#include <stdbool.h>
+
+struct controller;
+struct node;
+struct wifi_radio_element;
+
+
 struct acs_params {
 	int opclass;
 	int bw;

@@ -6,57 +6,52 @@
  * See LICENSE file for source code license information.
  *
  */
+#include "cntlr.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <stdint.h>
-#include <sys/types.h>
-#include <unistd.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
 
+#include <1905_tlvs.h>
+#include <cmdu.h>
+#include <easymesh.h>
+#include <errno.h>
+#include <easy/easy.h>
+#include <inttypes.h>
+#include <libubox/blob.h>
+#include <libubox/blobmsg_json.h>
 #include <libubox/uloop.h>
 #include <libubus.h>
-
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
-
-#include <easy/easy.h>
-
-#include <cmdu.h>
-#include <1905_tlvs.h>
-#include <i1905_wsc.h>
-#include <easymesh.h>
+#include <cmdu_ackq.h>
 #include <map_module.h>
-#include <uci.h>
-
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <wifidefs.h>
-
 #include "timer.h"
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 3)
 #ifdef USE_LIBDPP
 #include <dpp_api.h>
 #endif
-
-#include "dpp.h"
 #endif
 
-#include "wifi_dataelements.h"
-
+#include "acs.h"
+#include "cntlr_cmdu.h"
+#include "cntlr_map.h"
+#include "cntlr_ubus.h"
+#include "config.h"
+#if (EASYMESH_VERSION >= 3)
+#include "dpp.h"
+#endif
+#include "libubox/blobmsg.h"
+#include "libubox/list.h"
+#include "mactable.h"
+#include "sta.h"
+#include "stdbool.h"
+#include "timer_impl.h"
+#include "topology.h"
 #include "utils/debug.h"
 #include "utils/utils.h"
-#include "sta.h"
-#include "mactable.h"
-#include "cntlr.h"
-#include "steer.h"
-#include "steer_module.h"
-#include "topology.h"
-#include "cntlr_ubus.h"
-#include "cntlr_ubus_dbg.h"
-#include "cntlr_map.h"
-#include "cntlr_cmdu.h"
-#include "acs.h"
+#include "wifi_dataelements.h"
 #include "wifi_opclass.h"
 
 #define map_plugin	"ieee1905.map"

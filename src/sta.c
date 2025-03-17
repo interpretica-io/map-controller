@@ -7,22 +7,18 @@
  *
  */
 
-#include <stdio.h>
+#include "sta.h"
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-
-
-#include <libubox/uloop.h>
-
 #include <easy/easy.h>
 #include <wifidefs.h>
 
-#include "utils/debug.h"
-#include "timer.h"
-#include "wifi_dataelements.h"
 #include "steer_module.h"
-#include "sta.h"
+#include "timer.h"
+#include "utils/debug.h"
+#include "wifi_dataelements.h"
 
 
 extern void cntlr_bcn_metrics_timer_cb(atimer_t *t);

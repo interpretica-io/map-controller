@@ -6,12 +6,12 @@
  * Author: anjan.chanda@iopsys.eu
  *
  */
+#include "utils.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <signal.h>
 #include <unistd.h>
-#include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <sys/socket.h>
@@ -22,11 +22,9 @@
 #include <libubox/list.h>
 #include <json-c/json.h>
 #include <ctype.h>
-
 #include <i1905_wsc.h>
 
 #include "debug.h"
-#include "utils.h"
 
 
 bool match_oui0(const uint8_t *oui, const uint8_t *hwaddr, int ouis)

@@ -1,45 +1,36 @@
 
+#include "cntlr_commands_impl.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
-#include <sys/types.h>
-
-#include <json-c/json.h>
-#include <libubox/blobmsg.h>
-#include <libubox/blobmsg_json.h>
-#include <libubox/utils.h>
-
-#include <easy/easy.h>
-#include <cmdu.h>
-#include <i1905_wsc.h>
-#include <1905_tlvs.h>
+#include <errno.h>
+#include <string.h>
+#include <time.h>
 #include <easymesh.h>
-#include <map_module.h>
-
+#include <easy/easy.h>
 #include <wifidefs.h>
-#include "wifi_dataelements.h"
-
-#include "timer.h"
+#include <cmdu.h>
+#include <libubox/blobmsg.h>
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 #include <dpp_api.h>
 #endif
-
-#include "dpp.h"
 #endif
-#include "utils/utils.h"
+
 #include "utils/debug.h"
-#include "config.h"
-#include "sta.h"
-#include "steer.h"
 #include "cntlr.h"
-#include "cntlr_map.h"
-#include "cntlr_cmdu.h"
-#include "cntlr_tlv.h"
 #include "acs.h"
-#include "wifi_opclass.h"
+#include "cntlr_cmdu.h"
 #include "cntlr_commands.h"
-#include "cntlr_commands_impl.h"
+#include "cntlr_map.h"
+#include "cntlr_tlv.h"
+#include "config.h"
+#include "utils/utils.h"
+#include "timer.h"
+#include "sta.h"
+#include "wifi_opclass.h"
+#include "wifi_dataelements.h"
 
 static const char *blobmsg_type2str(unsigned int type)
 {

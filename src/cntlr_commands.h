@@ -10,6 +10,10 @@
 #ifndef CNTLR_COMMANDS_H
 #define CNTLR_COMMANDS_H
 
+#include <stddef.h>
+
+struct blob_attr;
+
 /**
  * @defgroup cmdattrs Controller command attributes
  * @defgroup cmdlist Controller commands

@@ -10,6 +10,21 @@
 #ifndef CNTLR_CMDU_GEN_H
 #define CNTLR_CMDU_GEN_H
 
+#include <stdint.h>
+#include <stdbool.h>
+
+struct cac_data;
+struct cmdu_buff;
+struct controller;
+struct node;
+struct node_policy;
+struct scan_req_data;
+struct sta_channel_report;
+struct sta_error_response;
+struct tlv;
+struct unassoc_sta_metric;
+struct wifi7_radio_capabilities;
+
 struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 		uint8_t *dst);
 struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,

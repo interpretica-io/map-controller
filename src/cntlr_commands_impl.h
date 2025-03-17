@@ -1,6 +1,10 @@
 #ifndef CONTROLLER_COMMAND_IMPL_H
 #define CONTROLLER_COMMAND_IMPL_H
 
+#include <stddef.h>
+#include <stdint.h>
+#include <libubox/blobmsg.h>
+
 struct controller_command_attr {
 	struct blobmsg_policy pol;
 	uint8_t optional;

@@ -2,6 +2,18 @@
 #ifndef CNTLR_MAP_H
 #define CNTLR_MAP_H
 
+#include <stdint.h>
+#include <stdbool.h>
+
+struct blob_attr;
+struct cmdu_buff;
+struct controller;
+struct node;
+struct sta;
+struct tlv;
+struct ubus_request;
+
+
 /**
  * @enum topology_notification_tlvs_order
  * @brief specifies order of output TLVs and max number of different TLVs

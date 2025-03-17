@@ -12,14 +12,14 @@
 #define _DEFAULT_SOURCE
 #define _XOPEN_SOURCE
 
+#include "timer.h"
+
 #include <stdio.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <sys/time.h>
 
-#include "timer.h"
 
 void timer_init(atimer_t *t, void (*function)(atimer_t *))
 {

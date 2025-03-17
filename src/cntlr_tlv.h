@@ -10,6 +10,27 @@
 #ifndef CNTLR_TLV_GEN_H
 #define CNTLR_TLV_GEN_H
 
+#include <stdint.h>
+#include <1905_tlvs.h>
+#include <stdbool.h>
+
+struct cac_data;
+struct cmdu_buff;
+struct controller;
+struct iface_credential;
+struct mscs_desc_usr;
+struct netif_link;
+struct node;
+struct node_policy;
+struct qos_mgmt_attr_usr;
+struct scan_req_data;
+struct scs_desc_usr;
+struct sta_channel_report;
+struct unassoc_sta_metric;
+struct wifi7_radio_capabilities;
+struct wifi_radio_opclass;
+struct wps_credential;
+
 #ifdef EASYMESH_VENDOR_EXT
 
 /* Vendor TLV types supported by our implementation */

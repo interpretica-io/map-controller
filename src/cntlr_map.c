@@ -7,68 +7,54 @@
  *
  */
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <unistd.h>
-#include <signal.h>
-#include <arpa/inet.h>
-#include <sys/ioctl.h>
-#include <net/if_arp.h>
-#include <pthread.h>
-#include <inttypes.h>
 
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
-#include <json-c/json.h>
-#include <libubox/blobmsg.h>
-#include <libubox/blobmsg_json.h>
-#include <libubox/uloop.h>
-#include <libubox/ustream.h>
-#include <libubox/utils.h>
-#include <libubus.h>
-#include <uci.h>
+#include "cntlr_map.h"
 
-#include <easy/easy.h>
-
+#include <1905_tlvs.h>
 #include <cmdu.h>
-#include <i1905_wsc.h>
 #ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 #include <cntlrsync.h>
 #endif
-#include <1905_tlvs.h>
+#include <errno.h>
+#include <string.h>
+#include <time.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <json-c/json.h>
+#include <libubus.h>
+#include <uci.h>
+#include <easy/easy.h>
+#include <i1905_wsc.h>
 #include <easymesh.h>
 #include <map_module.h>
-
 #include <wifidefs.h>
-#include "wifi_dataelements.h"
-
-#include "timer.h"
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 #include <dpp_api.h>
+#include <dpputils.h>
 #endif
-#include "dpp.h"
 #endif
 
 #include "utils/utils.h"
 #include "utils/debug.h"
-#include "utils/liblist.h"
 #include "config.h"
+#include "timer.h"
+#include "cmdu_ackq.h"
+#include "cntlr.h"
+#include "cntlr_cmdu.h"
+#include "cntlr_ubus.h"
+#include "cntlr_tlv.h"
+#include "acs.h"
+#include "mactable.h"
+#include "scan.h"
 #include "sta.h"
 #include "steer.h"
-#include "cntlr.h"
-#include "acs.h"
-#include "steer.h"
 #include "steer_module.h"
-#include "scan.h"
 #include "topology.h"
-#include "cntlr_ubus.h"
-
-#include "cntlr_cmdu.h"
-#include "cntlr_tlv.h"
+#include "wifi_dataelements.h"
 #include "wifi_opclass.h"
-#include "cntlr_map.h"
 
 /* Length of data in CMDU after which we consider that CMDU might might be fragmentized */
 #define FRAG_DATA_SIZE         (1400)

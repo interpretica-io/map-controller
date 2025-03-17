@@ -2,12 +2,13 @@
 #define BACKHAUL_TOPOLOGY_H
 
 #include <libubox/list.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <time.h>
 
-struct tlv_device_info;
 struct tlv_1905neighbor;
-struct bh_topology_dev;
+struct tlv_device_info;
+
 
 #define IFACE_MAX_NUM 16
 #define NEIGHBORS_MAX_NUM 16

@@ -7,46 +7,32 @@
  *
  */
 
+#include "config.h"
+
+#if (EASYMESH_VERSION >= 3)
+#ifdef USE_LIBDPP
+#include <dpp_api.h>
+#include <dpputils.h>
+#endif
+#endif
+#include <libubox/list.h>
+#include <easy/easy.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+#include <strings.h>
 #include <sys/random.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
-
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
-
-#include <json-c/json.h>
-#include <libubox/blobmsg.h>
-#include <libubox/blobmsg_json.h>
-#include <libubox/uloop.h>
-#include <libubox/ustream.h>
-#include <libubox/utils.h>
-#include <libubus.h>
-
-#include <easy/easy.h>
+#include <uci.h>
 #include <wifidefs.h>
 
+#include "cntlr.h"
+#include "config_helpers.h"
+#include "easymesh.h"
+#include "i1905_wsc.h"
+#include "stdbool.h"
+#include "steer_module.h"
 #include "utils/debug.h"
 #include "utils/utils.h"
-#include "config.h"
-#include "timer.h"
-#if (EASYMESH_VERSION > 2)
-#ifdef USE_LIBDPP
-#include <dpp_api.h>
-#endif
-
-#include "dpp.h"
-#endif
-#include "sta.h"
-#include "steer.h"
-#include "cntlr.h"
-#include "steer_module.h"
-#include "easymesh.h"
-#include "config_helpers.h"
 
 
 static int clean_agentlist(struct node_policy *p)

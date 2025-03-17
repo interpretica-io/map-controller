@@ -10,7 +10,12 @@
 #ifndef STA_H
 #define STA_H
 
+#include <stdint.h>
+#include <time.h>
 #include <easy/easy.h>
+#include <stdbool.h>
+
+#include "timer_impl.h"
 
 #ifndef MAC_ADDR_HASH
 #define MAC_ADDR_HASH(a)    (a[0] ^ a[1] ^ a[2] ^ a[3] ^ a[4] ^ a[5])

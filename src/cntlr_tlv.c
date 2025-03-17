@@ -6,54 +6,34 @@
  * Author: jakob.olsson@iopsys.eu
  *
  */
+
+#include <1905_tlvs.h>
+#include <alloca.h>
+#include <cmdu.h>
+#if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
+#include <dpputils.h>
+#endif
+#endif
+#include <easy/easy.h>
+#include <easymesh.h>
+#include <libubox/list.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
-#include <signal.h>
-#include <arpa/inet.h>
-#include <sys/ioctl.h>
-#include <net/if_arp.h>
-#include <pthread.h>
-
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
-#include <json-c/json.h>
-#include <libubox/blobmsg.h>
-#include <libubox/blobmsg_json.h>
-#include <libubox/uloop.h>
-#include <libubox/ustream.h>
-#include <libubox/utils.h>
-#include <libubus.h>
-
-#include <easy/easy.h>
+#include <string.h>
 #include <i1905_wsc.h>
-
-#include <timer_impl.h>
-#include <cmdu.h>
-#include <1905_tlvs.h>
-#include <easymesh.h>
-#include <map_module.h>
-
 #include <wifidefs.h>
-#include "wifi_dataelements.h"
-#include "wifi_opclass.h"
 
-#include <uci.h>
 
 #include "utils/utils.h"
 #include "utils/debug.h"
-#include "config.h"
-#if (EASYMESH_VERSION > 2)
-#include "dpp.h"
-#endif
-#include "sta.h"
-#include "steer.h"
 #include "cntlr.h"
-#include "acs.h"
-#include "cntlr_ubus.h"
-
 #include "cntlr_tlv.h"
+#include "config.h"
+#include "acs.h"
+#include "wifi_dataelements.h"
+#include "wifi_opclass.h"
 
 
 int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm)

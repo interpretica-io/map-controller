@@ -12,6 +12,15 @@
 #ifndef STEER_H
 #define STEER_H
 
+#include <stdint.h>
+
+#include "timer_impl.h"
+
+enum steer_trigger;
+struct controller;
+struct sta;
+
+
 void cntlr_check_usta_steer(struct controller *c, struct sta *s);
 
 struct wifi_steer_history *sta_lookup_steer_attempt(struct sta *s, uint8_t *src, uint8_t *dst);

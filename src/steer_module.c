@@ -9,40 +9,19 @@
  *
  */
 
+ #include "steer_module.h"
+
+#include <cmdu.h>
+#include <dlfcn.h>
+#include <libubox/list.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdint.h>
 #include <string.h>
-#include <dlfcn.h>
-#include <sys/time.h>
 
-#include <json-c/json.h>
-#include <libubox/blobmsg.h>
-#include <libubox/blobmsg_json.h>
-#include <libubox/uloop.h>
-#include <libubox/ustream.h>
-#include <libubox/utils.h>
-#include <libubus.h>
-
-#include <easy/easy.h>
-#include <wifidefs.h>
-
-#include <timer_impl.h>
-#include <cmdu.h>
-#include <1905_tlvs.h>
-#include <i1905_wsc.h>
-#include <easymesh.h>
-#include <map_module.h>
-#include <uci.h>
-
-#if (EASYMESH_VERSION > 2)
-#include "dpp.h"
-#endif
 #include "utils/debug.h"
-#include "utils/utils.h"
-#include "config.h"
 #include "cntlr.h"
-#include "steer_module.h"
+#include "config.h"
 
 #define CNTLR_STEER_MODULE_PATH		"/usr/lib/mapcontroller"
 

@@ -15,12 +15,15 @@
 
 #include "timer_impl.h"
 
+#include <stdbool.h>
+#include <stdint.h>
+
+struct timespec;
+
 #ifndef ATIMER_T
 #error "atimer_t not defined!"
 #endif
 
-#include <stdbool.h>
-#include <time.h>
 
 void timer_init(atimer_t *t, void (*function)(atimer_t *));
 int timer_set(atimer_t *t, uint32_t tmo_ms);

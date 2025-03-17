@@ -10,22 +10,27 @@
 #ifndef CNTLR_H
 #define CNTLR_H
 
-#include <timer_impl.h>
-#include <cmdu_ackq.h>
-#include <map_module.h>
-
-#include <json-c/json.h>
-#include <libubox/blobmsg.h>
-#include <libubox/blobmsg_json.h>
-#include <libubox/uloop.h>
-#include <libubox/ustream.h>
-#include <libubox/utils.h>
+#include <libubox/list.h>
 #include <libubus.h>
+#include <map_module.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <time.h>
+#include "timer_impl.h"
+#include <cmdu_ackq.h>
+#include <wifidefs.h>
 
-#include "mactable.h"
-#include "wifi_dataelements.h"
-#include "sta.h"
 #include "config.h"
+#include "easy/hlist.h"
+#include "mactable.h"
+#include "utils/debug.h"
+#include "wifi_dataelements.h"
+
+struct blob_attr;
+struct cmdu_buff;
+struct sta;
+struct tlv_rx_linkmetric;
+struct tlv_tx_linkmetric;
 
 
 #ifndef EASYMESH_VENDOR_EXT_OUI_DEFAULT

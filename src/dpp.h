@@ -1,9 +1,12 @@
 #ifndef DPP_H
 #define DPP_H
 
-#ifdef USE_LIBDPP
-#include <dpputils.h>
-#endif
+#if (EASYMESH_VERSION >= 3)
+
+#include <stdint.h>
+#include <stddef.h>
+
+struct uloop_fd;
 
 #define FRAME_DST_ENROLLEE(type) \
 		((type == DPP_PA_AUTHENTICATION_REQ) || \
@@ -12,7 +15,6 @@
 #define DPP_URI_FILE "/etc/multiap/dpp_uris.json"
 
 
-struct controller;
 enum dpp_event;
 
 const char *dpp_frame_type2str(uint8_t type);
@@ -26,4 +28,5 @@ void dpp_event_uloop_cb(struct uloop_fd *fd, unsigned int events);
 
 int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 		      uint8_t *frame, size_t framelen);
+#endif
 #endif

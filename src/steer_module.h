@@ -12,10 +12,11 @@
 #ifndef STEER_MODULE_H
 #define STEER_MODULE_H
 
-#include <stdint.h>
 #include <libubox/list.h>
+#include <stdint.h>
+#include <stdbool.h>
 
-#include <cmdu.h>
+struct cmdu_buff;
 
 #ifdef __cplusplus
 extern "C" {

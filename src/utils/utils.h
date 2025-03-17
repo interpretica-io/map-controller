@@ -10,11 +10,14 @@
 #ifndef UTILS_H
 #define UTILS_H
 
-#include <stdbool.h>
-#include <json-c/json.h>
 #include <libubox/list.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdbool.h>
 #include <easy/easy.h>
 #include <wifidefs.h>
+
+struct json_object;
 
 #ifndef BIT
 #define BIT(x)  (1 << (x))

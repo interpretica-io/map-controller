@@ -4,6 +4,7 @@
 #define ATIMER_T	1
 
 #include <libubox/uloop.h>
+#include <sys/time.h>
 
 struct atimer {
 	/* uloop timer implementation */

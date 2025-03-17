@@ -8,10 +8,15 @@
 #ifndef CNTLR_MACTABLE_H
 #define CNTLR_MACTABLE_H
 
+
+#include <stdint.h>
+#include <stdio.h>
+#include <easy/hlist.h>
+#include <libubox/list.h>
+
 #ifndef MAC_ADDR_HASH
 #define MAC_ADDR_HASH(a)    (a[0] ^ a[1] ^ a[2] ^ a[3] ^ a[4] ^ a[5])
 #endif
-
 
 #define MAC_HASHTABLE_SIZE    128
 #define mac_hash(a)           (MAC_ADDR_HASH(a) & (MAC_HASHTABLE_SIZE - 1))

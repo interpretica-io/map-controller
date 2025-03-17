@@ -10,6 +10,16 @@
 #ifndef CNTLR_UBUS_H
 #define CNTLR_UBUS_H
 
+#include <stdint.h>
+
+struct blob_attr;
+struct blob_buf;
+struct controller;
+struct ubus_context;
+struct ubus_request;
+struct wifi_radio_opclass;
+
+
 void cntlr_notify_event_raw(struct controller *c, void *ev_type,
 		void *ev_data);
 void cntlr_notify_event(struct controller *c, void *ev_type,

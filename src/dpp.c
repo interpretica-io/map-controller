@@ -4,64 +4,22 @@
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <unistd.h>
-#include <signal.h>
-#include <arpa/inet.h>
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
+#include "dpp.h"
 
-#include <sys/stat.h>
-#include <json-c/json.h>
-#include <libubox/blobmsg.h>
-#include <libubox/blobmsg_json.h>
-#include <libubox/uloop.h>
-#include <libubox/ustream.h>
-#include <libubox/utils.h>
-#include <libubus.h>
-#include <sys/ioctl.h>
-#include <net/if_arp.h>
-
-#include <linux/if_bridge.h>
-#include <netlink/socket.h>
-
-#include <netinet/in.h>
-#include <net/if.h>
-
+#include <libubox/list.h>
 #include <easy/easy.h>
-#include <cmdu.h>
-#include <1905_tlvs.h>
-
-#include <i1905_wsc.h>
-
-#include <uci.h>
-#include <map_module.h>
-#include <easymesh.h>
-#include <dirent.h>
-
 #include <wifidefs.h>
-#include "wifi_dataelements.h"
+#include <dpp_api.h>
+#include <dpputils.h>
+#include <string.h>
 
-#include "timer.h"
-#include "utils/utils.h"
+#include "cmdu.h"
+#include "cntlr.h"
+#include "cntlr_cmdu.h"
+#include "cntlr_map.h"
+#include "easy/utils.h"
 #include "utils/debug.h"
 
-#include <dpp_api.h>
-
-#include "dpp.h"
-#include <math.h>
-
-//#include "config.h"
-#include "sta.h"
-#include "steer.h"
-#include "cntlr.h"
-#include "cntlr_ubus.h"
-#include "cntlr_ubus_dbg.h"
-#include "cntlr_map.h"
-#include "cntlr_cmdu.h"
-#include "cntlr_tlv.h"
 
 const char *dpp_frame_type2str(uint8_t type)
 {

@@ -10,12 +10,17 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-#include <i1905_wsc.h>
 #include <uci.h>
-
-#include "wifi_dataelements.h"
-#include <1905_tlvs.h>
 #include <easymesh.h>
+#include <stdint.h>
+#include <time.h>
+#include <libubox/list.h>
+#include <stdbool.h>
+#include <easy/easy.h>
+#include <wifidefs.h>
+#include <i1905_wsc.h>
+
+struct controller;
 
 #define CONFIG_DEFAULT_RCPI_TH_6G               86
 #define CONFIG_DEFAULT_RCPI_TH_5G               86
@@ -283,8 +288,6 @@ struct controller_config {
 	struct timespec	last_bstamld_change;	/* timestamp of most recent bstamld config change */
 #endif
 };
-
-struct controller;
 
 struct node_policy *cntlr_get_node_policy(struct controller_config *cfg, uint8_t *agent);
 struct radio_policy *cntlr_get_radio_policy(struct controller_config *cfg, uint8_t *radio_mac);

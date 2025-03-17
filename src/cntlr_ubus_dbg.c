@@ -41,7 +41,6 @@
 #include "dpp.h"
 #endif
 #include "cntlr.h"
-#include "allsta.h"
 #include "cntlr_map.h"
 #include "cntlr_ubus.h"
 #include "cntlr_tlv.h"

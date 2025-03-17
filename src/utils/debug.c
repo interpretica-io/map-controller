@@ -7,20 +7,19 @@
  *
  */
 
-#include <stdlib.h>
+#include "debug.h"
+
 #include <stdio.h>
 #include <stdbool.h>
+
 #include <string.h>
 #include <stdarg.h>
 #include <syslog.h>
-#include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <time.h>
 
-#include "utils.h"
-#include "debug.h"
 
 extern const char *PROG_NAME;
 

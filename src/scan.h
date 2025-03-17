@@ -1,6 +1,16 @@
 #ifndef SCAN_H
 #define SCAN_H
 
+#include <stdint.h>
+
+struct controller;
+struct node;
+struct tlv;
+struct tlv_channel_scan_result;
+struct wifi_radio_scan_capabilities;
+struct wifi_scanres_element;
+
+
 #define SCANRES_MAX_NUM 4 /* maximum number of stored results per radio */
 
 #define SCANRES_MAX_AGE 1800 /* secs */
