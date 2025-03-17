@@ -53,13 +53,22 @@ enum {
 #define DEFAULT_RCPI_DIFFSNR         16	/* = 8dB */
 
 #define DEFAULT_RCPI_LOW_CNT         3
-#define DEFAULT_RCPI_HIGH_CNT        5
+#define DEFAULT_RCPI_HIGH_CNT        4
 
 #define DEFAULT_STEER_RETRY_INT      30        /* 30s */
 #define DEFAULT_STEER_INT            180       /* 180s */
 #define DEFAULT_STEER_DISABLE_INT    600       /* 600s */
 
 #define NUM_RCPI_SAMPLES             15
+
+#define BEACON_METRICS_AGEOUT        10        /* 10s */
+#define USTA_METRICS_AGEOUT          10        /* 10s */
+
+enum rcpi_trigger_type {
+	RCPI_TRIGGER_NOP = 0,
+	RCPI_TRIGGER_LOW = -1,
+	RCPI_TRIGGER_HIGH = 1,
+};
 
 /* per-sta steer context data */
 struct rcpi_steer_sta_data {
@@ -743,6 +752,66 @@ void rcpi_dump_sta_table(void *priv, uint8_t *macaddr)
 	cntlr_dbg(LOG_STEER, "----------------------------\n");
 }
 
+/* Function returns
+ * -1 when rcpi < report_rcpi_threshold for consecutive rcpi_low_trigger_cnt,
+ * +1 when rcpi >= report_rcpi_threshold for consecutive rcpi_high_trigger_cnt,
+ * 0 otherwise.
+ */
+int rcpi_sta_trigger_check(struct rcpi_steer_sta_data *st)
+{
+	uint8_t report_rcpi_threshold =
+		((struct steer_sta *)st->sta)->bss.report_rcpi_threshold;
+	int highrcpi_cnt = 0;
+	int lowrcpi_cnt = 0;
+	int start = 0;
+	int end = 0;
+
+	if (st->t < st->rcpi_low_trigger_cnt)
+		return RCPI_TRIGGER_NOP;
+
+	end = st->t < NUM_RCPI_SAMPLES ? st->t : st->t % NUM_RCPI_SAMPLES;
+	if (st->t >= NUM_RCPI_SAMPLES)
+		start = st->t % NUM_RCPI_SAMPLES;
+
+	cntlr_dbg(LOG_STEER, "Check rcpi-trigger type\n");
+	do {
+		end--;
+		if (end < 0)
+			end = NUM_RCPI_SAMPLES - 1;
+
+		cntlr_dbg(LOG_STEER, "[%d] = (%u, %u)\n",
+			  end, st->rcpi[end].dt, st->rcpi[end].sample);
+
+		if (st->rcpi[end].sample < report_rcpi_threshold) {
+			highrcpi_cnt = 0;
+			lowrcpi_cnt++;
+			if (lowrcpi_cnt >= st->rcpi_low_trigger_cnt) {
+				if (!st->lowrcpi_epoch) {
+					time(&st->lowrcpi_tstart);
+					st->lowrcpi_epoch = 1;
+					return RCPI_TRIGGER_LOW;
+				}
+
+				return RCPI_TRIGGER_NOP;
+			}
+		} else {
+			lowrcpi_cnt = 0;
+			highrcpi_cnt++;
+			if (highrcpi_cnt >= st->rcpi_high_trigger_cnt) {
+				if (st->lowrcpi_epoch) {
+					time(&st->lowrcpi_tend);
+					st->lowrcpi_epoch = 0;
+					return RCPI_TRIGGER_HIGH;
+				}
+
+				return RCPI_TRIGGER_NOP;
+			}
+		}
+	} while (end != start);
+
+	return RCPI_TRIGGER_NOP;
+}
+
 int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 {
 	struct rcpi_steer_control *sc = (struct rcpi_steer_control *)priv;
@@ -753,6 +822,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 	uint8_t *best_bssid = s->bss.bssid;
 	uint8_t best_rcpi = s->sta->rcpi;
 	bool best_found = false;
+	int rcpi_trigger = 0;
 	time_t now = time(NULL);
 
 
@@ -812,6 +882,12 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		st->rcpi[st->t % NUM_RCPI_SAMPLES].dt = st->tprev ? difftime(now, st->tprev) : 0;
 		st->t++;
 		st->tprev = now;
+
+		rcpi_dump_sta_table(sc, s->sta->macaddr);
+
+		rcpi_trigger = rcpi_sta_trigger_check(st);
+		cntlr_dbg(LOG_STEER, "%s: rcpi-trigger = %s\n", __func__,
+			  rcpi_trigger == RCPI_TRIGGER_LOW ? "LOW" : rcpi_trigger == RCPI_TRIGGER_HIGH ? "HIGH" : "NOP");
 	}
 
 	cntlr_dbg(LOG_STEER,
@@ -819,8 +895,6 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		  __func__, MAC2STR(s->sta->macaddr), MAC2STR(s->bss.bssid),
 		  s->bss.channel, s->sta->rcpi);
 
-	//debug
-	rcpi_dump_sta_table(sc, s->sta->macaddr);
 
 	if (sc->max_btm_attempt != DEFAULT_MAX_STEER_ATTEMPT &&
 	    st->num_steer_attempt > sc->max_btm_attempt) {
@@ -834,26 +908,15 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		return 0;
 	}
 
-	if (s->sta->rcpi < s->bss.report_rcpi_threshold) {
+	if (st->lowrcpi_epoch) {
 		int ret;
 
 		/* return early if last steer attempt is pending */
 		if (st->steer_attempt_pending)
 			return 0;
 
-		if (!st->lowrcpi_epoch) {
-			time(&st->lowrcpi_tstart);
-			st->lowrcpi_epoch = 1;
-		}
-
 		if (st->usta_query_sent) {
 			struct unassoc_sta_metrics *u = NULL;
-
-			//debug
-			if (list_empty(s->unassoc_metriclist)) {
-				cntlr_dbg(LOG_STEER, "%s: STA " MACFMT " Unassoc-Measlist is empty\n",
-					  __func__, MAC2STR(s->sta->macaddr));
-			}
 
 			list_for_each_entry(u, s->unassoc_metriclist, list) {
 				time_t meas_time;
@@ -861,7 +924,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 				st->usta_metrics_processed = 1;
 
 				meas_time = u->rpt_time - u->time_delta;
-				if (is_meas_old(now, meas_time, 10))
+				if (is_meas_old(now, meas_time, USTA_METRICS_AGEOUT))
 					continue;
 
 				if (!sc->bandsteer && u->channel != s->bss.channel)
@@ -895,19 +958,13 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 			struct wifi_sta_meas_report *b = NULL;
 			struct wifi_sta_meas_report *own_report = NULL;
 
-			//debug
-			if (list_empty(s->meas_reportlist)) {
-				cntlr_dbg(LOG_STEER, "%s: STA " MACFMT " Beacon Reportlist is empty\n",
-					  __func__, MAC2STR(s->sta->macaddr));
-			}
-
 			list_for_each_entry(b, s->meas_reportlist, list) {
 				cntlr_dbg(LOG_STEER,
 					  "%s: STA " MACFMT " BCN-Rpt: bss = " MACFMT", rcpi = %u, ch = %d, opclass = %d\n",
 					  __func__, MAC2STR(s->sta->macaddr),
 					  MAC2STR(b->bssid), b->rcpi, b->channel, b->opclass);
 
-				if (is_meas_old(now, b->rpt_time, 10)) {
+				if (is_meas_old(now, b->rpt_time, BEACON_METRICS_AGEOUT)) {
 					cntlr_dbg(LOG_STEER, "%s: Ignore old bcn-report\n", __func__);
 					continue;
 				}
@@ -978,24 +1035,15 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 			}
 		}
 
-		s->verdict = STEER_VERDICT_UNDECIDED;
 		return 0;
 
 	} else {
 		/* curr-rcpi >= report_rcpi_threshold */
-
-		/* schedule a 2s timer to see if sta metrics still is above
-		 * report-threshold or not, before clearing sta state variables.
-		 */
-		st->cleanup = 1;
-		rcpi_sta_timer_set(sc, st, 2 * 1000);
-
-		if (st->lowrcpi_epoch) {
-			time(&st->lowrcpi_tend);
-			st->lowrcpi_epoch = 0;
+		if (rcpi_trigger == RCPI_TRIGGER_HIGH) {
+			st->cleanup = 1;
+			rcpi_reset_steer_sta_data(st);
 		}
 
-		s->verdict = STEER_VERDICT_NOK;
 		return 0;
 	}
 
