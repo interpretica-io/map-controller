@@ -244,6 +244,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 				time(&s->assoc_time);
 				s->state = STA_ASSOCIATED;
+				memcpy(s->bssid, ev->bssid, 6);
 				memcpy(s->agent_almacaddr, almacaddr, 6);
 				node_add_sta(n, s);
 
@@ -263,6 +264,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 			if (!node_find_sta(n, ev->macaddr)) {
 				time(&s->assoc_time);
 				s->state = STA_ASSOCIATED;
+				memcpy(s->bssid, ev->bssid, 6);
 				memcpy(s->agent_almacaddr, almacaddr, 6);
 				node_add_sta(n, s);
 			}
