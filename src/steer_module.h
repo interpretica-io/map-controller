@@ -65,6 +65,8 @@ struct steer_sta_target_bss {
 	uint8_t opclass;	/* operating opclass */
 	uint8_t channel;	/* beacon channel (20MHz) */
 	uint8_t agent[6];	/* agent AL-macaddress this bss belongs to */
+	uint8_t ul_rcpi;        /* STA's rcpi in UL directiion */
+	uint8_t dl_rcpi;        /* STA's rcpi in DL direction */
 	struct list_head list;
 };
 

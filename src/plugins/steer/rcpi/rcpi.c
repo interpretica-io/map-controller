@@ -823,9 +823,11 @@ int rcpi_steer_ok(struct rcpi_steer_sta_data *st)
 	st->steer_attempt_pending = true;
 
 	cntlr_dbg(LOG_STEER,
-		  "rcpi_steer: decision is steer STA " MACFMT " to new AP " MACFMT "\n",
+		  "rcpi_steer: decision is steer STA " MACFMT " to new AP " MACFMT " with %s-RCPI %u\n",
 		  MAC2STR(s->sta->macaddr),
-		  MAC2STR(s->target.bssid));
+		  MAC2STR(s->target.bssid),
+		  s->target.ul_rcpi ? "UL" : "DL",
+		  s->target.ul_rcpi ? s->target.ul_rcpi : s->target.dl_rcpi);
 
 	return 0;
 }
@@ -964,11 +966,13 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		}
 
 		if (best_found) {
-			/* better AP found using beacon-report */
+			/* better AP found using unassoc-sta metrics */
 			if (s->sta->rcpi <= s->bss.rcpi_threshold) {
 				memcpy(s->target.bssid, best_bssid, 6);
 				memcpy(s->target.agent, best_agent, 6);
 				s->target.channel = best_channel;
+				s->target.ul_rcpi = best_rcpi;
+				s->target.dl_rcpi = 0;
 
 				return rcpi_steer_ok(st);
 			}
@@ -1044,6 +1048,8 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 				memcpy(s->target.bssid, best_bssid, 6);
 				memcpy(s->target.agent, best_agent, 6);
 				s->target.channel = best_channel;
+				s->target.dl_rcpi = best_rcpi;
+				s->target.ul_rcpi = 0;
 
 				return rcpi_steer_ok(st);
 			}

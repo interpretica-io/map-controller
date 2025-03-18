@@ -410,6 +410,8 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 		ss->bss.channel = ctrl_radio_cur_opclass_ctrl_chan(r->radio_el);
 	}
 
+	memset(&ss->target, 0, sizeof(struct steer_sta_target_bss));
+
 	/* update nbrlist */
 	memset(ss->nbrlist, 0, ss->num_nbr * sizeof(struct steer_sta_target_bss));
 	ss->num_nbr = 0;
