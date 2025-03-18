@@ -59,7 +59,6 @@
 /* Length of data in CMDU after which we consider that CMDU might might be fragmentized */
 #define FRAG_DATA_SIZE         (1400)
 
-/* Max size is 256 as per the Multi-ap r2 spec */
 #define TIMESTAMP_MAX_LEN 256
 
 #ifndef IEEE80211_FREQUENCY_BAND_6_GHZ
@@ -2194,12 +2193,6 @@ int cntlr_request_usta_metrics(struct controller *c, uint8_t *agent_almacaddr,
 		return 0;
 	}
 
-	if (n->ap_cap & UNASSOC_STA_REPORTING_OFFCHAN) {
-		cntlr_dbg(LOG_STA, "%s: Node " MACFMT " will only report " \
-			  "On-Channel Unassoc STA metrics",
-			  __func__, MAC2STR(n->almacaddr));
-	}
-
 	r = cntlr_find_radio_in_node_by_band(c, n, band);
 	if (!r)
 		return -1;
@@ -3116,7 +3109,6 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu,
 	struct tlv *tv[CHAN_SCAN_REPORT_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	struct tlv *tv_scan[256] = {0};
 	char timestamp[TIMESTAMP_MAX_LEN] = {0};
-	int len;
 	struct tlv_timestamp *p = NULL;
 	uint8_t *tv_data = NULL;
 
@@ -3132,13 +3124,7 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu,
 	tv_data = (uint8_t *)tv[CHAN_SCAN_REPORT_TIMESTAMP_IDX][0]->data;
 	p = (struct tlv_timestamp *)tv_data;
 
-	if (p->len > (TIMESTAMP_MAX_LEN - 1))
-		return -1;
-
-	memset(timestamp, 0, sizeof(timestamp));
-	len = (p->len > sizeof(timestamp) - 1
-		? sizeof(timestamp) - 1 : p->len);
-	memcpy(timestamp, p->timestamp, len);
+	memcpy(timestamp, p->timestamp, p->len);
 
 	dbg("%s: timestamp = %s\n", __func__, timestamp);
 
