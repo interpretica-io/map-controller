@@ -64,6 +64,9 @@ enum {
 #define BEACON_METRICS_AGEOUT        10        /* 10s */
 #define USTA_METRICS_AGEOUT          10        /* 10s */
 
+#define USTA_RESPONSE_TIMEOUT        5         /* in seconds */
+#define BEACON_RESPONSE_TIMEOUT      10        /* in seconds */
+
 enum rcpi_trigger_type {
 	RCPI_TRIGGER_NOP = 0,
 	RCPI_TRIGGER_LOW = -1,
@@ -467,9 +470,10 @@ int rcpi_query_sta_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
 	return ret;
 }
 
-int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
+int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct rcpi_steer_sta_data *st)
 {
 	void *cntlr = ((struct steer_control *)(sc->self))->controller;
+	struct steer_sta *s = ((struct steer_sta *)st->sta);
 	int ret = 0;
 
 	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
@@ -522,6 +526,10 @@ int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct steer_s
 					  "%s: STA " MACFMT ": Request Unassoc-STA metrics from " MACFMT " cmdu mid = %hu\n",
 					  __func__, MAC2STR(s->sta->macaddr),
 					  MAC2STR(nbr->agent), req_mid);
+
+				time(&st->usta_query_time);
+				st->usta_query_sent = true;
+				st->usta_metrics_processed = 0;
 			}
 		} else {
 			cntlr_dbg(LOG_STEER,
@@ -536,9 +544,10 @@ int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct steer_s
 	return ret;
 }
 
-int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
+int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct rcpi_steer_sta_data *st)
 {
 	void *cntlr = ((struct steer_control *)(sc->self))->controller;
+	struct steer_sta *s = ((struct steer_sta *)st->sta);
 	int ret = 0;
 
 	cntlr_dbg(LOG_STEER, "%s: Enter (num-nbr = %d)\n", __func__, s->num_nbr);
@@ -551,7 +560,6 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 		struct steer_sta_target_bss *nbr = &s->nbrlist[i];
 		struct blob_buf bi = { 0 };
 		struct blob_buf bo = { 0 };
-		//void *arr;
 
 		cntlr_dbg(LOG_STEER, "%s: Nbr-AP " MACFMT ", opclass = %d, channel = %d\n",
 			  __func__, MAC2STR(nbr->bssid), nbr->opclass, nbr->channel);
@@ -571,24 +579,6 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 		blobmsg_add_u32(&bi, "opclass", nbr->opclass);
 		blobmsg_add_u32(&bi, "channel", nbr->channel);
 
-		/*
-		arr = blobmsg_open_array(&bi, "channel_report");
-		for (int i = 1; i < s->num_nbr; i++) {
-			void *tt, *arr2;
-
-			nbr = &s->nbrlist[i];
-
-			tt = blobmsg_open_table(&bi, "");
-			blobmsg_add_u32(&bi, "opclass", nbr->opclass);
-			arr2 = blobmsg_open_array(&bi, "channels");
-			blobmsg_add_u32(&bi, "", nbr->channel);
-			blobmsg_close_array(&bi, arr2);
-
-			blobmsg_close_table(&bi, tt);
-		}
-		blobmsg_close_array(&bi, arr);
-		*/
-
 		ret = COMMAND(query_beacon_metrics)(cntlr, bi.head, &bo);
 		if (!ret) {
 			struct blob_attr *tb[2];
@@ -605,6 +595,9 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct steer_sta *s
 				cntlr_dbg(LOG_STEER,
 					  "%s: req-bcn-metrics cmdu mid = %hu\n",
 					  __func__, req_mid);
+
+				time(&st->bcn_query_time);
+				st->bcn_query_sent = true;
 			}
 		} else {
 			cntlr_dbg(LOG_STEER,
@@ -1058,20 +1051,16 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		}
 
 		if (!st->usta_query_sent) {
-			ret = rcpi_query_unassoc_sta_metrics(sc, s);
-			if (!ret) {
-				time(&st->usta_query_time);
-				st->usta_query_sent = true;
+			ret = rcpi_query_unassoc_sta_metrics(sc, st);
+			if (!ret && st->usta_query_sent) {
 				st->usta_metrics_processed = 0;
-				rcpi_sta_timer_set(sc, st, 5 * 1000);
+				rcpi_sta_timer_set(sc, st, USTA_RESPONSE_TIMEOUT * 1000);
 			}
 		} else if (st->check_bcn_report && !st->bcn_query_sent) {
-			ret = rcpi_query_beacon_metrics(sc, s);
-			if (!ret) {
-				time(&st->bcn_query_time);
-				st->bcn_query_sent = true;
+			ret = rcpi_query_beacon_metrics(sc, st);
+			if (!ret && st->bcn_query_sent) {
 				st->bcn_metrics_processed = 0;
-				rcpi_sta_timer_set(sc, st, 10 * 1000);	//FIXME: timeout
+				rcpi_sta_timer_set(sc, st, BEACON_RESPONSE_TIMEOUT * 1000);
 			}
 		}
 
