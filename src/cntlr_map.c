@@ -2674,6 +2674,9 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 			}
 
 			node_for_each_bss(fh, r, n) {
+				if (wifi_opclass_get_band(resp->opclass) != r->radio_el->band)
+					continue;
+
 				if (fh->bss->is_fbss) {
 					/* TODO: also check vlanid */
 					memcpy(u->bssid, fh->bss->bssid, 6);
