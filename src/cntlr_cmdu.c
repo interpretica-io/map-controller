@@ -409,16 +409,16 @@ struct cmdu_buff *cntlr_gen_unassoc_sta_metric_query(struct controller *c,
 	if (!n)
 		return NULL;
 
-	dbg("%s %d ap_cap = 0x%02x\n", __func__, __LINE__, n->ap_cap);
+	cntlr_dbg(LOG_STA, "%s %d ap_cap = 0x%02x\n", __func__, __LINE__, n->ap_cap);
 	if (!(n->ap_cap & (UNASSOC_STA_REPORTING_ONCHAN | UNASSOC_STA_REPORTING_OFFCHAN))) {
-		dbg("%s: Unassoc STA metric not supported by " MACFMT "\n",
-		    __func__, MAC2STR(origin));
+		cntlr_dbg(LOG_STA, "%s: Unassoc STA metric not supported by " MACFMT "\n",
+			  __func__, MAC2STR(origin));
 		return NULL;
 	}
 
 	frm = cmdu_alloc_simple(CMDU_UNASSOC_STA_LINK_METRIC_QUERY, &mid);
 	if (!frm) {
-		dbg("%s: -ENOMEM\n", __func__);
+		cntlr_dbg(LOG_STA, "%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 

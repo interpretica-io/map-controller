@@ -484,6 +484,7 @@ void cntlr_bcn_metrics_timer_cb(atimer_t *t)
 
 void node_add_sta(struct node *n, struct sta *s)
 {
+	memcpy(s->agent_almacaddr, n->almacaddr, 6);
 	list_add(&s->list, &n->stalist);
 	n->sta_count++;
 }

@@ -245,7 +245,6 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				time(&s->assoc_time);
 				s->state = STA_ASSOCIATED;
 				memcpy(s->bssid, ev->bssid, 6);
-				memcpy(s->agent_almacaddr, almacaddr, 6);
 				node_add_sta(n, s);
 
 				goto inform_steer_plugins;
@@ -265,7 +264,6 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				time(&s->assoc_time);
 				s->state = STA_ASSOCIATED;
 				memcpy(s->bssid, ev->bssid, 6);
-				memcpy(s->agent_almacaddr, almacaddr, 6);
 				node_add_sta(n, s);
 			}
 		} else {
@@ -586,6 +584,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				struct netif_iface *bsta_iface = NULL;
 				uint8_t macaddr[6] = {0};
 				uint16_t conntime;
+				enum sta_state old_state;
 				struct sta *s;
 
 				memcpy(macaddr, &tv_data[offset], 6);
@@ -604,11 +603,10 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 						continue;
 					}
 
-					node_add_sta(n, s);
-					memcpy(s->agent_almacaddr, n->almacaddr, 6);
 					cntlr_dbg(LOG_STA, "%s: STA " MACFMT " connected to Node " MACFMT "\n",
 						  __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
 				}
+				old_state = s->state;
 
 				s->is_bsta = bsta_iface || bss_iface->bss->is_bbss ? true : false;
 				memcpy(s->bssid, bssid, 6);
@@ -618,10 +616,13 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 				s->de_sta->conn_time = conntime;
 				s->state = conntime != 0 ? STA_ASSOCIATED : STA_DISCONNECTED;
-				if (s->state == STA_ASSOCIATED)
+				if (old_state != STA_ASSOCIATED && s->state == STA_ASSOCIATED) {
+					node_add_sta(n, s);
 					time(&s->assoc_time);
-				else
+				} else if (old_state != STA_DISCONNECTED && s->state == STA_DISCONNECTED) {
+					node_del_sta(n, s);
 					time(&s->disassoc_time);
+				}
 
 				if (bsta_iface) {
 					memcpy(bsta_iface->upstream_bssid, bssid, 6);
@@ -2173,7 +2174,7 @@ int cntlr_request_usta_metrics(struct controller *c, uint8_t *agent_almacaddr,
 	struct cmdu_buff *cmdu = NULL;
 	struct netif_radio *r;
 	struct node *n;
-	int j;
+	int i;
 
 	trace("%s: --->\n", __func__);
 	if (!c)
@@ -2183,26 +2184,27 @@ int cntlr_request_usta_metrics(struct controller *c, uint8_t *agent_almacaddr,
 	if (!n)
 		return -1;
 
-	dbg("%s: Node " MACFMT ": ap_cap = 0x%02x\n", __func__, MAC2STR(n->almacaddr), n->ap_cap);
-
-	if (n->ap_cap & UNASSOC_STA_REPORTING_OFFCHAN) {
-		dbg("%s: Node " MACFMT " does not support Off-Channel USTA metric collection",
-		    __func__, MAC2STR(n->almacaddr));
-	}
+	cntlr_trace(LOG_STA, "%s: Node " MACFMT ": ap_cap = 0x%02x\n",
+		    __func__, MAC2STR(n->almacaddr), n->ap_cap);
 
 	if (!(n->ap_cap & UNASSOC_STA_REPORTING_ONCHAN)) {
-		dbg("%s: Unassoc STA metric not supported by " MACFMT "\n",
-		    __func__, MAC2STR(n->almacaddr));
+		cntlr_dbg(LOG_STA, "%s: Unassoc STA metric not supported by " MACFMT "\n",
+			  __func__, MAC2STR(n->almacaddr));
 
 		return 0;
 	}
 
+	if (n->ap_cap & UNASSOC_STA_REPORTING_OFFCHAN) {
+		cntlr_dbg(LOG_STA, "%s: Node " MACFMT " will only report " \
+			  "On-Channel Unassoc STA metrics",
+			  __func__, MAC2STR(n->almacaddr));
+	}
 
 	r = cntlr_find_radio_in_node_by_band(c, n, band);
 	if (!r)
 		return -1;
 
-	for (j = 0; j < r->radio_el->cur_opclass.num_opclass; j++) {
+	for (i = 0; i < r->radio_el->cur_opclass.num_opclass; i++) {
 		/* TODO: allow more than one channel */
 		metrics[0].channel = r->radio_el->cur_opclass.opclass[0].channel[0].channel;
 		metrics[0].num_sta = 1;
@@ -2210,10 +2212,15 @@ int cntlr_request_usta_metrics(struct controller *c, uint8_t *agent_almacaddr,
 
 		cmdu = cntlr_gen_unassoc_sta_metric_query(c,
 							  n->almacaddr,
-							  r->radio_el->cur_opclass.opclass[j].id,
+							  r->radio_el->cur_opclass.opclass[i].id,
 							  1, metrics);
 
 		if (cmdu) {
+			cntlr_dbg(LOG_STA, "%s: sending usta metric query: STA " MACFMT \
+				  ", NODE " MACFMT " OPCLASS %d CHANNEL %d\n", __func__,
+				  MAC2STR(sta_macaddr), MAC2STR(n->almacaddr),
+				  r->radio_el->cur_opclass.opclass[i].id,
+				  r->radio_el->cur_opclass.opclass[i].channel[0].channel);
 			send_cmdu(c, cmdu);
 			cmdu_free(cmdu);
 		}

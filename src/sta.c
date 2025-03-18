@@ -119,6 +119,7 @@ struct sta *cntlr_add_sta(void *cntlr, struct hlist_head *table, uint8_t *macadd
 	idx = sta_hash(macaddr);
 	hlist_add_head(&s->hlist, &table[idx]);
 	s->cntlr = cntlr;
+	s->state = STA_UNKNOWN;
 
 	return s;
 }
