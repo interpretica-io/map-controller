@@ -256,10 +256,23 @@ int rcpi_sta_table_entry_process(struct rcpi_steer_control *sc,
 	return action;
 }
 
-void rcpi_sta_table_delete_entry(struct rcpi_steer_control *sc,
-				 struct rcpi_steer_sta_data *st)
+void rcpi_sta_table_flush(struct hlist_head *table)
 {
+	struct rcpi_steer_sta_data *e = NULL;
+	struct hlist_node *tmp;
+	int i;
 
+	for (i = 0; i < STA_MAX_NUM; i++) {
+		if (hlist_empty(&table[i]))
+			continue;
+
+		hlist_for_each_entry_safe(e, tmp, &table[i], hlist) {
+			hlist_del(&e->hlist, &table[i]);
+			e->priv = NULL;
+			e->sta = NULL;
+			free(e);
+		}
+	}
 }
 
 void rcpi_sta_timer_set(struct rcpi_steer_control *sc,
@@ -1233,6 +1246,7 @@ static int rcpi_steer_exit(void *priv)
 
 	if (p) {
 		timer_del(&p->t);
+		rcpi_sta_table_flush(p->sta_table);
 		free(p);
 	}
 
