@@ -17,7 +17,7 @@ config sta_steering
     list plugins 'rate'
 ````
 
-## rcpi.so specific config section ##
+## Plugin 'rcpi' specific config section ##
 
 ````
 config sta-steer 'rcpi'
@@ -35,7 +35,7 @@ config sta-steer 'rcpi'
     option max_steer_attempt '-1'   # default = -1 (unlimited)
 ````
 
-## rate.so specific config section ##
+## Plugin 'rate' specific config section <TODO> ##
 
 ````
 config sta-steer 'rate'

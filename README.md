@@ -5,22 +5,25 @@
 
 ## Introduction
 
-This package provides the mapcontroller daemon, which implements the WiFi
-Alliances Easymesh Controller component.
+This package provides **mapcontroller** - an EasyMesh Controller conforming to the Wi-Fi Alliance Easymesh Specification 6.0.
 
 ## Overview
 
-This README will show how to properly setup the mapcontroller configuration file
-and explain some features of map-controller:
+The README briefly describes the salient features supported by mapcontroller, and walk-through the configuration options that are available to them.
 
-* Policy Configuration
-* AP-Autoconfig Renew
-* Channel Planning
+## Features:
+
+* Onboarding and AP autoconfiguration
+* Network Policy Configuration
+* Wi-Fi 7 and MLO configuration
+* AP Configuration change
+* Network Channel Planning
 * STA Steering
-* Dynamic Controller Sync
-* Enabling Traffic Separation
-* Passing custom vendor extensions with WSC M2
-* IOPSYS Vendor Extensions
+* VLAN + Layer2 Traffic Separation
+* QoS and Service Prioritization
+* Controller Automatic Startup/Stop
+* Vendor Extensions
+* Vendor Extensions (IOWRT specific)
 
 ## UCI Configuration
 
@@ -28,180 +31,178 @@ For a detailed view of the available map-controller UCI configuration options,
 see [UCI docs](https://dev.iopsys.eu/multi-ap/map-controller/-/blob/devel/docs/api/mapcontroller.md?ref_type=heads).
 
 
-A default configuration file which will propagate one fronthaul and one backhaul
-interface for the 5GHz and 2.4GHz bands respectively may look as such:
+**Example-1** shows a sample Controller configuration file.
+The 'ap' sections correspond to the AP configuration parameters for the Wi-Fi bands that
+the Controller can provison an EasyMesh Agent with, during the Onboarding and
+AP-autoconfiguration stage.
 
 ```
+mapcontroller UCI config
+------------------------
+
 config controller 'controller'
 	option enabled '1'
-	option registrar '5 2'
-	option debug '0'
-	option bcn_metrics_max_num '10'
-	option initial_channel_scan '0'
+	option registrar '6 5 2'
 	option primary_vid '1'
 	option enable_ts '0'
 	option primary_pcp '0'
-	option allow_bgdfs '0'
-	option channel_plan '0'
+    :
+    .
 
 config sta_steering
-	option steer_module 'rcpi'
-	option enabled '1'
-	option enable_sta_steer '0'
+	option enable_sta_steer '1'
 	option enable_bsta_steer '0'
-	option use_bcn_metrics '0'
-	option use_usta_metrics '0'
-	option bandsteer '0'
-	option diffsnr '8'
-	option rcpi_threshold_2g '70'
-	option rcpi_threshold_5g '86'
-	option rcpi_threshold_6g '86'
-	option report_rcpi_threshold_2g '80'
-	option report_rcpi_threshold_5g '96'
-	option report_rcpi_threshold_6g '96'
+    :
 
+# fronthaul AP on 6GHz radio.
 config ap
-	option band '5'
-	option ssid 'iopsysWrt-021000000001'
-	option encryption 'sae-mixed'
-	option key '7NTx-APvX-pba7-tvd7'
+	option band '6'
+	option ssid 'fAP-021000000001'
+	option encryption 'sae'
+	option key 'password'
 	option vid '1'
 	option type 'fronthaul'
 
+# fronthaul AP on 5GHz radio.
+config ap
+	option band '5'
+	option ssid 'fAP-021000000001'
+	option encryption 'sae-mixed'
+	option key 'password'
+	option vid '1'
+	option type 'fronthaul'
+
+# fronthaul AP on 2.4GHz radio.
 config ap
 	option band '2'
-	option ssid 'iopsysWrt-021000000001'
+	option ssid 'fAP-021000000001'
 	option encryption 'sae-mixed'
-	option key '7NTx-APvX-pba7-tvd7'
+	option key 'password'
 	option vid '1'
 	option type 'fronthaul'
 
+# backhaul AP on 6GHz radio.
 config ap
-	option band '5'
-	option ssid 'MAP-021000000001-BH-5GHz'
+	option band '6'
+	option ssid 'MAP-021000000001-BH'
 	option encryption 'sae'
 	option type 'backhaul'
 	option vid '1'
 	option key '569dfdc9447e494da231d4def3441ed92c8f63985d8992cb521d77e1763c00d'
 
+# backhaul AP on 5GHz radio.
+config ap
+	option band '5'
+	option ssid 'MAP-021000000001-BH'
+	option encryption 'sae'
+	option type 'backhaul'
+	option vid '1'
+	option key '569dfdc9447e494da231d4def3441ed92c8f63985d8992cb521d77e1763c00d'
+
+# backhaul AP on 5GHz radio.
 config ap
 	option band '2'
-	option ssid 'MAP-021000000001-BH-2.4GHz'
+	option ssid 'MAP-021000000001-BH'
 	option encryption 'sae'
 	option type 'backhaul'
 	list disallow_bsta '0'
 	option vid '1'
 	option key '569dfdc9447e494da231d4def3441ed92c8f63985d8992cb521d77e1763c00d'
 ```
+*Example-1: A sample configuration showing fronthaul and backhaul AP configurations that are available for provisioning to EasyMesh Agents.*
 
 
-### Credentials
+### Fronthaul side AP configuration
 
-The `ap` sections are access point credentials that will be passed to agents in
-the network, which will setup the local wireless configuration accordingly.
+A fronthaul 'ap' config section is identified by the option `type 'fronthaul'`.
 
-### Fronthaul Credentials
+>NOTE: In Openwrt based systems, the 'wifi-iface' sections within the 'wireless'
+> UCI config file can have the `option multi_ap` to indicate fronthaul and/or
+> backhaul interface type of the Multi-AP network.
+>
+> `option multi_ap '2'`    # for fronthaul side.
+>
+> `option multi_ap '1'`    # for backhaul side.
 
-Fronthaul AP credentials are identified by the human readable option
-`type 'fronthaul'`. Once propagated to agents, these interfaces are written with
-`option multi_ap '2'` to the wireless configuration.
-
-As such, the following mapcontroller sections will generate the respective
-wireless sections, after handled by an agent:
-
-```
-config ap
-	option band '5'
-	option ssid 'iopsysWrt-021000000001'
-	option encryption 'sae-mixed'
-	option key '7NTx-APvX-pba7-tvd7'
-	option vid '1'
-	option type 'fronthaul'
-
-config ap
-	option band '2'
-	option ssid 'iopsysWrt-021000000001'
-	option encryption 'sae-mixed'
-	option key '7NTx-APvX-pba7-tvd7'
-	option vid '1'
-	option type 'fronthaul'
+**Example-2** below shows how the 'ap' sections (from Example-1 above) can get
+mapped to the 'wifi-iface' sections in Openwrt's wireless UCI config file.
 
 ```
+wireless UCI config
+-------------------
 
-```
 config wifi-iface 'default_wl0'
 	option device 'wl0'
 	option network 'lan'
 	option ifname 'wl0'
 	option mode 'ap'
-	option wps '1'
-	option wps_pushbutton '1'
-	option ieee80211k '1'
-	option bss_transition '1'
-	option uuid 'c8f1402f-1ef9-4801-9a68-021000000001'
 	option multi_ap '2'
-	option ssid 'iopsysWrt-021000000001'
-	option key '7NTx-APvX-pba7-tvd7'
-	option encryption 'sae-mixed+aes'
+	option ssid 'fAP-021000000001'
+	option key 'password'
+	option encryption 'sae-mixed'
 	option ieee80211w '1'
-	option start_disabled '0'
-	option multicast_to_unicast '1'
-	option isolate '0'
-	option multi_ap_backhaul_ssid 'MAP-021000000001-BH-5GHz'
+	option multi_ap_backhaul_ssid 'MAP-021000000001-BH'
 	option multi_ap_backhaul_key '569dfdc9447e494da231d4def3441ed92c8f63985d8992cb521d77e1763c00d'
+    :
+    .
 
 config wifi-iface 'default_wl1'
 	option device 'wl1'
 	option network 'lan'
 	option ifname 'wl1'
 	option mode 'ap'
-	option wps '1'
-	option wps_pushbutton '1'
-	option ieee80211k '1'
-	option bss_transition '1'
-	option uuid 'c8f1402f-1ef9-4801-9a68-021000000001'
 	option multi_ap '2'
-	option ssid 'iopsysWrt-021000000001'
-	option key '7NTx-APvX-pba7-tvd7'
-	option encryption 'sae-mixed+aes'
+	option ssid 'fAP-021000000001'
+	option key 'password'
+	option encryption 'sae-mixed'
 	option ieee80211w '1'
-	option start_disabled '0'
-	option multicast_to_unicast '1'
-	option isolate '0'
-	option multi_ap_backhaul_ssid 'MAP-021000000001-BH-2.4GHz'
+	option multi_ap_backhaul_ssid 'MAP-021000000001-BH'
 	option multi_ap_backhaul_key '569dfdc9447e494da231d4def3441ed92c8f63985d8992cb521d77e1763c00d'
+    :
+    .
 ```
+*Example-2: Openwrt's wireless UCI showing EasyMesh fronthaul APs configuration*
 
-### Backhaul Credentials
+### Backhaul side AP configuration
 
-Backhaul AP credentials are identified by `type 'backhaul'`. Once propagated to
-agents, these interfaces are written with `option multi_ap '1'` to the wireless
-configuration. These will be the APs that backhaul stations (other IEEE1905 and
-EasyMesh complianet devices) can connect to, in a Multi-AP environment.
+The config 'ap' sections with  `option type 'backhaul'` holds the Backhaul
+side APs' configuration. Just like the fronthaul 'ap' sections described above,
+during Onboarding, an EasyMesh Agent running in Openwrt based system is expected to create the 'wifi-iface'
+sections appropriately in the 'wireless' UCI file, with `option multi_ap '1'`.
 
-The following mapcontroller sections will be corresponding to the respective
-wireless sections, after handled by an agent:
+In an Multi-AP network, the Backhaul APs serve as the Wi-Fi Backhaul to other
+EasyMesh Agent devices that have Wi-Fi STAs for connection establishment.
+
+**Example-3** shows how the Controller's 'ap' sections for backhaul APs can be
+mapped to the 'wifi-iface' sections by an EasyMesh Agent in Openwrt based system.
 
 ```
+'mapcontroller' UCI config
+--------------------------
+
 config ap
 	option band '2'
-	option ssid 'iopsysWrt-021000000001'
-	option encryption 'sae-mixed'
-	option key '7NTx-APvX-pba7-tvd7'
+	option ssid 'MAP-021000000001-BH'
+	option encryption 'sae'
+	option key '569dfdc9447e494da231d4def3441ed92c8f63985d8992cb521d77e1763c00d'
 	option vid '1'
-	option type 'fronthaul'
+	option type 'backhaul'
 
 config ap
 	option band '5'
-	option ssid 'MAP-021000000001-BH-5GHz'
+	option ssid 'MAP-021000000001-BH'
 	option encryption 'sae'
 	option type 'backhaul'
 	option vid '1'
 	option key '569dfdc9447e494da231d4def3441ed92c8f63985d8992cb521d77e1763c00d'
 
-```
+        |
+        |
+        V
 
-```
+'wireless' UCI config
+---------------------
+
 config wifi-iface 'default_wl1_1'
 	option device 'wl1'
 	option mode 'ap'
@@ -209,16 +210,11 @@ config wifi-iface 'default_wl1_1'
 	option multi_ap '1'
 	option network 'lan'
 	option hidden '1'
-	option uuid 'c8f1402f-1ef9-4801-9a68-021000000001'
-	option ieee80211k '1'
-	option ssid 'MAP-021000000001-BH-2.4GHz'
+	option ssid 'MAP-021000000001-BH'
 	option key '569dfdc9447e494da231d4def3441ed92c8f63985d8992cb521d77e1763c00d'
-	option encryption 'sae+aes'
+	option encryption 'sae'
 	option ieee80211w '2'
-	option start_disabled '0'
-	option wps_device_type '6-0050f204-1'
-	option multicast_to_unicast '0'
-	option isolate '0'
+    :
 
 config wifi-iface 'default_wl0_1'
 	option device 'wl0'
@@ -227,35 +223,33 @@ config wifi-iface 'default_wl0_1'
 	option multi_ap '1'
 	option network 'lan'
 	option hidden '1'
-	option uuid 'c8f1402f-1ef9-4801-9a68-021000000001'
-	option ieee80211k '1'
-	option ssid 'MAP-021000000001-BH-5GHz'
+	option ssid 'MAP-021000000001-BH'
 	option key '569dfdc9447e494da231d4def3441ed92c8f63985d8992cb521d77e1763c00d'
-	option encryption 'sae+aes'
+	option encryption 'sae'
 	option ieee80211w '2'
-	option start_disabled '0'
-	option wps_device_type '6-0050f204-1'
-	option multicast_to_unicast '0'
-	option isolate '0'
+    :
+
 ```
+*Example-3: Backhaul 'ap' sections from mapcontroller to 'wifi-iface' sections in wireless config.*
 
-### Combined Front/Back
+### Combined (Fronthaul + Backhaul) AP configuration
 
-If combined fronthaul and backhaul interfaces are to be used, a `config ap`
-section with the option `type 'combined'` shall be provided:
+If fronthaul and backhaul AP are to be configured on a single AP interface, then
+the 'ap' section must have option `type 'combined'` included in it.
 
 ```
 config ap
 	option band '2'
-	option ssid 'iopsysWrt-021000000001'
+	option ssid 'AP-021000000001'
 	option encryption 'sae-mixed'
 	option key '7NTx-APvX-pba7-tvd7'
 	option vid '1'
 	option type 'combined'
 ```
+*Example-4: mapcontroller config 'ap' section for Combined AP configuration*
 
-In turn map-agent will create the interface with the option `multi_ap '3'`,
-meaning combined fronthaul/backhaul interface.
+From above **Example-4** config, an EasyMesh Agent running in Openwrt based system
+is expected to create the following 'wifi-iface' section for Combined AP interface as below -
 
 ```
 config wifi-iface 'default_wl0'
@@ -268,8 +262,8 @@ config wifi-iface 'default_wl0'
 	option ieee80211k '1'
 	option bss_transition '1'
 	option uuid 'c8f1402f-1ef9-4801-9a68-021000000001'
-	option multi_ap '3'
-	option ssid 'iopsysWrt-021000000001'
+	option multi_ap '3'                     # for serving as fronthaul+backhaul
+	option ssid 'AP-021000000001'
 	option key '7NTx-APvX-pba7-tvd7'
 	option encryption 'sae-mixed+aes'
 	option ieee80211w '1'
@@ -277,22 +271,38 @@ config wifi-iface 'default_wl0'
 	option multicast_to_unicast '1'
 	option isolate '0'
 ```
+*Example-5: The 'wifi-iface' section showing a Combined (Fronthaul+Backhaul) AP*
 
-### Policy Configuration
+> NOTE: The `multi_ap '3'` option in wireless UCI config indicates a Combined AP interface.
 
-Agent, and agent radio specific configuration can be set from mapcontroller
-configuration, and propagated via Multi-AP Policy Configuration Request CMDU.
 
-#### Agent Specific Configuration
+### Multi-AP network Policy Configuration
 
-Whenever the mapcontroller discovers an agent (via AP-Autoconfig Search
-messages), it will add a skeleton configuration sections with the bare minimum,
-assuming default values for the rest:
+The Controller uses 'Multi-AP Policy Configuration Request' to configure EasyMesh Agents in the Multi-AP network.
+The policy configuration parameters available to the Controller are as defined in the EasyMesh standard.
+
+The Controller however decides when and what policy parameters to configure based on intelligence built-into it.
+Examples of policy parameters include - 1) allow or disallow STA-steering, 2) report AP
+and STA metrics and at what frequency, 3) Primary VLAN ID and default PCP when
+Traffic Separation and Guest Wi-Fi is enabled, 4) report unsuccessful STA
+association attempts in the network, to name a few.
+
+All Multi-AP Policy Configuration parameters described in Section 7.3 and 17.1.8
+of the Wi-Fi EasyMesh specification 6.0 is supported.
+
+#### EasyMesh Agent Specific Policy Configuration
+
+Whenever the Controller discovers an EasyMesh Agent (through 'AP-Autoconfiguration Search' messages),
+it adds a corresponding 'node' section in the mapcontroller config file.
 
 ```
+mapcontroller UCI config
+------------------------
+
 config node 'node_ee6c9a52b027'
 	option agent_id 'ee:6c:9a:52:b0:27'
-# the following values are not explicitly set and the default values are used
+
+    # the following options are not set explicitly. Instead their default values are used.
 	option backhaul_ul_macaddr '00:00:00:00:00:00'
 	option backhaul_dl_macaddr '00:00:00:00:00:00'
 	option backhaul_type 'none'
@@ -309,36 +319,274 @@ config node 'node_ee6c9a52b027'
 	option traffic_separation '0'
 	option sta_steer '0'
 ```
+*Example-6: A 'node' config section corresponding to the EasyMesh Agent EE:6C:9A:52:B0:27*
 
-If these values are modified, a `SIGHUP` can be triggered to mapcontroller and
-the options will be propagated to the agent(s).
+If user changes the value for any of the options, a signal (`SIGHUP`) should be
+given to the running mapcontroller process, so that it can re-read the config file
+and take appropriate actions.
 
-#### Radio Specific Configuration
+#### EasyMesh Agents' Radio Specific Policy Configuration
 
-When an agent is discovered it will proceed to complete AP-Autoconfiguration.
-During AP-Autoconfiguration, each radio on the agent will send an
-AP-Autoconfiguration WSC (M1), these radios will have their own sections created
-in the mapcontroller configuration with necessary policies. Each section maps to
-an agent section by `agent_id`.
+Again, when an EasyMesh agent is discovered, Controller proceeds to complete
+Onboarding and AP-Autoconfiguration.
+
+During the AP-Autoconfiguration step, the Agent sends WSC (M1) message for each
+available radio in the Agent that it wants to be configured.
+For each such configured radio, Controller creates new 'radio' sections in the
+mapcontroller config file. The policy configuration applicable on per-radio
+basis in the Agents reside in these sections.
 
 ```
+mapcontroller UCI config
+------------------------
+
 config radio 'radio_ec6c9a52acb9'
 	option agent_id 'ee:6c:9a:52:ac:b7'
 	option macaddr 'ec:6c:9a:52:ac:b9'
 	option band '5'
-# the following values are not explicitly set and the default values are used
+
+    # Following options are not set explicitly. Instead, their default values are used.
 	option steer_policy '0'
 	option util_threshold '0'
-	option rcpi_threshold '86'                # 70 for 2.4GHz band
-	option report_rcpi_threshold '96'         # 80 for 2.4GHz band
+	option rcpi_threshold '86'
+	option report_rcpi_threshold '96'
 	option report_util_threshold '0'
 	option report_rcpi_hysteresis_margin '0'
 	option include_sta_stats '1'
 	option include_sta_metric '1'
 ```
+*Example-7: A 'radio' section for the Wi-Fi Radio interface in the EasyMesh Agent EE:6C:9A:52:B0:27*
 
-If these values are modified, a `SIGHUP` can be triggered to mapcontroller and
-the options will be propagated to the agent(s).
+Just like above, if user changes any of the option values in the section, then
+a signal (`SIGHUP`) should be provided to the running mapcontroller process
+for the changed configuration to take effect.
+
+### Wi-Fi 7 and MLO configutaion
+
+If an EasyMesh Agent indicates Wi-Fi 7 and MLO capability during the Onboarding
+stage via the 'Early AP Capability Report' messages, then the Controller
+will provide the MLD interface configuration to the Agent through the
+'Agent AP MLD Configuration TLVs' and 'Backhaul STA MLD Configuration TLVs'.
+
+To provision MLD interfaces, the `mld` sections in the mapcontroller config
+hold the corresponding configuration parameters f.e. ssid, key, type etc.
+
+```
+mapcontroller UCI config
+------------------------
+
+config mld
+	option id '1'
+	option ssid 'fMLDAP-SSID'
+	option key 'password'
+	option type 'fronthaul'
+
+    # To associate an 'ap' to the MLD (id = 1) above, the `mld_id` field within
+    # the 'ap' section must match the `id` field of the 'mld' section.
+
+config ap
+	option band '2'
+	option ssid 'fMLDAP-SSID'
+	option encryption 'sae-mixed'
+	option key 'password'
+	option vid '1'
+	option type 'fronthaul'
+	option mld_id '1'
+
+```
+*Example-8: MLD AP config alongwith one of its affiliated 'ap' config*
+
+During the AP-autoconfiguration step, all `ap` sections that belong to a MLD
+will have their SSIDs and key values propagated to the EasyMesh Agents
+alongwith the corresponding MLD configuration.
+
+>IMPORTANT: If the 'encryption' option in `mld` section is not provided,
+> then the 'encryption' option within the associated `ap` sections will
+> not be overwritten. It is expected that that specific 'ap' will use the
+> encryption as supplied in the `ap` section.
+
+> NOTE: If an EasyMesh Agent does not support Wi-Fi 7 and MLO, then Controller
+> will provision it with SLO APs like legacy AP-autoconfiguration.
+
+
+## AP Configuration change in the Multi-AP network
+
+If user wants to change the Multi-AP network configuration, he/she updates the
+mapcontroller config file appropriately and sends a signal (SIGHUP) to mapcontroller
+to notify about the configuration changes.
+
+The Controller re-reads the config, compare the changes with the current configuration
+and sends '1905 AP-Autoconfiguration Renew' messages to all EasyMesh Agents in
+the Multi-AP network for reconfiguration.
+
+## Channel Planning
+
+Map-controller supports channel planning in the form of channel selection, and
+background CAC (if supported) to clear channels. Each locked behind their own
+UCI configuration options.
+
+Additionally, there are ubus methods available to do it manually:
+
+* ubus call map.controller scan '{"agent":"46:d4:37:71:be:80", "radio":["44:d4:37:71:be:8f"], "channel":[[]]}' - best call before channel_pref – to get fresh preference counters
+* ubus call map.controller channel_pref – get/update channel preferences from all nodes
+* ubus call map.controller channel_cleanup – run background CAC (preCAC) on nodes if required
+* ubus call map.controller channel_recalc – base on channel preference score choose best channel for each node and radio and request node to switch to this channel
+
+### Channel Selection
+
+Map-controller will send a Channel Preference Query to its agents and collect
+the results. Whenever the channel selection periodic timer is hit,
+map-controller will calculate the best channel for the network.
+
+This feature is enabled by the UCI configuration:
+```
+config controller 'controller'
+	option channel_plan '0'
+```
+
+The `channel_plan` value corresponds to the timeout in seconds at which channel
+planning will be triggered. Any value less than 180 will be treated as invalid
+and default to 3600 * 3 seconds (three hours). Setting to 0 means disabled.
+
+Do note that this feature will not kick in for any radio which has a downstream
+agent wirelessly connected.
+
+### Background DFS
+
+If enabled, map-controller will periodically trigger background dfs in each
+agent that supports it, based on bandwidth, channel and DFS availability.
+
+This feature is enabled by the UCI configuration:
+```
+config controller 'controller'
+	option allow_bgdfs '0'
+```
+
+The `allow_bgdfs` value corresponds to the timeout in seconds at which
+background DFS will be triggered. Any value less than 120 will be treated as
+invalid and default to 120 seconds (two minutes). Setting to 0 means disabled.
+
+
+## STA Steering
+
+Controller initiated STA steering is supported through the steering plugins,
+which can be dynamically loaded, unloaded, enabled or disabled.
+
+An example STA steering plugin is the '**rcpi**' plugin (`/usr/lib/mapcontroller/rcpi.so`),
+which makes the steering decision based on a STA's latest uplink and/or downlink RCPI measurements.
+
+The 'rcpi' plugin uses the standard EasyMesh messages -
+*Unassociated STA Link Metrics Query*, *Unassociated STA Link Metrics Response*,
+*Beacon Metrics Query* and *Beacon Metrics Response*, to decide a suitable target
+AP from the available neighbor APs of the EasyMesh network.
+
+Once a suitable target-AP is identified, 'rcpi' plugin informs the Controller,
+which then sends a 'Client Steering Request' EasyMesh message to the STA's Agent
+node to steer the STA to the target-AP.
+
+The following section in 'mapcontroller' config holds the STA steering related
+configuration options -
+
+```
+config sta_steering
+	option enable_sta_steer '1'
+	option report_rcpi_threshold_2g '80'
+	option report_rcpi_threshold_5g '96'
+	option report_rcpi_threshold_6g '96'
+	option plugins_policy 'any'           # how steering decisions from multiple plugins are clubbed together
+	list plugins 'rcpi'                   # steering plugin name
+```
+
+Aditionally, the config options below are available on a per-radio basis -
+
+```
+config radio 'radio_44d4376af4cf'            
+        option agent_id '46:d4:37:6a:f4:c0'  
+        option macaddr '44:d4:37:6a:f4:cf'   
+        option band '5'
+        option rcpi_threshold '86'
+        option report_rcpi_threshold '96'
+```
+
+The default values of the RCPI threshold for 2.4, 5 and 6 GHz bands are
+respectively as following -
+
+> option rcpi_threshold_2g '70'
+>
+> option rcpi_threshold_5g '86'
+>
+> option rcpi_threshold_6g '86'
+
+### STA Steering Exclude lists
+
+STAs can be excluded from steering by adding their macaddresses in the following lists -
+
+- `steer_exclude` (can be configured per Agent node) – to exclude STAs from steering completely;
+- `steer_exclude_btm` (also configurable per Agent node) – to exclude STAs from steering using 802.11v BTM Request.
+
+Example below shows how few STAs can be excluded from steering -
+
+```
+config node 'node_46d4376af4c0'       
+        option agent_id '46:d4:37:6a:f4:c0'      
+        list steer_exclude 'e0:d4:e8:79:c4:ee'   
+        list steer_exclude 'e0:d4:e8:79:c4:11'   
+        list steer_exclude_btm 'aa:bb:cc:dd:ee:ff'
+```
+
+## Dynamic Controller Sync
+
+In a mesh where the controller node may change and taken by any device in the
+network, it is important to keep all mapcontroller configs in-sync. If not, the
+credentials, polices etc. may change upon a new device taking the controller
+role resulting in disruption for the clients in the network. While the logic for
+this primarily resides in the map-agent, it does have to be compile-time
+selected into mapcontroller in order for it to be supported.
+
+This compile-time flag for map-controller is
+`CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG`.
+
+Additionally, in ieee1905 and map-agent:
+* map-agent - `AGENT_SYNC_DYNAMIC_CNTLR_CONFIG`
+* ieee1905 - `MULTIAP_DYNAMIC_CNTLR_SYNC_CONFIG`
+
+## Traffic Separation
+
+For a more in-depth README on Traffic Separation see [link](https://dev.iopsys.eu/iopsys/map-agent/-/blob/devel/docs/README-Traffic_Separation.md).
+For instructions on how to setup layer 3 Traffic Separation, see [link](https://dev.iopsys.eu/iopsys/map-agent/-/blob/devel/docs/README-Layer3ts.md).
+
+To enable Guest WiFi and Easymesh Traffic Segregation, the option 'primary_vid'
+and 'enable_ts' must be set to a non-zero value in the map-controller config's
+global section.
+
+
+```
+config controller 'controller'
+	option enabled '1'
+	option registrar '5 2'
+	option primary_vid '1'
+	option primary_pcp '0'
+	option enable_ts '1'
+```
+
+To create a Guest WiFi network, a new 'ap' configuration section must be added
+to the map-controller configuration, with a VID different from the primary.
+Alternatively, an existing section may have its VID changed.
+
+```
+config ap
+	option band '5'
+	option ssid 'iopsysWrt-GUEST-5'
+	option encryption 'sae-mixed'
+	option key '1234567890'
+	option vid '10'
+	option type 'fronthaul'
+```
+
+After changing as above, issue a `SIGHUP` to map-controller in order to reload
+the new configuration and propagate them to the map-agents in the Multi-AP
+network.
+
 
 ### QoS (Service Prioritization)
 
@@ -394,265 +642,6 @@ The support of the feature on the agent depends on the used WiFi driver. The
 agent passes the generated map directly to the driver, and it is up to driver
 to decide whether to activate it or not.
 
-### Multi-Link Operation
-
-If an agent indicates MLO support via Early AP Capability Report message,
-map-controller may provide MLD interface configuration via
-Agent AP MLD Configuration TLVs and Backhaul STA MLD Configuration TLVs.
-
-To configure MLD propagation, `mld` sections must be provided with the credentials
-that are to be applied across all the links that are configured within the MLD.
-
-```
-config mld
-	option id '1'
-	option ssid 'IOWRT-MLO-SSID'
-	option key '1234567890'
-	option type 'fronthaul'
-```
-
-To add a link to the MLD, the ID of the mld must be added to the to the
-respective `ap` section.
-
-```
-config ap
-	option band '2'
-	option ssid 'IOWRT-MLO-SSID'
-	option encryption 'sae-mixed'
-	option key '1234567890'
-	option vid '1'
-	option type 'fronthaul'
-	option mld_id '1'
-
-```
-All `ap` sections that belong to an MLD will have their SSID and key propagated
-with that of the corresponding MLD.
-
-NOTE: If the encryption is NOT provided in the `mld` section, the encryption of
-the `ap` section will not be overwritten. That link will then use the encryption
-of the `ap` section.
-
-NOTE: If the agent does NOT support Wi-Fi 7 and MLO as reported in the Early AP
-Capabilities Report, the APs will be propagated as legacy, SLO, APs
-with the credentials of the respective `ap` sections.
-
-## AP-Autoconfig Renew (Network Reconfiguration)
-
-Autoconfig Renew will trigger all agents to be reconfigured with updated
-credentials.
-
-### Trigger
-
-Mapcontroller will re-read the mapcontroller credentials and policies upon
-receiving `SIGHUP`. In order to trigger AP-Autoconfig Renew the mapcontroller
-credentials loaded in memory at runtime, must differ from the ones in the
-config, causing mapcontroller to generate a AP-Autoconfig Renew for all agents
-to be reconfigured. Meaning i.e. an `ap` section SSID has changed.
-
-## Channel Planning
-
-Map-controller supports channel planning in the form of channel selection, and
-background CAC (if supported) to clear channels. Each locked behind their own
-UCI configuration options.
-
-Additionally, there are ubus methods available to do it manually:
-
-* ubus call map.controller scan '{"agent":"46:d4:37:71:be:80", "radio":["44:d4:37:71:be:8f"], "channel":[[]]}' - best call before channel_pref – to get fresh preference counters
-* ubus call map.controller channel_pref – get/update channel preferences from all nodes
-* ubus call map.controller channel_cleanup – run background CAC (preCAC) on nodes if required
-* ubus call map.controller channel_recalc – base on channel preference score choose best channel for each node and radio and request node to switch to this channel
-
-### Channel Selection
-
-Map-controller will send a Channel Preference Query to its agents and collect
-the results. Whenever the channel selection periodic timer is hit,
-map-controller will calculate the best channel for the network.
-
-This feature is enabled by the UCI configuration:
-```
-config controller 'controller'
-	option channel_plan '0'
-```
-
-The `channel_plan` value corresponds to the timeout in seconds at which channel
-planning will be triggered. Any value less than 180 will be treated as invalid
-and default to 3600 * 3 seconds (three hours). Setting to 0 means disabled.
-
-Do note that this feature will not kick in for any radio which has a downstream
-agent wirelessly connected.
-
-### Background DFS
-
-If enabled, map-controller will periodically trigger background dfs in each
-agent that supports it, based on bandwidth, channel and DFS availability.
-
-This feature is enabled by the UCI configuration:
-```
-config controller 'controller'
-	option allow_bgdfs '0'
-```
-
-The `allow_bgdfs` value corresponds to the timeout in seconds at which
-background DFS will be triggered. Any value less than 120 will be treated as
-invalid and default to 120 seconds (two minutes). Setting to 0 means disabled.
-
-
-## STA Steering
-
-Map-controller initiated mandate steering based on beacon measurement is
-supported. For STA to be able to be steered its drivers must support 802.11k
-(RRM for beacon measurements) and 802.11v.
-
-To enable STA steering feature one must add following section in map-controller
-UCI config:
-```
-config sta_steering
-	option steer_module 'rcpi'
-	option enabled '1'
-	option enable_sta_steer '1'
-	option use_bcn_metrics '1'
-```
-
-The steer_module maps to the rcpi plugin in /usr/lib/mapcontroller/rcpi.so
-Sometimes it may also be needed to enable initial channel scan.
-
-```
-config controller 'controller'
-	 option initial_channel_scan '1'
-```
-
-BTM steering may also work fine w/o the initial_channel_scan set - it
-depends on the bottom layer implementation (independent channel scan).
-
-Setting the initial_channel_scan option itself will cause a radio scan request
-to be issued towards given node and it's reported radios, providing there was
-no prior scan results reported on given radio. This radio channel scan will
-be issued once controller obtains first scan capability information tlv from
-given node. Radios, opclasses and channels to scan depend on these scan caps.
-
-The steering decision is based upon drop of the STA RCPI below report rcpi
-threshold, which can be modified globally using sta_steering section separately
-for each radio band
-
-```
-config sta_steering
-	option report_rcpi_threshold_2g '80'
-	option report_rcpi_threshold_5g '96'
-	option report_rcpi_threshold_6g '96'
-```
-
-Or per radio via radio section of UCI config:
-
-```
-config radio 'radio_44d4376af4cf'            
-        option agent_id '46:d4:37:6a:f4:c0'  
-        option macaddr '44:d4:37:6a:f4:cf'   
-        option band '5'
-        option rcpi_threshold '86'
-        option report_rcpi_threshold '96'
-```
-
-In case the rcpi_threshold is not set it defaults in code to 86 for 5GHz & 6Ghz
-and to 70 for 2.4GHz.
-
-Once the signal strength goes below the report_rcpi_threshold it’ll trigger
-link metrics response from agent to controller, causing controller to send
-beacon metrics request for the given STA on all operating classes/channels of
-nodes in the mesh. The beacon metrics results will be parsed and if there’s a
-better (at least 10dB difference in RSSI) BSS found for given STA, controller
-will try to to move STA to that BSS using BTM. Providing the signal dropped
-further below second tier thershold in the meanwhile
-
-```
-config sta_steering
-	option rcpi_threshold_2g '70'
-	option rcpi_threshold_5g '86'
-	option rcpi_threshold_6g '86'
-```
-
-rcpi_threshold_Xg can be set per radio similarily to report_rcpi_threshold_Xg
-
-Also the difference of RSSI of a new and an old AP must be above the diffsnr
-threshold for the steer to trigger
-
-```
-config sta_steering
-	option diffsnr '8'
-```
-
-### Steer Exclude
-
-There are two steering disallowed lists maintained in the controller:
-- steer_exclude (per node) – exclude STA from steering completely
-- steer_exclude_btm (per node) – do not allow to steer of the STA using BTM
-steering (but association control based steering will be possible in the future – once implemented).
-
-To put the STA on either of two lists one must just add a list entry per node in
-mapcontroller UCI config as in example:
-
-```
-config node 'node_46d4376af4c0'       
-        option agent_id '46:d4:37:6a:f4:c0'      
-        list steer_exclude 'e0:d4:e8:79:c4:ee'   
-        list steer_exclude 'e0:d4:e8:79:c4:11'   
-        list steer_exclude_btm 'aa:bb:cc:dd:ee:ff'
-```
-Removing STA MAC from the list will result in immediate allowing of the STA to
-be (BTM) steered again.
-
-
-## Dynamic Controller Sync
-
-In a mesh where the controller node may change and taken by any device in the
-network, it is important to keep all mapcontroller configs in-sync. If not, the
-credentials, polices etc. may change upon a new device taking the controller
-role resulting in disruption for the clients in the network. While the logic for
-this primarily resides in the map-agent, it does have to be compile-time
-selected into mapcontroller in order for it to be supported.
-
-This compile-time flag for map-controller is
-`CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG`.
-
-Additionally, in ieee1905 and map-agent:
-* map-agent - `AGENT_SYNC_DYNAMIC_CNTLR_CONFIG`
-* ieee1905 - `MULTIAP_DYNAMIC_CNTLR_SYNC_CONFIG`
-
-## Traffic Separation
-
-For a more in-depth README on Traffic Separation see [link](https://dev.iopsys.eu/iopsys/map-agent/-/blob/devel/docs/README-Traffic_Separation.md).
-For instructions on how to setup layer 3 Traffic Separation, see [link](https://dev.iopsys.eu/iopsys/map-agent/-/blob/devel/docs/README-Layer3ts.md).
-
-To enable Guest WiFi and Easymesh Traffic Segregation, the option 'primary_vid'
-and 'enable_ts' must be set to a non-zero value in the map-controller config's
-global section.
-
-
-```
-config controller 'controller'
-	option enabled '1'
-	option registrar '5 2'
-	option primary_vid '1'
-	option primary_pcp '0'
-	option enable_ts '1'
-```
-
-To create a Guest WiFi network, a new 'ap' configuration section must be added
-to the map-controller configuration, with a VID different from the primary.
-Alternatively, an existing section may have its VID changed.
-
-```
-config ap
-	option band '5'
-	option ssid 'iopsysWrt-GUEST-5'
-	option encryption 'sae-mixed'
-	option key '1234567890'
-	option vid '10'
-	option type 'fronthaul'
-```
-
-After changing as above, issue a `SIGHUP` to map-controller in order to reload
-the new configuration and propagate them to the map-agents in the Multi-AP
-network.
 
 
 ## Dynamic Vendor Extensions
@@ -711,15 +700,14 @@ config ap
       option enabled '1'
       list vendor_ie '00112211'            # custom vendor extension
 ```
-## IOPSYS Vendor Extensions
+## Vendor Extensions
 
-Map-controller supports a set of less impactful vendor extensions. All vendor
-extensions are optionally included via the compile-time flag
+The Controller supports few vendor extensions out-of-box in default
+configuration. All vendor extensions are guarded with the compile-time flag
 `EASYMESH_VENDOR_EXT`.
 
-The OUI used by the vendor extensions can be selected by passing them with the
-compile-time flag `EASYMESH_VENDOR_EXT_OUI`. If vendor extensions are enabled
-but no OUI flag is passed, it will default to use the oui 0x001122.
+The vendor OUI can be passed at compile-time through the `EASYMESH_VENDOR_EXT_OUI` option.
+If EASYMESH_VENDOR_EXT_OUI is enabled but no vendor OUI is provided, then the OUI defaults to 0x001122.
 
 ### Enabled SSID
 

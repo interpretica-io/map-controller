@@ -6,9 +6,9 @@ The Multi-AP Controller supports STA steering as described in the EasyMesh stand
 It allows loadable 'steer' plugins that can evaluate a STA's steering criteria.
 These plugins come with their own private configuration, which the Controller does not need to know about.
 
-The Controller only pass certain EasyMesh messages to the 'steer' plugins, which they requested the Controller to provide.
+The Controller only pass certain EasyMesh messages to the 'steer' plugins, which they request the Controller to provide.
 
-After the 'steer' plugin decides that a STA should be steered, Controller sends a Client Steer Request EasyMesh message for the STA.
+After the 'steer' plugin decides that a STA should be steered, Controller sends a Client Steer Request EasyMesh message to steer the STA.
 
 
 # Prerequisite
@@ -20,7 +20,7 @@ Examples of STA steer criteria can be -
 
 1) Low signal
 2) Low rate
-3) High channel utilization
+3) High channel congestion
 4) High error counters
 
 
@@ -125,10 +125,10 @@ config sta_steering
 	option bandsteer ‘1’
 ```
 
-Controller pass this config option to let the steer plugins know if Bandsteering is allowed or not while deciding for the suitable target-APs.
+Controller pass this config option to let the steer plugins know if STA bandsteering is allowed or not while deciding for the suitable target-APs.
 
 ## Command 'steer'
-Controller provides a 'steer' command, which can be used to trigger STA steering explicitly.
+Controller also provides a 'steer' command, which can be used to trigger STA steering explicitly.
 This command bypass the STA steer plugins allowing the Controller to send a Client Steer Request EasyMesh message directly to an Agent.
 
 ``` shell
