@@ -580,7 +580,7 @@ struct wifi_bss_element *cntlr_alloc_wifi_bss(struct controller *c,
 		return NULL;
 
 	memcpy(bss->bssid, macaddr, 6);
-	bss->sta_assoc_allowed = 1;
+	bss->sta_assoc_allowed = true;
 
 	return bss;
 }
