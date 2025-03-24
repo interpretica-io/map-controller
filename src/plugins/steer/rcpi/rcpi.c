@@ -68,7 +68,7 @@ enum {
 #define BEACON_RESPONSE_TIMEOUT      10        /* in seconds */
 
 enum rcpi_trigger_type {
-	RCPI_TRIGGER_NOP = 0,
+	RCPI_TRIGGER_NONE = 0,
 	RCPI_TRIGGER_LOW = -1,
 	RCPI_TRIGGER_HIGH = 1,
 };
@@ -774,7 +774,7 @@ int rcpi_sta_trigger_check(struct rcpi_steer_sta_data *st)
 	int end = 0;
 
 	if (st->t < st->rcpi_low_trigger_cnt)
-		return RCPI_TRIGGER_NOP;
+		return RCPI_TRIGGER_NONE;
 
 	end = st->t < NUM_RCPI_SAMPLES ? st->t : st->t % NUM_RCPI_SAMPLES;
 	if (st->t >= NUM_RCPI_SAMPLES)
@@ -799,7 +799,7 @@ int rcpi_sta_trigger_check(struct rcpi_steer_sta_data *st)
 					return RCPI_TRIGGER_LOW;
 				}
 
-				return RCPI_TRIGGER_NOP;
+				return RCPI_TRIGGER_NONE;
 			}
 		} else {
 			lowrcpi_cnt = 0;
@@ -811,12 +811,12 @@ int rcpi_sta_trigger_check(struct rcpi_steer_sta_data *st)
 					return RCPI_TRIGGER_HIGH;
 				}
 
-				return RCPI_TRIGGER_NOP;
+				return RCPI_TRIGGER_NONE;
 			}
 		}
 	} while (end != start);
 
-	return RCPI_TRIGGER_NOP;
+	return RCPI_TRIGGER_NONE;
 }
 
 int rcpi_steer_ok(struct rcpi_steer_sta_data *st)
@@ -917,7 +917,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		rcpi_trigger = rcpi_sta_trigger_check(st);
 		cntlr_dbg(LOG_STEER, "%s: rcpi-trigger = %s\n", __func__,
 			  rcpi_trigger == RCPI_TRIGGER_LOW ? "LOW" :
-			  rcpi_trigger == RCPI_TRIGGER_HIGH ? "HIGH" : "NOP");
+			  rcpi_trigger == RCPI_TRIGGER_HIGH ? "HIGH" : "NONE");
 	}
 
 	cntlr_dbg(LOG_STEER,
