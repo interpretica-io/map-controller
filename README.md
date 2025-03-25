@@ -25,7 +25,7 @@ The README briefly describes the salient features supported by mapcontroller, an
 * Vendor Extensions
 * Vendor Extensions (IOWRT specific)
 
-## UCI Configuration
+## AP autoconfiguration
 
 For a detailed view of the available map-controller UCI configuration options,
 see [UCI docs](https://dev.iopsys.eu/multi-ap/map-controller/-/blob/devel/docs/api/mapcontroller.md?ref_type=heads).
