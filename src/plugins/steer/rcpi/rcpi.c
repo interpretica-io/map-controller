@@ -461,6 +461,54 @@ static int is_meas_old(time_t now, time_t t, uint32_t age)
 	return (difftime(now, t) > age) ? 1 : 0;
 }
 
+static int is_bcnreport_usable(struct rcpi_steer_sta_data *st,
+			       struct wifi_sta_meas_report *meas)
+{
+	int start = 0, end = 0;
+	int dtsum = 0;
+	int dt_rpt;
+	int tend;
+
+	dt_rpt = (int)difftime(st->tprev, meas->rpt_time);
+	if (dt_rpt < 0)
+		return 0;
+
+	end = st->t < NUM_RCPI_SAMPLES ? st->t : st->t % NUM_RCPI_SAMPLES;
+	if (st->t >= NUM_RCPI_SAMPLES)
+		start = st->t % NUM_RCPI_SAMPLES;
+
+	tend = end;
+	do {
+		end -= 1;
+		if (end < 0)
+			end += NUM_RCPI_SAMPLES;
+
+		end %= NUM_RCPI_SAMPLES;
+
+		dtsum += st->rcpi[end].dt;
+		if (dtsum >= dt_rpt)
+			break;
+	} while (start != end);
+
+	if (dtsum < dt_rpt)
+		return 0;	/* meas too old */
+
+	/* if STA's ul-RCPI at that instanst is roughly equal to latest, then
+	 * it is fair to assume that dl-RCPI measured then will be still valid
+	 * and usable.
+	 */
+	if (abs(st->rcpi[end].sample - st->rcpi[tend].sample) <= 4) {
+		cntlr_dbg(LOG_STEER,
+			  "%s: STA " MACFMT " BCN-Rpt is usable (ul-rcpi[%d] = %u, ul-rcpi[%d] = %u)\n",
+			  __func__, MAC2STR(st->macaddr),
+			  end, st->rcpi[end].sample,
+			  tend, st->rcpi[tend].sample);
+		return 1;
+	}
+
+	return 0;
+}
+
 bool is_bandsteer_allowed(void *priv)
 {
 	struct rcpi_steer_control *sc = (struct rcpi_steer_control *)priv;
@@ -1049,12 +1097,13 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 
 			/* 1. find bcn-report for STA's current BSS */
 			list_for_each_entry(b, s->meas_reportlist, list) {
+				/* most recent report(s) are at list-head */
 				cntlr_dbg(LOG_STEER,
 					  "%s: STA " MACFMT " BCN-Rpt: bss = " MACFMT", rcpi = %u, ch = %d, opclass = %d\n",
 					  __func__, MAC2STR(s->sta->macaddr),
 					  MAC2STR(b->bssid), b->rcpi, b->channel, b->opclass);
 
-				if (is_meas_old(now, b->rpt_time, BEACON_METRICS_AGEOUT)) {
+				if (!is_bcnreport_usable(st, b)) {
 					cntlr_dbg(LOG_STEER, "%s: Ignore %ds old bcn-report\n",
 						  __func__, (int)difftime(now, b->rpt_time));
 					continue;
@@ -1083,19 +1132,19 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 			best_agent = own_report->agent_macaddr;
 
 			list_for_each_entry(b, s->meas_reportlist, list) {
-				if (is_meas_old(now, b->rpt_time, BEACON_METRICS_AGEOUT)) {
-					cntlr_dbg(LOG_STEER, "%s: Ignore %ds old bcn-report\n",
-						  __func__, (int)difftime(now, b->rpt_time));
+				if (!memcmp(b->bssid, s->bss.bssid, 6))
 					continue;
-				}
 
 				if (!sc->bandsteer &&
 				    wifi_opclass_get_band(b->opclass) != wifi_opclass_get_band(s->bss.opclass)) {
 					continue;
 				}
 
-				if (!memcmp(b->bssid, s->bss.bssid, 6))
+				if (!is_bcnreport_usable(st, b)) {
+					cntlr_dbg(LOG_STEER, "%s: Ignore %ds old bcn-report\n",
+						  __func__, (int)difftime(now, b->rpt_time));
 					continue;
+				}
 
 				if (b->rcpi >= best_rcpi + st->diffsnr) {
 					best_found = true;
