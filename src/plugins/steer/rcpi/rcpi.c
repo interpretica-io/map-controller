@@ -499,8 +499,9 @@ static int is_bcnreport_usable(struct rcpi_steer_sta_data *st,
 	 */
 	if (abs(st->rcpi[end].sample - st->rcpi[tend].sample) <= 4) {
 		cntlr_dbg(LOG_STEER,
-			  "%s: STA " MACFMT " BCN-Rpt is usable (ul-rcpi[%d] = %u, ul-rcpi[%d] = %u)\n",
+			  "%s: STA " MACFMT " BCN-Rpt of %us old is usable (ul-rcpi[%d] = %u, ul-rcpi[%d] = %u)\n",
 			  __func__, MAC2STR(st->macaddr),
+			  dt_rpt,
 			  end, st->rcpi[end].sample,
 			  tend, st->rcpi[tend].sample);
 		return 1;
@@ -884,14 +885,14 @@ int rcpi_sta_trigger_check(struct rcpi_steer_sta_data *st)
 	if (st->t >= NUM_RCPI_SAMPLES)
 		start = st->t % NUM_RCPI_SAMPLES;
 
-	cntlr_dbg(LOG_STEER, "Check rcpi-trigger type\n");
+	cntlr_trace(LOG_STEER, "Check rcpi-trigger type\n");
 	do {
 		end--;
 		if (end < 0)
 			end = NUM_RCPI_SAMPLES - 1;
 
-		cntlr_dbg(LOG_STEER, "[%d] = (%u, %u)\n",
-			  end, st->rcpi[end].dt, st->rcpi[end].sample);
+		cntlr_trace(LOG_STEER, "[%d] = (%u, %u)\n",
+			    end, st->rcpi[end].dt, st->rcpi[end].sample);
 
 		if (st->rcpi[end].sample < report_rcpi_threshold) {
 			highrcpi_cnt = 0;
@@ -956,8 +957,8 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 	time_t now = time(NULL);
 
 
-	cntlr_trace(LOG_STEER, "%s: STA " MACFMT ", rcpi = %u --------->\n",
-		    __func__, MAC2STR(s->sta->macaddr), s->sta->rcpi);
+	cntlr_dbg(LOG_STEER, "%s: STA " MACFMT ", rcpi = %u --------->\n",
+		  __func__, MAC2STR(s->sta->macaddr), s->sta->rcpi);
 
 	s->verdict = STEER_VERDICT_UNDECIDED;
 	s->reason = STEER_REASON_UNDEFINED;
@@ -1023,6 +1024,13 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		cntlr_dbg(LOG_STEER, "%s: rcpi-trigger = %s\n", __func__,
 			  rcpi_trigger == RCPI_TRIGGER_LOW ? "LOW" :
 			  rcpi_trigger == RCPI_TRIGGER_HIGH ? "HIGH" : "NONE");
+	}
+
+	if (rxcmdu_type == CMDU_CLIENT_STEERING_BTM_REPORT) {
+		if (st->steer_attempt_pending)
+			st->steer_attempt_pending = 0;
+
+		return 0;
 	}
 
 	cntlr_dbg(LOG_STEER,
