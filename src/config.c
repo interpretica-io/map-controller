@@ -1112,9 +1112,15 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		CRED_D_BSTA,
 		CRED_ENABLED,
 		CRED_VENDOR_IE,
+#ifdef EASYMESH_VENDOR_EXT
+#ifdef PROVISION_BRIDGE
+		CRED_BRIDGE,
+#endif
+#endif
 #if (EASYMESH_VERSION >= 6)
 		CRED_MLD_ID,
 #endif
+
 		NUM_CREDS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -1127,6 +1133,11 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		[CRED_D_BSTA] = { .name = "disallow_bsta_profile", .type = UCI_TYPE_LIST },
 		[CRED_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING },
 		[CRED_VENDOR_IE] = { .name = "vendor_ie", .type = UCI_TYPE_LIST },
+#ifdef EASYMESH_VENDOR_EXT
+#ifdef PROVISION_BRIDGE
+		[CRED_BRIDGE] = { .name = "bridge", .type = UCI_TYPE_STRING },
+#endif
+#endif
 #if (EASYMESH_VERSION >= 6)
 		[CRED_MLD_ID] = { .name = "mld_id", .type = UCI_TYPE_STRING },
 #endif
@@ -1325,7 +1336,44 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		ap->num_ven_ies++;
 	} while (0);
 #endif /* PROVISION_DISABLED_AP */
+
+#ifdef PROVISION_BRIDGE
+	if (tb[CRED_BRIDGE]) {
+		const char *bridge = tb[CRED_BRIDGE]->v.string;
+
+		if (bridge[0] != '\0' && ap->num_ven_ies < VEN_IES_MAX) {
+			const uint8_t vendor_oui[4] = {0};
+			uint8_t attr_len = strlen(bridge);
+			struct wsc_vendor_ie *ext;
+			uint8_t offset = 0;
+			uint8_t attr = 0x4d;
+			uint32_t oui = 0;
+
+			BUF_PUT_BE24(vendor_oui, EASYMESH_VENDOR_EXT_OUI_DEFAULT);
+#ifdef EASYMESH_VENDOR_EXT_OUI
+			oui = EASYMESH_VENDOR_EXT_OUI;
+			BUF_PUT_BE24(vendor_oui, oui);
+#endif
+			ext = &ap->ven_ies[ap->num_ven_ies];
+
+			memcpy(ext->oui, vendor_oui, 3);
+			ext->len = 1 + 1 + attr_len;
+			ext->payload = calloc(1, ext->len);
+			if (ext->payload) {
+				/* <attr:8><len:8><data> */
+				memcpy(ext->payload,  &attr, 1); /* IOP enabled attr */
+				offset += 1;
+				memcpy(ext->payload + offset, &attr_len, 1); /* len */
+				offset += 1;
+				memcpy(ext->payload + offset, bridge, attr_len); /* val */
+
+				ap->num_ven_ies++;
+			}
+		}
+	}
+#endif /* PROVISION_BRIDGE */
 #endif /* EASYMESH_VENDOR_EXT */
+
 	if (tb[CRED_VENDOR_IE]) {
 		struct uci_element *x;
 
@@ -1404,6 +1452,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	}
 #endif
 #endif
+
 #if (EASYMESH_VERSION >= 6)
 	if (tb[CRED_MLD_ID])
 		ap->mld_id = atoi(tb[CRED_MLD_ID]->v.string);
