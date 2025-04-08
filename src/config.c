@@ -2055,7 +2055,7 @@ uint32_t cntlr_vendor_ies_diff(struct controller_config *pcfg,
 	struct iface_credential *prev, *curr;
 	uint32_t diff = 0;
 
-	list_for_multiple_entry(prev, curr, &pcfg->aplist, &pcfg->aplist, list, list) {
+	list_for_multiple_entry(prev, curr, &pcfg->aplist, &ccfg->aplist, list, list) {
 		if (prev->num_ven_ies != curr->num_ven_ies) {
 			dbg("num of vendor ies differ\n");
 			diff |= CONFIG_DIFF_CREDENTIALS;
@@ -2065,15 +2065,16 @@ uint32_t cntlr_vendor_ies_diff(struct controller_config *pcfg,
 
 			for (i = 0; i < curr->num_ven_ies; i++) {
 				struct wsc_vendor_ie *curr_ie, *prev_ie;
-				uint16_t len = 0;
 
 				curr_ie = &curr->ven_ies[i];
 				prev_ie = &prev->ven_ies[i];
 
-				len = (prev_ie->len > curr_ie->len ?
-				       prev_ie->len : curr_ie->len);
+				if (prev_ie->len != curr_ie->len) {
+					diff |= CONFIG_DIFF_CREDENTIALS;
+					return diff;
+				}
 
-				if (memcmp(curr_ie->payload, prev_ie->payload, len)) {
+				if (memcmp(curr_ie->payload, prev_ie->payload, prev_ie->len)) {
 					diff |= CONFIG_DIFF_CREDENTIALS;
 					return diff;
 				}
