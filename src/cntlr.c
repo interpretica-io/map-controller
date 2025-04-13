@@ -417,21 +417,20 @@ void cntlr_send_max_wifi_bh_hops_policy(struct controller *c)
 			BLOCK = 0x00,
 			UNBLOCK = 0x01
 		} bh_control = UNBLOCK;
-		struct bh_topology_dev *bh_topo_dev =
-			find_bh_topology_device(node->almacaddr);
+		struct bh_topology_dev *topo_dev = topology_find_device(&c->topology, node->almacaddr);
 		struct netif_radio *radio = NULL;
 
-		if (!bh_topo_dev) {
+		if (!topo_dev) {
 			err("%s: device not found in bh topo model, logical error.\n", __func__);
 			continue;
 		}
 
-		if (bh_topo_dev->bh_info.level_in_tree == UNKNOWN_TREE_LEVEL) {
+		if (topo_dev->bh.depth == UNKNOWN_TREE_LEVEL) {
 			warn("%s: Level in BH treee unknown for: " MACFMT "\n", __func__, MAC2STR(node->almacaddr));
 			continue;
 		}
 
-		if (c->cfg.max_node_bh_hops <= bh_topo_dev->bh_info.wifi_hops_from_root)
+		if (c->cfg.max_node_bh_hops <= topo_dev->bh.wifi_hops_from_root)
 			bh_control = BLOCK;
 
 		list_for_each_entry(radio, &node->radiolist, list) {
@@ -450,7 +449,7 @@ void cntlr_send_max_wifi_bh_hops_policy(struct controller *c)
 					      __func__,
 					      bh_control ? "UNBLOCK" : "BLOCK",
 					      MAC2STR(node->almacaddr),
-					      bh_topo_dev->bh_info.wifi_hops_from_root,
+					      topo_dev->bh.wifi_hops_from_root,
 					      MAC2STR(iface->bss->bssid));
 
 					cntlr_send_client_assoc_ctrl_request(
@@ -1226,7 +1225,7 @@ static void cntlr_ageout_nodes(struct controller *c)
 			}
 
 			cntlr_config_del_node(n->almacaddr);
-			remove_bh_topology_device(n->almacaddr);
+			topology_remove_device(&c->topology, n->almacaddr);
 			node_clean_stalist(c, n);
 			cntlr_clean_radiolist(c, n);
 			mactable_del_entry(c->mac_table, n->almacaddr, MAC_ENTRY_ALID);
@@ -1738,7 +1737,7 @@ void run_controller(void *opts)
 	INIT_LIST_HEAD(&c->linklist);
 	INIT_LIST_HEAD(&c->sclist);
 
-	init_bh_topology();
+	init_topology(&c->topology);
 
 	cmdu_ackq_init(&c->cmdu_ack_q);
 	c->cmdu_ack_q.timeout_cb = cntlr_ackq_timeout_cb;
@@ -1846,7 +1845,7 @@ out_exit:
 	cntlr_clean_bcnreqlist(c);
 	cntlr_clean_linklist(c);
 	cntlr_clean_nodelist(c);
-	free_bh_topology();
+	free_topology(&c->topology);
 	ubus_unregister_event_handler(ctx, &c->evh);
 	cntlr_remove_object(c);
 	//cntlr_remove_dbg_object(c);	//TODO

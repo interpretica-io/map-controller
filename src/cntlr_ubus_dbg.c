@@ -240,8 +240,7 @@ static int cntlr_dbg_bh_topology_dump(struct ubus_context *ctx,
 		void *devs_arr = blobmsg_open_array(&bb, "bh_topology_devs");
 
 		list_for_each_entry(node, &c->nodelist, list) {
-			const struct bh_topology_dev *topo_dev =
-				find_bh_topology_device(node->almacaddr);
+			const struct bh_topology_dev *topo_dev = topology_find_device(node->almacaddr);
 			if (topo_dev &&
 			    topo_dev->bh_info.level_in_tree != UNKNOWN_TREE_LEVEL) {
 				void *dev_table = blobmsg_open_table(&bb, "");

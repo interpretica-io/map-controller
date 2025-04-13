@@ -335,11 +335,11 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 		dbg("%s: Device Info TLV from " MACFMT "\n", __func__, MAC2STR(cmdu->origin));
 
-		bh_topo_dev = find_bh_topology_device(tlv_dev_info->aladdr);
+		bh_topo_dev = topology_find_device(&c->topology, tlv_dev_info->aladdr);
 
 		if (!bh_topo_dev) {
 			dbg("%s: New bh_topology_device\n", __func__);
-			bh_topo_dev = add_bh_topology_device(tlv_dev_info->aladdr);
+			bh_topo_dev = topology_add_device(&c->topology, tlv_dev_info->aladdr);
 
 			if (!bh_topo_dev) {
 				err("%s: Error in memory alloc\n", __func__);
@@ -357,7 +357,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 			dbg("%s: New interface info for bh_topology_device\n", __func__);
 
 			/* Copy new info and invalidate the model. */
-			copy_interface_info_from_tlv(tlv_dev_info, bh_topo_dev);
+			copy_interface_info_from_tlv(&c->topology, tlv_dev_info, bh_topo_dev);
 		}
 	}
 
@@ -383,7 +383,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 		dbg("%s: New neighbor info for bh_topology_device\n", __func__);
 
 		/* Copy new info and invalidate the model. */
-		copy_neighbor_info_from_tlvs(neighbor_tlvs, tlv_lengths,
+		copy_neighbor_info_from_tlvs(&c->topology, neighbor_tlvs, tlv_lengths,
 					     neigh_tlv_cnt, bh_topo_dev);
 	}
 
@@ -644,9 +644,9 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	}
 
 	/* When all topology responses collected, build topology tree. */
-	if (!is_bh_topology_valid() && c->num_nodes == bh_topology_devs_number()) {
+	if (!is_topology_valid(&c->topology) && c->num_nodes == topology_num_devs(&c->topology)) {
 
-		build_bh_topology_tree(c->almacaddr);
+		topology_build_tree(&c->topology, c->almacaddr);
 
 		/* Send BH policy only when max_node_bh_hops is configured. */
 		if (c->cfg.max_node_bh_hops != 0) {

@@ -20,6 +20,7 @@
 #include <cmdu_ackq.h>
 #include <wifidefs.h>
 
+#include "topology.h"
 #include "config.h"
 #include "easy/hlist.h"
 #include "mactable.h"
@@ -328,6 +329,8 @@ struct controller {
 #if (EASYMESH_VERSION > 2)
 	void *dpp;
 #endif
+
+	struct bh_topology_data topology;
 
 	struct wifi_data_element dlem; /* wifi data elements */
 };

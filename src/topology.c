@@ -1,5 +1,14 @@
-#include "topology.h"
+/*
+ * topology.h - builds topology of the easymesh devices.
+ *
+ * Copyright (C) 2020-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
+ *
+ * See LICENSE file for source code license information.
+ *
+ */
 
+#include "topology.h"
 #include <1905_tlvs.h>
 #include <libubox/list.h>
 #include <easy/easy.h>
@@ -10,48 +19,38 @@
 #include "utils/debug.h"
 #include "utils/utils.h"
 
-/** Used to store all discovered easy mesh devices and model tree topology. */
-struct bh_topology_data {
-	struct list_head dev_list; /* list of struct bh_topology_dev */
-	uint32_t bh_topo_devs_number;
-	bool bh_topology_valid;
-};
-
-static struct bh_topology_data priv_bh_topo_data;
-
-
 static bool is_wifi(uint16_t media_type)
 {
 	return (media_type >> 8) == 1;
 }
 
-void init_bh_topology(void)
+void init_topology(struct bh_topology_data *topology)
 {
-	INIT_LIST_HEAD(&priv_bh_topo_data.dev_list);
-	priv_bh_topo_data.bh_topo_devs_number = 0;
-	priv_bh_topo_data.bh_topology_valid = false;
+	INIT_LIST_HEAD(&topology->dev_list);
+	topology->num_devs = 0;
+	topology->valid = false;
 }
 
-void free_bh_topology(void)
+void free_topology(struct bh_topology_data *topology)
 {
-	remove_all_bh_topology_devices();
+	topology_remove_all_devices(topology);
 }
 
-bool is_bh_topology_valid(void)
+bool is_topology_valid(struct bh_topology_data *topology)
 {
-	return priv_bh_topo_data.bh_topology_valid;
+	return topology->valid;
 }
 
-uint32_t bh_topology_devs_number(void)
+uint32_t topology_num_devs(struct bh_topology_data *topology)
 {
-	return priv_bh_topo_data.bh_topo_devs_number;
+	return topology->num_devs;
 }
 
-struct bh_topology_dev *find_bh_topology_device(const uint8_t *al_macaddr)
+struct bh_topology_dev *topology_find_device(struct bh_topology_data *topology, const uint8_t *al_macaddr)
 {
 	struct bh_topology_dev *bh_topo_dev = NULL;
 
-	list_for_each_entry(bh_topo_dev, &priv_bh_topo_data.dev_list, list_element) {
+	list_for_each_entry(bh_topo_dev, &topology->dev_list, list) {
 		if (hwaddr_equal(bh_topo_dev->al_macaddr, al_macaddr))
 			return bh_topo_dev;
 	}
@@ -59,7 +58,7 @@ struct bh_topology_dev *find_bh_topology_device(const uint8_t *al_macaddr)
 	return NULL;
 }
 
-struct bh_topology_dev *add_bh_topology_device(const uint8_t *al_macaddr)
+struct bh_topology_dev *topology_add_device(struct bh_topology_data *topology, const uint8_t *al_macaddr)
 {
 	struct bh_topology_dev *bh_topo_dev =
 		calloc(1, sizeof(struct bh_topology_dev));
@@ -68,40 +67,38 @@ struct bh_topology_dev *add_bh_topology_device(const uint8_t *al_macaddr)
 		return NULL;
 
 	memcpy(bh_topo_dev->al_macaddr, al_macaddr, 6);
-	bh_topo_dev->bh_info.level_in_tree = UNKNOWN_TREE_LEVEL;
+	bh_topo_dev->bh.depth = UNKNOWN_TREE_LEVEL;
 
-	list_add(&bh_topo_dev->list_element, &priv_bh_topo_data.dev_list);
+	list_add(&bh_topo_dev->list, &topology->dev_list);
 
-	++priv_bh_topo_data.bh_topo_devs_number;
-	priv_bh_topo_data.bh_topology_valid = false;
+	topology->num_devs++;
+	topology->valid = false;
 
 	return bh_topo_dev;
 }
 
-void remove_bh_topology_device(const uint8_t *al_macaddr)
+void topology_remove_device(struct bh_topology_data *topology, const uint8_t *al_macaddr)
 {
 	struct bh_topology_dev *bh_topo_dev = NULL, *bh_topo_dev_tmp;
 
-	list_for_each_entry_safe(bh_topo_dev, bh_topo_dev_tmp,
-				 &priv_bh_topo_data.dev_list, list_element) {
-
+	list_for_each_entry_safe(bh_topo_dev, bh_topo_dev_tmp, &topology->dev_list, list) {
 		if (hwaddr_equal(bh_topo_dev->al_macaddr, al_macaddr)) {
-			list_del(&bh_topo_dev->list_element);
+			list_del(&bh_topo_dev->list);
 			free(bh_topo_dev);
 
-			--priv_bh_topo_data.bh_topo_devs_number;
-			priv_bh_topo_data.bh_topology_valid = false;
+			topology->num_devs--;
+			topology->valid = false;
 		}
 	}
 }
 
-void remove_all_bh_topology_devices(void)
+void topology_remove_all_devices(struct bh_topology_data *topology)
 {
 	/* cppcheck-suppress uninitvar */
-	list_flush(&priv_bh_topo_data.dev_list, struct bh_topology_dev, list_element);
+	list_flush(&topology->dev_list, struct bh_topology_dev, list);
 
-	priv_bh_topo_data.bh_topo_devs_number = 0;
-	priv_bh_topo_data.bh_topology_valid = false;
+	topology->num_devs = 0;
+	topology->valid = false;
 }
 
 bool has_interface_info_changed(const struct tlv_device_info *tlv_dev_info,
@@ -129,14 +126,15 @@ bool has_interface_info_changed(const struct tlv_device_info *tlv_dev_info,
 	return false;
 }
 
-void copy_interface_info_from_tlv(const struct tlv_device_info *tlv_dev_info,
+void copy_interface_info_from_tlv(struct bh_topology_data *topology,
+				  const struct tlv_device_info *tlv_dev_info,
 				  struct bh_topology_dev *bh_topo_dev)
 {
 	const uint8_t *tlv_iface_p = (uint8_t *)tlv_dev_info->interface;
 	size_t tlv_iface_offset;
 	int i;
 
-	priv_bh_topo_data.bh_topology_valid = false;
+	topology->valid = false;
 
 	/* Clear device old iface data, including neighbors info */
 	memset(bh_topo_dev->ifaces, 0, sizeof(bh_topo_dev->ifaces));
@@ -230,14 +228,15 @@ bool has_neighbor_info_changed(const struct tlv_1905neighbor **neighbor_tlvs,
 
 }
 
-void copy_neighbor_info_from_tlvs(const struct tlv_1905neighbor **neighbor_tlvs,
+void copy_neighbor_info_from_tlvs(struct bh_topology_data *topology,
+				  const struct tlv_1905neighbor **neighbor_tlvs,
 				  const uint16_t *tlv_lengths,
 				  uint8_t tlv_number,
 				  struct bh_topology_dev *bh_topo_dev)
 {
 	uint8_t i;
 
-	priv_bh_topo_data.bh_topology_valid = false;
+	topology->valid = false;
 	bh_topo_dev->num_of_ifaces_with_neighbors = tlv_number;
 
 	/* Clear device old/previous neighbors info */
@@ -305,8 +304,8 @@ static void clear_backhaul_tree_relations(struct list_head *bh_topo_dev_list)
 {
 	struct bh_topology_dev *bh_topo_dev = NULL;
 
-	list_for_each_entry(bh_topo_dev, bh_topo_dev_list, list_element) {
-		bh_topo_dev->bh_info =
+	list_for_each_entry(bh_topo_dev, bh_topo_dev_list, list) {
+		bh_topo_dev->bh =
 			(struct backhaul_info){ UNKNOWN_TREE_LEVEL, 0, NULL, NULL, NULL };
 	}
 }
@@ -329,11 +328,12 @@ find_neighbor_local_iface(const struct bh_topology_dev *next_level_neighbor,
 	return NULL;
 }
 
-static bool set_device_child_neighbors(const struct bh_topology_dev *parent_device,
+static bool set_device_child_neighbors(struct bh_topology_data *topology,
+				       const struct bh_topology_dev *parent_device,
 				       struct list_head *bh_topo_dev_list)
 {
 	int i, j;
-	const int8_t child_level = parent_device->bh_info.level_in_tree + 1;
+	const int8_t child_level = parent_device->bh.depth + 1;
 	bool has_child_neighbor = false;
 
 	for (i = 0; i < parent_device->number_of_interfaces; ++i) {
@@ -342,19 +342,19 @@ static bool set_device_child_neighbors(const struct bh_topology_dev *parent_devi
 		for (j = 0; j < parent_iface->number_of_neighbors; ++j) {
 
 			struct bh_topology_dev *child_neighbor_dev =
-				find_bh_topology_device(&parent_iface->neighbors_al_macs[j][0]);
+				topology_find_device(topology, &parent_iface->neighbors_al_macs[j][0]);
 
 			if (child_neighbor_dev &&
-			    child_neighbor_dev->bh_info.level_in_tree == UNKNOWN_TREE_LEVEL) {
+			    child_neighbor_dev->bh.depth == UNKNOWN_TREE_LEVEL) {
 				const struct local_iface *child_iface;
 
-				child_neighbor_dev->bh_info.parent_in_tree = parent_device;
-				child_neighbor_dev->bh_info.parent_iface = parent_iface;
-				child_neighbor_dev->bh_info.level_in_tree = child_level;
-				child_neighbor_dev->bh_info.wifi_hops_from_root =
-					parent_device->bh_info.wifi_hops_from_root;
+				child_neighbor_dev->bh.parent = parent_device;
+				child_neighbor_dev->bh.parent_iface = parent_iface;
+				child_neighbor_dev->bh.depth = child_level;
+				child_neighbor_dev->bh.wifi_hops_from_root =
+					parent_device->bh.wifi_hops_from_root;
 				if (is_wifi(parent_iface->media_type))
-					child_neighbor_dev->bh_info.wifi_hops_from_root++;
+					child_neighbor_dev->bh.wifi_hops_from_root++;
 
 				child_iface = find_neighbor_local_iface(child_neighbor_dev,
 									parent_device->al_macaddr);
@@ -363,7 +363,7 @@ static bool set_device_child_neighbors(const struct bh_topology_dev *parent_devi
 					warn("BH:%s: child doens't know about parent neighbor.\n", __func__);
 				}
 
-				child_neighbor_dev->bh_info.own_iface = child_iface;
+				child_neighbor_dev->bh.own_iface = child_iface;
 
 				if (child_iface && (child_iface->media_type != parent_iface->media_type)) {
 					warn("BH:%s: child and parent iface media type differs, parent: %s, child: %s\n",
@@ -383,16 +383,16 @@ static bool set_device_child_neighbors(const struct bh_topology_dev *parent_devi
 	return has_child_neighbor;
 }
 
-static bool set_next_level_neighbors(int8_t current_level,
+static bool set_next_level_neighbors(struct bh_topology_data *topology, int8_t current_level,
 				     struct list_head *bh_topo_dev_list)
 {
 	struct bh_topology_dev *bh_topo_dev = NULL;
 	bool new_level_discovered = false;
 
-	list_for_each_entry(bh_topo_dev, bh_topo_dev_list, list_element) {
-		if (bh_topo_dev->bh_info.level_in_tree == current_level) {
+	list_for_each_entry(bh_topo_dev, bh_topo_dev_list, list) {
+		if (bh_topo_dev->bh.depth == current_level) {
 			bool has_next_level =
-				set_device_child_neighbors(bh_topo_dev, bh_topo_dev_list);
+				set_device_child_neighbors(topology, bh_topo_dev, bh_topo_dev_list);
 
 			new_level_discovered = new_level_discovered || has_next_level;
 		}
@@ -404,7 +404,7 @@ static bool set_next_level_neighbors(int8_t current_level,
 	return new_level_discovered;
 }
 
-void build_bh_topology_tree(const uint8_t *ctrl_al_macaddr)
+void topology_build_tree(struct bh_topology_data *topology, const uint8_t *ctrl_al_macaddr)
 {
 	struct bh_topology_dev *ctrl_dev = NULL;
 	bool new_level_discovered = false;
@@ -412,32 +412,33 @@ void build_bh_topology_tree(const uint8_t *ctrl_al_macaddr)
 
 	dbg("BH: %s\n", __func__);
 
-	clear_backhaul_tree_relations(&priv_bh_topo_data.dev_list);
+	clear_backhaul_tree_relations(&topology->dev_list);
 
-	/* Mark controller as root node in BH tree (level_in_tree = 0) */
-	ctrl_dev = find_bh_topology_device(ctrl_al_macaddr);
+	/* Mark controller as root node in BH tree (depth = 0) */
+	ctrl_dev = topology_find_device(topology, ctrl_al_macaddr);
 	if (!ctrl_dev) {
 		err("%s: cannot find controller (root ndode) and build tree.\n",
 			__func__);
 		return;
 	}
-	ctrl_dev->bh_info.level_in_tree = 0;
-	ctrl_dev->bh_info.wifi_hops_from_root = 0;
+	ctrl_dev->bh.depth = 0;
+	ctrl_dev->bh.wifi_hops_from_root = 0;
 
-	current_level = ctrl_dev->bh_info.level_in_tree;
+	current_level = ctrl_dev->bh.depth;
 
 	do {
 		new_level_discovered =
-			set_next_level_neighbors(current_level, &priv_bh_topo_data.dev_list);
+			set_next_level_neighbors(topology, current_level, &topology->dev_list);
+
 		++current_level;
 	} while (new_level_discovered);
 
-	priv_bh_topo_data.bh_topology_valid = true;
+	topology->valid = true;
 
 	dbg("%s: Backhaul topology tree built. BH topo devs num: %d, cntlr: " MACFMT "\n",
-		__func__,  priv_bh_topo_data.bh_topo_devs_number, MAC2STR(ctrl_al_macaddr));
+		__func__,  topology->num_devs, MAC2STR(ctrl_al_macaddr));
 
-	dbg_dump_bh_topo_devs(&priv_bh_topo_data.dev_list, INDENT_LVL_0);
+	dbg_dump_bh_topo_devs(&topology->dev_list, INDENT_LVL_0);
 }
 
 #define BH_TOPO_PREFIX "BH:"
@@ -473,33 +474,33 @@ const char *i1905_media_type_to_str(uint16_t media_type)
 	}
 }
 
-void dbg_dump_bh_topo_backhaul_info(const struct backhaul_info *bh_info,
+void dbg_dump_bh_topo_backhaul_info(const struct backhaul_info *bh,
 				    enum dbg_bh_topo_indent_lvl indent_lvl)
 {
 	const char *pref = get_prefix(indent_lvl);
 
 	dbg("%s backhaul_info:\n", pref);
 
-	if (bh_info->level_in_tree == UNKNOWN_TREE_LEVEL) {
-		dbg("%s .level_in_tree: %s\n", pref, "UNKNOWN_TREE_LEVEL");
+	if (bh->depth == UNKNOWN_TREE_LEVEL) {
+		dbg("%s .depth: %s\n", pref, "UNKNOWN_TREE_LEVEL");
 	} else {
-		dbg("%s .level_in_tree: %d\n", pref, bh_info->level_in_tree);
-		dbg("%s .wifi_hops_from_root: %d\n", pref, bh_info->wifi_hops_from_root);
+		dbg("%s .depth: %d\n", pref, bh->depth);
+		dbg("%s .wifi_hops_from_root: %d\n", pref, bh->wifi_hops_from_root);
 	}
 
-	if (bh_info->parent_in_tree) {
-		dbg("%s .parent_in_tree: " MACFMT "\n", pref,
-		    MAC2STR(bh_info->parent_in_tree->al_macaddr));
+	if (bh->parent) {
+		dbg("%s .parent: " MACFMT "\n", pref,
+		    MAC2STR(bh->parent->al_macaddr));
 	}
 
-	if (bh_info->parent_iface) {
+	if (bh->parent_iface) {
 		dbg("%s .parent_iface: " MACFMT "\n", pref,
-		    MAC2STR(bh_info->parent_iface->macaddr));
+		    MAC2STR(bh->parent_iface->macaddr));
 	}
 
-	if (bh_info->own_iface) {
+	if (bh->own_iface) {
 		dbg("%s .own_iface: " MACFMT "\n", pref,
-		    MAC2STR(bh_info->own_iface->macaddr));
+		    MAC2STR(bh->own_iface->macaddr));
 	}
 }
 
@@ -538,8 +539,8 @@ void dbg_dump_bh_topo_dev(const struct bh_topology_dev *bh_topo_dev,
 		dbg_dump_bh_topo_local_iface(&bh_topo_dev->ifaces[i], indent_lvl + 1);
 	}
 
-	dbg("%s .bh_info:\n", pref);
-	dbg_dump_bh_topo_backhaul_info(&bh_topo_dev->bh_info, indent_lvl + 1);
+	dbg("%s .bh:\n", pref);
+	dbg_dump_bh_topo_backhaul_info(&bh_topo_dev->bh, indent_lvl + 1);
 
 }
 
@@ -552,7 +553,7 @@ void dbg_dump_bh_topo_devs(const struct list_head *bh_topo_dev_list,
 
 	dbg("%s =============== %s ===============\n", pref, __func__);
 
-	list_for_each_entry(bh_topo_dev, bh_topo_dev_list, list_element) {
+	list_for_each_entry(bh_topo_dev, bh_topo_dev_list, list) {
 		dbg("%s bh_topo_dev[%d]:\n", pref, i++);
 		dbg_dump_bh_topo_dev(bh_topo_dev, ++indent_lvl);
 
@@ -566,19 +567,19 @@ void dbg_dump_bh_topo_link(const struct bh_topology_dev *bh_topo_dev,
 {
 	const char *pref = get_prefix(indent_lvl);
 	const struct bh_topology_dev *parent_dev =
-		bh_topo_dev->bh_info.parent_in_tree;
+		bh_topo_dev->bh.parent;
 	const struct local_iface *parent_iface =
-		bh_topo_dev->bh_info.parent_iface;
+		bh_topo_dev->bh.parent_iface;
 	const struct local_iface *own_iface =
-		bh_topo_dev->bh_info.own_iface;
+		bh_topo_dev->bh.own_iface;
 
-	if (bh_topo_dev->bh_info.level_in_tree == UNKNOWN_TREE_LEVEL) {
+	if (bh_topo_dev->bh.depth == UNKNOWN_TREE_LEVEL) {
 		dbg("%s child level: %s\n", pref, "UNKNOWN_TREE_LEVEL");
 	} else {
-		dbg("%s child level: %d\n", pref, bh_topo_dev->bh_info.level_in_tree);
+		dbg("%s child level: %d\n", pref, bh_topo_dev->bh.depth);
 	}
 
-	dbg("%s child wifi_hops_from_root: %d\n", pref, bh_topo_dev->bh_info.wifi_hops_from_root);
+	dbg("%s child wifi_hops_from_root: %d\n", pref, bh_topo_dev->bh.wifi_hops_from_root);
 	dbg("%s child almacaddr: " MACFMT "\n", pref, MAC2STR(bh_topo_dev->al_macaddr));
 
 	if (own_iface) {
@@ -586,7 +587,7 @@ void dbg_dump_bh_topo_link(const struct bh_topology_dev *bh_topo_dev,
 	}
 
 	if (parent_dev) {
-		dbg("%s parent level: %d\n", pref, parent_dev->bh_info.level_in_tree);
+		dbg("%s parent level: %d\n", pref, parent_dev->bh.depth);
 		dbg("%s parent almacaddr: " MACFMT "\n", pref, MAC2STR(parent_dev->al_macaddr));
 	}
 
