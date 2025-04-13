@@ -2672,8 +2672,6 @@ int COMMAND(dump_policy)(void *priv, void *args, void *out)
 	return 0;
 }
 
-#undef blobmsg_add_macaddr
-
 int COMMAND(query_beacon_metrics)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
@@ -3322,6 +3320,35 @@ int COMMAND(disassociate_sta)(void *priv, void *args, void *out)
 	return mid != 0xffff ? 0 : -1;
 }
 #endif
+
+int COMMAND(dump_topology)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct bh_topology_dev *dev = NULL;
+	void *t, *a;
+
+	t = blobmsg_open_table(bb, "topology");
+	blobmsg_add_u32(bb, "num_nodes", c->topology.num_devs);
+
+	a = blobmsg_open_array(bb, "node");
+	list_for_each_entry(dev, &c->topology.dev_list, list) {
+		void *tt;
+
+		tt = blobmsg_open_table(bb, "");
+		blobmsg_add_macaddr(bb, "alid", dev->al_macaddr);
+		blobmsg_add_u32(bb, "depth", dev->bh.depth);
+		blobmsg_add_u32(bb, "depth_wifi", dev->bh.wifi_hops_from_root);
+		if (dev->bh.parent)
+			blobmsg_add_macaddr(bb, "parent", dev->bh.parent->al_macaddr);
+
+		blobmsg_close_table(bb, tt);
+	}
+	blobmsg_close_array(bb, a);
+	blobmsg_close_table(bb, t);
+
+	return 0;
+}
 
 #if 0
 int controller_init_apis()

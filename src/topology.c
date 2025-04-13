@@ -522,65 +522,62 @@ void dbg_dump_bh_topo_local_iface(const struct local_iface *local_iface,
 	}
 }
 
-void dbg_dump_bh_topo_dev(const struct bh_topology_dev *bh_topo_dev,
+void dbg_dump_bh_topo_dev(const struct bh_topology_dev *dev,
 			  enum dbg_bh_topo_indent_lvl indent_lvl)
 {
 	const char *pref = get_prefix(indent_lvl);
 	int i;
 
 	dbg("%s bh_topology_dev:\n", pref);
-	dbg("%s .last_topo_response: %u\n", pref, timestamp_elapsed_sec(&bh_topo_dev->last_topo_response));
-	dbg("%s .al_macaddr: " MACFMT "\n", pref, MAC2STR(bh_topo_dev->al_macaddr));
-	dbg("%s .number_of_interfaces: %d\n", pref, bh_topo_dev->number_of_interfaces);
-	dbg("%s .num_of_ifaces_with_neighbors: %d\n", pref, bh_topo_dev->num_of_ifaces_with_neighbors);
+	dbg("%s .last_topo_response: %u\n", pref, timestamp_elapsed_sec(&dev->last_topo_response));
+	dbg("%s .al_macaddr: " MACFMT "\n", pref, MAC2STR(dev->al_macaddr));
+	dbg("%s .number_of_interfaces: %d\n", pref, dev->number_of_interfaces);
+	dbg("%s .num_of_ifaces_with_neighbors: %d\n", pref, dev->num_of_ifaces_with_neighbors);
 
-	for (i = 0; i < bh_topo_dev->number_of_interfaces; ++i) {
+	for (i = 0; i < dev->number_of_interfaces; ++i) {
 		dbg("%s .iface[%d]:\n", pref, i);
-		dbg_dump_bh_topo_local_iface(&bh_topo_dev->ifaces[i], indent_lvl + 1);
+		dbg_dump_bh_topo_local_iface(&dev->ifaces[i], indent_lvl + 1);
 	}
 
 	dbg("%s .bh:\n", pref);
-	dbg_dump_bh_topo_backhaul_info(&bh_topo_dev->bh, indent_lvl + 1);
+	dbg_dump_bh_topo_backhaul_info(&dev->bh, indent_lvl + 1);
 
 }
 
-void dbg_dump_bh_topo_devs(const struct list_head *bh_topo_dev_list,
+void dbg_dump_bh_topo_devs(const struct list_head *devlist,
 			   enum dbg_bh_topo_indent_lvl indent_lvl)
 {
 	const char *pref = get_prefix(indent_lvl);
-	const struct bh_topology_dev *bh_topo_dev = NULL;
+	const struct bh_topology_dev *dev = NULL;
 	int i = 0;
 
 	dbg("%s =============== %s ===============\n", pref, __func__);
 
-	list_for_each_entry(bh_topo_dev, bh_topo_dev_list, list) {
+	list_for_each_entry(dev, devlist, list) {
 		dbg("%s bh_topo_dev[%d]:\n", pref, i++);
-		dbg_dump_bh_topo_dev(bh_topo_dev, ++indent_lvl);
+		dbg_dump_bh_topo_dev(dev, ++indent_lvl);
 
 	}
 
 	dbg("%s ============ END %s ==============\n", pref, __func__);
 }
 
-void dbg_dump_bh_topo_link(const struct bh_topology_dev *bh_topo_dev,
+void dbg_dump_bh_topo_link(const struct bh_topology_dev *dev,
 			   enum dbg_bh_topo_indent_lvl indent_lvl)
 {
 	const char *pref = get_prefix(indent_lvl);
-	const struct bh_topology_dev *parent_dev =
-		bh_topo_dev->bh.parent;
-	const struct local_iface *parent_iface =
-		bh_topo_dev->bh.parent_iface;
-	const struct local_iface *own_iface =
-		bh_topo_dev->bh.own_iface;
+	const struct bh_topology_dev *parent_dev = dev->bh.parent;
+	const struct local_iface *parent_iface = dev->bh.parent_iface;
+	const struct local_iface *own_iface = dev->bh.own_iface;
 
-	if (bh_topo_dev->bh.depth == UNKNOWN_TREE_LEVEL) {
+	if (dev->bh.depth == UNKNOWN_TREE_LEVEL) {
 		dbg("%s child level: %s\n", pref, "UNKNOWN_TREE_LEVEL");
 	} else {
-		dbg("%s child level: %d\n", pref, bh_topo_dev->bh.depth);
+		dbg("%s child level: %d\n", pref, dev->bh.depth);
 	}
 
-	dbg("%s child wifi_hops_from_root: %d\n", pref, bh_topo_dev->bh.wifi_hops_from_root);
-	dbg("%s child almacaddr: " MACFMT "\n", pref, MAC2STR(bh_topo_dev->al_macaddr));
+	dbg("%s child wifi_hops_from_root: %d\n", pref, dev->bh.wifi_hops_from_root);
+	dbg("%s child almacaddr: " MACFMT "\n", pref, MAC2STR(dev->al_macaddr));
 
 	if (own_iface) {
 		dbg("%s child iface: " MACFMT "\n", pref, MAC2STR(own_iface->macaddr));

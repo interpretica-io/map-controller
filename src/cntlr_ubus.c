@@ -975,6 +975,27 @@ out:
 }
 #endif
 
+static int cntlr_ubus_dump_topology(struct ubus_context *ctx,
+				    struct ubus_object *obj,
+				    struct ubus_request_data *req,
+				    const char *method,
+				    struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb = {0};
+	int ret;
+
+	blob_buf_init(&bb, 0);
+
+	ret = COMMAND(dump_topology)(c, msg, &bb);
+
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return ret == 0 ? UBUS_STATUS_OK : UBUS_STATUS_UNKNOWN_ERROR;
+}
+
+
 #if 0
 static int attach_ubus_method(const char *cmdname, struct ubus_method *out)
 {
@@ -1110,6 +1131,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		{ "disassociate_sta", cntlr_ubus_disassociate_sta },
 #endif
 #endif
+		{ "dump_topology", cntlr_ubus_dump_topology },
 	};
 	int num_methods = ARRAY_SIZE(methods);
 	//struct controller_command *cmd;

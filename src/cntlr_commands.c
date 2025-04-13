@@ -917,6 +917,10 @@ DEFINE_ATTR(disassociate_sta) = {
 };
 #endif
 
+DEFINE_ATTR(dump_topology) = {
+};
+
+
 /**
  * @ingroup cmdlist
  * @brief List of Controller APIs
@@ -955,6 +959,7 @@ DEFINE_ATTR(disassociate_sta) = {
  * @dpp_enrollee_uri: Provide a DPP URI to be used for Wi-Fi based onboarding,
  * @dpp_enrollee_uri: Provide a DPP URI to be used for Eth based onboarding,
  * @dpp_advertise_cce: Inform an agent to start or stop advertising CCE,
+ * @dump_topology: Show topology tree of the Multi-AP network.
  */
 static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(help, "Show usage"),
@@ -1004,6 +1009,7 @@ static struct controller_command cntlr_commandlist[] = {
 #ifdef EASYMESH_VENDOR_EXT
 	CNTLR_CMD(disassociate_sta, "Tell an agent to disassociate a STA."),
 #endif
+	CNTLR_CMD(dump_topology, "Show tree topology of the Multi-AP network"),
 	CNTLR_CMD(null_command, ""),
 };
 
