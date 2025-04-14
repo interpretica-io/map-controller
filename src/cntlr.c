@@ -53,6 +53,7 @@
 #include "utils/utils.h"
 #include "wifi_dataelements.h"
 #include "wifi_opclass.h"
+#include "steer.h"
 
 #define map_plugin	"ieee1905.map"
 
@@ -1471,6 +1472,26 @@ static void cntlr_dfs_cleanup_run(atimer_t *t)
 		timer_set(&c->dfs_cleanup, c->cfg.dfs_cleanup_timeout * 1000);
 }
 
+static void cntlr_steer_sched_run(atimer_t *t)
+{
+	struct controller *c = container_of(t, struct controller, steer_sched_timer);
+	int i;
+
+	cntlr_dbg(LOG_STEER, "%s: --->\n", __func__);
+
+	for (i = 0; i < c->inform_sta_num; i++) {
+		struct sta *s = cntlr_find_sta(c->sta_table, &c->inform_stalist[i * 6]);
+
+		if (!s)
+			continue;
+
+		if (c->cfg.steer.enable_sta_steer && !s->is_bsta)
+			cntlr_inform_steer_modules(c, s, c->inform_cmdu_type);
+		else if (c->cfg.steer.enable_bsta_steer && s->is_bsta)
+			cntlr_inform_bsteer_modules(c, s, c->inform_cmdu_type);
+	}
+}
+
 static void cntlr_start(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, start_timer);
@@ -1859,6 +1880,7 @@ void run_controller(void *opts)
 	timer_init(&c->query_nodes, cntlr_query_nodes);
 	timer_init(&c->acs, cntlr_acs_run);
 	timer_init(&c->dfs_cleanup, cntlr_dfs_cleanup_run);
+	timer_init(&c->steer_sched_timer, cntlr_steer_sched_run);
 
 	timer_set(&c->heartbeat, 1 * 1000);
 	timer_set(&c->start_timer, waitext ? 5 * 1000 : 0);

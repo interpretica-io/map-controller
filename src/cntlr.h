@@ -326,6 +326,12 @@ struct controller {
 	void *subscriber;
 	bool subscribed;
 
+#define INFORM_STA_MAXNUM	64
+	atimer_t steer_sched_timer;
+	uint16_t inform_cmdu_type;
+	uint32_t inform_sta_num;
+	uint8_t inform_stalist[INFORM_STA_MAXNUM * 6];
+
 	struct list_head sclist;	/* struct steer_control list */
 
 #if (EASYMESH_VERSION > 2)

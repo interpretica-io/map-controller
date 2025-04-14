@@ -292,10 +292,11 @@ inform_steer_plugins:
 	if (s) {
 		cntlr_update_sta_steer_data(c, s);
 
-		if (c->cfg.steer.enable_sta_steer && !s->is_bsta)
-			cntlr_inform_steer_modules(c, s, CMDU_TYPE_TOPOLOGY_NOTIFICATION);
-		else if (c->cfg.steer.enable_bsta_steer && s->is_bsta)
-			cntlr_inform_bsteer_modules(c, s, CMDU_TYPE_TOPOLOGY_NOTIFICATION);
+		c->inform_cmdu_type = CMDU_TYPE_TOPOLOGY_NOTIFICATION;
+		c->inform_sta_num = 1;
+		memset(c->inform_stalist, 0, sizeof(c->inform_stalist));
+		memcpy(c->inform_stalist, s->macaddr, 6);
+		timer_set(&c->steer_sched_timer, 0);
 	}
 
 	return 0;
@@ -2458,8 +2459,7 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
 int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				     struct node *n)
 {
-#define INFORM_STA_MAXNUM	64
-	struct sta *inform_stalist[INFORM_STA_MAXNUM] = {0};
+	uint8_t inform_stalist[INFORM_STA_MAXNUM * 6] = {0};
 	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tv[ASSOC_STA_LINK_METRICS_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 	int offset = 0;
@@ -2521,7 +2521,7 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		}
 
 		if (iidx < INFORM_STA_MAXNUM - 1)
-			inform_stalist[iidx++] = s;
+			memcpy(&inform_stalist[6 * iidx++], s->de_sta->macaddr, 6);
 	}
 
 	idx = 0;
@@ -2574,16 +2574,12 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 	 *
 	 * For now, inform steer plugins about the STAs.
 	 */
-	for (i = 0; i < iidx; i++) {
-		struct sta *s = inform_stalist[i];
+	c->inform_cmdu_type = CMDU_ASSOC_STA_LINK_METRICS_RESPONSE;
+	c->inform_sta_num = iidx;
+	memset(c->inform_stalist, 0, sizeof(c->inform_stalist));
+	memcpy(c->inform_stalist, inform_stalist, iidx * 6);
 
-		sta_link_metrics_process(s);
-
-		if (c->cfg.steer.enable_sta_steer && !s->is_bsta)
-			cntlr_inform_steer_modules(c, s, CMDU_ASSOC_STA_LINK_METRICS_RESPONSE);
-		else if (c->cfg.steer.enable_bsta_steer && s->is_bsta)
-			cntlr_inform_bsteer_modules(c, s, CMDU_ASSOC_STA_LINK_METRICS_RESPONSE);
-	}
+	timer_set(&c->steer_sched_timer, 0);
 
 	return 0;
 }
@@ -2610,8 +2606,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 					     struct cmdu_buff *cmdu,
 					     struct node *n)
 {
-#define INFORM_STA_MAXNUM	64
-	struct sta *inform_stalist[INFORM_STA_MAXNUM] = {0};
+	uint8_t inform_stalist[INFORM_STA_MAXNUM * 6] = {0};
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[UNASTA_LINK_METRICS_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	int iidx = 0;
@@ -2706,20 +2701,19 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 				  u->ul_rcpi);
 
 			if (iidx < INFORM_STA_MAXNUM - 1)
-				inform_stalist[iidx++] = s;
+				memcpy(&inform_stalist[6 * iidx++], s->de_sta->macaddr, 6);
 
 			offset += sizeof(*b);
 		}
 	}
 
-	for (i = 0; i < iidx; i++) {
-		struct sta *s = inform_stalist[i];
+	/* inform steer plugins of the responses */
+	c->inform_cmdu_type = CMDU_UNASSOC_STA_LINK_METRIC_RESPONSE;
+	c->inform_sta_num = iidx;
+	memset(c->inform_stalist, 0, sizeof(c->inform_stalist));
+	memcpy(c->inform_stalist, inform_stalist, iidx * 6);
 
-		if (!s->is_bsta)
-			cntlr_inform_steer_modules(c, s, CMDU_UNASSOC_STA_LINK_METRIC_RESPONSE);
-		else
-			cntlr_inform_bsteer_modules(c, s, CMDU_UNASSOC_STA_LINK_METRIC_RESPONSE);
-	}
+	timer_set(&c->steer_sched_timer, 0);
 
 	return 0;
 }
@@ -2845,10 +2839,13 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		ppos = ppos + elem->tag_length + 2;
 	}
 
-	if (!s->is_bsta)
-		cntlr_inform_steer_modules(c, s, CMDU_BEACON_METRICS_RESPONSE);
-	else
-		cntlr_inform_bsteer_modules(c, s, CMDU_BEACON_METRICS_RESPONSE);
+	/* inform steer plugins of the responses */
+	c->inform_cmdu_type = CMDU_BEACON_METRICS_RESPONSE;
+	c->inform_sta_num = 1;
+	memset(c->inform_stalist, 0, sizeof(c->inform_stalist));
+	memcpy(c->inform_stalist, s->de_sta->macaddr, 6);
+
+	timer_set(&c->steer_sched_timer, 0);
 
 	//ret = cntlr_notify_plugins(c, cmdu);
 
@@ -2936,10 +2933,12 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 	}
 
 	/* Inform steering plugins */
-	if (c->cfg.steer.enable_sta_steer && !s->is_bsta)
-		cntlr_inform_steer_modules(c, s, CMDU_CLIENT_STEERING_BTM_REPORT);
-	else if (c->cfg.steer.enable_bsta_steer && s->is_bsta)
-		cntlr_inform_bsteer_modules(c, s, CMDU_CLIENT_STEERING_BTM_REPORT);
+	c->inform_cmdu_type = CMDU_CLIENT_STEERING_BTM_REPORT;
+	c->inform_sta_num = 1;
+	memset(c->inform_stalist, 0, sizeof(c->inform_stalist));
+	memcpy(c->inform_stalist, s->de_sta->macaddr, 6);
+
+	timer_set(&c->steer_sched_timer, 0);
 
 	return 0;
 }
