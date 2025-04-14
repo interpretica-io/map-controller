@@ -365,7 +365,7 @@ static bool set_device_child_neighbors(struct bh_topology_data *topology,
 
 				child_neighbor_dev->bh.own_iface = child_iface;
 
-				if (child_iface && (child_iface->media_type != parent_iface->media_type)) {
+				if (child_iface && (is_wifi(child_iface->media_type) != is_wifi(parent_iface->media_type))) {
 					warn("BH:%s: child and parent iface media type differs, parent: %s, child: %s\n",
 					     i1905_media_type_to_str(parent_iface->media_type),
 					     i1905_media_type_to_str(child_iface->media_type),
@@ -373,7 +373,7 @@ static bool set_device_child_neighbors(struct bh_topology_data *topology,
 				}
 
 				dbg("BH: %s New parent-child link set:\n", __func__);
-				dbg_dump_bh_topo_link(child_neighbor_dev, INDENT_LVL_0);
+				//dbg_dump_bh_topo_link(child_neighbor_dev, INDENT_LVL_0);
 
 				has_child_neighbor = true;
 			}

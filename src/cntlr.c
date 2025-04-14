@@ -746,6 +746,43 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 	return n;
 }
 
+uint32_t cntlr_estimate_max_thput_for_node(struct controller *c, uint8_t *node_almacaddr)
+{
+	uint32_t est_thput = 0xffffffff;
+	const struct backhaul_info *b = NULL;
+	const struct bh_topology_dev *dev;
+
+	dev = topology_find_device(&c->topology, node_almacaddr);
+	if (!dev)
+		return est_thput;
+
+	while (dev->bh.parent) {
+		b = &dev->bh;
+		if (b->own_iface) {
+			bool is_wifi = !!(b->own_iface->media_type & 0x0100);
+			struct sta *s = NULL;
+
+			if (!is_wifi) {
+				dev = b->parent;
+				continue;
+			}
+
+			s = cntlr_find_sta(c->sta_table, (uint8_t *)b->own_iface->macaddr);
+			if (s && s->is_bsta && s->de_sta) {
+				if (s->de_sta->dl_est_thput < est_thput)
+					est_thput = s->de_sta->dl_est_thput;
+			}
+		}
+
+		dev = b->parent;
+	}
+
+	if (est_thput != 0xffffffff)
+		est_thput /= 2;		/* TODO: MLO link */
+
+	return est_thput;
+}
+
 void cntlr_clean_bcnreqlist(struct controller *c)
 {
 	dbg("%s: --->\n", __func__);
@@ -1691,6 +1728,19 @@ static void cntlr_periodic_run(atimer_t *t)
 	if ((c->uptime % METRIC_REP_INTERVAL) == 0)
 		cntlr_metric_collection(c);
 
+#if 1	//TODO: move from here
+	if (c->uptime % 7 == 0) {
+		struct node *n = NULL;
+
+		list_for_each_entry(n, &c->nodelist, list) {
+			uint32_t est_thput = cntlr_estimate_max_thput_for_node(c, n->almacaddr);
+
+			cntlr_info(LOG_DEFAULT, "** Node = " MACFMT ": est-throughput = %d\n",
+				   MAC2STR(n->almacaddr), est_thput);
+			n->est_thput_dl = est_thput;
+		}
+	}
+#endif
 	cntlr_ageout_nodes(c);
 	cntlr_remove_stale_sta(c);
 	timer_set(&c->heartbeat, 1 * 1000);

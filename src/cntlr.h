@@ -231,6 +231,8 @@ struct node {
 	enum nodetype type;
 	int depth;                         /** >= 0 or -1 for unknown */
 	int ul_type;                       /** uplink type */
+	uint32_t est_thput_ul;		   /* estimated l3 throughput achievable in uplink dir */
+	uint32_t est_thput_dl;		   /* estimated l3 throughput achievable in downlink dir */
 	bool scan_supported;               /** whether scanning supported */
 	struct controller *cntlr;
 #define MAX_UOBJECTS	8
@@ -444,5 +446,7 @@ void cntlr_qos_sync_node(struct controller *c,
                          uint8_t *origin);
 #endif /* EASYMESH_VERSION > 2 */
 
+/* Estimate max-throughput achievable for an EasyMesh 'node' */
+uint32_t cntlr_estimate_max_thput_for_node(struct controller *c, uint8_t *node_almacaddr);
 
 #endif /* CNTLR_H */
