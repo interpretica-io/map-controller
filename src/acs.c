@@ -262,8 +262,8 @@ int cntlr_acs_radio_channel_recalc(struct wifi_radio_element *radio, struct acs_
 	if (WARN_ON(!j))
 		return -1;
 
-	srand(time(NULL));
-	r = rand() % j;
+	srandom(time(NULL));
+	r = random() % j;
 
 	cntlr_dbg(LOG_CHANNEL, "acs radio " MACFMT " table size %d - rand %d, index %d\n",
 	    MAC2STR(radio->macaddr), j, r, prefered[r]);

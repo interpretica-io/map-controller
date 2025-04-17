@@ -17,6 +17,7 @@
 #endif
 #include <libubox/list.h>
 #include <easy/easy.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -555,7 +556,7 @@ int cntlr_config_add_node_radio(struct controller_config *c, uint8_t *alid,
 		goto out_pkg;
 
 	strncpy(mac, radiostr, 18);
-	strncpy(name, "radio_", sizeof(name));
+	strncpy(name, "radio_", sizeof(name) - 1);
 
 	token = strtok(mac, s);
 	while (token != NULL) {
@@ -750,19 +751,35 @@ static int cntlr_config_get_base(struct controller_config *c,
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 	char uuidstr[37] = {0};
+	char *endptr = NULL;
 
 	uci_parse_section(s, opts, NUM_CNTLR_ATTRS, tb);
 
 	if (tb[CNTLR_PROFILE]) {
-		c->map_profile = atoi(tb[CNTLR_PROFILE]->v.string);
+		errno = 0;
+		c->map_profile = strtol(tb[CNTLR_PROFILE]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing profile value: %s\n",
+					__func__, __LINE__, tb[CNTLR_PROFILE]->v.string);
+			return -1;
+		}
 	} else {
 		c->map_profile = DEFAULT_MULTIAP_PROFILE;
 	}
 
 	if (tb[CNTLR_ENABLED]) {
-		const char *val = tb[CNTLR_ENABLED]->v.string;
+		const char *chval = tb[CNTLR_ENABLED]->v.string;
+		int enbl;
 
-		c->enabled = atoi(val) == 1 ? true : false;
+		errno = 0;
+		enbl = strtol(chval, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing enabled value: %s\n",
+					__func__, __LINE__, chval);
+			return -1;
+		}
+
+		c->enabled = (enbl == 1) ? true : false;
 	}
 
 	if (tb[CNTLR_ID]) {
@@ -778,7 +795,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		char *val = tb[CNTLR_NETWORK_ID]->v.string;
 
 		if (strlen(val) == 36) {
-			strncpy(uuidstr, val, sizeof(uuidstr));
+			strncpy(uuidstr, val, sizeof(uuidstr) - 1);
 			uuid_strtob(uuidstr, c->network_id);
 		}
 	} else {
@@ -799,28 +816,54 @@ static int cntlr_config_get_base(struct controller_config *c,
 	}
 
 	if (tb[CNTLR_RESEND_NUM]) {
-		const char *val = tb[CNTLR_RESEND_NUM]->v.string;
+		const char *chval = tb[CNTLR_RESEND_NUM]->v.string;
 
-		c->resend_num = atoi(val);
+		errno = 0;
+		c->resend_num = strtol(chval, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing resend_num value: %s\n",
+					__func__, __LINE__, chval);
+			return -1;
+		}
 	}
 
 	if (tb[CNTLR_BCN_METRICS_MAX_NUM]) {
 		const char *val = tb[CNTLR_BCN_METRICS_MAX_NUM]->v.string;
 
-		c->bcn_metrics_max_num = atoi(val);
+		errno = 0;
+		c->bcn_metrics_max_num = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing bcn_metrics_max_num value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
 	} else
 		c->bcn_metrics_max_num = BCN_METRICS_MAX_NUM;
 
 	if (tb[CNTLR_INITIAL_CHANNEL_SCAN]) {
-		const char *val = tb[CNTLR_INITIAL_CHANNEL_SCAN]->v.string;
+		const char *chval = tb[CNTLR_INITIAL_CHANNEL_SCAN]->v.string;
+		int enbl;
 
-		c->initial_channel_scan = atoi(val) == 1 ? true : false;
+		errno = 0;
+		enbl = strtol(chval, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing initial_channel_scan value: %s\n",
+					__func__, __LINE__, chval);
+			return -1;
+		}
+		c->initial_channel_scan = (enbl == 1) ? true : false;
 	}
 
 	if (tb[CNTLR_CHANNEL_PLAN_TIMEOUT]) {
 		const char *val = tb[CNTLR_CHANNEL_PLAN_TIMEOUT]->v.string;
 
-		c->acs_timeout = atoi(val);
+		errno = 0;
+		c->acs_timeout = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
 		/* TODO agree conf param - by default run each 3 hours */
 		if (c->acs_timeout > 0 && c->acs_timeout < 180)
 			c->acs_timeout = 3600 * 3;
@@ -829,7 +872,13 @@ static int cntlr_config_get_base(struct controller_config *c,
 	if (tb[CNTLR_BGDFS_TIMEOUT]) {
 		const char *val = tb[CNTLR_BGDFS_TIMEOUT]->v.string;
 
-		c->dfs_cleanup_timeout = atoi(val);
+		errno = 0;
+		c->dfs_cleanup_timeout = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing allow_bgdfs value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
 		if (c->dfs_cleanup_timeout > 0 && c->dfs_cleanup_timeout < 120)
 			c->dfs_cleanup_timeout = 120;
 	}
@@ -851,20 +900,43 @@ static int cntlr_config_get_base(struct controller_config *c,
 	if (tb[CNTLR_PRIMARY_VID]) {
 		const char *val = tb[CNTLR_PRIMARY_VID]->v.string;
 
-		c->primary_vid = atoi(val);
+		errno = 0;
+		c->primary_vid = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing primary_vid value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
 		if (c->primary_vid > 0xfff)
 			c->primary_vid = 0;
 	}
 
 	if (tb[CNTLR_ENABLE_TS]) {
-		const char *val = tb[CNTLR_ENABLE_TS]->v.string;
+		const char *chval = tb[CNTLR_ENABLE_TS]->v.string;
+		int enbl;
 
-		c->enable_ts = !!atoi(val);
+		errno = 0;
+		enbl = strtol(chval, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing enable_ts value: %s\n",
+					__func__, __LINE__, chval);
+			return -1;
+		}
+
+		c->enable_ts = !!enbl;
 	}
 
 	if (tb[CNTRL_MAX_NODE_BH_HOPS]) {
 		const char *val = tb[CNTRL_MAX_NODE_BH_HOPS]->v.string;
-		const int max_hops = atoi(val);
+		int max_hops;
+
+		errno = 0;
+		max_hops = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing max_node_bh_hops value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
 
 		c->max_node_bh_hops = (max_hops > 0) ? max_hops : 0;
 	}
@@ -898,16 +970,23 @@ static int cntlr_config_get_wsc_attributes(struct controller_config *cfg,
 			const char *model_number, *serial_number, *device_type;
 			uint32_t freqband;
 			const char *band;
+			char *endptr = NULL;
+			int val;
 
 			band = uci_lookup_option_string(ctx, s, "band");
-			if (!band || atoi(band) == 0)
+			if (!band)
 				continue;
 
-			if (atoi(band) == 5)
+			errno = 0;
+			val = strtol(band, &endptr, 10);
+			if (errno || *endptr != '\0')
+				continue;
+
+			if (val == 5)
 				freqband = BAND_5;
-			else if (atoi(band) == 2)
+			else if (val == 2)
 				freqband = BAND_2;
-			else if (atoi(band) == 6)
+			else if (val == 6)
 				freqband = BAND_6;
 			else
 				continue;
@@ -994,14 +1073,18 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 	};
 	struct uci_option *tb[NUM_STEER_ATTRS];
 	struct steer_policy *sc = &cc->steer;
-
+	char *endptr = NULL;
 
 	uci_parse_section(s, opts, NUM_STEER_ATTRS, tb);
 
 	if (tb[STEER_PLUGIN_ENABLED]) {
 		const char *val = tb[STEER_PLUGIN_ENABLED]->v.string;
+		int enbl;
 
-		sc->plugin_enabled = (atoi(val) == 1 ? true : false);
+		errno = 0;
+		enbl = strtol(val, &endptr, 10);
+		if (!errno && *endptr == '\0')
+			sc->plugin_enabled = (enbl == 1) ? true : false;
 	}
 
 	if (tb[STEER_PLUGIN_POLICY]) {
@@ -1031,14 +1114,22 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 
 	if (tb[STEER_STA_ENABLE]) {
 		const char *val = tb[STEER_STA_ENABLE]->v.string;
+		int enbl;
 
-		sc->enable_sta_steer = (atoi(val) == 1 ? true : false);
+		errno = 0;
+		enbl = strtol(val, &endptr, 10);
+		if (!errno && *endptr == '\0')
+			sc->enable_sta_steer = (enbl == 1) ? true : false;
 	}
 
 	if (tb[STEER_BSTA_ENABLE]) {
 		const char *val = tb[STEER_BSTA_ENABLE]->v.string;
+		int enbl;
 
-		sc->enable_bsta_steer = (atoi(val) == 1 ? true : false);
+		errno = 0;
+		enbl = strtol(val, &endptr, 10);
+		if (!errno && *endptr == '\0')
+			sc->enable_bsta_steer = (enbl == 1) ? true : false;
 	}
 
 
@@ -1046,8 +1137,9 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		const char *val = tb[STEER_RCPI_TH_2G]->v.string;
 		int rcpi;
 
-		rcpi = atoi(val);
-		if (rcpi > 0 && rcpi <= 220)
+		errno = 0;
+		rcpi = strtol(val, &endptr, 10);
+		if (!errno && *endptr == '\0' && rcpi > 0 && rcpi <= 220)
 			sc->rcpi_threshold_2g = rcpi;
 	}
 
@@ -1055,8 +1147,9 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		const char *val = tb[STEER_RCPI_TH_5G]->v.string;
 		int rcpi;
 
-		rcpi = atoi(val);
-		if (rcpi > 0 && rcpi <= 220)
+		errno = 0;
+		rcpi = strtol(val, &endptr, 10);
+		if (!errno && *endptr == '\0' && rcpi > 0 && rcpi <= 220)
 			sc->rcpi_threshold_5g = rcpi;
 	}
 
@@ -1064,8 +1157,9 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		const char *val = tb[STEER_RCPI_TH_6G]->v.string;
 		int rcpi;
 
-		rcpi = atoi(val);
-		if (rcpi > 0 && rcpi <= 220)
+		errno = 0;
+		rcpi = strtol(val, &endptr, 10);
+		if (!errno && *endptr == '\0' && rcpi > 0 && rcpi <= 220)
 			sc->rcpi_threshold_6g = rcpi;
 	}
 
@@ -1073,8 +1167,9 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		const char *val = tb[STEER_RPT_RCPI_TH_2G]->v.string;
 		int rcpi;
 
-		rcpi = atoi(val);
-		if (rcpi > 0 && rcpi <= 220)
+		errno = 0;
+		rcpi = strtol(val, &endptr, 10);
+		if (!errno && *endptr == '\0' && rcpi > 0 && rcpi <= 220)
 			sc->report_rcpi_threshold_2g = rcpi;
 	}
 
@@ -1082,8 +1177,9 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		const char *val = tb[STEER_RPT_RCPI_TH_5G]->v.string;
 		int rcpi;
 
-		rcpi = atoi(val);
-		if (rcpi > 0 && rcpi <= 220)
+		errno = 0;
+		rcpi = strtol(val, &endptr, 10);
+		if (!errno && *endptr == '\0' && rcpi > 0 && rcpi <= 220)
 			sc->report_rcpi_threshold_5g = rcpi;
 	}
 
@@ -1091,8 +1187,9 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		const char *val = tb[STEER_RPT_RCPI_TH_6G]->v.string;
 		int rcpi;
 
-		rcpi = atoi(val);
-		if (rcpi > 0 && rcpi <= 220)
+		errno = 0;
+		rcpi = strtol(val, &endptr, 10);
+		if (!errno && *endptr == '\0' && rcpi > 0 && rcpi <= 220)
 			sc->report_rcpi_threshold_6g = rcpi;
 	}
 
@@ -1145,6 +1242,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	struct uci_option *tb[NUM_CREDS];
 	struct iface_credential *ap;
 	bool use_default_security = false;
+	char *endptr = NULL;
 
 	if (c->num_bss >= 32)
 		return -1;
@@ -1156,22 +1254,34 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	uci_parse_section(s, opts, NUM_CREDS, tb);
 
 	ap->enabled = true;
-	if (tb[CRED_ENABLED])
-		ap->enabled = atoi(tb[CRED_ENABLED]->v.string);
-
+	if (tb[CRED_ENABLED]) {
+		errno = 0;
+		ap->enabled = strtol(tb[CRED_ENABLED]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			dbg("|%s:%d| Error parsing enabled value: %s\n",
+			    __func__, __LINE__, tb[CRED_ENABLED]->v.string);
+	}
 #ifndef PROVISION_DISABLED_AP
-        if (!(ap->enabled)) {
+	if (!(ap->enabled)) {
 		free(ap);
 		return -1;
 	}
 #endif
 
 	if (tb[CRED_BAND]) {
-		if (atoi(tb[CRED_BAND]->v.string) == 5) {
+		int band;
+
+		errno = 0;
+		band = strtol(tb[CRED_BAND]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			dbg("|%s:%d| Error parsing band value: %s\n",
+			    __func__, __LINE__, tb[CRED_BAND]->v.string);
+
+		if (band == 5) {
 			ap->band = ap->cred.band = (uint8_t) BAND_5;
-		} else if (atoi(tb[CRED_BAND]->v.string) == 2) {
+		} else if (band == 2) {
 			ap->band = ap->cred.band = (uint8_t) BAND_2;
-		} else if (atoi(tb[CRED_BAND]->v.string) == 6) {
+		} else if (band == 6) {
 			ap->band = ap->cred.band = (uint8_t) BAND_6;
 		} else {
 			ap->band = ap->cred.band = (uint8_t) BAND_UNKNOWN;
@@ -1242,7 +1352,14 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	}
 
 	if (tb[CRED_VLAN]) {
-		ap->vlanid = (uint16_t) atoi(tb[CRED_VLAN]->v.string);
+		errno = 0;
+		ap->vlanid = strtoul(tb[CRED_VLAN]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			dbg("|%s:%d| Error parsing vid value: %s\n",
+			    __func__, __LINE__, tb[CRED_VLAN]->v.string);
+			free(ap);
+			return -1;
+		}
 		if (!is_vid_valid(ap->vlanid)) {
 			dbg("|%s:%d| ap:%s vid:%d is not valid\n", __func__,
 			     __LINE__, ap->cred.ssid, ap->vlanid);
@@ -1290,7 +1407,13 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		uci_foreach_element(&tb[CRED_D_BSTA]->v.list, x) {
 			uint8_t profile;
 
-			profile = atoi(x->name);
+			errno = 0;
+			profile = strtol(x->name, &endptr, 10);
+			if (errno || *endptr != '\0') {
+				dbg("|%s:%d| Error parsing disallow_bsta_profile value: %s\n",
+				    __func__, __LINE__, x->name);
+				continue;
+			}
 			if (profile > 2)
 				continue;
 
@@ -1454,8 +1577,15 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 #endif
 
 #if (EASYMESH_VERSION >= 6)
-	if (tb[CRED_MLD_ID])
-		ap->mld_id = atoi(tb[CRED_MLD_ID]->v.string);
+	if (tb[CRED_MLD_ID]) {
+		errno = 0;
+		ap->mld_id = strtol(tb[CRED_MLD_ID]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			dbg("|%s:%d| Error parsing mld_id value: %s\n",
+			    __func__, __LINE__, tb[CRED_MLD_ID]->v.string);
+			return -1;
+		}
+	}
 #endif
 	return 0;
 }
@@ -1516,6 +1646,7 @@ static int cntlr_config_get_agent_node(struct controller_config *c,
 	struct uci_option *tb[NUM_POLICIES];
 	struct node_policy *a;
 	struct uci_element *x;
+	char *endptr = NULL;
 
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
 
@@ -1550,22 +1681,37 @@ static int cntlr_config_get_agent_node(struct controller_config *c,
 			a->type = BK_TYPE_NONE;
 	}
 
-	if (tb[NODE_PVID])
-		a->pvid = atoi(tb[NODE_PVID]->v.string);
+	if (tb[NODE_PVID]) {
+		errno = 0;
+		a->pvid = strtoul(tb[NODE_PVID]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			return -1;
+	}
 
-	if (tb[NODE_PCP])
-		a->pcp = atoi(tb[NODE_PCP]->v.string);
+	if (tb[NODE_PCP]) {
+		errno = 0;
+		a->pcp = strtoul(tb[NODE_PCP]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			return -1;
+	}
 
 
 	if (tb[NODE_RPT_ASSOC_FAILS]) {
-		a->report_sta_assocfails =
-			atoi(tb[NODE_RPT_ASSOC_FAILS]->v.string) == 1 ?
-					true : false;
+		int enbl;
+
+		errno = 0;
+		enbl = strtol(tb[NODE_RPT_ASSOC_FAILS]->v.string, &endptr, 10);
+		if (!errno && *endptr == '\0')
+			/* 1 = true, 0 = false */
+			a->report_sta_assocfails = (enbl == 1) ? true : false;
 	}
 
 	if (tb[NODE_RPT_ASSOC_FAILS_RATE]) {
+		errno = 0;
 		a->report_sta_assocfails_rate =
-				atoi(tb[NODE_RPT_ASSOC_FAILS_RATE]->v.string);
+			strtol(tb[NODE_RPT_ASSOC_FAILS_RATE]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			return -1;
 	}
 
 	if (tb[NODE_STEER_EXCLUDE]) {
@@ -1583,28 +1729,65 @@ static int cntlr_config_get_agent_node(struct controller_config *c,
 	}
 
 	if (tb[NODE_RPT_SCAN]) {
-		a->report_scan =
-			atoi(tb[NODE_RPT_SCAN]->v.string) == 1 ? true : false;
+		int enbl;
+
+		errno = 0;
+		enbl = strtol(tb[NODE_RPT_SCAN]->v.string, &endptr, 10);
+		if (!errno && *endptr == '\0')
+			/* 1 = true, 0 = false */
+			a->report_scan = (enbl == 1) ? true : false;
 	} else {
 		a->report_scan = true;
 	}
 
-	if (tb[NODE_RPT_METRIC_PERIODIC])
-		a->report_metric_periodic = atoi(tb[NODE_RPT_METRIC_PERIODIC]->v.string);
-	else
+	if (tb[NODE_RPT_METRIC_PERIODIC]) {
+		errno = 0;
+		a->report_metric_periodic =
+			strtol(tb[NODE_RPT_METRIC_PERIODIC]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			a->report_metric_periodic = 1;
+	} else
 		a->report_metric_periodic = 1;
 
-	if (tb[NODE_STEER_DISALLOW])
-		a->steer_disallow = atoi(tb[NODE_STEER_DISALLOW]->v.string) == 1 ? true : false;
+	if (tb[NODE_STEER_DISALLOW]) {
+		int enbl;
 
-	if (tb[NODE_C_CAC])
-		a->coordinated_cac = atoi(tb[NODE_C_CAC]->v.string) == 1 ? true : false;
+		errno = 0;
+		enbl = strtol(tb[NODE_STEER_DISALLOW]->v.string, &endptr, 10);
+		if (!errno && *endptr == '\0')
+			/* 1 = true, 0 = false */
+			a->steer_disallow = (enbl == 1) ? true : false;
+	}
 
-	if (tb[NODE_TRAFFIC_SEPARATION])
-		a->traffic_separation = atoi(tb[NODE_TRAFFIC_SEPARATION]->v.string) == 1 ? true : false;
+	if (tb[NODE_C_CAC]) {
+		int enbl;
 
-	if (tb[NODE_STA_STEER])
-		a->sta_steer = atoi(tb[NODE_STA_STEER]->v.string) == 1 ? true : false;
+		errno = 0;
+		enbl = strtol(tb[NODE_C_CAC]->v.string, &endptr, 10);
+		if (!errno && *endptr == '\0')
+			/* 1 = true, 0 = false */
+			a->coordinated_cac = (enbl == 1) ? true : false;
+	}
+
+	if (tb[NODE_TRAFFIC_SEPARATION]) {
+		int enbl;
+
+		errno = 0;
+		enbl = strtol(tb[NODE_TRAFFIC_SEPARATION]->v.string, &endptr, 10);
+		if (!errno && *endptr == '\0')
+			/* 1 = true, 0 = false */
+			a->traffic_separation = (enbl == 1) ? true : false;
+	}
+
+	if (tb[NODE_STA_STEER]) {
+		int enbl;
+
+		errno = 0;
+		enbl = strtol(tb[NODE_STA_STEER]->v.string, &endptr, 10);
+		if (!errno && *endptr == '\0')
+			/* 1 = true, 0 = false */
+			a->sta_steer = (enbl == 1) ? true : false;
+	}
 
 	return 0;
 }
@@ -1655,6 +1838,7 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 	struct steer_policy *sp = &cc->steer;
 	struct radio_policy *rp;
 	int band;
+	char *endptr = NULL;
 
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
 
@@ -1663,7 +1847,14 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		return -1;
 	}
 
-	band = atoi(tb[RADIO_BAND]->v.string);
+	errno = 0;
+	band = strtol(tb[RADIO_BAND]->v.string, &endptr, 10);
+	if (errno || *endptr != '\0') {
+		warn("|%s:%d| Error parsing band value: %s\n",
+		     __func__, __LINE__, tb[RADIO_BAND]->v.string);
+		return -1;
+	}
+
 	if (band != 2 && band != 5 && band != 6)
 		return -1;
 
@@ -1699,64 +1890,115 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 
 	list_add(&rp->list, &cc->radiolist);
 
-	if (tb[RADIO_STEER_POLICY])
-		rp->policy = atoi(tb[RADIO_STEER_POLICY]->v.string);
+	if (tb[RADIO_STEER_POLICY]) {
+		errno = 0;
+		rp->policy = strtol(tb[RADIO_STEER_POLICY]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			dbg("|%s:%d| Error parsing steer_policy value: %s\n",
+			    __func__, __LINE__, tb[RADIO_STEER_POLICY]->v.string);
+	}
 
 
 	if (tb[RADIO_RCPI_TH]) {
-		int val = atoi(tb[RADIO_RCPI_TH]->v.string);
+		int val;
 
-		if (val > 0 && val <= 220)
+		errno = 0;
+		val = strtol(tb[RADIO_RCPI_TH]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			dbg("|%s:%d| Error parsing rcpi_threshold value: %s\n",
+			    __func__, __LINE__, tb[RADIO_RCPI_TH]->v.string);
+		else if (val > 0 && val <= 220)
 			rp->rcpi_threshold = val;
 	}
 
 	if (tb[RADIO_RPT_RCPI_TH]) {
-		int val = atoi(tb[RADIO_RPT_RCPI_TH]->v.string);
+		int val;
 
-		if (val > 0 && val <= 220)
+		errno = 0;
+		val = strtol(tb[RADIO_RPT_RCPI_TH]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			dbg("|%s:%d| Error parsing report_rcpi_threshold value: %s\n",
+			    __func__, __LINE__, tb[RADIO_RPT_RCPI_TH]->v.string);
+		else if (val > 0 && val <= 220)
 			rp->report_rcpi_threshold = val;
 	}
 
 	if (tb[RADIO_UTIL_TH]) {
-		int val = atoi(tb[RADIO_UTIL_TH]->v.string);
+		int val;
 
-		if (val > 0 && val <= 255)
+		errno = 0;
+		val = strtol(tb[RADIO_UTIL_TH]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			dbg("|%s:%d| Error parsing util_threshold value: %s\n",
+			    __func__, __LINE__, tb[RADIO_UTIL_TH]->v.string);
+		else if (val > 0 && val <= 255)
 			rp->util_threshold = val;
 	}
 
 	if (tb[RADIO_RPT_UTIL_TH]) {
-		int val = atoi(tb[RADIO_RPT_UTIL_TH]->v.string);
+		int val;
 
-		if (val > 0 && val <= 255)
+		errno = 0;
+		val = strtol(tb[RADIO_RPT_UTIL_TH]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			dbg("|%s:%d| Error parsing report_util_threshold value: %s\n",
+			    __func__, __LINE__, tb[RADIO_RPT_UTIL_TH]->v.string);
+		else if (val > 0 && val <= 255)
 			rp->report_util_threshold = val;
 	}
 
 	if (tb[RADIO_RPT_HYS_MARGIN]) {
-		int val = atoi(tb[RADIO_RPT_HYS_MARGIN]->v.string);
+		int val;
 
-		if (rp->report_rcpi_threshold - (2 * val) > 0 &&
+		errno = 0;
+		val = strtol(tb[RADIO_RPT_HYS_MARGIN]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			dbg("|%s:%d| Error parsing report_rcpi_hysteresis_margin value: %s\n",
+			    __func__, __LINE__, tb[RADIO_RPT_HYS_MARGIN]->v.string);
+		else if (rp->report_rcpi_threshold - (2 * val) > 0 &&
 		    rp->report_rcpi_threshold + (2 * val) <= 220) {
 			rp->report_rcpi_hysteresis_margin = val;
 		}
 	}
 
 	if (tb[RADIO_INCL_STA_STATS]) {
-		rp->include_sta_stats =
-			atoi(tb[RADIO_INCL_STA_STATS]->v.string) == 1 ?
-					true : false;
+		int enbl;
+
+		errno = 0;
+		enbl = strtol(tb[RADIO_INCL_STA_STATS]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			dbg("|%s:%d| Error parsing include_sta_stats value: %s\n",
+			    __func__, __LINE__, tb[RADIO_INCL_STA_STATS]->v.string);
+		else
+			/* 1 = true, 0 = false */
+			rp->include_sta_stats = (enbl == 1) ? true : false;
 	}
 
 	if (tb[RADIO_INCL_STA_METRIC]) {
-		rp->include_sta_metric =
-			atoi(tb[RADIO_INCL_STA_METRIC]->v.string) == 1 ?
-					true : false;
+		int enbl;
+
+		errno = 0;
+		enbl = strtol(tb[RADIO_INCL_STA_METRIC]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			dbg("|%s:%d| Error parsing include_sta_metric value: %s\n",
+			    __func__, __LINE__, tb[RADIO_INCL_STA_METRIC]->v.string);
+		else
+			/* 1 = true, 0 = false */
+			rp->include_sta_metric = (enbl == 1) ? true : false;
 	}
 
 #if (EASYMESH_VERSION > 2)
 	if (tb[RADIO_INCL_WIFI6_STA_STATUS]) {
-		rp->include_wifi6_sta_status =
-			atoi(tb[RADIO_INCL_WIFI6_STA_STATUS]->v.string) == 1 ?
-					true : false;
+		int enbl;
+
+		errno = 0;
+		enbl = strtol(tb[RADIO_INCL_WIFI6_STA_STATUS]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0')
+			dbg("|%s:%d| Error parsing include_wifi6_sta_status value: %s\n",
+			    __func__, __LINE__, tb[RADIO_INCL_WIFI6_STA_STATUS]->v.string);
+		else
+			/* 1 = true, 0 = false */
+			rp->include_wifi6_sta_status = (enbl == 1) ? true : false;
 	}
 #endif
 
@@ -1766,7 +2008,11 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		int len = strlen(val);
 
 		if (len <= 4) {
-			char buf[5] = "0000";
+			const char *initialbuf = "0000";
+			char buf[5];
+
+			strncpy(buf, initialbuf, sizeof(buf) - 1);
+			buf[sizeof(buf) - 1] = '\0';
 
 			strncpy(buf + (4 - strlen(val)), val, strlen(val));
 			strtob(buf, 2, (unsigned char *)&rp->punct_bitmap);
@@ -1810,6 +2056,7 @@ int cntlr_config_get_mld(struct controller_config *c,
 	};
 	struct uci_option *tb[NUM_MLD_ATTRS];
 	struct mld_credential *mld;
+	char *endptr = NULL;
 
 	if (c->num_mlds >= 32)
 		return -1;
@@ -1822,8 +2069,18 @@ int cntlr_config_get_mld(struct controller_config *c,
 
 	if (tb[MLD_ENABLED]) {
 		const char *val = tb[MLD_ENABLED]->v.string;
+		int enbl;
 
-		mld->enabled = !!atoi(val);
+		errno = 0;
+		enbl = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			//warn("|%s:%d| Error parsing enabled value: %s\n",
+			//		__func__, __LINE__, tb[MLD_ENABLED]->v.string);
+			free(mld);
+			return -1;
+		}
+
+		mld->enabled = !!enbl;
 		if (mld->enabled == false) {
 			free(mld);
 			return -1;
@@ -1835,7 +2092,14 @@ int cntlr_config_get_mld(struct controller_config *c,
 	if (tb[MLD_ID]) {
 		const char *val = tb[MLD_ID]->v.string;
 
-		mld->id = atoi(val);
+		errno = 0;
+		mld->id = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			warn("|%s:%d| Error parsing id value: %s\n",
+			     __func__, __LINE__, tb[MLD_ID]->v.string);
+			free(mld);
+			return -1;
+		}
 	} else {
 		warn("%s: MLD section must ID must be defined\n", __func__);
 		free(mld);
@@ -1902,7 +2166,14 @@ int cntlr_config_get_mld(struct controller_config *c,
 	}
 
 	if (tb[MLD_VLAN]) {
-		mld->vlanid = (uint16_t) atoi(tb[MLD_VLAN]->v.string);
+		errno = 0;
+		mld->vlanid = strtol(tb[MLD_VLAN]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			warn("|%s:%d| Error parsing vid value: %s\n",
+			     __func__, __LINE__, tb[MLD_VLAN]->v.string);
+			free(mld);
+			return -1;
+		}
 		if (!is_vid_valid(mld->vlanid)) {
 			warn("|%s:%d| cred:%s vid:%d is not valid\n", __func__,
 			     __LINE__, mld->cred.ssid, mld->vlanid);
@@ -2273,7 +2544,8 @@ static int cntlr_config_get_qos_rule_mscs(struct controller_config *cc,
 #define TRANSFER_INT(__val_en, __field) \
 	if (tb[(__val_en)]) {                               \
 	    const char *val = tb[(__val_en)]->v.string;     \
-	    mscs->__field = atoi(val);                      \
+		char *endptr = NULL;						            \
+		mscs->__field = strtol(val, &endptr, 10);       \
 	}
 
 	TRANSFER_INT(QOS_RULE_MSCS_UP_BITMAP, up_bitmap);
@@ -2310,22 +2582,45 @@ static int cntlr_config_get_qos_rule_scs(struct controller_config *cc,
 		},
 	};
 	struct uci_option *tb[NUM_QOS_RULE_SCS_ATTRS];
+	char *endptr = NULL;
 
 	memset(scs, 0, sizeof(struct scs_desc_usr));
 
 	uci_parse_section(s, opts, NUM_QOS_RULE_SCS_ATTRS, tb);
 
 	if (tb[QOS_RULE_SCS_ID]) {
-		scs->scsid = atoi(tb[QOS_RULE_SCS_ID]->v.string);
+		errno = 0;
+		scs->scsid = strtol(tb[QOS_RULE_SCS_ID]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			dbg("|%s:%d| Error parsing scs id value: %s\n",
+			    __func__, __LINE__, tb[QOS_RULE_SCS_ID]->v.string);
+			return -1;
+		}
 	}
 
 	if (tb[QOS_RULE_SCS_INTRA_ACCESS_PRIORITY]) {
+		errno = 0;
 		scs->intra_access_category_priority =
-			atoi(tb[QOS_RULE_SCS_INTRA_ACCESS_PRIORITY]->v.string);
+			strtol(tb[QOS_RULE_SCS_INTRA_ACCESS_PRIORITY]->v.string,
+			       &endptr, 10);
+		if (errno || *endptr != '\0') {
+			dbg("|%s:%d| Error parsing intra_access_category_priority value: %s\n",
+			    __func__, __LINE__,
+			    tb[QOS_RULE_SCS_INTRA_ACCESS_PRIORITY]->v.string);
+			return -1;
+		}
 	}
 
 	if (tb[QOS_RULE_SCS_PROCESSING]) {
-		scs->processing = atoi(tb[QOS_RULE_SCS_PROCESSING]->v.string);
+		errno = 0;
+		scs->processing = strtol(tb[QOS_RULE_SCS_PROCESSING]->v.string,
+					 &endptr, 10);
+		if (errno || *endptr != '\0') {
+			dbg("|%s:%d| Error parsing processing value: %s\n",
+			    __func__, __LINE__,
+			    tb[QOS_RULE_SCS_PROCESSING]->v.string);
+			return -1;
+		}
 		scs->processing_present = true;
 	}
 
@@ -2350,6 +2645,7 @@ static int cntlr_config_get_qos_rule_qm_dscp(struct controller_config *cc,
 			.type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_QOS_RULE_QM_DSCP_ATTRS];
+	char *endptr = NULL;
 
 	memset(&qm->dscp_policy, 0, sizeof(qm->dscp_policy));
 
@@ -2358,13 +2654,27 @@ static int cntlr_config_get_qos_rule_qm_dscp(struct controller_config *cc,
 	if (tb[QOS_RULE_QM_DSCP_POLICY_ID]) {
 		const char *val = tb[QOS_RULE_QM_DSCP_POLICY_ID]->v.string;
 
-		qm->dscp_policy.dscp_policy_id = atoi(val);
+		errno = 0;
+		qm->dscp_policy.dscp_policy_id =
+			strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			dbg("|%s:%d| Error parsing dscp_policy_id value: %s\n",
+			    __func__, __LINE__, tb[QOS_RULE_QM_DSCP_POLICY_ID]->v.string);
+			return -1;
+		}
 	}
 
 	if (tb[QOS_RULE_QM_DSCP_DSCP]) {
 		const char *val = tb[QOS_RULE_QM_DSCP_DSCP]->v.string;
 
-		qm->dscp_policy.dscp = atoi(val);
+		errno = 0;
+		qm->dscp_policy.dscp =
+			strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			dbg("|%s:%d| Error parsing dscp value: %s\n",
+			    __func__, __LINE__, tb[QOS_RULE_QM_DSCP_DSCP]->v.string);
+			return -1;
+		}
 	}
 
 	return 0;
@@ -2440,8 +2750,15 @@ static int cntlr_config_get_qos_rule_mgmt(struct controller_config *cc,
 
 	if (tb[QOS_MGMT_RULE_QMID]) {
 		const char *val = tb[QOS_MGMT_RULE_QMID]->v.string;
+		char *endptr = NULL;
 
-		rule->mgmt.qmid = atoi(val);
+		errno = 0;
+		rule->mgmt.qmid = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			dbg("|%s:%d| Error parsing qmid value: %s\n",
+			    __func__, __LINE__, tb[QOS_MGMT_RULE_QMID]->v.string);
+			return -1;
+		}
 	}
 
 	if (tb[QOS_MGMT_RULE_BSSID]) {
@@ -2475,6 +2792,7 @@ static int cntlr_config_get_qos_rule(struct controller_config *cc,
 	};
 	struct uci_option *tb[NUM_QOS_RULE_ATTRS];
 	struct qos_rule *rule;
+	char *endptr = NULL;
 
 	rule = calloc(1, sizeof(struct qos_rule));
 	if (rule == NULL)
@@ -2484,8 +2802,15 @@ static int cntlr_config_get_qos_rule(struct controller_config *cc,
 
 	if (tb[QOS_RULE_ENABLED]) {
 		const char *val = tb[QOS_RULE_ENABLED]->v.string;
+		int enbl;
 
-		rule->enabled = atoi(val) == 1 ? true : false;
+		errno = 0;
+		enbl = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			ret = -1;
+			goto out;
+		}
+		rule->enabled = (enbl == 1) ? true : false;
 	}
 
 	if (tb[QOS_RULE_TYPE]) {
@@ -2504,13 +2829,23 @@ static int cntlr_config_get_qos_rule(struct controller_config *cc,
 	if (tb[QOS_RULE_OUTPUT]) {
 		const char *val = tb[QOS_RULE_OUTPUT]->v.string;
 
-		rule->output = atoi(val);
+		errno = 0;
+		rule->output = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			ret = -1;
+			goto out;
+		}
 	}
 
 	if (tb[QOS_RULE_ALWAYS_MATCH]) {
 		const char *val = tb[QOS_RULE_ALWAYS_MATCH]->v.string;
 
-		rule->always_match = atoi(val) ? true : false;
+		errno = 0;
+		rule->always_match = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			ret = -1;
+			goto out;
+		}
 	}
 
 	if (rule->type != QOS_RULE_TYPE_DSCP_PCP) {
@@ -2638,8 +2973,17 @@ int cntlr_config_get_qos(struct controller_config *cc,
 
 	if (tb[QOS_ENABLED]) {
 		const char *val = tb[QOS_ENABLED]->v.string;
+		char *endptr = NULL;
+		int enbl;
 
-		cc->qos.enabled = atoi(val) == 1 ? true : false;
+		errno = 0;
+		enbl = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			dbg("|%s:%d| Error parsing qos enabled value: %s\n",
+			    __func__, __LINE__, tb[QOS_ENABLED]->v.string);
+			return -1;
+		}
+		cc->qos.enabled = (enbl == 1) ? true : false;
 	}
 
 	INIT_LIST_HEAD(&cc->qos.rule);
@@ -2910,7 +3254,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 			/* unset DIFF_AP_MLD and instead use AP-Autoconfiguration Renew
 			 * so update will reach non-wifi7 nodes as well
 			 */
-			diff = ~CONFIG_DIFF_AP_MLD;
+			diff &= ~CONFIG_DIFF_AP_MLD;
 			diff |= CONFIG_DIFF_CREDENTIALS;
 		}
 	}

@@ -8,6 +8,7 @@
  */
 #include "utils.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <signal.h>
@@ -599,30 +600,38 @@ int time_str_to_sec(const char *val)
 	int timeout;
 	char suffix = 's';
 	char num_part[len + 1];
+	char *endptr = NULL;
 
 	/* Extract suffix, if no suffix treat as seconds */
-        if (!isdigit(val[len - 1])) {
+	if (!isdigit(val[len - 1])) {
 		suffix = val[len - 1];
 		len = len - 1;
 	}
 	strncpy(num_part, val, len);
 	num_part[len] = '\0';
 
+	errno = 0;
+	timeout = strtol(num_part, &endptr, 10);
+	if (errno || *endptr != '\0') {
+		return -1;
+	}
+
 	switch (suffix) {
 		case 'd':
-			timeout = atoi(num_part) * 86400;
+			timeout *= 86400;
 			break;
 		case 'h':
-			timeout = atoi(num_part) * 3600;
+			timeout *= 3600;
 			break;
 		case 'm':
-			timeout = atoi(num_part) * 60;
+			timeout *= 60;
 			break;
 		case 's':
-			timeout = atoi(num_part);
+			timeout *= 1;
 			break;
 		default:
 			return -1;
 	}
-        return timeout;
+
+	return timeout;
 }

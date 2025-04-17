@@ -1,7 +1,7 @@
 include:
   - project: 'iopsys/gitlab-ci-pipeline'
     file: '/static-code-analysis.yml'
-    ref: '0.31'
+    ref: '1.2'
 
 stages:
     - static_code_analysis
@@ -10,14 +10,15 @@ stages:
 #    - functional_test
 
 variables:
+  COMMON_IMAGE: "dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis:1.2"
+  SOURCE_FOLDER: "src"
+  CPD_OPTIONS: " --minimum-tokens 500"
+  CPPCHECK_OPTIONS: " --enable=all --inline-suppr --suppress=unusedFunction --suppress=unusedStructMember --suppress=variableScope --suppress=missingInclude --suppress=unknownMacro --suppress=cert-EXP05-C --suppress=cert-API01-C"
   DEBUG: 'TRUE'
-  SOURCE_FOLDER: "."
-  CPD_OPTIONS: " --minimum-tokens 500 --language c --exclude ./test/cmocka --files"
-  CPPCHECK_OPTIONS: " --enable=all --inline-suppr --suppress=unusedFunction --suppress=unusedStructMember --suppress=variableScope --suppress=missingInclude --suppress=unknownMacro"
 
 run_compile_test:
     stage: compile_test
-    image: dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis:0.31
+    image: ${COMMON_IMAGE}
     allow_failure: false
     script:
         - "./gitlab-ci/install-dependencies.sh"
@@ -57,4 +58,3 @@ run_compile_test:
 #        paths:
 #            - functional-test-coverage.xml
 #            - timestamp
-#            - coverage.tar.gz

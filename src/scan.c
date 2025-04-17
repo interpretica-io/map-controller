@@ -3,6 +3,7 @@
  */
 #include "scan.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <signal.h>
@@ -321,6 +322,7 @@ int add_scanres_element(struct controller *c,
 		uint8_t len = 0, ssidlen;
 		uint8_t info = 0x00;
 		uint8_t bw_len;
+		char *endptr = NULL;
 
 		nbr = calloc(1, sizeof(*nbr));
 		if (!nbr)
@@ -339,7 +341,12 @@ int add_scanres_element(struct controller *c,
 		nbr->rssi = rcpi_to_rssi(tv_data[offset]);
 		offset++;
 		bw_len = tv_data[offset++];
-		nbr->bw = atoi((char *)&tv_data[offset]);
+		errno = 0;
+		nbr->bw = strtol((char *)&tv_data[offset], &endptr, 10);
+		if (errno || *endptr != '\0') {
+			warn("%s: Error parsing bw value: %s\n",
+			     __func__, (char *)&tv_data[offset]);
+		}
 		offset += bw_len;
 		info = tv_data[offset];
 		offset++;

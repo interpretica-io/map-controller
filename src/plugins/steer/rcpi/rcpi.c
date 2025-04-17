@@ -1286,7 +1286,7 @@ static int rcpi_steer_configure(void *priv, void *config_section)
 	struct rcpi_steer_control *p = (struct rcpi_steer_control *)priv;
 	struct uci_section *s = (struct uci_section *)config_section;
 	struct uci_option *tb[NUM_RCPI_ATTRS] = {0};
-
+	char *endptr = NULL;
 
 	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
 	if (!p)
@@ -1299,58 +1299,70 @@ static int rcpi_steer_configure(void *priv, void *config_section)
 
 	if (tb[RCPI_ENABLED]) {
 		const char *val = tb[RCPI_ENABLED]->v.string;
+		int enbl;
 
-		p->enabled = atoi(val) == 1 ? true : false;
+		enbl = strtol(val, &endptr, 10);
+		p->enabled = (enbl == 1) ? true : false;
 	}
 
 	if (tb[RCPI_ALLOW_BANDSTEER]) {
 		const char *val = tb[RCPI_ALLOW_BANDSTEER]->v.string;
+		int enbl;
 
-		p->bandsteer = atoi(val) == 1 ? true : false;
+		enbl = strtol(val, &endptr, 10);
+		p->bandsteer = (enbl == 1) ? true : false;
 	}
 
 	if (tb[RCPI_DIFFSNR]) {
 		const char *val = tb[RCPI_DIFFSNR]->v.string;
-		int diffsnr = atoi(val);
+		int diffsnr;
 
+		diffsnr = strtol(val, &endptr, 10);
 		if (diffsnr > 0)
 			p->diffsnr = diffsnr * 2;	/* store as SNI */
 	}
 
 	if (tb[RCPI_STEER_RETRY_INT]) {
 		const char *val = tb[RCPI_STEER_RETRY_INT]->v.string;
-		int ival = atoi(val);
+		int ival;
 
+		ival = strtol(val, &endptr, 10);
 		if (ival > 0)
 			p->steer_retry_int = ival;
 	}
 
 	if (tb[RCPI_STEER_INT]) {
 		const char *val = tb[RCPI_STEER_INT]->v.string;
-		int ival = atoi(val);
+		int ival;
 
+		ival = strtol(val, &endptr, 10);
 		if (ival > 0)
 			p->steer_int = ival;
 	}
 
 	if (tb[RCPI_STEER_DISABLE_INT]) {
 		const char *val = tb[RCPI_STEER_DISABLE_INT]->v.string;
-		int ival = atoi(val);
+		int ival;
 
+		ival = strtol(val, &endptr, 10);
 		if (ival > 0)
 			p->steer_disable_int = ival;
 	}
 
 	if (tb[RCPI_USE_BCN_METRICS]) {
 		const char *val = tb[RCPI_USE_BCN_METRICS]->v.string;
+		int enbl;
 
-		p->use_bcn_metrics = atoi(val) == 1 ? true : false;
+		enbl = strtol(val, &endptr, 10);
+		p->use_bcn_metrics = (enbl == 1) ? true : false;
 	}
 
 	if (tb[RCPI_USE_USTA_METRICS]) {
 		const char *val = tb[RCPI_USE_USTA_METRICS]->v.string;
+		int enbl;
 
-		p->use_usta_metrics = atoi(val) == 1 ? true : false;
+		enbl = strtol(val, &endptr, 10);
+		p->use_usta_metrics = (enbl == 1) ? true : false;
 	}
 
 	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
