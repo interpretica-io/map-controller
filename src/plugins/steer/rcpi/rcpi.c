@@ -310,7 +310,7 @@ int rcpi_sta_table_entry_process(struct rcpi_steer_control *sc,
 void rcpi_sta_table_flush(struct hlist_head *table)
 {
 	struct rcpi_steer_sta_data *e = NULL;
-	struct hlist_node *tmp;
+	struct hlist_node *tmp = NULL;
 	int i;
 
 	for (i = 0; i < STA_MAX_NUM; i++) {
@@ -338,7 +338,7 @@ void rcpi_sta_timer_set(struct rcpi_steer_control *sc,
 	st->tm.tv_usec = (st->tm.tv_usec / 1000) * 1000;
 
 	if (timer_pending(&sc->t)) {
-		if (timercmp(&sc->next_tmo, &st->tm, >)) {
+		if (timercmp(&sc->next_tmo, &st->tm, >)) { /* cppcheck-suppress syntaxError */
 			sc->next_tmo.tv_sec = st->tm.tv_sec;
 			sc->next_tmo.tv_usec = st->tm.tv_usec;
 			timer_set(&sc->t, st->interval);

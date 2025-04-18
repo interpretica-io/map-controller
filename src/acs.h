@@ -34,7 +34,7 @@ void cntlr_dfs_node_cleanup(struct node *node);
 void cntlr_acs_recalc(struct controller *c, bool skip_dfs);
 void cntlr_dfs_cleanup(struct controller *c);
 
-int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t opclass,
+int cntlr_radio_pref_opclass_add(struct wifi_radio_element *radio, uint8_t classid,
 				 uint8_t channel, uint8_t preference);
 int cntlr_radio_pref_opclass_reset(struct wifi_radio_element *radio);
 void cntlr_radio_pref_opclass_dump(struct wifi_radio_element *radio);

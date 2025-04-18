@@ -8,7 +8,6 @@
  */
 
 #include <1905_tlvs.h>
-#include <alloca.h>
 #include <cmdu.h>
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
@@ -532,7 +531,7 @@ int cntlr_gen_metric_report_policy(struct controller *c, struct node_policy *a,
 	int ret, i;
 	struct tlv *t;
 	int offset = 0;
-	uint8_t include_flag = 0x00;
+	uint8_t include_flag;
 
 	t = cmdu_reserve_tlv(frm, 256);
 	if (!t)
@@ -1693,9 +1692,9 @@ int cntlr_gen_dscp_mapping_table_tlv(struct controller *c,
 static int _cntlr_gen_qos_management_policy_tlv(struct controller *c,
                                                 struct cmdu_buff *frm,
                                                 uint8_t num_mscs_disallowed,
-                                                uint8_t **mscs_disallowed,
+                                                uint8_t mscs_disallowed[][6],
                                                 uint8_t num_scs_disallowed,
-                                                uint8_t **scs_disallowed)
+                                                uint8_t scs_disallowed[][6])
 {
 	struct tlv *t;
 	struct sta_macaddr *lst;
@@ -1744,55 +1743,28 @@ int cntlr_gen_qos_management_policy_tlv(struct controller *c,
                                         struct cmdu_buff *frm)
 {
 	struct qos_mgmt_policy_elem *elem = NULL;
-	uint8_t **mscs_data = NULL;
-	uint32_t mscs_num = 0;
-	uint8_t **scs_data = NULL;
-	uint32_t scs_num = 0;
-	size_t i;
+	size_t mscs_i = 0, scs_i = 0;
 	int ret = -1;
 
-	/* Count MSCS disallowed/SCS disallowed */
-	list_for_each_entry(elem, &c->cfg.qos.policy.mscs_disallowed, list) {
-		mscs_num++;
-	}
-
-	list_for_each_entry(elem, &c->cfg.qos.policy.scs_disallowed, list) {
-		scs_num++;
-	}
-
 	/* Fulfill MSCS disallowed/SCS disallowed MAC lists */
-	mscs_data = alloca(mscs_num * sizeof(uint8_t *));
-	if (mscs_data == NULL) {
-		goto out;
-	}
+	uint8_t mscs_data[c->cfg.qos.policy.mscs_num][6];
+	uint8_t scs_data[c->cfg.qos.policy.scs_num][6];
 
-	scs_data = alloca(scs_num * sizeof(uint8_t *));
-	if (scs_data == NULL) {
-		goto out;
-	}
-
-	i = 0;
 	list_for_each_entry(elem, &c->cfg.qos.policy.mscs_disallowed, list) {
-		mscs_data[i] = alloca(6 * sizeof(uint8_t));
-		if (mscs_data[i] == NULL)
-			goto out;
-		memcpy(mscs_data[i], elem->mac, sizeof(elem->mac));
-		i++;
+		memcpy(mscs_data[mscs_i], elem->mac, sizeof(elem->mac));
+		mscs_i++;
 	}
 
-	i = 0;
 	list_for_each_entry(elem, &c->cfg.qos.policy.scs_disallowed, list) {
-		scs_data[i] = alloca(6 * sizeof(uint8_t));
-		if (scs_data[i] == NULL)
-			goto out;
-		memcpy(scs_data[i], elem->mac, sizeof(elem->mac));
-		i++;
+		memcpy(scs_data[scs_i], elem->mac, sizeof(elem->mac));
+		scs_i++;
 	}
 
 	ret = _cntlr_gen_qos_management_policy_tlv(c, frm,
-	    mscs_num, mscs_data, scs_num, scs_data);
+				c->cfg.qos.policy.mscs_num, mscs_data,
+				c->cfg.qos.policy.scs_num, scs_data);
 
-out:
+
 	return ret;
 }
 

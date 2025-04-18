@@ -221,6 +221,8 @@ struct qos_mgmt_policy_elem {
 struct qos_mgmt_policy {
 	struct list_head mscs_disallowed; /* struct qos_mgmt_policy_elem list */
 	struct list_head scs_disallowed; /* struct qos_mgmt_policy_elem list */
+	int mscs_num;
+	int scs_num;
 };
 
 struct qos_control_config {

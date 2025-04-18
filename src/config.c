@@ -2595,6 +2595,7 @@ static int cntlr_config_get_qos_policy(
 			}
 
 			list_add(&el->list, &cc->qos.policy.mscs_disallowed);
+			cc->qos.policy.mscs_num++;
 		}
 	}
 
@@ -2612,6 +2613,7 @@ static int cntlr_config_get_qos_policy(
 			}
 
 			list_add(&el->list, &cc->qos.policy.scs_disallowed);
+			cc->qos.policy.scs_num++;
 		}
 	}
 
@@ -2670,7 +2672,7 @@ uint32_t cntlr_mld_id_diff(struct controller_config *curr,
 	uint8_t multi_ap = 0;
 	uint32_t diff = 0;
 
-	list_for_multiple_entry(prev_mld, curr_mld, &prev->mldlist, &curr->mldlist, list, list) {
+	list_for_multiple_entry(prev_mld, curr_mld, &prev->mldlist, &curr->mldlist, list, list) { /* cppcheck-suppress nullPointer */
 		if (prev_mld->multi_ap != curr_mld->multi_ap)
 			continue;
 
@@ -2893,7 +2895,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 #if (EASYMESH_VERSION >= 6)
 	if (diff & CONFIG_DIFF_AP_MLD) {
 		bool nonwifi7_node = false;
-		struct node *n;
+		struct node *n = NULL;
 
 		list_for_each_entry(n, &c->nodelist, list) {
 			if (!cntlr_node_support_ap_wifi7(n)) {
@@ -2912,7 +2914,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 			diff |= CONFIG_DIFF_CREDENTIALS;
 		}
 	}
-	if (diff & diff & CONFIG_DIFF_PUNCT_BITMAP)
+	if (diff & CONFIG_DIFF_PUNCT_BITMAP)
 		timestamp_update(&cfg->last_apmld_change);
 	if (diff & CONFIG_DIFF_BSTA_MLD)
 		timestamp_update(&cfg->last_bstamld_change);

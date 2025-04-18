@@ -66,7 +66,7 @@ int main(int argc, char **argv)
 		.level = DEFAULT_LOGLEVEL,
 		.features = LOG_FEATURE_ALL,
 	};
-	static struct option lgopts[] = {
+	struct option lgopts[] = {
 		{ "version", 0, 0, 0 },
 		{ "help", 0, 0, 0 },
 		{ 0, 0, 0, 0 },

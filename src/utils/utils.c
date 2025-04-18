@@ -449,7 +449,7 @@ int readfrom_configfile(const char *filename, uint8_t **out, uint32_t *olen)
 {
 	struct stat sb;
 	size_t rem;
-	ssize_t res = 0;
+	ssize_t res;
 	uint8_t *pos;
 	int ret;
 	int fp;
@@ -489,7 +489,7 @@ int readfrom_configfile(const char *filename, uint8_t **out, uint32_t *olen)
 
 int writeto_configfile(const char *filename, void *in, size_t len)
 {
-	ssize_t rem = 0;
+	ssize_t rem;
 	int fp;
 
 

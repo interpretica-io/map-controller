@@ -1152,8 +1152,8 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 	void *event = NULL;
-#endif
 	bool hash_known = false;
+#endif
 	bool hash_validity;
 	uint8_t hashlen;
 	uint8_t *hash;
@@ -3316,17 +3316,19 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 				     struct node *n)
 {
 	trace("%s: --->\n", __func__);
-	struct controller *c = (struct controller *)cntlr;
 	struct tlv *t;
 	struct tlv *tv[PROXIED_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 	struct tlv_1905_encap_dpp *encap;
-	struct encap_dpp_frame *frm;
 	bool mac_present;
 	//bool is_dpp_frame;
-	uint8_t *enrollee;
-	uint16_t framelen;
 	int offset = 0;
+#ifdef USE_LIBDPP
+	struct encap_dpp_frame *frm;
+	struct controller *c = (struct controller *)cntlr;
+	uint8_t *enrollee;
 	uint8_t *frame;
+	uint16_t framelen;
+#endif
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
 		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
@@ -3351,14 +3353,14 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	}
 
 	offset += 6;
-	enrollee = (uint8_t *) encap->dst.addr;
-	frm = (struct encap_dpp_frame *) &t->data[offset];
 
+#ifdef USE_LIBDPP
+	frm = (struct encap_dpp_frame *) &t->data[offset];
+	enrollee = (uint8_t *) encap->dst.addr;
 	/* Encapsulated frame length */
 	frame = frm->frame;
 	framelen = BUF_GET_BE16(frm->len);
 
-#ifdef USE_LIBDPP
 	dbg("%s: Received frametype:%d from enrollee:"MACFMT"\n", __func__, frm->type, MAC2STR(enrollee));
 	dump(frame, framelen, "DPP Frame Received");
 	switch (frm->type) {

@@ -59,7 +59,7 @@ struct log_options {
 uint32_t logfeature_to_enum(const char *s);
 const char *logfeature_to_string(uint32_t e);
 
-void restart_logging(void *opts);
+void restart_logging(void *vars);
 void stop_logging(void);
 void log_message(int feature, int level, const char *fmt, ...)
 #ifdef __GNUC__

@@ -730,7 +730,7 @@ int COMMAND(cac_start)(void *priv, void *args, void *out)
 	uint16_t mid = 0xffff;
 	int num_data = 0;
 	void *tmp = NULL;
-	int idx = 0;
+	int idx;
 	int ret;
 
 	ret = controller_command_parse("cac_start", args, tb);
@@ -832,7 +832,7 @@ int COMMAND(cac_stop)(void *priv, void *args, void *out)
 	uint16_t mid = 0xffff;
 	int num_data = 0;
 	void *tmp = NULL;
-	int idx = 0;
+	int idx;
 	int ret;
 
 	ret = controller_command_parse("cac_stop", args, tb);
@@ -3197,7 +3197,7 @@ int COMMAND(dump_mlo_caps)(void *priv, void *args, void *out)
 	struct blob_attr *tb[NUM_ATTRS_MLO_CAPS_DUMP];
 	uint8_t agent_mac[6] = { 0 };
 	char agent[18] = { 0 };
-	struct node *n;
+	struct node *n = NULL;
 	void *a;
 	int ret;
 
@@ -3217,7 +3217,7 @@ int COMMAND(dump_mlo_caps)(void *priv, void *args, void *out)
 
 	list_for_each_entry(n, &c->nodelist, list) {
 		char macaddrstr[18] = { 0 };
-		struct netif_radio *r;
+		struct netif_radio *r = NULL;
 		void *ttt;
 		void *tt;
 		void *t;

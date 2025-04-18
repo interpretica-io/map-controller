@@ -127,7 +127,7 @@ struct sta *cntlr_add_sta(void *cntlr, struct hlist_head *table, uint8_t *macadd
 
 void cntlr_del_sta(struct hlist_head *table, uint8_t *macaddr)
 {
-	struct hlist_node *tmp;
+	struct hlist_node *tmp = NULL;
 	struct sta *s = NULL;
 	int idx;
 

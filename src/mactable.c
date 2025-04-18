@@ -82,7 +82,7 @@ int mactable_del_entry(struct hlist_head *table, uint8_t *macaddr,
 void mactable_flush(struct hlist_head *table)
 {
 	struct macaddr_entry *e = NULL;
-	struct hlist_node *tmp;
+	struct hlist_node *tmp = NULL;
 	int i;
 
 	for (i = 0; i < MAC_HASHTABLE_SIZE; i++) {
