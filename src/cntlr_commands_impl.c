@@ -2077,7 +2077,6 @@ static void add_array_steer_sta(struct blob_buf *bb, struct sta *s)
 	uint8_t num_attempts;
 	struct tm *info;
 	time_t tmp_t;
-	int size;
 	int i;
 
 	t = blobmsg_open_table(bb, "");
@@ -2085,10 +2084,10 @@ static void add_array_steer_sta(struct blob_buf *bb, struct sta *s)
 	blobmsg_add_string(bb, "macaddr", macstr);
 	ttt = blobmsg_open_array(bb, "history");
 	num_attempts = s->de_sta->mapsta.num_steer_hist;
-	size = num_attempts < MAX_STEER_HISTORY ? num_attempts : MAX_STEER_HISTORY;
-	for (i = 0; i < size; i++) {
+	for (i = 0; i < num_attempts; i++) {
+		int idx = (s->de_sta->mapsta.first + i) % MAX_STEER_HISTORY;
 		struct wifi_steer_history *attempt =
-				&s->de_sta->mapsta.steer_history[i];
+				&s->de_sta->mapsta.steer_history[idx];
 
 		tttt = blobmsg_open_table(bb, "");
 

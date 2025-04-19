@@ -118,48 +118,28 @@ struct wifi_steer_history *sta_lookup_steer_attempt(struct sta *s,
 						    uint8_t *dst_bssid)
 {
 	struct wifi_multiap_sta *mapsta = &s->de_sta->mapsta;
-	bool found = false;
 	int i;
 
-	dbg("%s: sta = " MACFMT", src-ap = "MACFMT"\n", __func__,
-	    MAC2STR(s->macaddr), MAC2STR(src_bssid));
+	cntlr_dbg(LOG_STEER, "%s: sta = " MACFMT", src-ap = "MACFMT"\n", __func__,
+		  MAC2STR(s->macaddr), MAC2STR(src_bssid));
 
-	/* lookup latest steering attempt */
-	for (i = mapsta->next; i >= 0; ) {
-		if (mapsta->steer_history[i].complete)
-			continue;
+	/* find imcomplete steering attempt */
+	for (i = 0; i < mapsta->num_steer_hist; i++) {
+		int idx = (mapsta->first + i) % MAX_STEER_HISTORY;
 
-		if (!memcmp(mapsta->steer_history[i].src_bssid, src_bssid, 6)) {
-			if (!dst_bssid || !memcmp(mapsta->steer_history[i].dst_bssid, dst_bssid, 6)) {
-				found = true;
-				break;
+		if (!memcmp(mapsta->steer_history[idx].src_bssid, src_bssid, 6) &&
+		    !mapsta->steer_history[idx].complete) {
+			if (!dst_bssid ||
+			    !memcmp(mapsta->steer_history[idx].dst_bssid, dst_bssid, 6)) {
+				return &mapsta->steer_history[idx];
 			}
-		}
-
-		i--;
-		if (i == -1)
-			i = MAX_STEER_HISTORY - 1;
-
-		if (i == mapsta->first) {
-			if (mapsta->steer_history[i].complete)
-				break;
-
-			if (!memcmp(mapsta->steer_history[i].src_bssid, src_bssid, 6)) {
-				if (!dst_bssid || !memcmp(mapsta->steer_history[i].dst_bssid, dst_bssid, 6)) {
-					found = true;
-					break;
-				}
-			}
-			break;
 		}
 	}
 
-	if (!found) {
-		dbg("%s: Steer attempt for sta = " MACFMT" not found\n",
-		    __func__, MAC2STR(s->macaddr));
-	}
+	cntlr_dbg(LOG_STEER, "%s: Steer attempt for sta = " MACFMT" not found\n",
+		  __func__, MAC2STR(s->macaddr));
 
-	return found ? &mapsta->steer_history[i] : NULL;
+	return NULL;
 }
 
 void cntlr_update_sta_steer_counters(struct controller *c,
@@ -184,9 +164,7 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 	mapsta = &s->de_sta->mapsta;
 
 	/* update history entry */
-	mapsta->next = (mapsta->next + 1) % MAX_STEER_HISTORY;
 	a = &mapsta->steer_history[mapsta->next];
-
 	memset(a, 0, sizeof(struct wifi_steer_history));
 	timestamp_update(&a->time);
 	time(&a->steer_time);
@@ -202,14 +180,12 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 		a->dst_rcpi = dst_rcpi;
 	}
 
-	mapsta->num_steer_hist = (mapsta->num_steer_hist + 1) % MAX_STEER_HISTORY;
-
-	if (mapsta->next == mapsta->first)
+	mapsta->next = (mapsta->next + 1) % MAX_STEER_HISTORY;
+	if (mapsta->num_steer_hist < MAX_STEER_HISTORY) {
+		mapsta->num_steer_hist++;
+	} else {
 		mapsta->first = (mapsta->next + 1) % MAX_STEER_HISTORY;
-
-	if (mapsta->first == -1)
-		mapsta->first = 0;
-
+	}
 
 	//FIXME: mode mappings
 

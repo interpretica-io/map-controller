@@ -64,8 +64,9 @@ static struct sta *sta_alloc(uint8_t *macaddr)
 	wse->mapsta.steer_summary.blacklist_attempt_cnt = STEER_STATS_NO_DATA;
 	wse->mapsta.steer_summary.blacklist_success_cnt = STEER_STATS_NO_DATA;
 	wse->mapsta.steer_summary.blacklist_failure_cnt = STEER_STATS_NO_DATA;
-	wse->mapsta.first = -1;
-	wse->mapsta.next = -1;
+	wse->mapsta.first = 0;
+	wse->mapsta.next = 0;
+	wse->mapsta.num_steer_hist = 0;
 
 	s->steer_data = (struct steer_sta *)(wse + 1);
 	ss = s->steer_data;
