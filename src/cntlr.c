@@ -252,7 +252,7 @@ bool cntlr_radio_support_bsta_wifi7(struct wifi7_radio_capabilities *wifi7_caps)
 
 bool cntlr_node_support_ap_wifi7(struct node *n)
 {
-	struct netif_radio *r;
+	struct netif_radio *r = NULL;
 
 	list_for_each_entry(r, &n->radiolist, list) {
 		if (cntlr_radio_support_ap_wifi7(&r->wifi7_caps))
