@@ -1747,7 +1747,7 @@ static int cntlr_config_get_agent_node(struct controller_config *c,
 		if (errno || *endptr != '\0')
 			a->report_metric_periodic = 1;
 	} else
-		a->report_metric_periodic = 1;
+		a->report_metric_periodic = 5;
 
 	if (tb[NODE_STEER_DISALLOW]) {
 		int enbl;
