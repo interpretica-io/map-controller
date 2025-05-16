@@ -1557,7 +1557,7 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 			return -EINVAL;
 
 		tbss = cntlr_find_iface(c, tbssid);
-		if (!tbss)
+		if (!tbss && !hwaddr_is_zero(tbssid) && !hwaddr_is_bcast(tbssid))
 			return -EINVAL;
 	} else if (band != BAND_UNKNOWN && tb[BSTA_STEER_ATTR_TARGET_AGENT]) {
 		struct node *n;
