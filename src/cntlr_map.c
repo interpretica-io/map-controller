@@ -55,6 +55,7 @@
 #include "topology.h"
 #include "wifi_dataelements.h"
 #include "wifi_opclass.h"
+#include "cntlr_extension.h"
 
 /* Length of data in CMDU after which we consider that CMDU might might be fragmentized */
 #define FRAG_DATA_SIZE         (1400)
@@ -659,120 +660,12 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	return 0;
 }
 
-#ifdef EASYMESH_VENDOR_EXT
-#ifdef PROPAGATE_PROBE_REQ
-
-int handle_vendor_specific_probe_req(void *cntlr, struct cmdu_buff *rx_cmdu,
-    struct tlv_vendor_probe_req *tlv)
-{
-	struct controller *c = (struct controller *) cntlr;
-	char evt_data[120];
-
-	/* process probe request from agent */
-	/* { "map.controller": {"event":"<ev_type>","data":{<ev_data>}} } */
-	snprintf(evt_data, sizeof(evt_data),
-	    "{\"macaddr\":\"" MACFMT "\", "
-	    "\"almacaddr\":\"" MACFMT "\", "
-	    "\"bssid\":\"" MACFMT "\", "
-	    "\"rcpi\":%" PRIu8 "}",
-	    MAC2STR(tlv->macaddr),
-	    MAC2STR(rx_cmdu->origin),
-	    MAC2STR(tlv->bssid),
-	    tlv->rcpi);
-	cntlr_notify_event(c, "probe-req", evt_data);
-
-	return 0;
-}
-
-#endif
-#endif
-
-
-#ifdef EASYMESH_VENDOR_EXT
-static bool validate_vendor_specific(struct cmdu_buff *cmdu, struct tlv *tlvs[][TLV_MAXNUM], size_t tlvs_size, uint8_t profile)
-{
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_VENDOR_SPECIFIC,
-				.present = TLV_PRESENT_OPTIONAL_MORE,
-				.minlen = 3,
-		},
-	};
-	int ret;
-
-	trace("%s |" MACFMT "|CMDU: vendor specific\n",
-	      __func__, MAC2STR(cmdu->origin));
-
-	ret = cmdu_parse_tlvs(cmdu, tlvs, a_policy, 1);
-	if (ret) {
-		dbg("%s: parse_tlv failed\n", __func__);
-		return false;
-	}
-
-	if (!tlvs[0][0]) {
-		dbg("%s: Missing one or more mandatory TLV!\n", __func__);
-		return false;
-	}
-
-	return true;
-}
-#endif
-
 int handle_vendor_specific(void *cntlr, struct cmdu_buff *rx_cmdu,
 			   struct node *n)
 {
 	trace("%s: --->\n", __func__);
 #ifdef EASYMESH_VENDOR_EXT
-	struct tlv *tv[1][TLV_MAXNUM] = {0};
-	struct tlv_vendor_specific *tlv;
-	struct tlv_vendor_impl *tlv_impl;
-	const uint8_t vendor_oui[4] = {0};
-	uint32_t oui = 0;
-
-	if (!validate_vendor_specific(rx_cmdu, tv, 1, n->map_profile)) {
-		err("cmdu validation: [VENDOR_SPECIFIC] failed\n");
-		return -1;
-	}
-
-	if (!tv[0][0]) {
-		return -1;
-	}
-
-	tlv = (struct tlv_vendor_specific *)tv[0][0]->data;
-
-	BUF_PUT_BE24(vendor_oui, EASYMESH_VENDOR_EXT_OUI_DEFAULT);
-#ifdef EASYMESH_VENDOR_EXT_OUI
-	oui = EASYMESH_VENDOR_EXT_OUI;
-	BUF_PUT_BE24(vendor_oui, oui);
-#endif
-
-	if (memcmp(vendor_oui, tlv->oui, 3)) {
-		warn("%s: unknown vendor TLV\n", __func__);
-		return -1;
-	}
-
-	if (tv[0][0]->len < sizeof(struct tlv_vendor_impl)) {
-		warn("%s: invalid length of vendor TLV\n", __func__);
-		return -1;
-	}
-
-	tlv_impl = (struct tlv_vendor_impl *)tv[0][0]->data;
-
-	switch (tlv_impl->vendor_type) {
-#ifdef PROPAGATE_PROBE_REQ
-		case TLV_VENDOR_TYPE_IMPL_PROBE_REQ:
-			if (tv[0][0]->len < sizeof(struct tlv_vendor_probe_req)) {
-				warn("%s: invalid length of vendor Probe Request TLV\n",
-				     __func__);
-				return -1;
-			}
-			return handle_vendor_specific_probe_req(cntlr,
-				rx_cmdu, (struct tlv_vendor_probe_req *)tlv_impl);
-#endif
-		default:
-			warn("%s: unknown type of vendor TLV\n", __func__);
-			break;
-	}
-
+	return handle_vendor_extension(cntlr, rx_cmdu, n);
 #endif
 	return -1;
 }

@@ -31,36 +31,6 @@ struct wifi7_radio_capabilities;
 struct wifi_radio_opclass;
 struct wps_credential;
 
-#ifdef EASYMESH_VENDOR_EXT
-
-/* Vendor TLV types supported by our implementation */
-enum tlv_vendor_type_impl {
-	TLV_VENDOR_TYPE_IMPL_UNSPEC = 0,
-	TLV_VENDOR_TYPE_IMPL_PROBE_REQ = 1, /* Probe Requests */
-	TLV_VENDOR_TYPE_IMPL_DISASSOCIATE_STA = 2, /* Disassociate STA */
-};
-
-/* Vendor TLV structure for our implementation */
-struct tlv_vendor_impl {
-	struct tlv_vendor_specific vendor;
-	uint8_t vendor_type; /* Belongs to tlv_vendor_type_impl enumeration */
-} __attribute__((packed));
-
-struct tlv_vendor_disassociate_sta {
-	struct tlv_vendor_impl vendor_impl;
-	uint8_t macaddr[6];
-	uint16_t reason;
-} __attribute__((packed));
-
-struct tlv_vendor_probe_req {
-	struct tlv_vendor_impl vendor_impl;
-	uint8_t macaddr[6];
-	uint8_t bssid[6];
-	uint8_t rcpi;
-} __attribute__((packed));
-
-#endif
-
 uint8_t *extract_tlv_by_type(struct cmdu_buff *cmdu, uint8_t tlv_type);
 int cntlr_gen_8021q_settings(struct controller *c, struct cmdu_buff *frm);
 int cntlr_gen_traffic_sep_policy(struct controller *c, struct cmdu_buff *frm);
@@ -231,8 +201,4 @@ struct cmdu_buff *cntlr_gen_channel_sel_request(struct controller *c,
 						uint8_t *radio_id,
 						struct wifi_radio_opclass *opclass);
 
-#ifdef EASYMESH_VENDOR_EXT
-int cntlr_gen_vendor_specific_disassociate_sta_tlv(struct controller *c,
-		struct cmdu_buff *frm, uint8_t *sta, uint16_t reason);
-#endif
 #endif /* CNTLR_TLV_GEN_H */

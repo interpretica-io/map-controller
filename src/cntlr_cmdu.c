@@ -1462,28 +1462,3 @@ int send_agent_list_to_all_nodes(struct controller *c)
 
 #endif /* EASYMESH_VERSION > 2 */
 
-#ifdef EASYMESH_VENDOR_EXT
-struct cmdu_buff *cntlr_gen_vendor_specific_disassociate_sta(struct controller *c,
-		uint8_t *sta, uint16_t reason)
-{
-	struct cmdu_buff *frm;
-	int ret;
-	uint16_t mid = 0;
-
-	frm = cmdu_alloc_simple(CMDU_TYPE_VENDOR_SPECIFIC, &mid);
-	if (!frm) {
-		dbg("%s: -ENOMEM\n", __func__);
-		return NULL;
-	}
-
-	ret = cntlr_gen_vendor_specific_disassociate_sta_tlv(c, frm, sta, reason);
-	if (ret)
-		goto out;
-
-	cmdu_put_eom(frm);
-	return frm;
-out:
-	cmdu_free(frm);
-	return NULL;
-}
-#endif

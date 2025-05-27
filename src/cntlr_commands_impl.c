@@ -31,6 +31,7 @@
 #include "sta.h"
 #include "wifi_opclass.h"
 #include "wifi_dataelements.h"
+#include "cntlr_extension.h"
 
 static const char *blobmsg_type2str(unsigned int type)
 {

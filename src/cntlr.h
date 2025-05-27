@@ -34,10 +34,6 @@ struct tlv_rx_linkmetric;
 struct tlv_tx_linkmetric;
 
 
-#ifndef EASYMESH_VENDOR_EXT_OUI_DEFAULT
-#define EASYMESH_VENDOR_EXT_OUI_DEFAULT		0xB456FA  /* IOPSYS OUI */
-#endif
-
 #ifndef LIMIT_STA_COUNT
 #define LIMIT_STA_COUNT (100)
 #endif

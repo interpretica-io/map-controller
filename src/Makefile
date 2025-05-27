@@ -38,6 +38,10 @@ OBJS = \
 
 OBJS += steer_module.o
 
+ifneq (,$(findstring EASYMESH_VENDOR_EXT,$(CFLAGS)))
+OBJS += cntlr_extension.o
+endif
+
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -rdynamic -ldl
 LIBS += -leasy -lwifiutils

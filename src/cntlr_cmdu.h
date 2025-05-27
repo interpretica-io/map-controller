@@ -144,8 +144,4 @@ struct cmdu_buff *cntlr_gen_agent_list(struct controller *c);
 int send_agent_list_to_all_nodes(struct controller *c);
 #endif /* EASYMESH_VERSION > 2 */
 
-#ifdef EASYMESH_VENDOR_EXT
-struct cmdu_buff *cntlr_gen_vendor_specific_disassociate_sta(struct controller *c,
-		uint8_t *sta, uint16_t reason);
-#endif
 #endif /* CNTLR_CMDU_GEN_H */

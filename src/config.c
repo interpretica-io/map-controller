@@ -34,6 +34,7 @@
 #include "steer_module.h"
 #include "utils/debug.h"
 #include "utils/utils.h"
+#include "cntlr_extension.h"
 
 
 static int clean_agentlist(struct node_policy *p)
