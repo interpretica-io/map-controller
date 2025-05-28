@@ -579,7 +579,7 @@ uint16_t wifi_sec_to_auth_types(enum wifi_security sec)
 	return auth_type;
 }
 
-const char *wifi_band_to_str(uint32_t band)
+const char *wifi_freqband_to_str(uint32_t band)
 {
 	if (band == BAND_2)
 		return "2";

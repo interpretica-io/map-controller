@@ -585,7 +585,7 @@ int cntlr_config_add_node_radio(struct controller_config *c, uint8_t *alid,
 	if (ret)
 		goto out_pkg;
 
-	ret = set_value(ctx, pkg, section, "band", wifi_band_to_str(band), UCI_TYPE_STRING);
+	ret = set_value(ctx, pkg, section, "band", wifi_freqband_to_str(band), UCI_TYPE_STRING);
 	if (ret)
 		goto out_pkg;
 
