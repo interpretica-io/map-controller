@@ -62,6 +62,7 @@ typedef enum steer_mode steer_mode_t;
 /* Represent a fBSS neighbor in the network */
 struct steer_sta_target_bss {
 	uint8_t bssid[6];
+	uint8_t ruid[6];
 	uint8_t opclass;	/* operating opclass */
 	uint8_t channel;	/* beacon channel (20MHz) */
 	uint8_t agent[6];	/* agent AL-macaddress this bss belongs to */

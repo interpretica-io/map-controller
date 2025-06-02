@@ -426,6 +426,7 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 
 				memcpy(t->bssid, p->bss->bssid, 6);
 				memcpy(t->agent, n->almacaddr, 6);
+				memcpy(t->ruid, r->radio_el->macaddr, 6);
 				t->opclass = opclass;
 				t->channel = ctrl_channel;
 				ss->num_nbr++;
