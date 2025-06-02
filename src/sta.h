@@ -48,6 +48,8 @@ struct sta {
 	time_t assoc_time;
 	time_t disassoc_time;
 	uint16_t disassoc_reason;
+	atimer_t ageout_timer;
+	uint8_t nref;	/* num of nodes STA is associated to */
 
 	struct wifi_sta_element *de_sta;
 
@@ -73,10 +75,15 @@ struct sta {
 
 struct sta *cntlr_find_sta(struct hlist_head *table, uint8_t *macaddr);
 struct sta *cntlr_add_sta(void *cntlr, struct hlist_head *table, uint8_t *macaddr);
-void cntlr_del_sta(struct hlist_head *table, uint8_t *macaddr);
+void cntlr_free_sta(struct sta *s);
+void cntlr_del_sta_hash(struct hlist_head *table, uint8_t *macaddr);
+void cntlr_del_sta(struct hlist_head *table, struct sta *del);
 
 int sta_link_metrics_process(struct sta *s);
 void sta_free_bcn_metrics(struct sta *s);
 void sta_free_usta_metrics(struct sta *s);
 void sta_free_assoc_frame(struct sta *s);
+
+int sta_inc_ref(struct sta *s);
+int sta_dec_ref(struct sta *s);
 #endif /* STA_H */

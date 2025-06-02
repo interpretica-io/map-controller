@@ -231,6 +231,23 @@ struct node *cntlr_find_node_with_bssid(struct controller *c, uint8_t *bssid)
 	return NULL;
 }
 
+/* returns first found node with given STA MAC on its stalist */
+struct node *cntlr_find_node_with_sta(struct controller *c, uint8_t *stamacaddr)
+{
+	struct node *n = NULL;
+
+	list_for_each_entry(n, &c->nodelist, list) {
+		struct sta *e = NULL;
+
+		list_for_each_entry(e, &n->stalist, list) {
+			if (!memcmp(e->macaddr, stamacaddr, 6))
+				return n;
+		}
+	}
+
+	return NULL;
+}
+
 #if (EASYMESH_VERSION >= 6)
 bool cntlr_radio_support_ap_wifi7(struct wifi7_radio_capabilities *wifi7_caps)
 {
@@ -482,31 +499,77 @@ void cntlr_bcn_metrics_timer_cb(atimer_t *t)
 	}
 }
 
-void node_add_sta(struct node *n, struct sta *s)
+static void cntlr_freeze_sta(struct controller *c, struct sta *s)
+{
+	timer_del(&s->bcn_metrics_timer);
+	timer_del(&s->btm_req_timer);
+	timer_del(&s->ageout_timer);
+
+	sta_free_assoc_frame(s);
+	sta_free_bcn_metrics(s);
+	cntlr_clean_bcnreqlist_sta(c, s);
+}
+
+static void cntlr_remove_sta(struct controller *c, struct sta *s)
+{
+	struct node *n = NULL;
+
+	do {
+		n = cntlr_find_node_with_sta(c, s->macaddr);
+		if (n)
+			node_del_sta(n, s);
+	} while (n);
+
+	cntlr_freeze_sta(c, s);
+	cntlr_del_sta(c->sta_table, s);
+}
+
+void cntlr_sta_ageout_timer_cb(atimer_t *t)
+{
+	trace("%s: --->\n", __func__);
+
+	struct sta *s = container_of(t, struct sta, ageout_timer);
+	struct controller *c = s->cntlr;
+
+	if (!c)
+		return;
+
+	cntlr_dbg(LOG_STA, "%s: Delete STA " MACFMT " after %ds of disassociation\n",
+		  __func__, MAC2STR(s->macaddr), c->cfg.stale_sta_timeout);
+	cntlr_remove_sta(c, s);
+}
+
+int node_add_sta(struct node *n, struct sta *s)
 {
 	if (WARN_ON(node_find_sta(n, s->macaddr))) {
 		cntlr_dbg(LOG_STA,
 			  "%s: Warn! STA " MACFMT " already in node " MACFMT"\n",
 			  __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
-		return;
+		return -1;
 	}
 
 	memcpy(s->agent_almacaddr, n->almacaddr, 6);
 	list_add(&s->list, &n->stalist);
 	n->sta_count++;
+	sta_inc_ref(s);
+
+	return 0;
 }
 
-void node_del_sta(struct node *n, struct sta *s)
+int node_del_sta(struct node *n, struct sta *s)
 {
 	if (WARN_ON(!node_find_sta(n, s->macaddr))) {
 		cntlr_dbg(LOG_STA,
 			  "%s: Warn! STA " MACFMT " not in node " MACFMT"\n",
 			  __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
-		return;
+		return -1;
 	}
 
 	list_del(&s->list);
 	n->sta_count--;
+	sta_dec_ref(s);
+
+	return 0;
 }
 
 struct sta *node_find_sta(struct node *n, uint8_t *macaddr)
@@ -538,6 +601,7 @@ void node_update_stalist(struct node *n, uint8_t *stalist, int num)
 		if (!found) {
 			list_del(&s->list);
 			n->sta_count--;
+			sta_dec_ref(s);
 		}
 	}
 }
@@ -554,23 +618,6 @@ struct unassoc_sta_metrics *cntlr_find_usta_metric(struct controller *c,
 	}
 
 	return NULL;
-}
-
-static void cntlr_freeze_sta(struct controller *c, struct sta *s)
-{
-	timer_del(&s->bcn_metrics_timer);
-	timer_del(&s->btm_req_timer);
-
-	sta_free_assoc_frame(s);
-	sta_free_bcn_metrics(s);
-	cntlr_clean_bcnreqlist_sta(c, s);
-}
-
-static void cntlr_remove_sta(struct controller *c, struct node *n, struct sta *s)
-{
-	cntlr_freeze_sta(c, s);
-	node_del_sta(n, s);
-	cntlr_del_sta(c->sta_table, s->macaddr);
 }
 
 struct cmdu_buff *cntlr_query_sta_metric(struct controller *c, struct sta *s)
@@ -900,7 +947,7 @@ static void node_clean_stalist(struct controller *c, struct node *n)
 		return;
 
 	list_for_each_entry_safe(s, tmp, &n->stalist, list) {
-		cntlr_remove_sta(c, n, s);
+		node_del_sta(n, s);
 	}
 
 	if (WARN_ON(n->sta_count != 0)) {
@@ -913,6 +960,27 @@ static void node_clean_stalist(struct controller *c, struct node *n)
 static void cntlr_clean_mac_hashtable(struct controller *c)
 {
 	mactable_flush(c->mac_table);
+}
+
+static void cntlr_clean_all_sta(struct controller *c)
+{
+	struct hlist_node *tmp = NULL;
+	int i;
+
+	for (i = 0; i < MAC_HASHTABLE_SIZE; i++) {
+		struct sta *s = NULL;
+
+		if (hlist_empty(&c->sta_table[i]))
+			continue;
+
+		hlist_for_each_entry_safe(s, tmp, &c->sta_table[i], hlist) {
+			hlist_del(&s->hlist, &c->sta_table[i]);
+			cntlr_freeze_sta(c, s);
+			cntlr_free_sta(s);
+		}
+	}
+
+	c->num_sta = 0;
 }
 
 static void cntlr_clean_nodelist(struct controller *c)
@@ -1720,34 +1788,6 @@ static void cntlr_event_handler(struct ubus_context *ctx,
 	free(str);
 }
 
-//FIXME: move to history
-static void cntlr_remove_stale_sta(struct controller *c)
-{
-	struct node *n = NULL;
-	time_t curr_time;
-
-	if (!c)
-		return;
-
-	time(&curr_time);
-	list_for_each_entry(n, &c->nodelist, list) {
-		struct sta *s = NULL, *tmp;
-
-		list_for_each_entry_safe(s, tmp, &n->stalist, list) {
-			if (s->state != STA_ASSOCIATED && s->disassoc_time != 0) {
-				if ((curr_time - s->disassoc_time) >= c->cfg.stale_sta_timeout) {
-					cntlr_dbg(LOG_STA,
-						  "%s: Delete STA " MACFMT " after %ds of disassociation\n",
-						  __func__, MAC2STR(s->macaddr),
-						  c->cfg.stale_sta_timeout);
-
-					cntlr_remove_sta(c, n, s);
-				}
-			}
-		}
-	}
-}
-
 static void cntlr_periodic_run(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, heartbeat);
@@ -1774,7 +1814,6 @@ static void cntlr_periodic_run(atimer_t *t)
 	}
 #endif
 	cntlr_ageout_nodes(c);
-	cntlr_remove_stale_sta(c);
 	timer_set(&c->heartbeat, 1 * 1000);
 }
 
@@ -1925,6 +1964,7 @@ out_exit:
 	cntlr_clean_bcnreqlist(c);
 	cntlr_clean_linklist(c);
 	cntlr_clean_nodelist(c);
+	cntlr_clean_all_sta(c);
 	free_topology(&c->topology);
 	ubus_unregister_event_handler(ctx, &c->evh);
 	cntlr_remove_object(c);

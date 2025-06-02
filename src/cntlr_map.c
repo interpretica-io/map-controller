@@ -228,13 +228,43 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 			return 0;
 		}
 
-		bsta_iface = cntlr_find_iface_type(c, ev->macaddr, MAC_ENTRY_BSTA);
-
 		s = cntlr_find_sta(c->sta_table, ev->macaddr);
-		if (associated) {
-			struct node *old_n = NULL;
+		if (s) {
+			if (associated) {
+				struct cmdu_buff *txcmdu;
 
-			if (!s) {
+				time(&s->assoc_time);
+				memcpy(s->bssid, ev->bssid, 6);
+				s->state = STA_ASSOCIATED;
+
+				if (memcmp(s->agent_almacaddr, n->almacaddr, 6)) {
+					/* associated to a new node - remove from the old one */
+					struct node *old_n = NULL;
+
+					old_n = cntlr_find_node(c, s->agent_almacaddr);
+					if (old_n)
+						node_del_sta(old_n, s);
+				}
+
+				node_add_sta(n, s);
+
+				txcmdu = cntlr_gen_client_caps_query(c, c->almacaddr, s->macaddr, s->bssid);
+				if (txcmdu) {
+					send_cmdu(c, txcmdu);
+					cmdu_free(txcmdu);
+				}
+			} else {
+				if (!memcmp(s->agent_almacaddr, n->almacaddr, 6)) {
+					/* disassociated from current node */
+					time(&s->disassoc_time);
+					memset(s->bssid, 0, sizeof(s->bssid));
+					s->state = STA_DISCONNECTED;
+				}
+
+				node_del_sta(n, s);
+			}
+		} else { /* unknown sta */
+			if (associated) {
 				struct cmdu_buff *txcmdu;
 
 				s = cntlr_add_sta(c, c->sta_table, ev->macaddr);
@@ -245,8 +275,9 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				}
 
 				time(&s->assoc_time);
-				s->state = STA_ASSOCIATED;
 				memcpy(s->bssid, ev->bssid, 6);
+				s->state = STA_ASSOCIATED;
+
 				node_add_sta(n, s);
 
 				txcmdu = cntlr_gen_client_caps_query(c, c->almacaddr, s->macaddr, s->bssid);
@@ -254,61 +285,27 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 					send_cmdu(c, txcmdu);
 					cmdu_free(txcmdu);
 				}
-
-				goto inform_steer_plugins;
-			}
-
-			/* remove sta from old-node and add to new-node */
-			old_n = cntlr_find_node(c, s->agent_almacaddr);
-			if (old_n) {
-				if (node_find_sta(old_n, s->macaddr)) {
-					time(&s->disassoc_time);
-					s->state = STA_DISCONNECTED;
-					node_del_sta(old_n, s);
-				}
-			}
-
-			if (!node_find_sta(n, ev->macaddr)) {
-				struct cmdu_buff *txcmdu;
-
-				time(&s->assoc_time);
-				s->state = STA_ASSOCIATED;
-				memcpy(s->bssid, ev->bssid, 6);
-				node_add_sta(n, s);
-
-				txcmdu = cntlr_gen_client_caps_query(c, c->almacaddr, s->macaddr, s->bssid);
-				if (txcmdu) {
-					send_cmdu(c, txcmdu);
-					cmdu_free(txcmdu);
-				}
-			}
-		} else {
-			if (!s) {
+			} else {
 				cntlr_dbg(LOG_STA,
 					  "Ignore unknown STA " MACFMT " disassoc event\n",
 					  MAC2STR(ev->macaddr));
 				return 0;
 			}
-
-			if (node_find_sta(n, ev->macaddr)) {
-				time(&s->disassoc_time);
-				s->state = STA_DISCONNECTED;
-				node_del_sta(n, s);
-			}
 		}
 
+		bsta_iface = cntlr_find_iface_type(c, ev->macaddr, MAC_ENTRY_BSTA);
 		s->is_bsta = bsta_iface || bh ? true : false;
 
 		cntlr_info(LOG_STA, "%s: STA " MACFMT " %s Node " MACFMT"\n",
 			   __func__, MAC2STR(s->macaddr),
 			   s->state == STA_ASSOCIATED ? "associated to" : "disconnected from",
 			   MAC2STR(s->agent_almacaddr));
+
+		cntlr_update_sta_steer_data(c, s);
 	}
 
-inform_steer_plugins:
 	if (s) {
-		cntlr_update_sta_steer_data(c, s);
-
+		/* Inform steering plugins */
 		c->inform_cmdu_type = CMDU_TYPE_TOPOLOGY_NOTIFICATION;
 		c->inform_sta_num = 1;
 		memset(c->inform_stalist, 0, sizeof(c->inform_stalist));
@@ -571,7 +568,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 		uint8_t *tv_data = (uint8_t *)tlv;
 		int i, offset = 0;
 		uint8_t stas[256 * 6];
-		int max_stas = sizeof(stas) / sizeof(stas[0]);
+		int max_stas = sizeof(stas) / 6;
 		memset(stas, 0, sizeof(stas));
 		int idx = 0;
 

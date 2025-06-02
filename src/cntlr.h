@@ -366,6 +366,7 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr);
 struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr);
 struct node *cntlr_find_node(struct controller *c, uint8_t *almacaddr);
 struct node *cntlr_find_node_with_bssid(struct controller *c, uint8_t *bssid);
+struct node *cntlr_find_node_with_sta(struct controller *c, uint8_t *stamacaddr);
 
 struct netif_link *cntlr_alloc_link(struct controller *c,
 		uint8_t *upstream, uint8_t *downstream);
@@ -412,8 +413,8 @@ int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent);
 void cntrl_send_max_wifi_bh_hops_policy(struct controller *c);
 
 
-void node_add_sta(struct node *n, struct sta *s);
-void node_del_sta(struct node *n, struct sta *s);
+int node_add_sta(struct node *n, struct sta *s);
+int node_del_sta(struct node *n, struct sta *s);
 struct sta *node_find_sta(struct node *n, uint8_t *sta_macaddr);
 void node_update_stalist(struct node *n, uint8_t *stalist, int num);
 

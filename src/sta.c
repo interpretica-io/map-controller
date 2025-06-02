@@ -15,6 +15,7 @@
 #include <easy/easy.h>
 #include <wifidefs.h>
 
+#include "cntlr.h"
 #include "steer_module.h"
 #include "timer.h"
 #include "utils/debug.h"
@@ -23,6 +24,7 @@
 
 extern void cntlr_bcn_metrics_timer_cb(atimer_t *t);
 extern void cntlr_btm_req_timer_cb(atimer_t *t);
+extern void cntlr_sta_ageout_timer_cb(atimer_t *t);
 
 struct sta *cntlr_find_sta(struct hlist_head *table, uint8_t *macaddr)
 {
@@ -53,6 +55,7 @@ static struct sta *sta_alloc(uint8_t *macaddr)
 	memcpy(s->macaddr, macaddr, 6);
 	timer_init(&s->bcn_metrics_timer, cntlr_bcn_metrics_timer_cb);
 	timer_init(&s->btm_req_timer, cntlr_btm_req_timer_cb);
+	timer_init(&s->ageout_timer, cntlr_sta_ageout_timer_cb);
 	time(&s->lookup_time);
 
 	s->de_sta = (struct wifi_sta_element *)(s + 1);
@@ -101,9 +104,9 @@ struct sta *cntlr_add_sta(void *cntlr, struct hlist_head *table, uint8_t *macadd
 
 		if (least_used_sta) {
 			cntlr_dbg(LOG_STA, "%s: remove least used STA " MACFMT
-				  " to add new STA " MACFMT "\n", __func__,
-				  MAC2STR(least_used_sta->de_sta->macaddr),
-				  MAC2STR(macaddr));
+					" to add new STA " MACFMT "\n", __func__,
+					MAC2STR(least_used_sta->de_sta->macaddr),
+					MAC2STR(macaddr));
 
 			node_remove_sta(c, n, least_used_sta);
 		} else {
@@ -112,6 +115,10 @@ struct sta *cntlr_add_sta(void *cntlr, struct hlist_head *table, uint8_t *macadd
 		}
 	}
 #endif
+	if (WARN_ON(hwaddr_is_zero(macaddr))) {
+		/* should never happen */
+		return NULL;
+	}
 
 	s = sta_alloc(macaddr);
 	if (!s)
@@ -125,24 +132,39 @@ struct sta *cntlr_add_sta(void *cntlr, struct hlist_head *table, uint8_t *macadd
 	return s;
 }
 
-void cntlr_del_sta(struct hlist_head *table, uint8_t *macaddr)
+void cntlr_del_sta_hash(struct hlist_head *table, uint8_t *macaddr)
 {
+	int idx;
 	struct hlist_node *tmp = NULL;
 	struct sta *s = NULL;
-	int idx;
+	bool found = false;
 
 	idx = sta_hash(macaddr);
-	if (hlist_empty(&table[idx]))
-		return;
-
-	hlist_for_each_entry_safe(s, tmp, &table[idx], hlist) {
-		if (!memcmp(s->macaddr, macaddr, 6)) {
-			hlist_del(&s->hlist, &table[idx]);
-			s->cntlr = NULL;
-			sta_free(s);
-			return;
+	if (!hlist_empty(&table[idx])) {
+		hlist_for_each_entry_safe(s, tmp, &table[idx], hlist) {
+			if (!memcmp(s->macaddr, macaddr, 6)) {
+				hlist_del(&s->hlist, &table[idx]);
+				found = true;
+			}
 		}
 	}
+
+	if (!found) {
+		cntlr_warn(LOG_STA, "%s: STA " MACFMT " not found in table\n",
+				  __func__, MAC2STR(macaddr));
+	}
+}
+
+void cntlr_free_sta(struct sta *del)
+{
+	del->cntlr = NULL;
+	sta_free(del);
+}
+
+void cntlr_del_sta(struct hlist_head *table, struct sta *del)
+{
+	cntlr_del_sta_hash(table, del->macaddr);
+	cntlr_free_sta(del);
 }
 
 int sta_link_metrics_process(struct sta *s)
@@ -190,4 +212,28 @@ void sta_free_assoc_frame(struct sta *s)
 
 	free(s->de_sta->reassoc_frame);
 	s->de_sta->reassoc_framelen = 0;
+}
+
+int sta_inc_ref(struct sta *s)
+{
+	s->nref++;
+
+	if (timer_pending(&s->ageout_timer))
+		timer_del(&s->ageout_timer);
+
+	return s->nref;
+}
+
+int sta_dec_ref(struct sta *s)
+{
+	struct controller *c = s->cntlr;
+
+	if (WARN_ON(s->nref == 0))
+		return 0;
+
+	s->nref--;
+	if (s->nref == 0)
+		timer_set(&s->ageout_timer, c->cfg.stale_sta_timeout * 1000);
+
+	return s->nref;
 }
