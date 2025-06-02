@@ -3068,6 +3068,13 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 			//blobmsg_add_u32(bb, "last_steer_time", s->stats.last_steer_time);
 			//blobmsg_add_u32(bb, "failed_steer_attempts", s->de_sta->mapsta.failed_steer_attempts);
 
+			if (s->de_sta->reassoc_framelen) {
+				char frmstr[s->de_sta->reassoc_framelen * 2 + 1];
+
+				memset(frmstr, 0, s->de_sta->reassoc_framelen * 2 + 1);
+				btostr(s->de_sta->reassoc_frame, s->de_sta->reassoc_framelen, frmstr);
+				blobmsg_add_string(bb, "reassoc_frame", frmstr);
+			}
 			add_array_meas_reportlist(bb, s);
 			blobmsg_close_table(bb, ttt);
 		}
