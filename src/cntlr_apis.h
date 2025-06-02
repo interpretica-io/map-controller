@@ -1,0 +1,27 @@
+/*
+ * cntlr_apis.h
+ * Library header file for libcntlr-apis.so.
+ *
+ * Copyright (C) 2025 Genexis Sweden AB.
+ *
+ */
+
+#ifndef CNTLR_APIS_H
+#define CNTLR_APIS_H
+
+#include "wifi_dataelements.h"
+
+int cntlr_register_module(void **controller, void *module);
+void cntlr_unregister_module(void *module);
+
+struct wifi_radio_element *cntlr_get_radio_element(void *cntlr, uint8_t *ruid);
+struct wifi_radio_element *cntlr_get_radio_element_by_bssid(void *cntlr, uint8_t *bssid);
+struct wifi_radio_element *cntlr_get_radio_element_in_node_by_band(void *cntlr,
+								   uint8_t *node_almacaddr,
+								   enum wifi_band band);
+
+
+struct wifi_sta_element *cntlr_get_sta_element(void *cntlr, uint8_t *macaddr);
+
+
+#endif /* CNTLR_APIS_H */

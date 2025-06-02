@@ -34,9 +34,9 @@ OBJS = \
 	main.o \
 	dpp.o \
 	scan.o \
-	steer.o
+	steer.o \
+	steer_module.o
 
-OBJS += steer_module.o
 
 ifneq (,$(findstring EASYMESH_VENDOR_EXT,$(CFLAGS)))
 OBJS += cntlr_extension.o
@@ -57,10 +57,13 @@ HOOKS = pre-commit
 
 .PHONY: all version.h check clean plugins FORCE
 
-all: version $(EXECS) plugins
+all: version $(EXECS) libcntlr-apis.so plugins
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
+
+libcntlr-apis.so: cntlr_apis.o
+	$(CC) -shared -Wl,-soname,libcntlr-apis.so $^ -o $@ $(LIBS) -L.
 
 version.h:
 	@(\
