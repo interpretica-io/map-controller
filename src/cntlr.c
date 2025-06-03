@@ -717,7 +717,6 @@ int cntlr_radio_get_beacon_channel(struct wifi_radio_element *radio,
 	return -1;
 }
 
-
 struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 {
 	struct node *n;
@@ -747,11 +746,11 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 	return n;
 }
 
-uint32_t cntlr_estimate_max_thput_for_node(struct controller *c, uint8_t *node_almacaddr)
+uint32_t cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_almacaddr)
 {
-	uint32_t est_thput = 0xffffffff;
 	const struct backhaul_info *b = NULL;
 	const struct bh_topology_dev *dev;
+	uint32_t est_thput = 0xffffffff;
 
 	dev = topology_find_device(&c->topology, node_almacaddr);
 	if (!dev)
@@ -1754,7 +1753,7 @@ static void cntlr_periodic_run(atimer_t *t)
 		struct node *n = NULL;
 
 		list_for_each_entry(n, &c->nodelist, list) {
-			uint32_t est_thput = cntlr_estimate_max_thput_for_node(c, n->almacaddr);
+			uint32_t est_thput = cntlr_estimate_max_throughput_for_node(c, n->almacaddr);
 
 			cntlr_info(LOG_DEFAULT, "** Node = " MACFMT ": est-throughput = %d\n",
 				   MAC2STR(n->almacaddr), est_thput);

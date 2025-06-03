@@ -448,7 +448,6 @@ void cntlr_qos_sync_node(struct controller *c,
                          uint8_t *origin);
 #endif /* EASYMESH_VERSION > 2 */
 
-/* Estimate max-throughput achievable for an EasyMesh 'node' */
-uint32_t cntlr_estimate_max_thput_for_node(struct controller *c, uint8_t *node_almacaddr);
+uint32_t cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_almacaddr);
 
 #endif /* CNTLR_H */

@@ -23,5 +23,7 @@ struct wifi_radio_element *cntlr_get_radio_element_in_node_by_band(void *cntlr,
 
 struct wifi_sta_element *cntlr_get_sta_element(void *cntlr, uint8_t *macaddr);
 
+/* Estimate max-throughput achievable for an EasyMesh device */
+uint32_t cntlr_estimate_max_thput_for_node(void *cntlr, uint8_t *node_almacaddr);
 
 #endif /* CNTLR_APIS_H */
