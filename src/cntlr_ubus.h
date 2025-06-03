@@ -27,7 +27,6 @@ void cntlr_notify_event(struct controller *c, void *ev_type,
 
 extern int cntlr_publish_object(struct controller *c, const char *objname);
 extern void cntlr_remove_object(struct controller *c);
-extern int cntlr_register_module(struct controller *c);
 
 
 int ubus_call_object(struct controller *c, uint32_t obj,
