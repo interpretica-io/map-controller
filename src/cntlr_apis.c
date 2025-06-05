@@ -81,3 +81,15 @@ uint32_t cntlr_estimate_max_thput_for_node(void *cntlr, uint8_t *node_almacaddr)
 
 	return cntlr_estimate_max_throughput_for_node(c, node_almacaddr);
 }
+
+uint32_t cntlr_get_max_thput_estimate_for_node(void *cntlr, uint8_t *node_almacaddr)
+{
+	struct controller *c = (struct controller *)cntlr;
+	struct node *n;
+
+	n = cntlr_find_node(c, node_almacaddr);
+	if (!n)
+		return 0;
+
+	return n->est_thput_dl;
+}
