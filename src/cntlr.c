@@ -639,15 +639,15 @@ struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 
 #if (EASYMESH_VERSION >= 6)
 	/* send channel selection request to propagate puncture bitmap */
-	cntlr_send_channel_selection(c, r->agent->almacaddr, r->radio_el->macaddr,
-				     0, 0, 0);
+	cntlr_send_channel_selection(c, r->agent->almacaddr, r->radio_el->macaddr, NULL);
 #endif
 	mactable_add_entry(c->mac_table, macaddr, MAC_ENTRY_FBSS, (void *)n);
 
 	return n;
 }
 
-static struct wifi_radio_element *cntlr_alloc_wifi_radio(struct controller *c)
+static struct wifi_radio_element *cntlr_alloc_wifi_radio(struct controller *c, struct node *n,
+							 struct netif_radio *r)
 {
 	struct wifi_radio_element *radio_el = NULL;
 
@@ -656,6 +656,7 @@ static struct wifi_radio_element *cntlr_alloc_wifi_radio(struct controller *c)
 		return NULL;
 
 	INIT_LIST_HEAD(&radio_el->scanlist);
+	radio_el->acs = cntlr_radio_acs_alloc(c, n, r);
 
 	return radio_el;
 }
@@ -674,7 +675,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	if (!r)
 		return NULL;
 
-	r->radio_el = cntlr_alloc_wifi_radio(c);
+	r->radio_el = cntlr_alloc_wifi_radio(c, n, r);
 	if (!r->radio_el) {
 		free(r);
 		return NULL;
@@ -688,7 +689,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 
 	mactable_add_entry(c->mac_table, macaddr, MAC_ENTRY_RADIO, (void *)r);
 
-	cntlr_send_channel_selection(c, n->almacaddr, macaddr, 0, 0, 0);
+	cntlr_send_channel_selection(c, n->almacaddr, macaddr, NULL);
 
 	p = cntlr_get_radio_policy(&c->cfg, macaddr);
 	if (p)
@@ -851,6 +852,9 @@ static void radio_clean_radio_el(struct netif_radio *r)
 	list_for_each_entry_safe(b, tmp, &r->radio_el->scanlist, list) {
 		cntlr_radio_clean_scanlist_el(b);
 	}
+
+	cntlr_radio_acs_free(r->radio_el->acs);
+	r->radio_el->acs = NULL;
 	free(r->radio_el);
 }
 
@@ -1449,26 +1453,13 @@ static void cntlr_metric_collection(struct controller *c)
 static void cntlr_acs_run(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, acs);
-	bool skip_dfs = false;
 
 	/* Run ACS recalc here */
 	dbg("acs timeout - run recalc\n");
-	cntlr_acs_recalc(c, skip_dfs);
+	cntlr_acs_recalc(c);
 
-	if (c->cfg.acs_timeout)
+	if (c->cfg.acs && c->cfg.acs_timeout)
 		timer_set(&c->acs, c->cfg.acs_timeout * 1000);
-}
-
-static void cntlr_dfs_cleanup_run(atimer_t *t)
-{
-	struct controller *c = container_of(t, struct controller, dfs_cleanup);
-
-	/* Run background CAC here */
-	dbg("dfs bgcac timeout - run cleanup\n");
-	cntlr_dfs_cleanup(c);
-
-	if (c->cfg.dfs_cleanup_timeout)
-		timer_set(&c->dfs_cleanup, c->cfg.dfs_cleanup_timeout * 1000);
 }
 
 static void cntlr_steer_sched_run(atimer_t *t)
@@ -1878,7 +1869,6 @@ void run_controller(void *opts)
 	timer_init(&c->signal_handler, cntlr_signal_periodic_run);
 	timer_init(&c->query_nodes, cntlr_query_nodes);
 	timer_init(&c->acs, cntlr_acs_run);
-	timer_init(&c->dfs_cleanup, cntlr_dfs_cleanup_run);
 	timer_init(&c->steer_sched_timer, cntlr_steer_sched_run);
 
 	timer_set(&c->heartbeat, 1 * 1000);
@@ -1887,10 +1877,8 @@ void run_controller(void *opts)
 	timer_set(&c->signal_handler, 5 * 1000);
 	timer_set(&c->query_nodes, 60 * 1000);
 
-	if (c->cfg.acs_timeout)
+	if (c->cfg.acs && c->cfg.acs_timeout)
 		timer_set(&c->acs, c->cfg.acs_timeout * 1000);
-	if (c->cfg.dfs_cleanup_timeout)
-		timer_set(&c->dfs_cleanup, c->cfg.dfs_cleanup_timeout * 1000);
 
 	c->evh.cb = cntlr_event_handler;
 	ubus_register_event_handler(ctx, &c->evh, "ubus.object.*");

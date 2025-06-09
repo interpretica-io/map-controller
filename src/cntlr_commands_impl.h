@@ -38,6 +38,7 @@ DECLARE_COMMAND(query_channel_pref);
 DECLARE_COMMAND(query_beacon_metrics);
 DECLARE_COMMAND(send_channel_sel);
 DECLARE_COMMAND(trigger_channel_clearing);
+DECLARE_COMMAND(trigger_acs);
 DECLARE_COMMAND(steer);
 DECLARE_COMMAND(steer_op);
 DECLARE_COMMAND(assoc_control);

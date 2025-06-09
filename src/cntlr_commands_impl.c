@@ -1030,22 +1030,6 @@ int COMMAND(send_hld)(void *priv, void *args, void *out)
 	return mid != 0xffff ? 0 : -1;
 }
 
-static uint8_t wifi_band_to_band(enum wifi_band band)
-{
-	switch (band) {
-	case BAND_2:
-		return 2;
-	case BAND_5:
-		return 5;
-	case BAND_6:
-		return 6;
-	default:
-		break;
-	}
-
-	return 0;
-}
-
 int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
@@ -1100,18 +1084,18 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 	memcpy(&opclass, &r->radio_el->supp_opclass, sizeof(opclass));
 	wifi_opclass_set_preferences(&opclass, 0x0);
 
-	band = wifi_band_to_band(r->radio_el->band);
+	band = wifi_band_to_freqband(r->radio_el->band);
 	if (!band) {
 		err("%s unknown band %u\n", __func__, r->radio_el->band);
 		return -EINVAL;
 	}
 
-	if (wifi_radio_opclass_update_channel(&opclass, band, channel, bandwidth, 15 << 4)) {
+	if (wifi_radio_opclass_update_channel(&opclass, band, channel, bandwidth, 15)) {
 		err("%s: opclass_update_channel(%u, %u, %u) error\n", __func__, band, channel, bandwidth);
 		return -EINVAL;
 	}
 
-	wifi_opclass_dump(&opclass, "chan_selection", radio_mac);
+	wifi_opclass_dump_ex(&opclass, "chan_selection", radio_mac, false);
 
 	cmdu = cntlr_gen_channel_sel_request(c, agent_mac, radio_mac, &opclass);
 	if (!cmdu) {
@@ -1119,6 +1103,7 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 		return -1;
 	}
 
+	cmdu_put_eom(cmdu);
 	mid = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
@@ -1129,6 +1114,7 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 
 	return mid != 0xffff ? 0 : -1;
 }
+
 
 int COMMAND(trigger_channel_clearing)(void *priv, void *args, void *out)
 {
@@ -1146,20 +1132,101 @@ int COMMAND(trigger_channel_clearing)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	strncpy(agent, blobmsg_data(tb[CHANNEL_CLEARING_ATTR_AGENT]), sizeof(agent) - 1);
-	if (!hwaddr_aton(agent, agent_mac))
+	if (tb[CHANNEL_CLEARING_ATTR_AGENT]) {
+		strncpy(agent, blobmsg_data(tb[CHANNEL_CLEARING_ATTR_AGENT]), sizeof(agent) - 1);
+		if (!hwaddr_aton(agent, agent_mac))
+			return -EINVAL;
+	}
+
+	list_for_each_entry(node, &c->nodelist, list) {
+		struct netif_radio *radio = NULL;
+
+		if (!hwaddr_is_zero(agent_mac) && memcmp(agent_mac, node->almacaddr, 6))
+			continue;
+
+		list_for_each_entry(radio, &node->radiolist, list) {
+			if (radio->radio_el->band != BAND_5)
+				continue;
+
+			/* Action here */
+			cntlr_dfs_radio_cleanup(node, radio);
+			cntlr_dfs_radio_cleanup_info(node, radio, bb);
+		}
+	}
+
+	return 0;
+}
+
+int COMMAND(trigger_acs)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_CHANNEL_ACS];
+	uint8_t agent_mac[6] = { 0 };
+	enum wifi_band band = BAND_ANY;
+	struct node *node = NULL;
+	char agent[18] = { 0 };
+	bool skip_dfs = c->cfg.acs_skip_dfs;
+	bool prevent_cac = c->cfg.acs_prevent_cac;
+	bool highest_bandwidth = c->cfg.acs_highest_bandwidth;
+	uint32_t bandwidth = 0;
+	uint8_t opclass = 0;
+	int ret;
+
+	ret = controller_command_parse("trigger_acs", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
 		return -EINVAL;
+	}
+
+	if (tb[CHANNEL_ACS_ATTR_SKIP_DFS])
+		skip_dfs = blobmsg_get_u32(tb[CHANNEL_ACS_ATTR_SKIP_DFS]);
+
+	if (tb[CHANNEL_ACS_ATTR_PREVENT_CAC])
+		prevent_cac = blobmsg_get_u32(tb[CHANNEL_ACS_ATTR_PREVENT_CAC]);
+
+	if (tb[CHANNEL_ACS_ATTR_AGENT]) {
+		strncpy(agent, blobmsg_data(tb[CHANNEL_ACS_ATTR_AGENT]), sizeof(agent) - 1);
+		if (!hwaddr_aton(agent, agent_mac))
+			return -EINVAL;
+	}
+
+	if (tb[CHANNEL_ACS_ATTR_BAND]) {
+		switch (blobmsg_get_u32(tb[CHANNEL_ACS_ATTR_BAND])) {
+		case 2:
+			band = BAND_2;
+			break;
+		case 5:
+			band = BAND_5;
+			break;
+		case 6:
+			band = BAND_6;
+			break;
+		default:
+			break;
+		}
+	}
+
+	if (tb[CHANNEL_ACS_ATTR_OPCLASS])
+		opclass = blobmsg_get_u32(tb[CHANNEL_ACS_ATTR_OPCLASS]);
+
+	if (tb[CHANNEL_ACS_ATTR_BANDWIDTH]) {
+		bandwidth = blobmsg_get_u32(tb[CHANNEL_ACS_ATTR_BANDWIDTH]);
+		if (!bandwidth)
+			highest_bandwidth = true;
+	}
 
 	list_for_each_entry(node, &c->nodelist, list) {
 		if (!hwaddr_is_zero(agent_mac) && memcmp(agent_mac, node->almacaddr, 6))
 			continue;
 
 		/* Action here */
-		cntlr_dfs_node_cleanup(node);
+		cntlr_acs_node_channel_recalc(node, band, opclass, bandwidth, skip_dfs, prevent_cac, highest_bandwidth);
+
+		/* Show information about recalc */
+		cntlr_acs_node_info(node, band, bb);
 	}
 
-	/* reply with status ok */
-	blobmsg_add_string(bb, "status", "ok");
 	return 0;
 }
 
@@ -2849,7 +2916,8 @@ out:
 	return mid != 0xffff ? 0 : -1;
 }
 
-static char *cntlr_status_channel_pref_reason(uint8_t reason)
+static char *cntlr_status_channel_pref_reason(uint8_t reason,
+				enum wifi_radio_opclass_dfs status)
 {
 	switch (reason) {
 	case CHANNEL_PREF_REASON_UNSPEC:
@@ -2871,7 +2939,11 @@ static char *cntlr_status_channel_pref_reason(uint8_t reason)
 	case CHANNEL_PREF_REASON_SHARED_BHAUL_PREVENT:
 		return "shared-bhaul-prevent";
 	case CHANNEL_PREF_REASON_DFS_USABLE:
-		return "dfs-usable";
+		/* Two options here, CAC required or CAC ongoing */
+		if (status == WIFI_RADIO_OPCLASS_CHANNEL_DFS_CAC)
+			return "dfs-cac";
+		else
+			return "dfs-usable";
 	case CHANNEL_PREF_REASON_DFS_AVAILABLE:
 		return "dfs-available";
 	case CHANNEL_PREF_REASON_REG_DISALLOWED:
@@ -2886,6 +2958,7 @@ static char *cntlr_status_channel_pref_reason(uint8_t reason)
 void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *opclass,
 			      const char *name, int opclass_id)
 {
+	enum wifi_radio_opclass_dfs dfs_status;
 	uint32_t cac_methods, cac_time;
 	void *a, *aa, *t, *tt;
 	uint8_t reas, pref;
@@ -2912,9 +2985,10 @@ void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *op
 			if (!strstr(name, "cur")) {
 				pref = (opclass->opclass[j].channel[k].preference & CHANNEL_PREF_MASK) >> 4;
 				reas = opclass->opclass[j].channel[k].preference & CHANNEL_PREF_REASON;
+				dfs_status = opclass->opclass[j].channel[k].dfs;
 
 				blobmsg_add_u32(bb, "preference", pref);
-				blobmsg_add_string(bb, "reason", cntlr_status_channel_pref_reason(reas));
+				blobmsg_add_string(bb, "reason", cntlr_status_channel_pref_reason(reas, dfs_status));
 
 				if (opclass->opclass[j].channel[k].cac_methods) {
 					cac_methods = opclass->opclass[j].channel[k].cac_methods;
@@ -2966,6 +3040,10 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 
 			/* Show current/prefered opclasses */
 			cntlr_status_add_opclass(bb, &p->radio_el->cur_opclass, "cur_opclass", 0);
+			cntlr_acs_radio_info(bb, p);
+
+			if (p->radio_el->bgcac_supported)
+				cntlr_acs_radio_cleanup_info(bb, p);
 
 			/* Limit opclass output if possible */
 			cur_opclass_id = ctrl_radio_cur_opclass_id(p->radio_el);
@@ -3096,8 +3174,7 @@ int COMMAND(timers)(void *priv, void *args, void *out)
 	void *t;
 
 	t = blobmsg_open_table(bb, "channel_planning");
-	blobmsg_add_u32(bb, "channel_plan", timer_remaining_ms(&c->acs));
-	blobmsg_add_u32(bb, "allow_bgdfs", timer_remaining_ms(&c->dfs_cleanup));
+	blobmsg_add_u32(bb, "acs_timeout", timer_remaining_ms(&c->acs));
 	blobmsg_close_table(bb, t);
 
 	return 0;

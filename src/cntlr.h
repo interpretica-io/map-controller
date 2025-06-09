@@ -291,7 +291,6 @@ struct controller {
 	struct ubus_event_handler evh;
 	atimer_t heartbeat;
 	atimer_t acs;
-	atimer_t dfs_cleanup;
 	int num_nodes;
 	int num_tx_links;
 	int num_rx_links;

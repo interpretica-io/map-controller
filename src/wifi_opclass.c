@@ -214,7 +214,7 @@ static const struct wifi_radio_opclass e4 = {
 				{ .channel = 153, .ctrl_channels = {153}},
 				{ .channel = 157, .ctrl_channels = {157}},
 				{ .channel = 161, .ctrl_channels = {161}},
-				{ .channel = 164, .ctrl_channels = {164}},
+				{ .channel = 165, .ctrl_channels = {165}},
 				{ .channel = 169, .ctrl_channels = {169}},
 				{ .channel = 173, .ctrl_channels = {173}},
 				{ .channel = 173, .ctrl_channels = {173}},
@@ -616,7 +616,7 @@ void wifi_opclass_reset(struct wifi_radio_opclass *opclass)
 	memset(opclass->opclass, 0, sizeof(opclass->opclass));
 }
 
-void wifi_opclass_dump(struct wifi_radio_opclass *opclass, const char *name, uint8_t *radio)
+void wifi_opclass_dump_ex(struct wifi_radio_opclass *opclass, const char *name, uint8_t *radio, bool full)
 {
 	struct wifi_radio_opclass_entry *entry;
 	char radio_str[18] = {};
@@ -628,15 +628,26 @@ void wifi_opclass_dump(struct wifi_radio_opclass *opclass, const char *name, uin
 	cntlr_dbg(LOG_CHANNEL, ">>> %s %s opclass num: %d\n", radio_str, name ? name : "", opclass->num_opclass);
 	for (i = 0; i < opclass->num_opclass; i++) {
 		entry = &opclass->opclass[i];
-		cntlr_dbg(LOG_CHANNEL, "opclass: %u\n", entry->id);
+
+		if (full)
+			cntlr_trace(LOG_CHANNEL, "opclass: %u\n", entry->id);
 		for (j = 0; j < entry->num_channel; j++) {
-			cntlr_dbg(LOG_CHANNEL, "\tchan %u pref %u reason %u\n",
+			if (!full && !((entry->channel[j].preference & CHANNEL_PREF_MASK) >> 4))
+				continue;
+			if (!full)
+				cntlr_trace(LOG_CHANNEL, "opclass: %u\n", entry->id);
+			cntlr_trace(LOG_CHANNEL, "\tchan %u pref %u reason %u\n",
 			    entry->channel[j].channel,
 			    (entry->channel[j].preference & CHANNEL_PREF_MASK) >> 4,
 			    entry->channel[j].preference & CHANNEL_PREF_REASON);
 		}
 	}
-	cntlr_dbg(LOG_CHANNEL, "<<<\n");
+	cntlr_trace(LOG_CHANNEL, "<<<\n");
+}
+
+void wifi_opclass_dump(struct wifi_radio_opclass *opclass, const char *name, uint8_t *radio)
+{
+	return wifi_opclass_dump_ex(opclass, name, radio, true);
 }
 
 uint8_t wifi_opclass_get_id(struct wifi_radio_opclass *opclass, uint8_t channel, int bandwidth)
@@ -680,7 +691,7 @@ _wifi_opclass_get_higest_preference(struct wifi_radio_opclass *opclass,
 				    int req_bandwidth,
 				    uint8_t *opclass_id,
 				    uint8_t *channel,
-				    uint8_t *bandwidth)
+				    uint16_t *bandwidth)
 {
 	struct wifi_radio_opclass_entry *entry;
 	struct wifi_radio_opclass_channel *chan;
@@ -726,7 +737,7 @@ _wifi_opclass_get_higest_preference(struct wifi_radio_opclass *opclass,
 	return best;
 }
 
-static uint8_t wifi_get_best_ctrl_channel(struct wifi_radio_opclass *opclass, const uint8_t *channels, int channels_num)
+uint8_t wifi_get_best_ctrl_channel(struct wifi_radio_opclass *opclass, const uint8_t *channels, int channels_num)
 {
 	struct wifi_radio_opclass_entry *entry;
 	struct wifi_radio_opclass_channel *chan;
@@ -767,13 +778,14 @@ int wifi_opclass_get_higest_preference(struct wifi_radio_opclass *opclass, int b
 				       uint8_t *opclass_id, uint8_t *channel)
 {
 	struct wifi_radio_opclass_channel *best;
-	uint8_t bw;
+	uint16_t bw;
 
 	best = _wifi_opclass_get_higest_preference(opclass, bandwidth, opclass_id, channel, &bw);
 	if (!best)
 		return -1;
 
 	switch (bw) {
+	case 320:
 	case 160:
 	case 80:
 		*channel = wifi_get_best_ctrl_channel(opclass, best->ctrl_channels, ARRAY_SIZE(best->ctrl_channels));
@@ -833,6 +845,33 @@ bool wifi_opclass_id_same_preference(struct wifi_radio_opclass *opclass, uint8_t
 	}
 
 	*preference = channel->preference;
+	return true;
+}
+
+bool wifi_opclass_same_preference(struct wifi_radio_opclass *opclass, uint8_t *preferences)
+{
+	struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass_channel *chan;
+	uint8_t pref = 0;
+	int i, j;
+
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
+
+		for (j = 0; j < entry->num_channel; j++) {
+			chan = &entry->channel[j];
+
+			if (((chan->preference & CHANNEL_PREF_MASK) >> 4) == 0)
+				continue;
+
+			if (pref && pref != ((chan->preference & CHANNEL_PREF_MASK) >> 4))
+				return false;
+
+			pref = (chan->preference & CHANNEL_PREF_MASK) >> 4;
+		}
+	}
+
+	*preferences = pref;
 	return true;
 }
 
@@ -1388,36 +1427,24 @@ bool wifi_opclass_has_channel(uint8_t id, uint8_t channel)
 }
 
 int wifi_radio_opclass_update_channel(struct wifi_radio_opclass *opclass, uint8_t band,
-				      uint32_t channel, uint32_t bw, uint32_t pref)
+				      uint32_t channel, uint32_t bw, uint8_t pref)
 {
 	struct wifi_radio_opclass_channel *channel_entry;
-	int bws[] = {20, 40, 80, 160, 320};
+	int bws[] = {320, 160, 80, 40, 20};
 	int i;
 
-	if (!bw) {
-		for (i = 0; i < ARRAY_SIZE(bws); i++) {
-			channel_entry = wifi_opclass_find_opclass_channel(opclass, band, channel, bws[i]);
-			if (!channel_entry)
-				continue;
+	for (i = 0; i < ARRAY_SIZE(bws); i++) {
+		if (bw && bw < bws[i])
+			continue;
 
-			channel_entry->preference = pref;
-		}
-
-		return 0;
-	}
-
-	channel_entry = wifi_opclass_find_opclass_channel(opclass, band, channel, bw);
-	if (!channel_entry)
-		return -1;
-
-	channel_entry->preference = pref;
-
-	/* Setup also 20MHz channel - so agent will know ctrl channel */
-	if (bw >= 80) {
-		channel_entry = wifi_opclass_find_opclass_channel(opclass, band, channel, 20);
+		channel_entry = wifi_opclass_find_opclass_channel(opclass, band, channel, bws[i]);
 		if (!channel_entry)
-			return -1;
-		channel_entry->preference = pref;
+			continue;
+
+		if (pref > 1)
+			channel_entry->preference = (pref--) << 4;
+		else
+			channel_entry->preference = pref << 4;
 	}
 
 	return 0;
@@ -1426,11 +1453,13 @@ int wifi_radio_opclass_update_channel(struct wifi_radio_opclass *opclass, uint8_
 int wifi_opclass_get_max_bw(struct wifi_radio_opclass *opclass,
 			    uint8_t *ctrl_channel,
 			    uint32_t *bw,
-			    uint8_t *id)
+			    uint8_t *id,
+			    uint8_t *channel)
 {
 	struct wifi_radio_opclass_entry *entry, *max = NULL;
 	uint32_t max_bw = 0;
 	uint8_t ctrl_chan = 0;
+	uint8_t chan = 0;
 	int i;
 
 	for (i = 0; i < opclass->num_opclass; i++) {
@@ -1443,6 +1472,7 @@ int wifi_opclass_get_max_bw(struct wifi_radio_opclass *opclass,
 		if (entry->bandwidth > max_bw) {
 			max_bw = entry->bandwidth;
 			max = entry;
+			chan = entry->channel[0].channel;
 		}
 	}
 
@@ -1457,5 +1487,60 @@ int wifi_opclass_get_max_bw(struct wifi_radio_opclass *opclass,
 	if (ctrl_channel)
 		*ctrl_channel = ctrl_chan;
 
+	if (channel)
+		*channel = chan;
+
 	return 0;
+}
+
+uint32_t wifi_opclass_highest_bandwidth(struct wifi_radio_opclass *opclass, bool available_only)
+{
+	struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass_channel *chan;
+	uint32_t bandwidth = 0;
+	uint8_t pref = 0;
+	int i, j;
+
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
+
+		if (!entry->num_channel)
+			continue;
+
+		for (j = 0; j < entry->num_channel; j++) {
+			chan = &entry->channel[j];
+
+			/* Not supported */
+			pref = (chan->preference & CHANNEL_PREF_MASK) >> 4;
+			if (!pref)
+				continue;
+
+			if (entry->band != 5)
+				break;
+
+			if (chan->dfs == WIFI_RADIO_OPCLASS_CHANNEL_DFS_NONE)
+				break;
+
+			/* Check if we pass CAC */
+			if (available_only &&
+			    chan->dfs != WIFI_RADIO_OPCLASS_CHANNEL_DFS_AVAILABLE)
+				continue;
+
+			/* Skip NOP */
+			if (chan->dfs == WIFI_RADIO_OPCLASS_CHANNEL_DFS_NOP ||
+			    chan->dfs == WIFI_RADIO_OPCLASS_CHANNEL_DFS_CAC)
+				continue;
+
+			break;
+		}
+
+		/* Not found */
+		if (j == entry->num_channel)
+			continue;
+
+		if (entry->bandwidth > bandwidth)
+			bandwidth = entry->bandwidth;
+	}
+
+	return bandwidth;
 }

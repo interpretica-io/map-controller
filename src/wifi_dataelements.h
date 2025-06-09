@@ -636,6 +636,7 @@ struct wifi_radio_element {
 	uint8_t tx_utilization;
 	uint8_t rx_utilization;
 	uint8_t other_utilization;
+
 	uint8_t tx_streams;
 	uint8_t rx_streams;
 	char country_code[4];
@@ -672,6 +673,9 @@ struct wifi_radio_element {
 
 	struct list_head fbss_akmlist;		/* fBSS AKM list */
 	struct list_head bbss_akmlist;		/* bBSS AKM list */
+
+	bool bgcac_supported;
+	void *acs;
 };
 
 struct wifi_default_8021q {

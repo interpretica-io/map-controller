@@ -114,9 +114,6 @@ int cnltr_gen_searched_service(struct controller *c, struct cmdu_buff *frm,
 		uint8_t service);
 int agent_gen_tlv_error_code(struct controller *c,
 		struct cmdu_buff *cmdu, uint8_t *macaddr, uint8_t reason_code);
-int cntlr_gen_channel_pref(struct controller *c, struct cmdu_buff *frm,
-		uint8_t *radio_id, uint8_t class_id, uint8_t channel_nr,
-		const uint8_t *chanlist, uint8_t pref);
 int cntlr_gen_txpower_limit(struct controller *c, struct cmdu_buff *frm,
 		uint8_t *radio_id, uint8_t txpower_limit);
 int cntlr_gen_cac_tlv(struct controller *c, struct cmdu_buff *frm,

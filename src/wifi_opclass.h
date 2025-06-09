@@ -23,11 +23,13 @@ int wifi_opclass_add_entry(struct wifi_radio_opclass *opclass, struct wifi_radio
 bool wifi_opclass_expired(struct wifi_radio_opclass *opclass, uint32_t seconds);
 void wifi_opclass_reset(struct wifi_radio_opclass *opclass);
 void wifi_opclass_dump(struct wifi_radio_opclass *opclass, const char *name, uint8_t *radio);
+void wifi_opclass_dump_ex(struct wifi_radio_opclass *opclass, const char *name, uint8_t *radio, bool full);
 
 uint8_t wifi_opclass_get_id(struct wifi_radio_opclass *opclass, uint8_t channel, int bandwidth);
 void wifi_opclass_set_preferences(struct wifi_radio_opclass *opclass, uint8_t preference);
 int wifi_opclass_get_higest_preference(struct wifi_radio_opclass *opclass, int bandwith,
 				       uint8_t *opclass_id, uint8_t *channel);
+uint8_t wifi_get_best_ctrl_channel(struct wifi_radio_opclass *opclass, const uint8_t *channels, int channels_num);
 bool wifi_opclass_id_supported(struct wifi_radio_opclass *opclass, uint8_t id);
 uint8_t wifi_opclass_num_supported(struct wifi_radio_opclass *opclass);
 bool wifi_opclass_cac_required(struct wifi_radio_opclass *opclass,
@@ -54,6 +56,7 @@ uint8_t wifi_opclass_find_id_from_channel(struct wifi_radio_opclass *opclass,
 					  int ctrl_channel,
 					  int bandwidth);
 bool wifi_opclass_id_same_preference(struct wifi_radio_opclass *opclass, uint8_t id, uint8_t *pref);
+bool wifi_opclass_same_preference(struct wifi_radio_opclass *opclass, uint8_t *preferences);
 bool wifi_opclass_max_preference(uint8_t preference);
 bool wifi_opclass_is_channel_dfs_available(struct wifi_radio_opclass_channel *chan);
 bool wifi_opclass_is_channel_dfs_nop(struct wifi_radio_opclass_channel *chan);
@@ -67,9 +70,11 @@ struct wifi_radio_opclass_channel *wifi_opclass_get_channel(struct wifi_radio_op
 struct wifi_radio_opclass_channel *wifi_opclass_get_ctrl_channel(struct wifi_radio_opclass *opclass, uint8_t id, uint8_t channel);
 bool wifi_opclass_has_channel(uint8_t id, uint8_t channel);
 int wifi_radio_opclass_update_channel(struct wifi_radio_opclass *opclass, uint8_t band,
-				      uint32_t channel, uint32_t bw, uint32_t pref);
+				      uint32_t channel, uint32_t bw, uint8_t pref);
 int wifi_opclass_get_max_bw(struct wifi_radio_opclass *opclass,
 			    uint8_t *ctrl_channel,
 			    uint32_t *bw,
-			    uint8_t *id);
+			    uint8_t *id,
+			    uint8_t *channel);
+uint32_t wifi_opclass_highest_bandwidth(struct wifi_radio_opclass *opclass, bool available_only);
 #endif /* _WIFI_RADIO_OPCLASS_H_ */

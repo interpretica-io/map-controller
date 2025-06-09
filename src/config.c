@@ -721,8 +721,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_RESEND_NUM,
 		CNTLR_BCN_METRICS_MAX_NUM,
 		CNTLR_INITIAL_CHANNEL_SCAN,
-		CNTLR_CHANNEL_PLAN_TIMEOUT,
-		CNTLR_BGDFS_TIMEOUT,
 		CNTLR_STALE_STA_TIMEOUT,
 		CNTLR_PRIMARY_VID,
 		CNTLR_DEFAULT_PCP,
@@ -741,8 +739,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 		[CNTLR_RESEND_NUM] = { .name = "resend_num", .type = UCI_TYPE_STRING },
 		[CNTLR_BCN_METRICS_MAX_NUM] = { .name = "bcn_metrics_max_num", .type = UCI_TYPE_STRING },
 		[CNTLR_INITIAL_CHANNEL_SCAN] = { .name = "initial_channel_scan", .type = UCI_TYPE_STRING },
-		[CNTLR_CHANNEL_PLAN_TIMEOUT] = { .name = "channel_plan", .type = UCI_TYPE_STRING },
-		[CNTLR_BGDFS_TIMEOUT] = { .name = "allow_bgdfs", .type = UCI_TYPE_STRING },
 		[CNTLR_STALE_STA_TIMEOUT] = { .name = "stale_sta_timeout", .type = UCI_TYPE_STRING },
 		[CNTLR_PRIMARY_VID] = { .name = "primary_vid", .type = UCI_TYPE_STRING },
 		[CNTLR_DEFAULT_PCP] = { .name = "default_pcp", .type = UCI_TYPE_STRING },
@@ -853,35 +849,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 			return -1;
 		}
 		c->initial_channel_scan = (enbl == 1) ? true : false;
-	}
-
-	if (tb[CNTLR_CHANNEL_PLAN_TIMEOUT]) {
-		const char *val = tb[CNTLR_CHANNEL_PLAN_TIMEOUT]->v.string;
-
-		errno = 0;
-		c->acs_timeout = strtol(val, &endptr, 10);
-		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan value: %s\n",
-					__func__, __LINE__, val);
-			return -1;
-		}
-		/* TODO agree conf param - by default run each 3 hours */
-		if (c->acs_timeout > 0 && c->acs_timeout < 180)
-			c->acs_timeout = 3600 * 3;
-	}
-
-	if (tb[CNTLR_BGDFS_TIMEOUT]) {
-		const char *val = tb[CNTLR_BGDFS_TIMEOUT]->v.string;
-
-		errno = 0;
-		c->dfs_cleanup_timeout = strtol(val, &endptr, 10);
-		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing allow_bgdfs value: %s\n",
-					__func__, __LINE__, val);
-			return -1;
-		}
-		if (c->dfs_cleanup_timeout > 0 && c->dfs_cleanup_timeout < 120)
-			c->dfs_cleanup_timeout = 120;
 	}
 
 #define DEFAULT_STALE_STA_TIMEOUT (30 * 86400) /* Default 30days */
@@ -1192,6 +1159,134 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		rcpi = strtol(val, &endptr, 10);
 		if (!errno && *endptr == '\0' && rcpi > 0 && rcpi <= 220)
 			sc->report_rcpi_threshold_6g = rcpi;
+	}
+
+	return 0;
+}
+
+static int cntlr_config_get_channel_plan(struct controller_config *c,
+					 struct uci_section *s)
+{
+	enum {
+		CNTLR_CHANNEL_PLAN_ACS,
+		CNTLR_CHANNEL_PLAN_ACS_RECALC_TIMEOUT,
+		CNTLR_CHANNEL_PLAN_ACS_SKIP_DFS,
+		CNTLR_CHANNEL_PLAN_ACS_PREVENT_CAC,
+		CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH,
+		CNTLR_CHANNEL_PLAN_ACS_SCAN_BEFORE_RECALC,
+		CNTLR_CHANNEL_PLAN_BGCAC,
+		NUM_CNTLR_CHANNEL_PLAN_ATTRS
+	};
+	const struct uci_parse_option opts[NUM_CNTLR_CHANNEL_PLAN_ATTRS] = {
+		[CNTLR_CHANNEL_PLAN_ACS] = { .name = "acs", .type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_RECALC_TIMEOUT] = { .name = "acs_timeout", .type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_SKIP_DFS] = { .name = "acs_skip_dfs", .type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_PREVENT_CAC] = { .name = "acs_prevent_cac", .type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH] = { .name = "acs_highest_bandwidth", .type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_SCAN_BEFORE_RECALC] = { .name = "acs_scan_before_recalc", .type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_BGCAC] = { .name = "preclear_dfs", .type = UCI_TYPE_STRING },
+	};
+	struct uci_option *tb[NUM_CNTLR_CHANNEL_PLAN_ATTRS];
+	char *endptr = NULL;
+
+	uci_parse_section(s, opts, NUM_CNTLR_CHANNEL_PLAN_ATTRS, tb);
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS]) {
+		const char *val = tb[CNTLR_CHANNEL_PLAN_ACS]->v.string;
+
+		errno = 0;
+		c->acs = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan acs value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
+	} else {
+		c->acs = false;
+	}
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_RECALC_TIMEOUT]) {
+		const char *val = tb[CNTLR_CHANNEL_PLAN_ACS_RECALC_TIMEOUT]->v.string;
+
+		c->acs_timeout = time_str_to_sec(val);
+		if (c->acs_timeout == -1) {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan acs_timeout value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
+	} else {
+		c->acs_timeout = 0;
+	}
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_SKIP_DFS]) {
+		const char *val = tb[CNTLR_CHANNEL_PLAN_ACS_SKIP_DFS]->v.string;
+
+		errno = 0;
+		c->acs_skip_dfs = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan skip_dfs value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
+	} else {
+		c->acs_skip_dfs = false;
+	}
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_PREVENT_CAC]) {
+		const char *val = tb[CNTLR_CHANNEL_PLAN_ACS_PREVENT_CAC]->v.string;
+
+		errno = 0;
+		c->acs_prevent_cac = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan prevent_cac value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
+	} else {
+		c->acs_prevent_cac = true;
+	}
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH]) {
+		const char *val = tb[CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH]->v.string;
+
+		errno = 0;
+		c->acs_highest_bandwidth = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan higest_bandwidth value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
+	} else {
+		/* Use configured bandwidth */
+		c->acs_highest_bandwidth = false;
+	}
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_SCAN_BEFORE_RECALC]) {
+		const char *val = tb[CNTLR_CHANNEL_PLAN_ACS_SCAN_BEFORE_RECALC]->v.string;
+
+		errno = 0;
+		c->acs_scan_before_recalc = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan scan_before_recalc value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
+	} else {
+		c->acs_scan_before_recalc = true;
+	}
+
+	if (tb[CNTLR_CHANNEL_PLAN_BGCAC]) {
+		const char *val = tb[CNTLR_CHANNEL_PLAN_BGCAC]->v.string;
+
+		errno = 0;
+		c->dfs_cleanup = !!strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing preclear_dfs value: %s\n",
+					__func__, __LINE__, val);
+			return -1;
+		}
+	} else {
+		c->dfs_cleanup = false;
 	}
 
 	return 0;
@@ -3194,6 +3289,8 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 			cntlr_config_get_steer_policy(cfg, s);
 			cntlr_load_steer_modules(c);
 			cntlr_reorder_steer_modules(c);
+		} else if (!strcmp(s->type, "channel_plan")) {
+			cntlr_config_get_channel_plan(cfg, s);
 		} else if (!strcmp(s->type, "ap")) {
 			cntlr_config_get_credentials(cfg, s);
 		} else if (!strcmp(s->type, "node")) {

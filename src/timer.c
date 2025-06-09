@@ -76,7 +76,7 @@ int timer_remaining_ms(atimer_t *t)
 	clock_getnow(&now);
 	timersub(&t->expires, &now, &res);
 
-	return res.tv_sec + res.tv_usec / 1000;
+	return res.tv_sec  * 1000 + res.tv_usec / 1000;
 }
 
 void timestamp_reset(struct timespec *ts)

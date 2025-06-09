@@ -590,6 +590,22 @@ const char *wifi_freqband_to_str(uint32_t band)
 	return NULL;
 }
 
+uint8_t wifi_band_to_freqband(enum wifi_band band)
+{
+	switch (band) {
+	case BAND_2:
+		return 2;
+	case BAND_5:
+		return 5;
+	case BAND_6:
+		return 6;
+	default:
+		break;
+	}
+
+	return 0;
+}
+
 int time_str_to_sec(const char *val)
 {
         if (!val || *val == '\0') {

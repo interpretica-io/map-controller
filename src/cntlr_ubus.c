@@ -409,6 +409,34 @@ out:
 	return ret;
 }
 
+int cntlr_ubus_trigger_acs(struct ubus_context *ctx,
+			   struct ubus_object *obj,
+			   struct ubus_request_data *req,
+			   const char *method,
+			   struct blob_attr *msg)
+{
+	//TRACE_ENTER();
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb;
+	int ret;
+
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	ret = COMMAND(trigger_acs)(c, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
+
+		goto out;
+	}
+
+	ubus_send_reply(ctx, req, bb.head);
+out:
+	blob_buf_free(&bb);
+	return ret;
+}
+
 int cntlr_ubus_steer(struct ubus_context *ctx,
 		     struct ubus_object *obj,
 		     struct ubus_request_data *req,
@@ -1128,6 +1156,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		{ "query_beacon_metrics", cntlr_ubus_query_beacon_metrics },
 		{ "send_channel_sel", cntlr_ubus_send_channel_sel },
 		{ "trigger_channel_clearing", cntlr_ubus_trigger_channel_clearing },
+		{ "trigger_acs", cntlr_ubus_trigger_acs },
 		{ "steer", cntlr_ubus_steer },
 		{ "steer_op", cntlr_ubus_steer_op },
 		{ "assoc_control", cntlr_ubus_assoc_control },

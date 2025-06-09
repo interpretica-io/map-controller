@@ -243,12 +243,63 @@ DEFINE_ATTR(send_channel_sel) = {
 
 DEFINE_ATTR(trigger_channel_clearing) = {
 	[CHANNEL_CLEARING_ATTR_AGENT] = {
-		.optional = 0,
+		.optional = 1,
 		.pol = {
 			.name = "agent",
 			.type = BLOBMSG_TYPE_STRING,
 		},
 		.help = "AL-address of Agent to which DFS Channel clearing CAC request is to be sent",
+	},
+};
+
+DEFINE_ATTR(trigger_acs) = {
+	[CHANNEL_ACS_ATTR_AGENT] = {
+		.optional = 1,
+		.pol = {
+			.name = "agent",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "AL-address of Agent for channel recalc request",
+	},
+	[CHANNEL_ACS_ATTR_BAND] = {
+		.optional = 1,
+		.pol = {
+			.name = "band",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "Band for channel recalc request",
+	},
+	[CHANNEL_ACS_ATTR_SKIP_DFS] = {
+		.optional = 1,
+		.pol = {
+			.name = "skip_dfs",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "skip DFS channels when recalc",
+	},
+	[CHANNEL_ACS_ATTR_OPCLASS] = {
+		.optional = 1,
+		.pol = {
+			.name = "opclass",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "opclass for channel recalc request",
+	},
+	[CHANNEL_ACS_ATTR_BANDWIDTH] = {
+		.optional = 1,
+		.pol = {
+			.name = "bandwidth",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "bandwidth for channel recalc request",
+	},
+	[CHANNEL_ACS_ATTR_PREVENT_CAC] = {
+		.optional = 1,
+		.pol = {
+			.name = "prevent_cac",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "prevent DFS CAC when recalc",
 	},
 };
 
@@ -985,6 +1036,7 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(query_beacon_metrics, "Send Beacon Metrics Query to Agent"),
 	CNTLR_CMD(send_channel_sel, "Send Channel Selection Request to Agent"),
 	CNTLR_CMD(trigger_channel_clearing, "Trigger CAC Request in Agent for clearing DFS channels"),
+	CNTLR_CMD(trigger_acs, "Trigger ACS"),
 	CNTLR_CMD(steer, "Send STA steering request to Agent"),
 	CNTLR_CMD(steer_op, "Send STA steering opportunity request to Agent"),
 	CNTLR_CMD(assoc_control, "Send STA/bSTA association control request to Agent"),

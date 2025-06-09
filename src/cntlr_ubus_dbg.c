@@ -214,7 +214,7 @@ static int cntlr_dbg_csr(struct ubus_context *ctx,
 		struct netif_radio *r = NULL;
 
 		list_for_each_entry(r, &node->radiolist, list) {
-			cntlr_send_channel_selection(c, node->almacaddr, r->radio_el->macaddr, 0, 0, 0);
+			cntlr_send_channel_selection(c, node->almacaddr, r->radio_el->macaddr, NULL);
 		}
 	}
 

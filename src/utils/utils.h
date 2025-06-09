@@ -160,6 +160,7 @@ int rcpi_to_rssi(uint8_t rcpi);
 bool is_vid_valid(uint16_t vid);
 uint16_t wifi_sec_to_auth_types(enum wifi_security sec);
 const char *wifi_freqband_to_str(uint32_t band);
+uint8_t wifi_band_to_freqband(enum wifi_band band);
 int time_str_to_sec(const char *val);
 
 #define blobmsg_add_macaddr(b, f, v)	\

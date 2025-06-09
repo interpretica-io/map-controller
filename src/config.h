@@ -258,8 +258,13 @@ struct controller_config {
 	bool initial_channel_scan;
 	int num_bss;
 	int num_apolicy;
+	bool acs;
 	int acs_timeout;
-	int dfs_cleanup_timeout;
+	bool acs_skip_dfs;
+	bool acs_prevent_cac;
+	bool acs_highest_bandwidth;
+	bool acs_scan_before_recalc;
+	bool dfs_cleanup;
 	int stale_sta_timeout;
 	unsigned int primary_vid;
 	unsigned int default_pcp;

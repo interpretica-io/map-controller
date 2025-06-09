@@ -215,6 +215,29 @@ enum channel_clearing_attrs {
 };
 
 /**
+ * @enum channel_acs_attrs
+ * @brief ACS Channel attributes
+ *
+ * @ingroup cmdattrs
+ * @CHANNEL_ACS_ATTR_AGENT: Agent's AL-address.
+ * @CHANNEL_ACS_ATTR_BAND: band in Agent.
+ * @CHANNEL_ACS_ATTR_SKIP_DFS: skip DFS channels.
+ * @CHANNEL_ACS_ATTR_OPCLASS: requested opclass.
+ * @CHANNEL_ACS_ATTR_BANDWIDTH: requested bandwidth.
+ * @CHANNEL_ACS_ATTR_PREVENT_CAC: prevent DFS CAC.
+ * @NUM_ATTRS_CHANNEL_ACS: Number of Channel ACS attributes.
+ */
+enum channel_acs_attrs {
+	CHANNEL_ACS_ATTR_AGENT,
+	CHANNEL_ACS_ATTR_BAND,
+	CHANNEL_ACS_ATTR_SKIP_DFS,
+	CHANNEL_ACS_ATTR_OPCLASS,
+	CHANNEL_ACS_ATTR_BANDWIDTH,
+	CHANNEL_ACS_ATTR_PREVENT_CAC,
+	NUM_ATTRS_CHANNEL_ACS,
+};
+
+/**
  * @enum steer_attrs
  * @brief Steer Request attributes
  *

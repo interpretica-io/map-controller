@@ -666,7 +666,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	}
 
 	/* Check opclass preferency age */
-	if (cntlr_node_pref_opclass_expired(n)) {
+	if (cntlr_node_pref_opclass_expired(n, 300)) {
 		cntlr_trace(LOG_CHANNEL, "node " MACFMT " pref opclass expired\n", MAC2STR(n->almacaddr));
 		cntlr_send_channel_preference_query(c, n->almacaddr);
 	}
@@ -1520,6 +1520,9 @@ static int cntlr_parse_radio_cac_caps(struct controller *c, struct node *n, stru
 
 					chan->cac_methods |= get_supp_methods(cac->supp_method);
 					chan->cac_time = get_duration_data(cac->duration);
+
+					if (chan->cac_methods && chan->cac_methods != (1 << WIFI_CAC_CONTINUOUS))
+						radio_el->bgcac_supported =  true;
 				}
 			}
 		}
@@ -1634,6 +1637,7 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 		}
 
 		wifi_opclass_dump(opclass, "dev_supp_opclass", re->macaddr);
+		cntlr_acs_dev_supp_opclass(n, r);
 	}
 
 
@@ -1769,6 +1773,102 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		}
 
 		cntlr_radio_pref_opclass_dump(r->radio_el);
+
+		/* Kick ACS code - for 5GHz we will send from CAC status */
+		if (r->radio_el->band != BAND_5)
+			cntlr_acs_channel_pref_report(n, r);
+	}
+
+	idx = 0;
+	while (tv[CHANNEL_PREF_REPORT_CAC_COMPLETION_REPORT_IDX][idx]) {
+		struct tlv *t = (struct tlv *)tv[CHANNEL_PREF_REPORT_CAC_COMPLETION_REPORT_IDX][idx++];
+		uint8_t num_radio;
+		uint8_t num_pairs;
+
+		offset = 0;
+		num_radio = t->data[offset++];
+
+		for (i = 0; i < num_radio; i++) {
+			uint8_t mac[6] = { 0 };
+			uint8_t opclass, channel, status;
+
+			memcpy(mac, &t->data[offset], 6);
+			offset += 6;
+
+			opclass = t->data[offset++];
+			channel = t->data[offset++];
+			status = t->data[offset++];
+
+			num_pairs = t->data[offset++];
+			for (j = 0; j < num_pairs; j++)
+				offset += 2;
+
+			r = cntlr_find_radio(cntlr, mac);
+			if (!r)
+				continue;
+
+			/* Kick ACS code */
+			cntlr_acs_cac_completion(r, opclass, channel, status);
+		}
+
+		break;
+	}
+
+	idx = 0;
+	while (tv[CHANNEL_PREF_REPORT_CAC_STATUS_REPORT_IDX][idx]) {
+		struct tlv *t = (struct tlv *)tv[CHANNEL_PREF_REPORT_CAC_STATUS_REPORT_IDX][idx++];
+		uint8_t channel, opclassid;
+		uint16_t time;
+		uint8_t num;
+
+		r = cntlr_find_radio_in_node_by_band(n->cntlr, n, BAND_5);
+		if (!r)
+			break;
+
+		offset = 0;
+
+		/* CAC completed */
+		num = t->data[offset++];
+		for (i = 0; i < num; i++) {
+			opclassid = t->data[offset++];
+			channel = t->data[offset++];
+			time = BUF_GET_BE16(t->data[offset]);
+			offset += 2;
+
+			cntlr_radio_pref_opclass_set_dfs_status(r->radio_el, opclassid, channel,
+							time ? WIFI_RADIO_OPCLASS_CHANNEL_DFS_AVAILABLE :
+							       WIFI_RADIO_OPCLASS_CHANNEL_DFS_NONE);
+		}
+
+		/* NOP */
+		num = t->data[offset++];
+		for (i = 0; i < num; i++) {
+			opclassid = t->data[offset++];
+			channel = t->data[offset++];
+			time = BUF_GET_BE16(t->data[offset]);
+			offset += 2;
+
+			cntlr_radio_pref_opclass_set_dfs_status(r->radio_el, opclassid, channel,
+							WIFI_RADIO_OPCLASS_CHANNEL_DFS_NOP);
+		}
+
+		/* CAC ongoing */
+		num = t->data[offset++];
+		for (i = 0; i < num; i++) {
+			opclassid = t->data[offset++];
+			channel = t->data[offset++];
+			time = BUF_GET_BE24(t->data[offset]);
+			offset += 3;
+
+			cntlr_radio_pref_opclass_set_dfs_status(r->radio_el, opclassid, channel,
+							WIFI_RADIO_OPCLASS_CHANNEL_DFS_CAC);
+		}
+
+		/* Kick ACS code */
+		cntlr_acs_channel_pref_report(n, r);
+
+		/* Only one allowed */
+		break;
 	}
 
 	return 0;
@@ -1776,8 +1876,40 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 
 int handle_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
-	trace("%s: --->\n", __func__);
-	return 0;
+	int idx = 0;
+	struct controller *c = (struct controller *) cntlr;
+	struct tlv *tv[CHANNEL_SELECTION_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
+	uint16_t mid;
+
+	cntlr_dbg(LOG_CHANNEL, "%s called\n", __func__);
+
+	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
+		dbg("%s: map_cmdu_validate_parse ( ..,EMP=%d) failed,  err = (%d) '%s'\n", __func__,
+		    n->map_profile, map_error, map_strerror(map_error));
+		return -1;
+	}
+
+	mid = cmdu_get_mid(cmdu);
+	while (idx < TLV_MAXNUM && tv[CHANNEL_SELECTION_RESP_CHANNEL_SELECTION_IDX][idx]) {
+		struct netif_radio *r;
+		struct tlv_channel_selection_resp *p;
+
+		p = (struct tlv_channel_selection_resp *)
+			tv[CHANNEL_SELECTION_RESP_CHANNEL_SELECTION_IDX][idx++]->data;
+
+		cntlr_dbg(LOG_CHANNEL, "\tmid: %d\n", mid);
+		cntlr_dbg(LOG_CHANNEL, "\tradio_id: " MACFMT "\n", MAC2STR(p->radio));
+		cntlr_dbg(LOG_CHANNEL, "\tresponse_code: %d\n", p->response);
+
+		r = cntlr_find_radio(c, p->radio);
+		if (!r)
+			continue;
+
+		/* kick acs code */
+		cntlr_acs_channel_sel_response(r, mid, p->response);
+       }
+
+       return 0;
 }
 
 int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
@@ -1848,6 +1980,9 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		}
 
 		cntlr_radio_cur_opclass_dump(r->radio_el);
+
+		/* kick acs code */
+		cntlr_acs_oper_channel_report(r);
 	}
 
 	return 0;
@@ -2059,6 +2194,9 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 
 		radio = cntlr_find_radio(c, p->radio);
 		if (radio) {
+			/* Kick ACS code */
+			cntlr_acs_radio_metrics(n, radio, p->noise, p->receive_other);
+
 			radio->radio_el->anpi = p->noise;
 			radio->radio_el->tx_utilization = p->transmit;
 			radio->radio_el->rx_utilization = p->receive_self;
@@ -3041,6 +3179,9 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu,
 	char timestamp[TIMESTAMP_MAX_LEN] = {0};
 	struct tlv_timestamp *p = NULL;
 	uint8_t *tv_data = NULL;
+	struct netif_radio *r = NULL;
+	uint16_t mid;
+	int i;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
 		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
@@ -3057,6 +3198,23 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu,
 	memcpy(timestamp, p->timestamp, p->len);
 
 	dbg("%s: timestamp = %s\n", __func__, timestamp);
+
+	/* Inform ACS about fresh scan and preference */
+	mid = cmdu_get_mid(cmdu);
+	list_for_each_entry(r, &n->radiolist, list) {
+		for (i = 0; i < num_result; i++) {
+			struct tlv_channel_scan_result *tlv =
+				(struct tlv_channel_scan_result *)tv_scan[i]->data;
+
+			if (!memcmp(r->radio_el->macaddr, tlv->radio, 6))
+				break;
+		}
+
+		if (i == num_result)
+			continue;
+
+		cntlr_acs_scan_report(n, r, mid);
+	}
 
 	return cntlr_radio_update_scanlist(cntlr, timestamp, tv_scan, num_result);
 }

@@ -901,29 +901,19 @@ int cntlr_send_channel_preference_query(struct controller *c, uint8_t *agent)
 	return 0;
 }
 
-int cntlr_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
-				 uint8_t channel, uint8_t opclass, uint8_t pref)
+uint16_t cntlr_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
+				      struct wifi_radio_opclass *opclass)
 {
-	uint8_t chanlist[1] = {};
+	struct cmdu_buff *cmdu;
+	uint16_t mid;
 #if (EASYMESH_VERSION >= 6)
 	struct node *n;
+	int ret;
 #endif
-	struct cmdu_buff *cmdu;
-	uint16_t mid = 0;
-	int ret = 0;
 
-	chanlist[0] = channel;
-
-	cmdu = cmdu_alloc_simple(CMDU_CHANNEL_SELECTION_REQ, &mid);
+	cmdu = cntlr_gen_channel_sel_request(c, agent, radio, opclass);
 	if (!cmdu)
 		return -1;
-
-	memcpy(cmdu->origin, agent, 6);
-	ret = cntlr_gen_channel_pref(c, cmdu, radio, opclass, channel ?  ARRAY_SIZE(chanlist) : 0, chanlist, pref);
-	if (ret) {
-		cmdu_free(cmdu);
-		return -1;
-	}
 
 #if (EASYMESH_VERSION >= 6)
 	n = cntlr_find_node(c, agent);
@@ -931,16 +921,16 @@ int cntlr_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *
 		ret = cntlr_gen_eht_operations(c, cmdu, n);
 		if (ret) {
 			cmdu_free(cmdu);
-			return -1;
+			return 0xffff;
 		}
 	}
 #endif
 
 	cmdu_put_eom(cmdu);
-	send_cmdu(c, cmdu);
+	mid = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
-	return 0;
+	return mid;
 }
 
 struct cmdu_buff* cntlr_gen_cac_req(struct controller *c, uint8_t *agent,
@@ -1012,19 +1002,20 @@ int cntlr_send_channel_scan_request(struct controller *c, uint8_t *agent_mac,
 	return 0;
 }
 
-int cntlr_send_cac_req(struct controller *c, uint8_t *agent,
-		       int num_data, struct cac_data *data)
+uint16_t cntlr_send_cac_req(struct controller *c, uint8_t *agent,
+			    int num_data, struct cac_data *data)
 {
 	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
 
 	cmdu = cntlr_gen_cac_req(c, agent, num_data, data);
 	if (!cmdu)
-		return -1;
+		return mid;
 
-	send_cmdu(c, cmdu);
+	mid = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
-	return 0;
+	return mid;
 }
 
 int cntlr_send_cac_term(struct controller *c, uint8_t *agent,

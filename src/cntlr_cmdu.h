@@ -24,6 +24,7 @@ struct sta_error_response;
 struct tlv;
 struct unassoc_sta_metric;
 struct wifi7_radio_capabilities;
+struct wifi_radio_opclass;
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 		uint8_t *dst);
@@ -104,16 +105,16 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c,
 		uint8_t *origin, uint8_t *bssid_mac);
 int cntlr_send_channel_preference_query(struct controller *c, uint8_t *agent);
-int cntlr_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
-				 uint8_t channel, uint8_t opclass, uint8_t pref);
+uint16_t cntlr_send_channel_selection(struct controller *c, uint8_t *agent, uint8_t *radio,
+				      struct wifi_radio_opclass *opclass);
 int cntlr_send_channel_scan_request(struct controller *c, uint8_t *agent_mac,
 		struct scan_req_data *data);
 int cntlr_send_client_assoc_ctrl_request(struct controller *c,
 		uint8_t *agent_mac, uint8_t *bssid,
 		uint8_t assoc_cntl_mode, uint16_t assoc_timeout,
 		uint8_t sta_nr, uint8_t *stalist, uint16_t *mid);
-int cntlr_send_cac_req(struct controller *c, uint8_t *agent,
-		       int num_data, struct cac_data *data);
+uint16_t cntlr_send_cac_req(struct controller *c, uint8_t *agent,
+			    int num_data, struct cac_data *data);
 int cntlr_send_cac_term(struct controller *c, uint8_t *agent,
 		        int num_data, struct cac_data *data);
 int cntlr_send_client_steer_request(struct controller *c, uint8_t *agent,
