@@ -415,6 +415,7 @@ void cntrl_send_max_wifi_bh_hops_policy(struct controller *c);
 void node_add_sta(struct node *n, struct sta *s);
 void node_del_sta(struct node *n, struct sta *s);
 struct sta *node_find_sta(struct node *n, uint8_t *sta_macaddr);
+void node_update_stalist(struct node *n, uint8_t *stalist, int num);
 
 int cntlr_register_steer_module(struct controller *c, const char *name);
 int cntlr_unregister_steer_module(struct controller *c, char *name);

@@ -566,19 +566,19 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 #endif
 
 	if (tv[TOPOLOGY_RESPONSE_ASSOCIATED_CLIENTS_IDX][0]) {
-		struct tlv_assoc_client *tlv;
-		uint8_t *tv_data;
+		struct tlv_assoc_client *tlv = (struct tlv_assoc_client *)
+				tv[TOPOLOGY_RESPONSE_ASSOCIATED_CLIENTS_IDX][0]->data;
+		uint8_t *tv_data = (uint8_t *)tlv;
 		int i, offset = 0;
+		uint8_t stas[256 * 6];
+		int max_stas = sizeof(stas) / sizeof(stas[0]);
+		memset(stas, 0, sizeof(stas));
+		int idx = 0;
 
-		tlv = (struct tlv_assoc_client *)
-			tv[TOPOLOGY_RESPONSE_ASSOCIATED_CLIENTS_IDX][0]->data;
 		if (!tlv)
 			return -1;
 
-		tv_data = (uint8_t *)tlv;
-
 		offset += 1; /* num_bss */
-
 		for (i = 0; i < tlv->num_bss; i++) {
 			struct netif_iface *bss_iface;
 			uint8_t bssid[6] = {0};
@@ -597,14 +597,18 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				continue;
 			}
 
+			if (!num_client)
+				continue;
+
 			for (j = 0; j < num_client; j++) {
 				struct netif_iface *bsta_iface = NULL;
 				uint8_t macaddr[6] = {0};
 				uint16_t conntime;
-				enum sta_state old_state;
 				struct sta *s;
 
 				memcpy(macaddr, &tv_data[offset], 6);
+				if (idx < max_stas)
+					memcpy(&stas[6*idx++], &tv_data[offset], 6);
 				offset += 6; /* macaddr */
 				conntime = BUF_GET_BE16(tv_data[offset]);
 				offset += 2; /* conntime */
@@ -613,6 +617,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 				s = cntlr_find_sta(c->sta_table, macaddr);
 				if (!s) {
+					struct cmdu_buff *txcmdu;
+
 					s = cntlr_add_sta(c, c->sta_table, macaddr);
 					if (!s) {
 						cntlr_dbg(LOG_STA, "%s: failed to add STA " MACFMT "\n",
@@ -620,37 +626,37 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 						continue;
 					}
 
-					cntlr_dbg(LOG_STA, "%s: STA " MACFMT " connected to Node " MACFMT "\n",
-						  __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
-				}
-				old_state = s->state;
-
-				s->is_bsta = bsta_iface || bss_iface->bss->is_bbss ? true : false;
-				memcpy(s->bssid, bssid, 6);
-				memset(s->ssid, 0, sizeof(s->ssid));
-				memcpy(s->ssid, bss_iface->bss->ssid, bss_iface->bss->ssidlen);
-				s->ssidlen = bss_iface->bss->ssidlen;
-
-				s->de_sta->conn_time = conntime;
-				s->state = conntime != 0 ? STA_ASSOCIATED : STA_DISCONNECTED;
-				if (old_state != STA_ASSOCIATED && s->state == STA_ASSOCIATED) {
-					struct cmdu_buff *txcmdu;
+					s->state = STA_CONNECTED;
+					memcpy(s->bssid, bssid, 6);
+					memset(s->ssid, 0, sizeof(s->ssid));
+					memcpy(s->ssid, bss_iface->bss->ssid, bss_iface->bss->ssidlen);
+					s->ssidlen = bss_iface->bss->ssidlen;
+					s->de_sta->conn_time = conntime;
+					s->assoc_time = time(NULL) - conntime;
 
 					node_add_sta(n, s);
-					time(&s->assoc_time);
+					cntlr_dbg(LOG_STA, "%s: STA " MACFMT " connected to Node " MACFMT "\n",
+						  __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
+
 					txcmdu = cntlr_gen_client_caps_query(c,
-									     c->almacaddr,
-									     s->macaddr,
-									     s->bssid);
+										 c->almacaddr,
+										 s->macaddr,
+										 s->bssid);
 					if (txcmdu) {
 						send_cmdu(c, txcmdu);
 						cmdu_free(txcmdu);
 					}
-				} else if (old_state != STA_DISCONNECTED && s->state == STA_DISCONNECTED) {
-					node_del_sta(n, s);
-					time(&s->disassoc_time);
+				} else {
+					/* ignore conflicting STA-association from multiple Agents */
+					if (memcmp(s->agent_almacaddr, n->almacaddr, 6) ||
+						memcmp(s->bssid, bssid, 6)) {
+						continue;
+					}
+
+					s->de_sta->conn_time = conntime;
 				}
 
+				s->is_bsta = bsta_iface || bss_iface->bss->is_bbss ? true : false;
 				if (bsta_iface) {
 					memcpy(bsta_iface->upstream_bssid, bssid, 6);
 
@@ -663,6 +669,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				cntlr_update_sta_steer_data(c, s);
 			}
 		}
+		node_update_stalist(n, stas, (idx <= max_stas ? idx : max_stas));
 	}
 
 	/* Check opclass preferency age */

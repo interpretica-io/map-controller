@@ -521,6 +521,27 @@ struct sta *node_find_sta(struct node *n, uint8_t *macaddr)
 	return NULL;
 }
 
+void node_update_stalist(struct node *n, uint8_t *stalist, int num)
+{
+	struct sta *s = NULL, *tmp;
+
+	list_for_each_entry_safe(s, tmp, &n->stalist, list) {
+		bool found = false;
+
+		for (int i = 0; i < num; i++) {
+			if (!memcmp(s->macaddr, &stalist[i*6], 6)) {
+				found = true;
+				break;
+			}
+		}
+
+		if (!found) {
+			list_del(&s->list);
+			n->sta_count--;
+		}
+	}
+}
+
 struct unassoc_sta_metrics *cntlr_find_usta_metric(struct controller *c,
                                                    struct sta *s,
                                                    uint8_t *agent_macaddr)
