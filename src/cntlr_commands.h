@@ -12,7 +12,7 @@
 
 #include <stddef.h>
 
-struct blob_attr;
+#include "cntlr_commands_impl.h"
 
 /**
  * @defgroup cmdattrs Controller command attributes

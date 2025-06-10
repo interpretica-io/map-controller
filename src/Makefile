@@ -38,6 +38,12 @@ OBJS = \
 	steer_module.o
 
 
+INCDIR=/usr/include/map-controller
+header-files=cntlr_commands.h cntlr_commands_impl.h \
+	wifi_dataelements.h timer.h timer_impl.h \
+	cntlr_apis.h wifi_opclass.h steer_module.h \
+	utils/debug.h
+
 ifneq (,$(findstring EASYMESH_VENDOR_EXT,$(CFLAGS)))
 OBJS += cntlr_extension.o
 endif
@@ -82,6 +88,11 @@ mapcontroller: $(OBJS)
 plugins:
 	@echo "$(plugin_subdirs)"
 	for i in $(plugin_subdirs); do [ -d $$i ] && CFLAGS="$(CFLAGS)" $(MAKE) -C $$i all; done
+
+
+-include Makefile.inc
+
+install: install-headers install-libs install-bins
 
 install-hooks:
 	$(foreach hook, $(HOOKS), ln -s -f ../../hooks/$(hook) ../.git/hooks/$(hook);)

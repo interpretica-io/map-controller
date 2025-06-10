@@ -4,9 +4,11 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-struct wifi_radio_opclass;
-struct wifi_radio_opclass_channel;
-struct wifi_radio_opclass_entry;
+#include "wifi_dataelements.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 
 const struct wifi_radio_opclass *wifi_opclass_e4(struct wifi_radio_opclass *dst);
@@ -77,4 +79,9 @@ int wifi_opclass_get_max_bw(struct wifi_radio_opclass *opclass,
 			    uint8_t *id,
 			    uint8_t *channel);
 uint32_t wifi_opclass_highest_bandwidth(struct wifi_radio_opclass *opclass, bool available_only);
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* _WIFI_RADIO_OPCLASS_H_ */
