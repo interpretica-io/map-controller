@@ -3317,6 +3317,44 @@ int COMMAND(disassociate_sta)(void *priv, void *args, void *out)
 
 	return mid != 0xffff ? 0 : -1;
 }
+
+int COMMAND(reset_agent)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_RESET_AGENT];
+	struct cmdu_buff *cmdu;
+	uint8_t agent[6] = {0};
+	char agentstr[18] = {0};
+	uint16_t mid = 0xffff;
+	int ret;
+
+	ret = controller_command_parse("reset_agent", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	strncpy(agentstr, blobmsg_data(tb[RESET_AGENT_ATTR_AGENT]), sizeof(agentstr) - 1);
+	if (!hwaddr_aton(agentstr, agent))
+		return -EINVAL;
+
+	cmdu = cntlr_gen_vendor_specific_reset_agent(c);
+	if (!cmdu)
+		return -1;
+
+	memcpy(cmdu->origin, agent, 6);
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	/* reply with mid */
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
 #endif
 
 int COMMAND(dump_topology)(void *priv, void *args, void *out)

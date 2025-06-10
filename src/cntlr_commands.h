@@ -572,6 +572,19 @@ enum disassociate_sta_attrs {
 	DISASSOCIATE_STA_ATTR_REASON,
 	NUM_ATTRS_DISASSOCIATE_STA,
 };
+
+/**
+ * @enum reset_agent_attrs
+ * @brief Reset Agent attributes
+ *
+ * @ingroup cmdattrs
+ * @RESET_AGENT_ATTR_AGENT: Agent's AL-address.
+ * @NUM_ATTRS_RESET_AGENT: Number of reset_agent attributes.
+ */
+enum reset_agent_attrs {
+	RESET_AGENT_ATTR_AGENT,
+	NUM_ATTRS_RESET_AGENT,
+};
 #endif
 
 /**
