@@ -70,7 +70,7 @@ static struct sta *sta_alloc(uint8_t *macaddr)
 
 	s->steer_data = (struct steer_sta *)(wse + 1);
 	ss = s->steer_data;
-	ss->sta = wse;
+	memcpy(ss->macaddr, macaddr, 6);
 	ss->meas_reportlist = &s->de_sta->meas_reportlist;
 	ss->unassoc_metriclist = &s->de_sta->umetriclist;
 

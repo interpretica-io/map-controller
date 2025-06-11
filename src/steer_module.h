@@ -93,7 +93,7 @@ struct steer_sta_current_bss {
 
 /* Steering candiate */
 struct steer_sta {
-	struct wifi_sta_element *sta;
+	uint8_t macaddr[6];
 	struct steer_sta_current_bss bss;
 	struct steer_sta_target_bss target;
 	uint8_t num_nbr;
