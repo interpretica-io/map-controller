@@ -673,7 +673,7 @@ static bool cntlr_acs_radio_is_bsta_connected(struct controller *cntlr, struct n
 				if (memcmp(iface->bss->bssid, s->de_sta->macaddr, sizeof(iface->bss->bssid)))
 					continue;
 
-				if (s->is_bsta && s->state == STA_ASSOCIATED)
+				if (s->is_bsta && s->state == STA_CONNECTED)
 					return true;
 			}
 		}

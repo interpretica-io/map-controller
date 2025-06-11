@@ -235,7 +235,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 				time(&s->assoc_time);
 				memcpy(s->bssid, ev->bssid, 6);
-				s->state = STA_ASSOCIATED;
+				s->state = STA_CONNECTED;
 
 				if (memcmp(s->agent_almacaddr, n->almacaddr, 6)) {
 					/* associated to a new node - remove from the old one */
@@ -276,7 +276,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 				time(&s->assoc_time);
 				memcpy(s->bssid, ev->bssid, 6);
-				s->state = STA_ASSOCIATED;
+				s->state = STA_CONNECTED;
 
 				node_add_sta(n, s);
 
@@ -298,7 +298,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 		cntlr_info(LOG_STA, "%s: STA " MACFMT " %s Node " MACFMT"\n",
 			   __func__, MAC2STR(s->macaddr),
-			   s->state == STA_ASSOCIATED ? "associated to" : "disconnected from",
+			   s->state == STA_CONNECTED ? "connected to" : "disconnected from",
 			   MAC2STR(s->agent_almacaddr));
 
 		cntlr_update_sta_steer_data(c, s);

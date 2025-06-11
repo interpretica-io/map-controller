@@ -3118,7 +3118,7 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 			blobmsg_add_string(bb, "bssid", bssstr);
 			blobmsg_add_macaddr(bb, "node", n->almacaddr);
 			blobmsg_add_string(bb, "type", !s->is_bsta ? "NON_IEEE1905" : "IEEE1905");
-			blobmsg_add_u8(bb, "associated", s->state == STA_ASSOCIATED ? 1 : 0);
+			blobmsg_add_u8(bb, "connected", s->state == STA_CONNECTED ? 1 : 0);
 
 			/* show association time in ISO8601 format */
 			timeinfo = localtime(&s->assoc_time);
