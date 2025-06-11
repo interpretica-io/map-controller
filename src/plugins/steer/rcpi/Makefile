@@ -1,5 +1,6 @@
 CC ?= gcc
 CFLAGS += -I. -I../../.. -I../../../utils -O2 -Wall -g -Werror
+LDFLAGS += -L../../..
 
 all: rcpi.so
 
@@ -7,7 +8,7 @@ all: rcpi.so
 	$(CC) $(CFLAGS) -fPIC -I. -I../../.. -I../../../utils -c $< -o $@
 
 rcpi.so: rcpi.o
-	$(CC) $(CFLAGS) $(LDFLAGS) -shared -Wl,-soname,$@ -o $@ $^
+	$(CC) $(CFLAGS) $(LDFLAGS) -shared -Wl,-soname,$@ -o $@ $^ -lcntlr-apis
 
 clean:
 	rm -f *.o *.so*
