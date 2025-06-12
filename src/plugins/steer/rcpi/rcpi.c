@@ -244,15 +244,22 @@ static int getcurrtime(struct timeval *out)
 int rcpi_sta_table_entry_process(struct rcpi_steer_control *sc,
 				 struct rcpi_steer_sta_data *st)
 {
-	struct steer_sta *s = (struct steer_sta *)st->sta;
+	struct wifi_sta_element *sta;
 	int action = STA_TIMER_NOP;
 	time_t now = time(NULL);
+	struct steer_sta *s;
+	void *cntlr;
+
+	cntlr = ((struct steer_control *)(sc->self))->controller;
+	sta = cntlr_get_sta_element(cntlr, st->macaddr);
+	if (!sta)
+		return STA_TIMER_NOP;
 
 
 	/* if action = STA_TIMER_ADD, set 'st->interval' as desired.
 	 * Otherwise, the existing 'st->interval' will be used.
 	 */
-
+	s = (struct steer_sta *)st->sta;
 	if (st->cleanup) {
 		cntlr_dbg(LOG_STEER, "STA " MACFMT ": Reset steer data\n",
 			  MAC2STR(st->macaddr));
