@@ -151,7 +151,7 @@ uint8_t ctrl_radio_cur_opclass_id(struct wifi_radio_element *radio)
 	uint8_t id = 0;
 	int ret;
 
-	ret = wifi_opclass_get_max_bw(&radio->cur_opclass, NULL, NULL, &id, NULL);
+	ret = wifi_opclass_get_attr(&radio->cur_opclass, NULL, NULL, &id, NULL);
 	if (ret)
 		return 0;
 	return id;
@@ -162,7 +162,7 @@ uint8_t ctrl_radio_cur_opclass_ctrl_chan(struct wifi_radio_element *radio)
 	uint8_t ctrl_chan = 0;
 	int ret;
 
-	ret = wifi_opclass_get_max_bw(&radio->cur_opclass, &ctrl_chan, NULL, NULL, NULL);
+	ret = wifi_opclass_get_attr(&radio->cur_opclass, &ctrl_chan, NULL, NULL, NULL);
 	if (ret)
 		return 0;
 	return ctrl_chan;
@@ -173,7 +173,7 @@ uint8_t ctrl_radio_cur_opclass_chan(struct wifi_radio_element *radio)
 	uint8_t chan = 0;
 	int ret;
 
-	ret = wifi_opclass_get_max_bw(&radio->cur_opclass, NULL, NULL, NULL, &chan);
+	ret = wifi_opclass_get_attr(&radio->cur_opclass, NULL, NULL, NULL, &chan);
 	if (ret)
 		return 0;
 	return chan;
@@ -184,7 +184,7 @@ uint16_t ctrl_radio_cur_opclass_max_bw(struct wifi_radio_element *radio)
 	uint32_t bw = 0;
 	int ret;
 
-	ret = wifi_opclass_get_max_bw(&radio->cur_opclass, NULL, &bw, NULL, NULL);
+	ret = wifi_opclass_get_attr(&radio->cur_opclass, NULL, &bw, NULL, NULL);
 	if (ret)
 		return 0;
 	return bw;

@@ -1450,11 +1450,11 @@ int wifi_radio_opclass_update_channel(struct wifi_radio_opclass *opclass, uint8_
 	return 0;
 }
 
-int wifi_opclass_get_max_bw(struct wifi_radio_opclass *opclass,
-			    uint8_t *ctrl_channel,
-			    uint32_t *bw,
-			    uint8_t *id,
-			    uint8_t *channel)
+int wifi_opclass_get_attr(struct wifi_radio_opclass *opclass,
+			  uint8_t *ctrl_channel,
+			  uint32_t *bw,
+			  uint8_t *id,
+			  uint8_t *channel)
 {
 	struct wifi_radio_opclass_entry *entry, *max = NULL;
 	uint32_t max_bw = 0;
