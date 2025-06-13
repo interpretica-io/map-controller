@@ -292,6 +292,7 @@ struct wifi_sta_element {
 	time_t tsp;                   /* when the last STA-Link metrics response received */
 	uint32_t time_delta;          /* tsp - time_delta (in ms) = when STA's metrics actually collected */
 	uint8_t macaddr[6];
+	uint8_t bssid[6];
 	struct wifi_caps_element caps;
 	struct wifi_wifi6_capabilities wifi6caps;
 	uint32_t dl_rate;             /* latest data rate in Kbps: ap -> sta */
@@ -360,6 +361,7 @@ struct wifi_bss_element {
 	int invalidate;
 	time_t tsp;
 	uint8_t bssid[6];
+	uint8_t ruid[6];
 	uint8_t ssidlen;
 	char ssid[33];
 	bool enabled;

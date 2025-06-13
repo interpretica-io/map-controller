@@ -246,6 +246,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 						node_del_sta(old_n, s);
 				}
 
+				memcpy(s->de_sta->bssid, ev->bssid, 6);
 				node_add_sta(n, s);
 
 				txcmdu = cntlr_gen_client_caps_query(c, c->almacaddr, s->macaddr, s->bssid);
@@ -278,6 +279,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				memcpy(s->bssid, ev->bssid, 6);
 				s->state = STA_CONNECTED;
 
+				memcpy(s->de_sta->bssid, ev->bssid, 6);
 				node_add_sta(n, s);
 
 				txcmdu = cntlr_gen_client_caps_query(c, c->almacaddr, s->macaddr, s->bssid);
@@ -631,6 +633,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					s->de_sta->conn_time = conntime;
 					s->assoc_time = time(NULL) - conntime;
 
+					memcpy(s->de_sta->bssid, bssid, 6);
 					node_add_sta(n, s);
 					cntlr_dbg(LOG_STA, "%s: STA " MACFMT " connected to Node " MACFMT "\n",
 						  __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
