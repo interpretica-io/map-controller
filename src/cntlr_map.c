@@ -656,7 +656,6 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					s->de_sta->conn_time = conntime;
 				}
 
-				s->is_bsta = bsta_iface || bss_iface->bss->is_bbss ? true : false;
 				if (bsta_iface) {
 					memcpy(bsta_iface->upstream_bssid, bssid, 6);
 
@@ -664,7 +663,12 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					bsta_iface->bss->is_bbss = false;
 					bsta_iface->bss->is_fbss = false;
 					bsta_iface->bss->enabled = true;
-				}
+
+					s->is_bsta = true;
+				} else if (bss_iface && bss_iface->bss && bss_iface->bss->is_bbss)
+					s->is_bsta = true;
+				else
+					s->is_bsta = false;
 
 				cntlr_update_sta_steer_data(c, s);
 			}
