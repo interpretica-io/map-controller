@@ -589,7 +589,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 			num_client = BUF_GET_BE16(tv_data[offset]);
 			offset += 2; /* num_client */
 
-			bss_iface = cntlr_find_iface_type(c, bssid, MAC_ENTRY_UNKNOWN);
+			bss_iface = cntlr_find_bss(c, bssid);
 			if (!bss_iface) {
 				/* num_client * (macaddr + conntime) */
 				offset += (num_client * 8);
@@ -611,8 +611,6 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				offset += 6; /* macaddr */
 				conntime = BUF_GET_BE16(tv_data[offset]);
 				offset += 2; /* conntime */
-
-				bsta_iface = cntlr_find_iface_type(c, macaddr, MAC_ENTRY_BSTA);
 
 				s = cntlr_find_sta(c->sta_table, macaddr);
 				if (!s) {
@@ -656,6 +654,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					s->de_sta->conn_time = conntime;
 				}
 
+				bsta_iface = cntlr_find_iface_type(c, macaddr, MAC_ENTRY_BSTA);
 				if (bsta_iface) {
 					memcpy(bsta_iface->upstream_bssid, bssid, 6);
 
