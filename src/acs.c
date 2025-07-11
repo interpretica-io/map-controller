@@ -923,6 +923,8 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 			continue;
 
 		memset(&acs_params, 0, sizeof(acs_params));
+		acs_params.skip_dfs = skip_dfs;
+		acs_params.skip_dfs_not_available = prevent_cac;
 
 		/* Try best bandwidth */
 		if (highest_bandwidth && !bandwidth && !opclass) {
