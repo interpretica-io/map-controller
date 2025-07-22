@@ -2051,6 +2051,8 @@ static const char *steer_trigger2str(enum steer_trigger type)
 		return "channel_util";
 	case STEER_TRIGGER_LINK_QUALITY:
 		return "link_quality";
+	case STEER_TRIGGER_THPUT:
+		return "phyrate";
 	case STEER_TRIGGER_BK_UTIL:
 		return "bk_link_util";
 	}

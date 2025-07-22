@@ -277,6 +277,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 {
 	int ret = 0;
 	uint16_t mid;
+	enum steer_trigger trigger_reason;
 
 	trace("%s:--->\n", __func__);
 
@@ -344,9 +345,21 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 		return 0;
 	}
 
+	switch (reason) {
+	case STEER_REASON_LOW_THPUT:
+		trigger_reason = STEER_TRIGGER_THPUT;
+		break;
+	case STEER_REASON_LOW_RCPI:
+		trigger_reason = STEER_TRIGGER_LINK_QUALITY;
+		break;
+	default:
+		trigger_reason = STEER_TRIGGER_UNKNOWN;
+		break;
+	}
+
 	cntlr_update_sta_steer_counters(c, s->macaddr, s->bssid,
 					target_bssid, mode,
-					STEER_TRIGGER_LINK_QUALITY,
+					trigger_reason,
 					/* to->rcpi */ 255);	//FIXME
 
 	return 0;
