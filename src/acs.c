@@ -570,18 +570,19 @@ void cntlr_acs_radio_cleanup_info(struct blob_buf *bb, struct netif_radio *r)
 }
 
 /* CMDU ACS builders - for scan request / preference request */
-static uint16_t cntlr_acs_send_scan_request(struct node *n, struct netif_radio *r)
+static uint16_t cntlr_acs_send_scan_request(struct node *n, struct netif_radio *r, bool fast)
 {
 	struct wifi_radio_opclass_entry *entry;
 	struct wifi_radio_opclass *opclass;
 	struct scan_req_data req = {};
+	enum wifi_band band;
 	struct cmdu_buff *cmdu;
 	uint16_t mid = 0xffff;
 	int num = 0;
 	int i;
 
-	cntlr_dbg(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " - scan request\n",
-		  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
+	cntlr_dbg(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " - scan request (%s)\n",
+		  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr), fast ? "short": "full");
 
 	opclass = &r->radio_el->pref_opclass;
 
@@ -592,6 +593,7 @@ static uint16_t cntlr_acs_send_scan_request(struct node *n, struct netif_radio *
 	req.is_fresh_scan = true;
 	req.num_radio = 1;
 	memcpy(req.radios[0].radio_mac, r->radio_el->macaddr, 6);
+	band = r->radio_el->band;
 
 	for (i = 0; i < opclass->num_opclass; i++) {
 		entry = &opclass->opclass[i];
@@ -603,6 +605,58 @@ static uint16_t cntlr_acs_send_scan_request(struct node *n, struct netif_radio *
 
 		if (num >= ARRAY_SIZE(req.radios[0].opclasses))
 			break;
+
+		if (fast) {
+			if (band == BAND_2 && entry->id == 81) {
+				req.radios[0].opclasses[num].channels[0] = 1;
+				req.radios[0].opclasses[num].channels[1] = 6;
+				req.radios[0].opclasses[num].channels[2] = 11;
+				req.radios[0].opclasses[num].num_channel = 3;
+			}
+
+			if (band == BAND_5 && entry->id == 115) {
+				req.radios[0].opclasses[num].channels[0] = 36;
+				req.radios[0].opclasses[num].num_channel = 1;
+			}
+
+			if (band == BAND_5 && entry->id == 118) {
+				req.radios[0].opclasses[num].channels[0] = 52;
+				req.radios[0].opclasses[num].num_channel = 1;
+			}
+
+			if (band == BAND_5 && entry->id == 121) {
+				req.radios[0].opclasses[num].channels[0] = 100;
+				req.radios[0].opclasses[num].channels[1] = 116;
+				req.radios[0].opclasses[num].num_channel = 2;
+			}
+
+			if (band == BAND_5 && entry->id == 124) {
+				req.radios[0].opclasses[num].channels[0] = 149;
+				req.radios[0].opclasses[num].num_channel = 1;
+			}
+
+			if (band == BAND_5 && entry->id == 125)
+				continue;
+
+			if (band == BAND_6 && entry->id == 131) {
+				/* scan PSC channels */
+				req.radios[0].opclasses[num].channels[0] = 5;
+				req.radios[0].opclasses[num].channels[1] = 21;
+				req.radios[0].opclasses[num].channels[2] = 37;
+				req.radios[0].opclasses[num].channels[3] = 53;
+				req.radios[0].opclasses[num].channels[4] = 69;
+				req.radios[0].opclasses[num].channels[5] = 85;
+				req.radios[0].opclasses[num].channels[6] = 101;
+				req.radios[0].opclasses[num].channels[7] = 117;
+				req.radios[0].opclasses[num].channels[8] = 133;
+				req.radios[0].opclasses[num].channels[9] = 149;
+				req.radios[0].opclasses[num].channels[10] = 165;
+				req.radios[0].opclasses[num].channels[11] = 181;
+				req.radios[0].opclasses[num].channels[12] = 197;
+				req.radios[0].opclasses[num].num_channel = 13;
+			}
+		}
+
 		req.radios[0].opclasses[num].classid = entry->id;
 		num++;
 	}
@@ -1052,12 +1106,19 @@ static void cntlr_radio_acs_timer(atimer_t *t)
 		/* Send node preference request */
 		cntlr_acs_send_pref_request(n);
 	} else {
+		struct acs_radio_metrics *m;
+		bool fast = false;
+
 		cntlr_dbg(LOG_CHANNEL, "acs timer recalc node (scan) " MACFMT " " MACFMT "\n",
 			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
 
+		m = cntlr_radio_get_metrics(r);
+		if (m && (m->tx || m->rx))
+			fast = true;
+
 		/* Send scan request */
 		last_acs->recalc = true;
-		last_acs->scan_mid = cntlr_acs_send_scan_request(n, r);
+		last_acs->scan_mid = cntlr_acs_send_scan_request(n, r, fast);
 		if (last_acs->scan_mid != 0xffff) {
 			last_acs->status = ACS_RECALC_STATUS_SCAN_REQUESTED;
 			timestamp_update(&last_acs->entry_time);
