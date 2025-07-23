@@ -2202,7 +2202,8 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		radio = cntlr_find_radio(c, p->radio);
 		if (radio) {
 			/* Kick ACS code */
-			cntlr_acs_radio_metrics(n, radio, p->noise, p->receive_other);
+			cntlr_acs_radio_metrics(n, radio, p->noise, p->receive_other,
+						p->transmit, p->receive_self);
 
 			radio->radio_el->anpi = p->noise;
 			radio->radio_el->tx_utilization = p->transmit;

@@ -289,6 +289,8 @@ struct acs_radio_metrics_entry {
 
 	uint8_t anpi;			/* Noise level */
 	uint8_t obss;			/* Other BSS busy factor */
+	uint8_t tx;			/* tx self */
+	uint8_t rx;			/* rx self */
 };
 
 struct acs_radio_metrics {
@@ -296,6 +298,8 @@ struct acs_radio_metrics {
 
 	uint8_t anpi;	/* EWMA value */
 	uint8_t obss;	/* EWMA value */
+	uint8_t tx;	/* EWMA value */
+	uint8_t rx;	/* EWMA value */
 
 	/* Ring buffer for more data */
 	uint8_t idx;
@@ -1516,7 +1520,8 @@ static uint8_t ewma(uint8_t cur, uint8_t prev, uint8_t alpha)
 	return new;
 }
 
-static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t anpi, uint8_t obss)
+static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t anpi, uint8_t obss,
+						  uint8_t tx, uint8_t rx)
 {
 	struct acs_radio_metrics *m;
 	struct acs_radio_metrics_entry *last, *next;
@@ -1528,17 +1533,21 @@ static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t
 	timestamp_update(&m->time);
 	m->anpi = ewma(anpi, m->anpi, 60);
 	m->obss = ewma(obss, m->obss, 60);
+	m->tx = ewma(tx, m->tx, 60);
+	m->rx = ewma(rx, m->rx, 60);
 
 	last = &m->entry[m->idx];
 
-	cntlr_trace(LOG_CHANNEL, "radio ewma metrics " MACFMT " anpi %u obss %u\n",
-		    MAC2STR(r->radio_el->macaddr), m->anpi, m->obss);
+	cntlr_trace(LOG_CHANNEL, "radio ewma metrics " MACFMT " anpi %u obss %u tx %u rx %u\n",
+		    MAC2STR(r->radio_el->macaddr), m->anpi, m->obss, m->tx, m->rx);
 
 	/* Update ring buffer */
 	if (timestamp_invalid(&last->time)) {
 		timestamp_update(&last->time);
 		last->anpi = m->anpi;
 		last->obss = m->obss;
+		last->tx = m->tx;
+		last->rx = m->rx;
 	}
 
 	/* Save/check data to ring buffer each 300 seconds */
@@ -1551,10 +1560,14 @@ static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t
 		timestamp_update(&next->time);
 		next->anpi = m->anpi;
 		next->obss = m->obss;
+		next->tx = m->tx;
+		next->rx = m->rx;
 
-		cntlr_dbg(LOG_CHANNEL, "metrics[%u] radio " MACFMT " anpi %u (%d) obss %u (%d)\n",
+		cntlr_dbg(LOG_CHANNEL, "metrics[%u] radio " MACFMT " anpi %u (%d) obss %u (%d) tx %u (%d) rx %u (%d)\n",
 			  m->idx, MAC2STR(r->radio_el->macaddr), next->anpi,
-			  next->anpi - last->anpi, next->obss, next->obss - last->obss);
+			  next->anpi - last->anpi, next->obss, next->obss - last->obss,
+			  next->tx, next->tx - last->tx,
+			  next->rx, next->rx - last->rx);
 
 		/* If other BSS busy increase - worth to check it (100% == 255) */
 		if (next->obss - last->obss > 30)
@@ -1569,13 +1582,14 @@ static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t
 }
 
 void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
-			     uint8_t anpi, uint8_t obss)
+			     uint8_t anpi, uint8_t obss,
+			     uint8_t tx, uint8_t rx)
 {
 	struct acs_params *acs;
 	struct acs_cac_data *cac;
 
-	cntlr_trace(LOG_CHANNEL, "new radio metrics node " MACFMT " radio " MACFMT " anpi %u busy %u\n",
-		    MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr), anpi, obss);
+	cntlr_trace(LOG_CHANNEL, "new radio metrics node " MACFMT " radio " MACFMT " anpi %u busy %u tx %u rx %u\n",
+		    MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr), anpi, obss, tx, rx);
 
 	cac = cntlr_radio_get_last_cac(r);
 	if (!cac)
@@ -1600,7 +1614,7 @@ void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
 		return;
 
 	/* Store data for future use/compare */
-	if (!cntlr_acs_radio_add_and_check_metrics(r, anpi, obss))
+	if (!cntlr_acs_radio_add_and_check_metrics(r, anpi, obss, tx, rx))
 		return;
 
 	/* Smth changed in current channel noise/busy */

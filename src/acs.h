@@ -35,7 +35,7 @@ void cntlr_acs_cac_completion(struct netif_radio *r, uint8_t classid,
 			      uint8_t channel, uint8_t status);
 void cntlr_acs_channel_pref_report(struct node *n, struct netif_radio *r);
 void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
-			     uint8_t anpi, uint8_t obss);
+			     uint8_t anpi, uint8_t obss, uint8_t tx, uint8_t rx);
 void cntlr_acs_scan_report(struct node *n, struct netif_radio *r, uint16_t mid);
 void cntlr_acs_dev_supp_opclass(struct node *n, struct netif_radio *r);
 
