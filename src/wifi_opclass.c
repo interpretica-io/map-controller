@@ -195,7 +195,7 @@ static const struct wifi_radio_opclass e4 = {
 		{
 			.id = 124,
 			.band = 5,
-			.bandwidth = 40,
+			.bandwidth = 20,
 			.num_channel = 4,
 			.channel = {
 				{ .channel = 149, .ctrl_channels = {149}},
