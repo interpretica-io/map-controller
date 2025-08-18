@@ -3155,8 +3155,44 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu, struct node *n)
 int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu,
 				       struct node *n)
 {
-	/* TODO: implement */
 	trace("%s: --->\n", __func__);
+
+	struct controller *c = (struct controller *) cntlr;
+	struct tlv_backhaul_steer_resp *resp;
+	struct tlv_error_code *err;
+	struct tlv *tv[BH_STA_STEER_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
+	char ev_data[512] = {0};
+
+	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
+		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
+		return -1;
+	}
+
+	/* If a Multi-AP Controller receives a Backhaul Steering Response message,
+	 * then it shall respond within one second with a 1905 Ack message.
+	 */
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
+
+	resp = (struct tlv_backhaul_steer_resp *)tv[BH_STA_STEER_RESP_BACKHAUL_STEERING_RESPONSE_IDX][0]->data;
+
+	/* Error Code TLV */
+	err = (tv[BH_STA_STEER_RESP_ERROR_CODE_IDX][0]) ?
+			(struct tlv_error_code *)tv[BH_STA_STEER_RESP_ERROR_CODE_IDX][0]->data : NULL;
+
+	dbg("Backhaul Steering Response: agent: " MACFMT " mac address: " MACFMT " target_bssid: " MACFMT " result: %u\n",
+			MAC2STR(n->almacaddr), MAC2STR(resp->macaddr), MAC2STR(resp->target_bssid), err ? err->reason : resp->result);
+
+	snprintf(ev_data, sizeof(ev_data),
+			 "{\"agent\":\""MACFMT"\""
+			 ",\"macaddr\":\""MACFMT"\""
+			 ",\"target_bssid\":\""MACFMT"\""
+			 ",\"result\":%u}",
+			 MAC2STR(n->almacaddr), MAC2STR(resp->macaddr), MAC2STR(resp->target_bssid),
+			 err ? err->reason : resp->result);
+
+	cntlr_notify_event(c, "backhaul_steer_result", ev_data);
+
 	return 0;
 }
 
