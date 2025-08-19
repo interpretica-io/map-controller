@@ -851,7 +851,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		c->initial_channel_scan = (enbl == 1) ? true : false;
 	}
 
-#define DEFAULT_STALE_STA_TIMEOUT (30 * 86400) /* Default 30days */
+#define DEFAULT_STALE_STA_TIMEOUT (20 * 86400) /* Default 20days */
 
 	if (tb[CNTLR_STALE_STA_TIMEOUT]) {
 		const char *val = tb[CNTLR_STALE_STA_TIMEOUT]->v.string;
