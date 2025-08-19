@@ -851,19 +851,16 @@ static int cntlr_config_get_base(struct controller_config *c,
 		c->initial_channel_scan = (enbl == 1) ? true : false;
 	}
 
-#define DEFAULT_STALE_STA_TIMEOUT (20 * 86400) /* Default 20days */
-
+	c->stale_sta_timeout = MAX_STALE_STA_TIMEOUT;
 	if (tb[CNTLR_STALE_STA_TIMEOUT]) {
 		const char *val = tb[CNTLR_STALE_STA_TIMEOUT]->v.string;
+		int tm = time_str_to_sec(val);
 
-		c->stale_sta_timeout = time_str_to_sec(val);
-		if (c->stale_sta_timeout == -1)
-			c->stale_sta_timeout = DEFAULT_STALE_STA_TIMEOUT;
-		cntlr_dbg(LOG_MISC, "|%s:%d| Parsed stale_sta_timeout: %d seconds\n", __func__, __LINE__, c->stale_sta_timeout);
-        } else {
-                c->stale_sta_timeout = DEFAULT_STALE_STA_TIMEOUT;
-                cntlr_dbg(LOG_MISC, "|%s:%d| Set default stale_sta_timeout as 30 days (%d seconds)\n", __func__, __LINE__, c->stale_sta_timeout);
-        }
+		if (tm > 0 && tm < MAX_STALE_STA_TIMEOUT)
+			c->stale_sta_timeout = tm;
+	}
+	cntlr_dbg(LOG_MISC, "|%s:%d| stale_sta_timeout set to %d seconds\n",
+		  __func__, __LINE__, c->stale_sta_timeout);
 
 	if (tb[CNTLR_PRIMARY_VID]) {
 		const char *val = tb[CNTLR_PRIMARY_VID]->v.string;
