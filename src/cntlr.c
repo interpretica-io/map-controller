@@ -1836,7 +1836,9 @@ void run_controller(void *opts)
 		return;
 
 	memcpy(&c->log, lopts, sizeof(*lopts));
-	restart_logging(&c->log);
+	if (c->log.level > LOGLEVEL_UNSET)
+		restart_logging(&c->log);
+
 	cntlr_info(LOG_MISC,
 		   "Starting Controller build %s %s, EasyMesh ver%d.\n",
 		   __DATE__, __TIME__, EASYMESH_VERSION);

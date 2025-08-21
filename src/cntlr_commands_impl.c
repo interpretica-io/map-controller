@@ -123,6 +123,7 @@ int COMMAND(log)(void *priv, void *args, void *out)
 	struct blob_attr *tb[NUM_ATTRS_LOG];
 	int ret = 0;
 	void *a;
+	bool restart = false;
 
 
 	ret = controller_command_parse("log", args, tb);
@@ -152,24 +153,25 @@ int COMMAND(log)(void *priv, void *args, void *out)
 	if (tb[LOG_ATTR_LEVEL]) {
 		uint32_t loglevel = blobmsg_get_u32(tb[LOG_ATTR_LEVEL]);
 
-		if (loglevel <= LOGLEVEL_TRACE)
+		if (loglevel <= LOGLEVEL_MAX && loglevel != c->log.level) {
 			c->log.level = loglevel;
+			restart = true;
+		}
 	}
 
 	if (tb[LOG_ATTR_FEATURE]) {
 		const char *fstr = blobmsg_data(tb[LOG_ATTR_FEATURE]);
-		uint32_t feature_orig = c->log.features;
-		uint32_t feature = feature_orig;
+		uint32_t features = c->log.features;
 		char *str, *s, *tmp;
 
 		str = strdup(fstr);
 		foreach_token_r(s, str, tmp, ", ") {
 			if (s[0] == '+') {
-				feature |= logfeature_to_enum(s+1);
+				features |= logfeature_to_enum(s+1);
 			} else if (s[0] == '-') {
-				feature &= ~logfeature_to_enum(s+1);
+				features &= ~logfeature_to_enum(s+1);
 			} else if (s[0] == '*' || !strncmp(s, "all", 3)) {
-				feature |= LOG_FEATURE_ALL;
+				features |= LOG_FEATURE_ALL;
 			} else {
 				ret = -1;
 				break;
@@ -177,10 +179,14 @@ int COMMAND(log)(void *priv, void *args, void *out)
 		}
 
 		free(str);
-		c->log.features = ret ? feature_orig : feature;
+
+		if (!ret && features != c->log.features) {
+			c->log.features = features;
+			restart = true;
+		}
 	}
 
-	if (tb[LOG_ATTR_LEVEL] || tb[LOG_ATTR_FEATURE])
+	if (restart)
 		restart_logging(&c->log);
 
 	blobmsg_add_string(bb, "status", !ret ? "ok" : "fail");

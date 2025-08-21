@@ -35,17 +35,20 @@ enum {
 
 /* log levels */
 enum {
+	LOGLEVEL_UNSET = -1,
 	LOGLEVEL_ERROR,
 	LOGLEVEL_WARN,
 	LOGLEVEL_INFO,
 	LOGLEVEL_DEBUG,
 	LOGLEVEL_TRACE,
+
+	LOGLEVEL_MAX = LOGLEVEL_TRACE,
 };
 
 #define LOG_FEATURE(x)	BIT(x)
 #define LOG_FEATURE_ALL	BIT(LOG_DEFAULT) | (BIT(LOG_DEFAULT) - 1)
 
-#define DEFAULT_LOGLEVEL	LOGLEVEL_INFO
+#define DEFAULT_LOGLEVEL       LOGLEVEL_INFO
 
 struct log_options {
 	uint32_t features;

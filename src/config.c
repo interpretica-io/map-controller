@@ -696,8 +696,10 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 
 	cfg->steer.plugin_enabled = true;
 	cfg->steer.plugin_policy = STEER_PLUGIN_POLICY_OR;
-	INIT_LIST_HEAD(&cfg->steerplugins);
 
+	cfg->debug_level = LOGLEVEL_UNSET;
+
+	INIT_LIST_HEAD(&cfg->steerplugins);
 #if (EASYMESH_VERSION > 2)
 	INIT_LIST_HEAD(&cfg->qos.rule);
 	INIT_LIST_HEAD(&cfg->qos.policy.mscs_disallowed);
@@ -706,6 +708,7 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 #if (EASYMESH_VERSION >= 6)
 	INIT_LIST_HEAD(&cfg->mldlist);
 #endif
+
 	return 0;
 }
 
@@ -747,6 +750,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		[CNTRL_MAX_NODE_BH_HOPS] = { .name = "max_node_bh_hops", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
+	struct controller *ctrl = container_of(c, struct controller, cfg);
 	char uuidstr[37] = {0};
 	char *endptr = NULL;
 
@@ -810,6 +814,38 @@ static int cntlr_config_get_base(struct controller_config *c,
 		c->has_registrar_6g = !strstr(val, "6") ? false : true;
 		c->has_registrar_5g = !strstr(val, "5") ? false : true;
 		c->has_registrar_2g = !strstr(val, "2") ? false : true;
+	}
+
+	if (tb[CNTLR_DEBUG]) {
+		int lvl = strtol(tb[CNTLR_DEBUG]->v.string, NULL, 10);
+
+		lvl = ((lvl <= LOGLEVEL_MAX) ? lvl : LOGLEVEL_MAX);
+		if (lvl >= 0) {
+			if (lvl != ctrl->log.level &&
+					(c->debug_level > LOGLEVEL_UNSET || ctrl->log.level == LOGLEVEL_UNSET)) {
+				/* verbosity changed in config at runtime
+				 * OR first cfg load and verbosity not provided via cmd (no -v)
+				 */
+				ctrl->log.level = lvl;
+				restart_logging(&ctrl->log);
+				cntlr_info(LOG_MISC,
+					   "%s: log.level set to %d\n", __func__, lvl);
+			}
+			c->debug_level = lvl;
+		}
+	} else {
+		/* debug option missing in config */
+		if (ctrl->log.level != DEFAULT_LOGLEVEL &&
+			(c->debug_level > LOGLEVEL_UNSET || ctrl->log.level == LOGLEVEL_UNSET)) {
+				/* verbosity removed from config at runtime
+				 * OR first cfg load and verbosity not provided via cmd (no -v)
+				 */
+				ctrl->log.level = DEFAULT_LOGLEVEL;
+				restart_logging(&ctrl->log);
+				cntlr_info(LOG_MISC,
+					   "%s: log.level set to default (%d)\n", __func__, DEFAULT_LOGLEVEL);
+			}
+		c->debug_level = DEFAULT_LOGLEVEL;
 	}
 
 	if (tb[CNTLR_RESEND_NUM]) {

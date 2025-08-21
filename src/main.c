@@ -63,7 +63,7 @@ int main(int argc, char **argv)
 		.logfile = NULL,
 		.logfile_isfifo = false,
 		.syslogging = false,
-		.level = DEFAULT_LOGLEVEL,
+		.level = LOGLEVEL_UNSET,
 		.features = LOG_FEATURE_ALL,
 	};
 	struct option lgopts[] = {
@@ -93,7 +93,8 @@ int main(int argc, char **argv)
 			ubus_socket = optarg;
 			break;
 		case 'v':
-			lopts.level++;
+			if (lopts.level < LOGLEVEL_MAX)
+				lopts.level++;
 			break;
 		case 'l':
 			lopts.syslogging = true;
