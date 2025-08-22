@@ -1835,38 +1835,12 @@ void run_controller(void *opts)
 	if (!c)
 		return;
 
-	memcpy(&c->log, lopts, sizeof(*lopts));
-	if (c->log.level > LOGLEVEL_UNSET)
-		restart_logging(&c->log);
+	c->num_nodes = 0;
 
-	cntlr_info(LOG_MISC,
-		   "Starting Controller build %s %s, EasyMesh ver%d.\n",
-		   __DATE__, __TIME__, EASYMESH_VERSION);
-
-	cntlr_dbg(LOG_MISC, "%s: cntlr = %p\n", __func__, c);
-
-	uloop_init();
-	ctx = ubus_connect(ubus_socket);
-	if (!ctx) {
-		err("Failed to connect to ubus\n");
-		free(c);
-		stop_logging();
-		return;
-	}
-	c->ubus_ctx = ctx;
 	INIT_LIST_HEAD(&c->nodelist);
 	INIT_LIST_HEAD(&c->bcnreqlist);
-	c->num_nodes = 0;
 	INIT_LIST_HEAD(&c->linklist);
 	INIT_LIST_HEAD(&c->sclist);
-
-	init_topology(&c->topology);
-
-	cmdu_ackq_init(&c->cmdu_ack_q);
-	c->cmdu_ack_q.timeout_cb = cntlr_ackq_timeout_cb;
-	c->cmdu_ack_q.delete_cb = cntlr_ackq_delete_cb;
-
-	ubus_add_uloop(ctx);
 
 #if (EASYMESH_VERSION > 2)
 	{
@@ -1878,12 +1852,12 @@ void run_controller(void *opts)
 		ret = dpp_init(&c->dpp, argc, argv);
 		if (ret) {
 			cntlr_dbg(LOG_DPP, "Failed to init dpp context\n");
-			goto out_exit;
+			free(c);
+			return;
 		}
 
 		dpp_register_cb(c->dpp, dpp_frame_handler);
 		dpp_set_ctx_private_data(c->dpp, c);
-
 #endif
 #if 0
 		dpp_cntlr_read_uris(c);
@@ -1891,15 +1865,36 @@ void run_controller(void *opts)
 	}
 #endif
 
+	memcpy(&c->log, lopts, sizeof(*lopts));
 	cntlr_config_defaults(c, &c->cfg);
+	cntlr_resync_config(c, false);
+
+	cntlr_info(LOG_MISC,
+		   "Starting Controller build %s %s, EasyMesh ver%d.\n",
+		   __DATE__, __TIME__, EASYMESH_VERSION);
+
+	cntlr_dbg(LOG_MISC, "%s: cntlr = %p\n", __func__, c);
+
+	uloop_init();
+	ctx = ubus_connect(ubus_socket);
+	if (!ctx) {
+		err("Failed to connect to ubus\n");
+		goto out_exit;
+	}
+	c->ubus_ctx = ctx;
 
 	ret = cntlr_get_ieee1905_almac(c, c->almacaddr);
 	if (ret)
 		goto out_exit;
-
 	memcpy(c->cfg.id, c->almacaddr, 6);
 
-	cntlr_resync_config(c, false);
+	init_topology(&c->topology);
+
+	cmdu_ackq_init(&c->cmdu_ack_q);
+	c->cmdu_ack_q.timeout_cb = cntlr_ackq_timeout_cb;
+	c->cmdu_ack_q.delete_cb = cntlr_ackq_delete_cb;
+
+	ubus_add_uloop(ctx);
 
 	if (!c->cfg.enabled)
 		goto out_exit;

@@ -750,7 +750,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 		[CNTRL_MAX_NODE_BH_HOPS] = { .name = "max_node_bh_hops", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
-	struct controller *ctrl = container_of(c, struct controller, cfg);
 	char uuidstr[37] = {0};
 	char *endptr = NULL;
 
@@ -820,31 +819,10 @@ static int cntlr_config_get_base(struct controller_config *c,
 		int lvl = strtol(tb[CNTLR_DEBUG]->v.string, NULL, 10);
 
 		lvl = ((lvl <= LOGLEVEL_MAX) ? lvl : LOGLEVEL_MAX);
-		if (lvl >= 0) {
-			if (lvl != ctrl->log.level &&
-					(c->debug_level > LOGLEVEL_UNSET || ctrl->log.level == LOGLEVEL_UNSET)) {
-				/* verbosity changed in config at runtime
-				 * OR first cfg load and verbosity not provided via cmd (no -v)
-				 */
-				ctrl->log.level = lvl;
-				restart_logging(&ctrl->log);
-				cntlr_info(LOG_MISC,
-					   "%s: log.level set to %d\n", __func__, lvl);
-			}
+		if (lvl >= 0)
 			c->debug_level = lvl;
-		}
 	} else {
 		/* debug option missing in config */
-		if (ctrl->log.level != DEFAULT_LOGLEVEL &&
-			(c->debug_level > LOGLEVEL_UNSET || ctrl->log.level == LOGLEVEL_UNSET)) {
-				/* verbosity removed from config at runtime
-				 * OR first cfg load and verbosity not provided via cmd (no -v)
-				 */
-				ctrl->log.level = DEFAULT_LOGLEVEL;
-				restart_logging(&ctrl->log);
-				cntlr_info(LOG_MISC,
-					   "%s: log.level set to default (%d)\n", __func__, DEFAULT_LOGLEVEL);
-			}
 		c->debug_level = DEFAULT_LOGLEVEL;
 	}
 
@@ -3300,6 +3278,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 	struct uci_package *pkg;
 	struct uci_element *e;
 	struct controller_config old = {0};
+	bool first_load = !!(cfg->debug_level == LOGLEVEL_UNSET);
 	uint32_t diff = 0;
 
 	ctx = uci_alloc_context();
@@ -3362,6 +3341,19 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 				}
 			}
 		}
+	}
+
+	if (first_load && c->log.level != LOGLEVEL_UNSET) {
+		/* verbosity explicitly set with -v cmd option */
+		restart_logging(&c->log);
+		cntlr_info(LOG_MISC, "%s: log.level set to %d\n",
+			   __func__, c->log.level);
+	} else if (c->log.level != cfg->debug_level) {
+		/* verbosity changed at runtime or no -v option */
+		c->log.level = cfg->debug_level;
+		restart_logging(&c->log);
+		cntlr_info(LOG_MISC, "%s: log.level changed to %d\n",
+			   __func__, c->log.level);
 	}
 
 #if (EASYMESH_VERSION >= 6)
