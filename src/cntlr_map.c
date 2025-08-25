@@ -141,22 +141,23 @@ int send_dpp_cce_indication_all(struct controller *c, bool advertise)
 int handle_topology_discovery(void *cntlr, struct cmdu_buff *cmdu,
 				  struct node *n)
 {
+	trace("%s: --->\n", __func__);
+
 	struct controller *c = (struct controller *) cntlr;
 	uint8_t almacaddr[6] = {0};
 	struct tlv_aladdr *aladdr;
 	struct tlv *t;
-	trace("%s: --->\n", __func__);
 
 	t = map_cmdu_get_tlv(cmdu, TLV_TYPE_AL_MAC_ADDRESS_TYPE);
 	if (!t) {
-		dbg("%s: Ignore malformed Topology Discovery\n", __func__);
+		warn("%s: Ignore malformed Topology Discovery\n", __func__);
 		return -1;
 	}
 
 	aladdr = (struct tlv_aladdr *)t->data;
 	memcpy(almacaddr, aladdr->macaddr, 6);
 	if (hwaddr_is_zero(almacaddr)) {
-		trace("%s: Discard Topology Discovery from aladdr = 0\n", __func__);
+		warn("%s: Discard Topology Discovery from aladdr = 0\n", __func__);
 		return -1;
 	}
 
@@ -173,6 +174,8 @@ int handle_topology_discovery(void *cntlr, struct cmdu_buff *cmdu,
 int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				  struct node *n)
 {
+	trace("%s: --->\n", __func__);
+
 	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tv[2][TLV_MAXNUM] = {0};
 	uint8_t almacaddr[6] = {0};
@@ -180,17 +183,16 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 	struct sta *s = NULL;
 	struct tlv *t;
 
-	trace("%s: --->\n", __func__);
 	t = map_cmdu_get_tlv(cmdu, TLV_TYPE_AL_MAC_ADDRESS_TYPE);
 	if (!t) {
-		dbg("%s: Ignore malformed Topology Notification\n", __func__);
+		warn("%s: Ignore malformed Topology Notification\n", __func__);
 		return -1;
 	}
 
 	aladdr = (struct tlv_aladdr *)t->data;
 	memcpy(almacaddr, aladdr->macaddr, 6);
 	if (hwaddr_is_zero(almacaddr)) {
-		trace("%s: Discard Topology Notification from aladdr = 0\n", __func__);
+		dbg("%s: Discard Topology Notification from aladdr = 0\n", __func__);
 		return -1;
 	}
 
@@ -202,8 +204,8 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 	}
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -219,7 +221,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 		fh = cntlr_find_fbss(c, ev->bssid);
 		bh = cntlr_find_bbss(c, ev->bssid);
 		if (!fh && !bh) {
-			cntlr_dbg(LOG_STA,
+			cntlr_warn(LOG_STA,
 				  "%s: Ignore unknown STA " MACFMT " %sassociation event on bssid " MACFMT "\n",
 				  __func__,
 				  MAC2STR(ev->macaddr),
@@ -270,7 +272,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 				s = cntlr_add_sta(c, c->sta_table, ev->macaddr);
 				if (!s) {
-					cntlr_dbg(LOG_STA, "%s: failed to add STA " MACFMT "\n",
+					cntlr_warn(LOG_STA, "%s: failed to add STA " MACFMT "\n",
 						  __func__, MAC2STR(ev->macaddr));
 					return -1;
 				}
@@ -288,7 +290,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 					cmdu_free(txcmdu);
 				}
 			} else {
-				cntlr_dbg(LOG_STA,
+				cntlr_warn(LOG_STA,
 					  "Ignore unknown STA " MACFMT " disassoc event\n",
 					  MAC2STR(ev->macaddr));
 				return 0;
@@ -327,6 +329,8 @@ int handle_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 
 int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
+	trace("%s: --->\n", __func__);
+
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[TOPOLOGY_RESPONSE_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	struct bh_topology_dev *bh_topo_dev = NULL;
@@ -334,13 +338,11 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	uint8_t neigh_tlv_cnt = 0;
 	uint16_t tlv_lengths[TLV_MAXNUM] = { 0 };
 
-	trace("%s: --->\n", __func__);
-
 	cntlr_set_link_profile(c, n, cmdu);
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -451,8 +453,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				offset += 6; /* macaddr */
 				ssidlen = tv_data[offset];
 				if (ssidlen > 32) {
-					dbg("%s: Discard Topology Response. Invalid ssidlen %d in AP Operational BSS TLV\n",
-					    __func__, ssidlen);
+					warn("%s: Discard Topology Response. Invalid ssidlen %d \
+					     in AP Operational BSS TLV\n", __func__, ssidlen);
 					return -1;
 				}
 				offset += 1; /* ssidlen */
@@ -618,7 +620,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 					s = cntlr_add_sta(c, c->sta_table, macaddr);
 					if (!s) {
-						cntlr_dbg(LOG_STA, "%s: failed to add STA " MACFMT "\n",
+						cntlr_warn(LOG_STA, "%s: failed to add STA " MACFMT "\n",
 							  __func__, MAC2STR(macaddr));
 						continue;
 					}
@@ -633,7 +635,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 					memcpy(s->de_sta->bssid, bssid, 6);
 					node_add_sta(n, s);
-					cntlr_dbg(LOG_STA, "%s: STA " MACFMT " connected to Node " MACFMT "\n",
+					cntlr_info(LOG_STA, "%s: STA " MACFMT " connected to Node " MACFMT "\n",
 						  __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
 
 					txcmdu = cntlr_gen_client_caps_query(c,
@@ -677,7 +679,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 	/* Check opclass preferency age */
 	if (cntlr_node_pref_opclass_expired(n, 300)) {
-		cntlr_trace(LOG_CHANNEL, "node " MACFMT " pref opclass expired\n", MAC2STR(n->almacaddr));
+		cntlr_dbg(LOG_CHANNEL, "node " MACFMT " pref opclass expired\n", MAC2STR(n->almacaddr));
 		cntlr_send_channel_preference_query(c, n->almacaddr);
 	}
 
@@ -790,7 +792,7 @@ void send_cmdu_cb(struct ubus_request *req, int type, struct blob_attr *msg)
 	char *str;
 
 	if (!msg || !req->priv) {
-		fprintf(stderr, "%s:Message received is NULL\n", __func__);
+		err("%s:Message received is NULL\n", __func__);
 		return;
 	}
 
@@ -807,7 +809,7 @@ void send_cmdu_cb(struct ubus_request *req, int type, struct blob_attr *msg)
 
 	if (json_object_object_get_ex(jobj, "mid", &tmp)) {
 		*mid = json_object_get_int(tmp);
-		fprintf(stdout, "%s:%d cntlr map-mid:%d\n", __func__, __LINE__, *mid); // typo ||
+		dbg("%s: cntlr map-mid:%d\n", __func__, *mid); // typo ||
 	}
 
 	json_object_put(jobj);
@@ -858,7 +860,7 @@ int send_cmdu_ubus(struct controller *c, struct cmdu_buff *cmdu)
 	}
 
 	if (ubus_lookup_id(c->ubus_ctx, "ieee1905", &id)) {
-		trace("[%s:%d] not present ieee1905", __func__, __LINE__);
+		warn("%s: not present ieee1905", __func__);
 		goto out;
 	}
 
@@ -867,8 +869,7 @@ int send_cmdu_ubus(struct controller *c, struct cmdu_buff *cmdu)
 				&msgid,
 				1000);
 	if (ret) {
-		trace("[%s:%d] ubus call failed for |ieee1905 send|",
-					__func__, __LINE__);
+		warn("%s: ubus call failed for |ieee1905 send|", __func__);
 		goto out;
 	}
 
@@ -899,7 +900,7 @@ int send_frag_scheme_ubus(struct controller *c, uint8_t *origin, int frag_scheme
 	blobmsg_add_u32(&b, "mode", (uint32_t)frag_scheme);
 
 	if (ubus_lookup_id(c->ubus_ctx, "ieee1905", &id)) {
-		trace("[%s:%d] not present ieee1905", __func__, __LINE__);
+		warn("%s: not present ieee1905", __func__);
 		goto out;
 	}
 
@@ -908,8 +909,7 @@ int send_frag_scheme_ubus(struct controller *c, uint8_t *origin, int frag_scheme
 	                  &msgid,
 	                  1000);
 	if (ret) {
-		trace("[%s:%d] ubus call failed for |ieee1905 send|",
-		      __func__, __LINE__);
+		warn("%s: ubus call failed for |ieee1905 send|", __func__);
 		goto out;
 	}
 
@@ -973,8 +973,8 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 	if (old_mid == 0)
 		cmdu_set_mid(cmdu, msgid);
 	else if (old_mid != msgid)
-		warn("msgid differs %d %d for cmdu %04x\n", old_mid, msgid,
-		     cmdu_get_type(cmdu));
+		dbg("msgid differs %d %d for cmdu %04x\n", old_mid, msgid,
+		    cmdu_get_type(cmdu));
 
 	if (cookie) {
 		ret = cmdu_ackq_enqueue(&a->cmdu_ack_q, resp_type,
@@ -1009,15 +1009,14 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 	for (i = 0; i <= ss->num_services; i++) {
 		if (ss->services[i] == SUPPORTED_SERVICE_MULTIAP_AGENT) {
 			if (c->state == CNTLR_INIT) {
-				dbg("|%s:%d| Discard ap-autoconfig search from"\
-						" agent during INIT phase\n",
-						__func__, __LINE__);
+				info("%s: Discard ap-autoconfig search from"\
+				     " agent during INIT phase\n", __func__);
 				return -1;
 			}
 		} else if (ss->services[i] == SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
 			if (!memcmp(almacaddr, c->almacaddr, 6)) {
-				trace("%s: Discard ap-autoconfig search"\
-						" from self\n", __func__);
+				dbg("%s: Discard ap-autoconfig search"\
+				     " from self\n", __func__);
 				return -1;
 			}
 
@@ -1062,8 +1061,8 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 				cntlr_notify_event_raw(c, "map.controller", data);
 			}
 		} else {
-			dbg("|%s:%d| Invalid Supported Service value, return\n",
-					__func__, __LINE__);
+			warn("%s: Invalid Supported Service value %d, return\n",
+			     __func__, ss->services[i]);
 			return -1;
 		}
 	}
@@ -1075,6 +1074,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 				struct node *n)
 {
 	trace("%s: --->\n", __func__);
+
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_autoconfig_band *freq;
 	struct tlv_aladdr *aladdr;
@@ -1128,9 +1128,8 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	cntlr_set_link_profile(c, n, rx_cmdu);
 
 	if (!map_cmdu_validate_parse(rx_cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		cntlr_dbg(LOG_APCFG,
-			  "%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-			  __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -1205,7 +1204,9 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 		hashlen = tv[6][0]->data[offset++];
 		hash = &tv[6][0]->data[offset];
 
+#ifdef DEBUG
 		dump(hash, hashlen, "AP-autoconfig search chirp hash");
+#endif /* DEBUG */
 #ifdef USE_LIBDPP
 		hash_known = dpp_is_peer_bootstrap_hash_known(c->dpp, hash, NULL);
 		if (hash_known) {
@@ -1218,7 +1219,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 								DPP_EVENT_RX_FRAME,
 								0, NULL);
 			} else {
-				cntlr_dbg(LOG_DPP,
+				cntlr_warn(LOG_DPP,
 					  "%s: Failed to process virt presence announcement!\n",
 					  __func__);
 			}
@@ -1263,6 +1264,7 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
+
 	struct tlv *tv[AP_AUTOCONFIGURATION_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	struct controller *c = (struct controller *)cntlr;
 	bool has_cntlr = false;
@@ -1274,8 +1276,8 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct
 	cntlr_set_link_profile(c, n, rx_cmdu);
 
 	if (!map_cmdu_validate_parse(rx_cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -1309,7 +1311,7 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct
 		uint32_t uci_obj;
 		int res;
 
-		cntlr_dbg(LOG_APCFG, "%s: Disable and exit\n", __func__);
+		cntlr_info(LOG_APCFG, "%s: Disable and exit\n", __func__);
 		set_value_by_string("mapcontroller", "controller", "enabled", "0",
 				UCI_TYPE_STRING);
 		res = ubus_lookup_id(c->ubus_ctx, "uci", &uci_obj);
@@ -1350,6 +1352,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 			     struct node *n)
 {
 	trace("%s: --->\n", __func__);
+
 	struct tlv *tv[AP_AUTOCONFIGURATION_WSC_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	uint8_t wildcard[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 	struct controller *c = (struct controller *)cntlr;
@@ -1359,8 +1362,8 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 	uint8_t wsc_mtype = 0;
 
 	if (!map_cmdu_validate_parse(rx_cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -1388,7 +1391,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 
 	np = cntlr_get_node_policy(&c->cfg, rx_cmdu->origin);
 	if (!np) {
-		cntlr_dbg(LOG_APCFG, "%s: missing policy for node " MACFMT
+		cntlr_warn(LOG_APCFG, "%s: missing policy for node " MACFMT
 			  "not sending policy config request\n", __func__,
 			  MAC2STR(rx_cmdu->origin));
 		return -1;
@@ -1418,8 +1421,8 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	trace("parsing 1905 ack |" MACFMT "|\n", MAC2STR(cmdu->origin));
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -1544,16 +1547,19 @@ static int cntlr_parse_radio_cac_caps(struct controller *c, struct node *n, stru
 int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
-	trace("parsing AP capabilities of |" MACFMT "|\n", MAC2STR(cmdu->origin));
+
 	int index = 0;
 	int i = 0;
 	int offset = 0;
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[AP_CAPABILITY_REPORT_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 
+	trace("%s: parsing AP capabilities of |" MACFMT "|\n",
+	      __func__, MAC2STR(cmdu->origin));
+
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 	/*
@@ -1725,16 +1731,16 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 
 int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
+	trace("%s: --->\n", __func__);
+
 	int idx, offset = 0;
 	int i, j;
 	struct tlv *tv[CHANNEL_PREF_REPORT_NUM_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 	struct netif_radio *r;
 
-	trace("%s: --->\n", __func__);
-
 	if(!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
+		     map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -1891,11 +1897,11 @@ int handle_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu, struct node
 	struct tlv *tv[CHANNEL_SELECTION_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	uint16_t mid;
 
-	cntlr_dbg(LOG_CHANNEL, "%s called\n", __func__);
+	cntlr_trace(LOG_CHANNEL, "%s called\n", __func__);
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse ( ..,EMP=%d) failed,  err = (%d) '%s'\n", __func__,
-		    n->map_profile, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse ( ..,EMP=%d) failed,  err = (%d) '%s'\n", __func__,
+		     n->map_profile, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -1924,6 +1930,8 @@ int handle_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu, struct node
 
 int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
+	trace("%s: --->\n", __func__);
+
 	int idx = 0;
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[OPER_CHANNEL_REPORT_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
@@ -1933,11 +1941,9 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	 * [1] MAP_TLV_SPATIAL_REUSE_REPORT
 	 */
 
-	trace("%s: --->\n", __func__);
-
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse ( ..,EMP=%d) failed,  err = (%d) '%s'\n", __func__,
-		    n->map_profile, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse ( ..,EMP=%d) failed,  err = (%d) '%s'\n", __func__,
+		     n->map_profile, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -2010,8 +2016,8 @@ int handle_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	uint16_t frame_len = 0;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed, err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed, err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 
 		return -1;
 	}
@@ -2056,7 +2062,7 @@ int handle_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 	s->de_sta->reassoc_frame = calloc(frame_len, sizeof(uint8_t));
 	if (!s->de_sta->reassoc_frame) {
-		trace("calloc of frame failed\n");
+		err("%s: calloc of frame failed\n", __func__);
 		return -1;
 	}
 	s->de_sta->reassoc_framelen = frame_len;
@@ -2068,6 +2074,7 @@ int handle_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
+
 	struct tlv *tv[AP_METRICS_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 	struct controller *c = (struct controller *)cntlr;
 	int idx;
@@ -2075,8 +2082,8 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	trace("AP Metrics Response from Node " MACFMT "\n", MAC2STR(cmdu->origin));
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -2246,13 +2253,14 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 int cntlr_request_usta_metrics(struct controller *c, uint8_t *agent_almacaddr,
 			       uint8_t *sta_macaddr, enum wifi_band band)
 {
+	cntlr_trace(LOG_STA, "%s: --->\n", __func__);
+
 	struct unassoc_sta_metric metrics[1] = {};
 	struct cmdu_buff *cmdu = NULL;
 	struct netif_radio *r;
 	struct node *n;
 	int i;
 
-	trace("%s: --->\n", __func__);
 	if (!c)
 		return -1;
 
@@ -2301,10 +2309,10 @@ int cntlr_request_usta_metrics(struct controller *c, uint8_t *agent_almacaddr,
 
 void cntlr_request_bcn_metrics_bsta(struct controller *c, struct sta *s, char *ssid)
 {
+	trace("%s: --->\n", __func__);
+
 	struct cmdu_buff *bcn_cmdu;
 	uint8_t wildcard_bssid[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
-
-	dbg("%s: --->\n", __func__);
 
 	bcn_cmdu = cntlr_gen_beacon_metrics_query(c, s->agent_almacaddr,
 						  s->macaddr, 0, 0,
@@ -2465,6 +2473,7 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
 				 struct node *n)
 {
 	trace("%s: --->\n", __func__);
+
 	struct tlv *tv[LINK_METRICS_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	int num = 0;
 	int ret;
@@ -2478,8 +2487,8 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
 
 	/* Parsing 1905 Link Metrics TLV */
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
+		     map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -2490,13 +2499,13 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
 
 		if (hwaddr_is_zero(txl->aladdr) ||
 			hwaddr_is_zero(txl->neighbor_aladdr)) {
-			trace("%s: Discard Tx-link response\n", __func__);
+			dbg("%s: Discard Tx-link response\n", __func__);
 			return -1;
 		}
 		/* Storing tx 1905 Link Metric data */
 		ret = cntlr_update_txlink_metric_data(c, txl, BUF_GET_BE16(tv[0][num]->len));
 		if (ret) {
-			trace("|cntlr_update_txlink_metric_data| Link not found!\n");
+			dbg("|cntlr_update_txlink_metric_data| Link not found!\n");
 			return -1;
 		}
 		num++;
@@ -2509,13 +2518,13 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
 
 		if (hwaddr_is_zero(rxl->aladdr) ||
 			hwaddr_is_zero(rxl->neighbor_aladdr)) {
-			trace("%s: Discard Tx-link response\n", __func__);
+			dbg("%s: Discard Tx-link response\n", __func__);
 			return -1;
 		}
 		/* Storing rx 1905 Link Metric data */
 		ret = cntlr_update_rxlink_metric_data(c, rxl, BUF_GET_BE16(tv[0][num]->len));
 		if (ret) {
-			trace("|cntlr_update_rxlink_metric_data| Link not found!\n");
+			dbg("|cntlr_update_rxlink_metric_data| Link not found!\n");
 			return -1;
 		}
 		num++;
@@ -2527,6 +2536,8 @@ int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
 int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				     struct node *n)
 {
+	cntlr_trace(LOG_STA, "%s: --->\n", __func__);
+
 	uint8_t inform_stalist[INFORM_STA_MAXNUM * 6] = {0};
 	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tv[ASSOC_STA_LINK_METRICS_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
@@ -2535,15 +2546,12 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 	int idx = 0;
 	int i;
 
-
-	trace("%s: --->\n", __func__);
-
 	cntlr_dbg(LOG_STA, "STA-Link Metrics Response from " MACFMT ", node %p\n",
 		  MAC2STR(cmdu->origin), n);
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
+		     map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -2664,10 +2672,10 @@ int cntlr_send_1905_acknowledge(void *cntlr,
 	struct cmdu_buff *rx_cmdu,
 	struct sta_error_response *sta_resp, uint32_t sta_count)
 {
+	trace("%s: --->\n", __func__);
+
 	struct cmdu_buff *response;
 	struct controller *c = (struct controller *) cntlr;
-
-	trace("%s: --->\n", __func__);
 
 	response = cntlr_gen_cmdu_1905_ack(c, rx_cmdu, sta_resp, sta_count);
 	if (!response)
@@ -2682,20 +2690,20 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 					     struct cmdu_buff *cmdu,
 					     struct node *n)
 {
+	trace("%s: --->\n", __func__);
+
 	uint8_t inform_stalist[INFORM_STA_MAXNUM * 6] = {0};
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[UNASTA_LINK_METRICS_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	int iidx = 0;
 	int i = 0;
 
-	trace("%s: --->\n", __func__);
-
 	if (!cntlr || !cmdu)
 		return -1;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
+		     map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -2797,6 +2805,8 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				   struct node *n)
 {
+	trace("%s: --->\n", __func__);
+
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_beacon_metrics_resp *resp;
 	struct tlv *tv[BEACON_METRICS_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
@@ -2804,14 +2814,12 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 	struct sta *s;
 	int i = 0;
 
-	trace("%s: --->\n", __func__);
-
 	if (!cntlr || !cmdu)
 		return -1;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
+		     map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -2861,7 +2869,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		}
 
 		if (!wifi_opclass_has_channel(elem->op_class, elem->channel)) {
-			cntlr_err(LOG_STA, "%s: Skip Beacon-Report with invalid channel/opclass: {%u/%u}\n",
+			cntlr_dbg(LOG_STA, "%s: Skip Beacon-Report with invalid channel/opclass: {%u/%u}\n",
 				  __func__, elem->channel, elem->op_class);
 
 			ppos = ppos + elem->tag_length + 2;
@@ -2876,7 +2884,7 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 
 		b = calloc(1, sizeof(*b));
 		if (!b) {
-			cntlr_dbg(LOG_STA, "%s: -ENOMEM\n", __func__);
+			cntlr_err(LOG_STA, "%s: -ENOMEM\n", __func__);
 			return -ENOMEM;
 		}
 
@@ -2931,6 +2939,8 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 				struct node *n)
 {
+	trace("%s: --->\n", __func__);
+
 	struct controller *c = (struct controller *) cntlr;
 	struct wifi_steer_history *attempt;
 	struct tlv_steer_btm_report *resp;
@@ -2938,14 +2948,12 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 	char ev_data[512] = {0};
 	struct sta *s;
 
-	trace("%s: --->\n", __func__);
-
 	if (!cntlr || !cmdu)
 		return -1;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
+		     map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -2980,7 +2988,7 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 					   resp->status == 0 ? resp->target_bssid[0] : NULL);
 
 	if (!attempt) {
-		cntlr_dbg(LOG_STEER,
+		cntlr_warn(LOG_STEER,
 			  "%s: Steering attempt for " MACFMT " not found for this Steering BTM Report\n",
 			  __func__, MAC2STR(resp->sta_macaddr));
 		return 0;
@@ -3055,6 +3063,8 @@ static int cntlr_hld_event(struct controller *c, uint8_t proto, uint8_t *data,
 
 int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu, struct node *n)
 {
+	trace("%s: --->\n", __func__);
+
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *t;
 	uint8_t proto;
@@ -3063,11 +3073,9 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu, struct node *n)
 	int ret;
 	uint8_t origin[6] = {0};
 
-	trace("%s: --->\n", __func__);
-
 	t = cmdu_peek_tlv(rx_cmdu, MAP_TLV_HIGHER_LAYER_DATA);
 	if (!t) {
-		dbg("%s: higher layer data TLV not found\n", __func__);
+		warn("%s: higher layer data TLV not found\n", __func__);
 		return -1;
 	}
 
@@ -3164,8 +3172,8 @@ int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu,
 	char ev_data[512] = {0};
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
-		    map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
+		     map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3180,8 +3188,11 @@ int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu,
 	err = (tv[BH_STA_STEER_RESP_ERROR_CODE_IDX][0]) ?
 			(struct tlv_error_code *)tv[BH_STA_STEER_RESP_ERROR_CODE_IDX][0]->data : NULL;
 
-	dbg("Backhaul Steering Response: agent: " MACFMT " mac address: " MACFMT " target_bssid: " MACFMT " result: %u\n",
-			MAC2STR(n->almacaddr), MAC2STR(resp->macaddr), MAC2STR(resp->target_bssid), err ? err->reason : resp->result);
+	cntlr_dbg(LOG_BSTEER,
+		  "%s: Backhaul Steering Response: agent: " MACFMT " mac address: " MACFMT \
+		  " target_bssid: " MACFMT " result: %u\n", __func__, MAC2STR(n->almacaddr),
+		  MAC2STR(resp->macaddr), MAC2STR(resp->target_bssid),
+		  err ? err->reason : resp->result);
 
 	snprintf(ev_data, sizeof(ev_data),
 			 "{\"agent\":\""MACFMT"\""
@@ -3208,8 +3219,8 @@ int get_tv_scan_from_cmdu(struct cmdu_buff *cmdu, struct tlv *tv_scan[], int *nu
 	};
 
 	if (cmdu_parse_tlv_single(cmdu, tv_scan, d_policy_scan, num_res)) {
-		dbg("%s: cmdu_parse_tlv_single failed,  err = (%d) '%s'\n",
-			__func__, map_error, map_strerror(map_error));
+		warn("%s: cmdu_parse_tlv_single failed,  err = (%d) '%s'\n",
+			 __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3222,7 +3233,7 @@ int get_tv_scan_from_cmdu(struct cmdu_buff *cmdu, struct tlv *tv_scan[], int *nu
 int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu,
 			       struct node *n)
 {
-	dbg("%s: --->\n", __func__);
+	trace("%s: --->\n", __func__);
 
 	int num_result = 256;
 	struct tlv *tv[CHAN_SCAN_REPORT_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
@@ -3235,8 +3246,8 @@ int handle_channel_scan_report(void *cntlr, struct cmdu_buff *cmdu,
 	int i;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3289,8 +3300,8 @@ int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu,
 		return -1;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
-			map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n", __func__,
+			 map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3351,8 +3362,8 @@ int handle_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu,
 	int i;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse( ..,EMP=%d) failed,  err = (%d) '%s'\n",
-		    __func__, n->map_profile, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse( ..,EMP=%d) failed,  err = (%d) '%s'\n",
+		     __func__, n->map_profile, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3394,8 +3405,8 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu,
 	struct controller *c = (struct controller *) cntlr;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse( ..,EMP=%d) failed,  err = (%d) '%s'\n", __func__,
-		    n->map_profile, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse( ..,EMP=%d) failed,  err = (%d) '%s'\n", __func__,
+		     n->map_profile, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3448,6 +3459,7 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 				     struct node *n)
 {
 	trace("%s: --->\n", __func__);
+
 	struct tlv *t;
 	struct tlv *tv[PROXIED_ENCAP_DPP_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 	struct tlv_1905_encap_dpp *encap;
@@ -3463,8 +3475,8 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 #endif
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3480,7 +3492,7 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 
 	/* Destination STA MAC Address */
 	if (!mac_present) {
-		err("DPP: Proxied encap are expected to contain enrollee MAC\n");
+		cntlr_err(LOG_DPP, "DPP: Proxied encap are expected to contain enrollee MAC\n");
 		return -1;
 	}
 
@@ -3493,8 +3505,10 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	frame = frm->frame;
 	framelen = BUF_GET_BE16(frm->len);
 
-	dbg("%s: Received frametype:%d from enrollee:"MACFMT"\n", __func__, frm->type, MAC2STR(enrollee));
+	cntlr_dbg(LOG_DPP, "%s: Received frametype:%d from enrollee:"MACFMT"\n", __func__, frm->type, MAC2STR(enrollee));
+#ifdef DEBUG
 	dump(frame, framelen, "DPP Frame Received");
+#endif /* DEBUG */
 	switch (frm->type) {
 #ifdef DPP_RELAY_CHRIP_PROXIED_ENCAP
 	case DPP_PA_PRESENCE_ANNOUNCEMENT: {
@@ -3516,7 +3530,7 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 							hash,
 							hashlen, n);
 		if (ret) {
-			err("Failed to build presence announcement frame!\n");
+			cntrl_err(LOG_DPP, "Failed to build presence announcement frame!\n");
 			break;
 		}
 		break;
@@ -3538,7 +3552,7 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 		break;
 	}
 	default:
-		warn("%s: Unknown frame!\n", __func__);
+		dbg("%s: Unknown frame!\n", __func__);
 		break;
 	}
 #endif
@@ -3550,6 +3564,7 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 				     struct node *n)
 {
 	trace("%s: --->\n", __func__);
+
 #ifdef USE_LIBDPP
 	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tlv;
@@ -3562,8 +3577,8 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	UNUSED(c);
 
 	if (!map_cmdu_validate_parse(cmdu, tlvs, ARRAY_SIZE(tlvs), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3580,8 +3595,10 @@ int handle_direct_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	if (frametype == 255)
 		return -1;
 
+#ifdef DEBUG
 	/* Encapsulated frame length */
 	dump(frame, framelen, "DIRECT CMDU FRAME");
+#endif /* DEBUG */
 
 	switch (frametype) {
 #if 0
@@ -3627,6 +3644,7 @@ int handle_bss_configuration_request(void *cntlr, struct cmdu_buff *request_cmdu
 				     struct node *n)
 {
 	trace("%s: --->\n", __func__);
+
 	int res;
 	struct cmdu_buff *response_cmdu;
 	struct controller *c = (struct controller *)cntlr;
@@ -3637,8 +3655,8 @@ int handle_bss_configuration_request(void *cntlr, struct cmdu_buff *request_cmdu
 	// section 17.1.53
 
 	if (!map_cmdu_validate_parse(request_cmdu, tlvs, ARRAY_SIZE(tlvs), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3659,7 +3677,7 @@ int handle_bss_configuration_request(void *cntlr, struct cmdu_buff *request_cmdu
 	res = send_cmdu(c, response_cmdu);
 	if (res == 0xffff) {
 		res = -1;
-		dbg("%s: agent_send_cmdu failed.\n", __func__);
+		warn("%s: agent_send_cmdu failed.\n", __func__);
 	} else {
 		res = 0;
 		dbg("%s: bss configuration response sent.\n", __func__);
@@ -3680,8 +3698,8 @@ int handle_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu,
 	struct tlv *tlvs[BSS_CFG_RESULT_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 
 	if (!map_cmdu_validate_parse(cmdu, tlvs, ARRAY_SIZE(tlvs), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3692,7 +3710,7 @@ int handle_bss_configuration_result(void *cntlr, struct cmdu_buff *cmdu,
 	(void) c;
 
 	if (send_agent_list_to_all_nodes(c) != 0)
-		dbg("send_agent_list_to_all_nodes failed.\n");
+		warn("send_agent_list_to_all_nodes failed.\n");
 
 	return 0;
 }
@@ -3708,8 +3726,8 @@ int handle_dpp_chirp_notification(void *cntlr, struct cmdu_buff *cmdu,
 	int ret, num = 0;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3726,14 +3744,12 @@ int handle_dpp_chirp_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 		mac_present = (flag & DPP_CHIRP_ENROLLEE_MAC_PRESENT);
 		if (!mac_present) {
-			err("%s: [%d] missing enrollee mac, skip\n", __func__,
-				num);
+			cntlr_warn(LOG_DPP, "%s: [%d] missing enrollee mac, skip\n", __func__, num);
 			continue;
 		}
 		hash_validity = (flag & DPP_CHIRP_HASH_VALIDITY);
 		if (!hash_validity) {
-			err("%s: [%d] hash validity not set, skip\n", __func__,
-				num);
+			cntlr_warn(LOG_DPP, "%s: [%d] hash validity not set, skip\n", __func__, num);
 			continue;
 		}
 
@@ -3748,7 +3764,7 @@ int handle_dpp_chirp_notification(void *cntlr, struct cmdu_buff *cmdu,
 							bi_hash,
 							bi_hashlen, n);
 		if (ret) {
-			err("%s: Failed to process presence announcement frame!\n", __func__);
+			cntlr_err(LOG_DPP, "%s: Failed to process presence announcement frame!\n", __func__);
 			break;
 		}
 
@@ -3769,8 +3785,8 @@ int handle_dpp_bootstraping_uri_notificiation(void *cntlr, struct cmdu_buff *cmd
 	struct tlv *tv[DPP_BOOTSTRAP_URI_NOTIF_MAX_NUMBER_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3795,12 +3811,13 @@ int handle_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu,
 int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s:--->\n", __func__);
+
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[EARLY_AP_CAP_REPORT_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
-		dbg("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
-		    __func__, map_error, map_strerror(map_error));
+		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
 
@@ -3859,7 +3876,8 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 
 					subr = cntlr_find_radio(c, cap_record->ruid);
 					if (!subr) {
-						trace("|%s:%d| did not find subradio:"MACFMT"\n", __func__, __LINE__, MAC2STR(cap_record->ruid));
+						trace("|%s:%d| did not find subradio:"MACFMT"\n",
+						      __func__, __LINE__, MAC2STR(cap_record->ruid));
 						offset += 7;
 						continue;
 					}
@@ -4168,7 +4186,7 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 
 	cmdu = cmdu_alloc_custom(cmdutype, &mid, rxif, src, tlvs, len);
 	if (!cmdu) {
-		dbg("%s: cmdu_alloc_custom() failed!\n", __func__);
+		warn("%s: cmdu_alloc_custom() failed!\n", __func__);
 		return -1;
 	}
 	memcpy(cmdu->origin, origin, 6);

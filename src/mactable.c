@@ -115,7 +115,7 @@ struct macaddr_entry *mactable_add_entry(struct hlist_head *table,
 
 	e = calloc(1, sizeof(struct macaddr_entry));
 	if (!e) {
-		warn("%s: calloc failed\n", __func__);
+		err("%s: calloc failed\n", __func__);
 		return NULL;
 	}
 

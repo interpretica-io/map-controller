@@ -37,7 +37,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW, &mid);
 	if (!resp) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -71,7 +71,7 @@ struct cmdu_buff *cntlr_gen_ap_capability_query(struct controller *c,
 	/* Allocate the cmdu_data structure */
 	resp = cmdu_alloc_simple(CMDU_AP_CAPABILITY_QUERY, &mid);
 	if (!resp) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -89,7 +89,7 @@ struct cmdu_buff *cntlr_gen_client_caps_query(struct controller *c,
 
 	req = cmdu_alloc_simple(CMDU_CLIENT_CAPABILITY_QUERY, &mid);
 	if (!req) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -136,9 +136,10 @@ struct bcnreq *cntlr_add_bcnreq(struct controller *c, uint8_t *sta_mac,
 
 void cntlr_del_bcnreq(struct controller *c, uint8_t *sta_mac, uint8_t *agent_mac)
 {
+	trace("%s: --->\n", __func__);
+
 	struct bcnreq *br;
 
-	dbg("%s: --->\n", __func__);
 	br = cntlr_find_bcnreq(c, sta_mac, agent_mac);
 	if (br) {
 		dbg("%s Remove Beacon-Metrics request for STA " MACFMT "\n",
@@ -155,19 +156,18 @@ struct cmdu_buff *cntlr_gen_beacon_metrics_query(struct controller *c,
 		uint8_t num_report, struct sta_channel_report *report,
 		uint8_t num_element, uint8_t *element)
 {
+	trace("%s:--->\n", __func__);
+
 	struct cmdu_buff *resp = NULL;
 	int ret = 0;
 	uint16_t mid = 0;
 
-	trace("%s:--->\n", __func__);
-
 	if (!agent_mac || !sta_addr || !bssid)
 		return NULL;
 
-
 	resp = cmdu_alloc_simple(CMDU_BEACON_METRICS_QUERY, &mid);
 	if (!resp) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -201,7 +201,7 @@ struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
 
 	resp = cmdu_alloc_frame(1500);
 	if (!resp) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -254,7 +254,7 @@ struct cmdu_buff *cntlr_gen_ap_metrics_query(struct controller *c,
 
 	req = cmdu_alloc_simple(CMDU_AP_METRICS_QUERY, &mid);
 	if (!req) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -294,7 +294,7 @@ struct cmdu_buff *cntlr_gen_policy_config_req(struct controller *c,
 
 	frm = cmdu_alloc_simple(CMDU_POLICY_CONFIG_REQ, &mid);
 	if (!frm) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -372,7 +372,7 @@ struct cmdu_buff *cntlr_gen_sta_metric_query(struct controller *c,
 
 	frm = cmdu_alloc_simple(CMDU_ASSOC_STA_LINK_METRICS_QUERY, &mid);
 	if (!frm) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -418,7 +418,7 @@ struct cmdu_buff *cntlr_gen_unassoc_sta_metric_query(struct controller *c,
 
 	frm = cmdu_alloc_simple(CMDU_UNASSOC_STA_LINK_METRIC_QUERY, &mid);
 	if (!frm) {
-		cntlr_dbg(LOG_STA, "%s: -ENOMEM\n", __func__);
+		cntlr_err(LOG_STA, "%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -447,7 +447,7 @@ struct cmdu_buff *cntlr_gen_bk_caps_query(struct controller *c,
 	/* Allocate the cmdu_data structure */
 	resp = cmdu_alloc_frame(3000);
 	if (!resp) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 	cmdu_set_type(resp, CMDU_BACKHAUL_STA_CAPABILITY_QUERY);
@@ -468,7 +468,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH, &mid);
 	if (!frm) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -530,7 +530,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE, &mid);
 	if (!resp) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -600,7 +600,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 
 	resp = cmdu_alloc_frame(6400);
 	if (!resp) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -612,14 +612,14 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 
 	ret = wsc_msg_get_attr(msg, msglen, ATTR_RF_BANDS, &e_band, &attrlen);
 	if (ret) {
-		trace("Error getting band from wsc msg\n");
+		warn("Error getting band from wsc msg\n");
 		goto out;
 	}
 
 	ret = wsc_msg_get_attr(msg, msglen, ATTR_AUTH_TYPE_FLAGS,
 			       (uint8_t *) &e_auth, &attrlen);
 	if (ret) {
-		trace("Error getting auth from wsc msg\n");
+		warn("Error getting auth from wsc msg\n");
 		goto out;
 	}
 
@@ -725,7 +725,7 @@ struct cmdu_buff *cntlr_gen_bsta_mld_configuration_request(struct controller *c,
 
 	resp = cmdu_alloc_frame(6400);
 	if (!resp) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -761,7 +761,7 @@ struct cmdu_buff *cntlr_gen_ap_mld_configuration_request(struct controller *c,
 
 	resp = cmdu_alloc_frame(6400);
 	if (!resp) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -797,7 +797,7 @@ struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_QUERY, &mid);
 	if (!resp) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -818,15 +818,15 @@ struct cmdu_buff *cntlr_gen_cmdu_1905_ack(struct controller *c,
 		struct cmdu_buff *rx_cmdu,
 		struct sta_error_response *sta_resp, uint32_t sta_count)
 {
+	trace("%s:--->\n", __func__);
+
 	struct cmdu_buff *resp = NULL;
 	uint16_t mid = cmdu_get_mid(rx_cmdu);
 	int j;
 
-	trace("%s:--->\n", __func__);
-
 	resp = cmdu_alloc_simple(CMDU_1905_ACK, &mid);
 	if (!resp) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -852,7 +852,7 @@ struct cmdu_buff *cntlr_gen_channel_scan_request(struct controller *c,
 	/* Allocate the cmdu_data structure */
 	resp = cmdu_alloc_frame(3000);
 	if (!resp) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 	cmdu_set_type(resp, CMDU_CHANNEL_SCAN_REQUEST);
@@ -878,7 +878,7 @@ struct cmdu_buff *cntlr_gen_channel_preference_query(
 
 	req = cmdu_alloc_simple(CMDU_CHANNEL_PREFERENCE_QUERY, &mid);
 	if (!req) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -1044,7 +1044,7 @@ struct cmdu_buff *cntlr_gen_client_assoc_ctrl_request(struct controller *c,
 
 	frm = cmdu_alloc_simple(CMDU_CLIENT_ASSOC_CONTROL_REQUEST, &mid);
 	if (!frm) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -1134,7 +1134,7 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 
 	frm = cmdu_alloc_simple(CMDU_CLIENT_STEERING_REQUEST, &mid);
 	if (!frm) {
-		cntlr_warn(LOG_STEER,
+		cntlr_err(LOG_STEER,
 			   "%s: err = -ENOMEM, Failed to generate cmdu for steering sta!\n",
 			   __func__);
 		return NULL;
@@ -1170,14 +1170,14 @@ int cntlr_send_client_steer_request(struct controller *c,
 				    uint32_t request_mode,
 				    uint32_t reason)
 {
+	trace("%s:--->\n", __func__);
+
 	struct cmdu_buff *cmdu_data = NULL;
 	bool btm_disassoc_imminent = true;
 	uint8_t mbo_reason = (int)reason;
 	uint32_t btm_disassoc_timeout;
 	bool btm_abridged = false;
 	bool is_mandate = true;
-
-	trace("%s:--->\n", __func__);
 
 	btm_disassoc_timeout = (steer_timeout * 1000 * 1000) / 1024; /* in TUs */;
 	cmdu_data = cntlr_gen_client_steer_request(c, agent_mac, bssid,
@@ -1206,8 +1206,7 @@ struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c, uint8
 
 	frm = cmdu_alloc_simple(CMDU_COMBINED_INFRA_METRICS, &mid);
 	if (!frm) {
-		trace("%s |%d|: cmdu alloc error\n", __func__, __LINE__);
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -1220,7 +1219,7 @@ struct cmdu_buff *cntlr_gen_comb_infra_metrics_query(struct controller *c, uint8
 	return frm;
 
 error:
-	trace("%s |%d|: cmdu gen error\n", __func__, __LINE__);
+	warn("%s: cmdu gen error\n", __func__);
 	cmdu_free(frm);
 	return NULL;
 }
@@ -1237,7 +1236,7 @@ struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c,
 
 	frm = cmdu_alloc_frame(5000);
 	if (!frm) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 	cmdu_set_type(frm, CMDU_DIRECT_ENCAP_DPP);
@@ -1245,7 +1244,7 @@ struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c,
 
 	/* One DPP Message TLV */
 	if (cntlr_gen_dpp_message_tlv(c, frm, framelen, frame)) {
-		dbg("%s: cntlr_gen_dpp_message_tlv failed.\n", __func__);
+		warn("%s: cntlr_gen_dpp_message_tlv failed.\n", __func__);
 		goto out;
 	}
 
@@ -1253,7 +1252,7 @@ struct cmdu_buff *cntlr_gen_direct_encap_dpp(struct controller *c,
 	return frm;
 
 out:
-	trace("%s |%d|: cmdu gen error\n", __func__, __LINE__);
+	warn("%s |%d|: cmdu gen error\n", __func__, __LINE__);
 	cmdu_free(frm);
 	return NULL;
 }
@@ -1271,7 +1270,7 @@ struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c,
 
 	frm = cmdu_alloc_frame(5000);
 	if (!frm) {
-		trace("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 	cmdu_set_type(frm, CMDU_PROXIED_ENCAP_DPP);
@@ -1281,14 +1280,14 @@ struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c,
 	/* One 1905 Encap DPP TLV */
 	if (cntlr_gen_1905_encap_dpp_tlv(c, frm, enrollee,
 					 frametype, framelen, frame)) {
-		dbg("%s: cntlr_gen_1905_encap_dpp_tlv failed.\n", __func__);
+		warn("%s: cntlr_gen_1905_encap_dpp_tlv failed.\n", __func__);
 		goto out;
 	}
 
 	/* Zero or One Chirp Value TLV */
 	if (hashlen && hash) {
 		if (cntlr_gen_chirp_value_tlv(c, frm, enrollee, 1 /* TODO: hash_validity */, hashlen, hash)) {
-			dbg("%s: cntlr_gen_chirp_value_tlv failed.\n", __func__);
+			warn("%s: cntlr_gen_chirp_value_tlv failed.\n", __func__);
 			goto out;
 		}
 	}
@@ -1297,7 +1296,7 @@ struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c,
 	return frm;
 
 out:
-	trace("%s |%d|: cmdu gen error\n", __func__, __LINE__);
+	warn("%s |%d|: cmdu gen error\n", __func__, __LINE__);
 	cmdu_free(frm);
 	return NULL;
 }
@@ -1310,26 +1309,26 @@ struct cmdu_buff *cntlr_gen_bss_configuration_response(struct controller *c, str
 
 	resp_cmdu = cmdu_alloc_simple(CMDU_BSS_CONFIG_RESPONSE, &mid);
 	if (!resp_cmdu) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
 	/* One or more BSS Configuration Response TLV */
 	if (cntlr_gen_bss_config_response_tlv(c, resp_cmdu)) {
-		dbg("%s: cntlr_gen_bss_config_response_tlv failed.\n", __func__);
+		warn("%s: cntlr_gen_bss_config_response_tlv failed.\n", __func__);
 		goto out;
 	}
 
 	if (c->cfg.enable_ts) {
 		/* Zero or one Default 802.1Q Settings TLV */
 		if (cntlr_gen_8021q_settings(c, resp_cmdu)) {
-			dbg("%s: cntlr_gen_8021q_settings failed.\n", __func__);
+			warn("%s: cntlr_gen_8021q_settings failed.\n", __func__);
 			goto out;
 		}
 
 		/* Zero or one Traffic Separation Policy TLV */
 		if (cntlr_gen_traffic_sep_policy(c, resp_cmdu)) {
-			dbg("%s: cntlr_gen_traffic_sep_policy failed.\n", __func__);
+			warn("%s: cntlr_gen_traffic_sep_policy failed.\n", __func__);
 			goto out;
 		}
 	}
@@ -1353,7 +1352,7 @@ struct cmdu_buff *cntlr_gen_dpp_cce_indication(struct controller *c,
 
 	frm = cmdu_alloc_simple(CMDU_DPP_CCE_INDICATION, &mid);
 	if (!frm) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -1367,7 +1366,7 @@ struct cmdu_buff *cntlr_gen_dpp_cce_indication(struct controller *c,
 	return frm;
 
 error:
-	trace("%s: cmdu gen error\n", __func__);
+	warn("%s: cmdu gen error\n", __func__);
 	cmdu_free(frm);
 	return NULL;
 }
@@ -1382,7 +1381,7 @@ struct cmdu_buff *cntlr_gen_dpp_bootstrapping_uri_notification(
 
 	frm = cmdu_alloc_simple(CMDU_DPP_BOOTSTRAPING_URI, &mid);
 	if (!frm) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -1408,7 +1407,7 @@ struct cmdu_buff *cntlr_gen_agent_list(struct controller *c)
 
 	cmdu = cmdu_alloc_simple(CMDU_AGENT_LIST, &mid);
 	if (!cmdu) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -1426,16 +1425,15 @@ out:
 
 int send_agent_list_to_all_nodes(struct controller *c)
 {
+	trace("%s: --->\n", __func__);
+
 	struct cmdu_buff *cmdu;
 	struct node *node = NULL;
 	int ret;
 
-	dbg("%s: --->\n", __func__);
-
 	cmdu = cntlr_gen_agent_list(c);
-
 	if (!cmdu) {
-		dbg("cntlr_gen_agent_list failed.\n");
+		warn("%s: cntlr_gen_agent_list failed.\n", __func__);
 		return -1;
 	}
 

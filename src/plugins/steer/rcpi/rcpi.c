@@ -402,7 +402,7 @@ static void rcpi_sta_timer_cb(struct rcpi_steer_control *priv,
 
 		switch (action) {
 		case STA_TIMER_DEL:
-			cntlr_dbg(LOG_STEER, "Remove timer for " MACFMT "\n", MAC2STR(e->macaddr));
+			cntlr_dbg(LOG_TIMER, "Remove timer for " MACFMT "\n", MAC2STR(e->macaddr));
 			//rcpi_sta_timer_reset(priv, e);	//TODO: remove
 			break;
 		case STA_TIMER_ADD:
@@ -544,6 +544,8 @@ struct rcpi_steer_sta_data *rcpi_lookup_sta(struct rcpi_steer_control *ctl,
 
 int rcpi_query_sta_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
 {
+	cntlr_trace(LOG_STEER, "%s: Enter\n", __func__);
+
 	void *cntlr = ((struct steer_control *)(sc->self))->controller;
 	struct blob_buf bi = { 0 };
 	struct blob_buf bo = { 0 };
@@ -551,8 +553,6 @@ int rcpi_query_sta_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
 	char agent[18] = {0};
 	int ret = 0;
 
-
-	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
 	blob_buf_init(&bi, 0);
 	blob_buf_init(&bo, 0);
 
@@ -580,23 +580,23 @@ int rcpi_query_sta_metrics(struct rcpi_steer_control *sc, struct steer_sta *s)
 				  __func__, MAC2STR(s->macaddr), req_mid);
 		}
 	} else {
-		cntlr_dbg(LOG_STEER, "%s: failed to Request STA-Metrics\n", __func__);
+		cntlr_warn(LOG_STEER, "%s: failed to Request STA-Metrics\n", __func__);
 	}
 
 	blob_buf_free(&bi);
 	blob_buf_free(&bo);
 
-	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
+	cntlr_trace(LOG_STEER, "%s: Exit\n", __func__);
 	return ret;
 }
 
 int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct rcpi_steer_sta_data *st)
 {
+	cntlr_trace(LOG_STEER, "%s: Enter\n", __func__);
+
 	void *cntlr = ((struct steer_control *)(sc->self))->controller;
 	struct steer_sta *s = ((struct steer_sta *)st->sta);
 	int ret = 0;
-
-	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
 
 	if (s->num_nbr == 0)
 		return -1;
@@ -652,7 +652,7 @@ int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct rcpi_st
 				st->usta_metrics_processed = 0;
 			}
 		} else {
-			cntlr_dbg(LOG_STEER,
+			cntlr_warn(LOG_STEER,
 				  "%s: failed to request Unassoc-STA metrics\n", __func__);
 		}
 
@@ -660,7 +660,7 @@ int rcpi_query_unassoc_sta_metrics(struct rcpi_steer_control *sc, struct rcpi_st
 		blob_buf_free(&bo);
 	}
 
-	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
+	cntlr_trace(LOG_STEER, "%s: Exit\n", __func__);
 	return ret;
 }
 
@@ -722,7 +722,7 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct rcpi_steer_s
 				st->bcn_query_sent = true;
 			}
 		} else {
-			cntlr_dbg(LOG_STEER,
+			cntlr_warn(LOG_STEER,
 				  "%s: failed to send request-beacon-metrics\n", __func__);
 		}
 
@@ -730,7 +730,7 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct rcpi_steer_s
 		blob_buf_free(&bo);
 	}
 
-	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
+	cntlr_trace(LOG_STEER, "%s: Exit\n", __func__);
 	return ret;
 }
 
@@ -940,7 +940,7 @@ int rcpi_steer_ok(struct rcpi_steer_sta_data *st)
 	st->num_steer_attempt++;
 	st->steer_attempt_pending = true;
 
-	cntlr_dbg(LOG_STEER,
+	cntlr_info(LOG_STEER,
 		  "rcpi_steer: decision is steer STA " MACFMT " to new AP " MACFMT " with %s-RCPI %u\n",
 		  MAC2STR(s->macaddr),
 		  MAC2STR(s->target.bssid),
@@ -991,7 +991,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		/* initialize steer state data for the STA */
 		st = calloc(1, sizeof(*st));
 		if (!st) {
-			cntlr_dbg(LOG_STEER, "%s: -ENOMEM\n", __func__);
+			cntlr_err(LOG_STEER, "%s: -ENOMEM\n", __func__);
 			return -1;
 		}
 
@@ -1310,7 +1310,7 @@ static int rcpi_steer_configure(void *priv, void *config_section)
 	struct uci_option *tb[NUM_RCPI_ATTRS] = {0};
 	char *endptr = NULL;
 
-	cntlr_dbg(LOG_STEER, "%s: Enter\n", __func__);
+	cntlr_trace(LOG_STEER, "%s: Enter\n", __func__);
 	if (!p)
 		return -1;
 
@@ -1387,7 +1387,7 @@ static int rcpi_steer_configure(void *priv, void *config_section)
 		p->use_usta_metrics = (enbl == 1) ? true : false;
 	}
 
-	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
+	cntlr_trace(LOG_STEER, "%s: Exit\n", __func__);
 	return 0;
 }
 
@@ -1401,7 +1401,7 @@ static int rcpi_steer_exit(void *priv)
 		free(p);
 	}
 
-	cntlr_dbg(LOG_STEER, "%s: Exit\n", __func__);
+	cntlr_trace(LOG_STEER, "%s: Exit\n", __func__);
 	return 0;
 }
 

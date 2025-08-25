@@ -143,7 +143,7 @@ void copy_interface_info_from_tlv(struct bh_topology_data *topology,
 	bh_topo_dev->number_of_interfaces = tlv_dev_info->num_interface;
 
 	if (tlv_dev_info->num_interface > IFACE_MAX_NUM) {
-		err("%s: Currently max %d interfaces supported!\n", __func__, IFACE_MAX_NUM);
+		warn("%s: Currently max %d interfaces supported!\n", __func__, IFACE_MAX_NUM);
 		bh_topo_dev->number_of_interfaces = IFACE_MAX_NUM;
 	}
 
@@ -288,7 +288,7 @@ void copy_neighbor_info_from_tlvs(struct bh_topology_data *topology,
 			}
 
 		} else {
-			err("%s: no iface found, adding neighbors failed for local_macaddr: " MACFMT "\n",
+			warn("%s: no iface found, adding neighbors failed for local_macaddr: " MACFMT "\n",
 				__func__, MAC2STR(neighbor_tlv->local_macaddr));
 		}
 	}
@@ -360,16 +360,16 @@ static bool set_device_child_neighbors(struct bh_topology_data *topology,
 									parent_device->al_macaddr);
 
 				if (!child_iface) {
-					warn("BH:%s: child doens't know about parent neighbor.\n", __func__);
+					dbg("BH:%s: child doens't know about parent neighbor.\n", __func__);
 				}
 
 				child_neighbor_dev->bh.own_iface = child_iface;
 
 				if (child_iface && (is_wifi(child_iface->media_type) != is_wifi(parent_iface->media_type))) {
-					warn("BH:%s: child and parent iface media type differs, parent: %s, child: %s\n",
-					     i1905_media_type_to_str(parent_iface->media_type),
-					     i1905_media_type_to_str(child_iface->media_type),
-					     __func__);
+					dbg("BH:%s: child and parent iface media type differs, parent: %s, child: %s\n",
+					    i1905_media_type_to_str(parent_iface->media_type),
+					    i1905_media_type_to_str(child_iface->media_type),
+					    __func__);
 				}
 
 				dbg("BH: %s New parent-child link set:\n", __func__);
@@ -406,11 +406,12 @@ static bool set_next_level_neighbors(struct bh_topology_data *topology, int8_t c
 
 void topology_build_tree(struct bh_topology_data *topology, const uint8_t *ctrl_al_macaddr)
 {
+	trace("%s: --->\n", __func__);
+
 	struct bh_topology_dev *ctrl_dev = NULL;
 	bool new_level_discovered = false;
 	int8_t current_level;
 
-	dbg("BH: %s\n", __func__);
 
 	clear_backhaul_tree_relations(&topology->dev_list);
 

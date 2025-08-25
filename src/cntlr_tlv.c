@@ -167,10 +167,10 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 
 		teardown_cred.mapie = 1 << 4;
 		teardown_cred.band = band;
-		warn("|%s:%d| setting teardown bit as all ap in radio is disabled\n", __func__, __LINE__);
+		info("|%s:%d| setting teardown bit as all ap in radio is disabled\n", __func__, __LINE__);
 		ret = wsc_build_m2(msg, msglen, &teardown_cred, NULL, 0, &m2, &m2_size);
 		if (ret) {
-			dbg("Error building m2!\n");
+			err("%s: Error building m2!\n", __func__);
 			return ret;
 		}
 	} else {
@@ -179,7 +179,7 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 		*/
 		if ((cred->auth_type & m1_auth) != cred->auth_type) {
 			cred->mapie |= 1 << 4;
-			warn("|%s:%d| setting teardown bit (m1 auth:%04x "\
+			info("|%s:%d| setting teardown bit (m1 auth:%04x "\
 				"creds auth:%04x)\n", __func__, __LINE__,
 				m1_auth, cred->auth_type);
 		}
@@ -189,7 +189,7 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 				ap->num_ven_ies, &m2, &m2_size);
 		cred->mapie &= ~(1 << 4);
 		if (ret) {
-			dbg("Error building m2!\n");
+			err("%s: Error building m2!\n", __func__);
 			return ret;
 		}
 	}
@@ -287,7 +287,7 @@ int cntlr_gen_supp_service(struct controller *c, struct cmdu_buff *frm)
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -312,7 +312,7 @@ int cntlr_gen_map_profile(struct controller *c, struct cmdu_buff *frm,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -339,7 +339,7 @@ int cntlr_gen_ch_scan_rep_policy( struct controller *c,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -365,7 +365,7 @@ int cntlr_gen_al_mac(struct controller *c, struct cmdu_buff *frm,
 	memcpy(data->macaddr, hwaddr, 6);
 
 	if (cmdu_put_tlv(frm, t)) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -394,7 +394,7 @@ int cntlr_gen_unsuccess_assoc_policy(struct controller *c,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -419,7 +419,7 @@ int cntlr_gen_supported_freq_band(struct controller *c, struct cmdu_buff *frm,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -454,7 +454,7 @@ int cntlr_gen_backhaul_bss_config(struct controller *c,
 #endif
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -518,7 +518,7 @@ int cntlr_gen_steering_policy(struct controller *c, struct node_policy *a,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -575,7 +575,7 @@ int cntlr_gen_metric_report_policy(struct controller *c, struct node_policy *a,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -601,7 +601,7 @@ int cntlr_gen_client_info(struct controller *c, struct cmdu_buff *frm,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -630,7 +630,7 @@ int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -716,7 +716,7 @@ int cntlr_gen_tlv_steer_request(struct controller *c,
 	t->len = offset;
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -755,7 +755,7 @@ int cntlr_gen_tlv_assoc_ctrl_request(struct controller *c,
 	t->len = offset;
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -950,7 +950,7 @@ int cntlr_gen_ap_metrics_tlv(struct controller *c,
 	data = (struct tlv_ap_metrics *) t->data;
 	ifc = cntlr_find_iface(c, listbss);
 	if (!ifc) {
-		trace("Incorrect bssid!\n");
+		warn("Incorrect bssid!\n");
 		return -1;
 	}
 	bss = ifc->bss;
@@ -1080,7 +1080,7 @@ int cntlr_gen_comb_infra_metrics(struct controller *c,
 	/* Add one AP Metrics TLV */
 	ret = cntlr_gen_ap_metrics_tlv(c, frm, bssid);
 	if (ret) {
-		trace("%s |%d|: tlv gen error\n", __func__, __LINE__);
+		warn("%s |%d|: tlv gen error\n", __func__, __LINE__);
 		return -1;
 	}
 
@@ -1089,12 +1089,12 @@ int cntlr_gen_comb_infra_metrics(struct controller *c,
 	list_for_each_entry(l, &c->linklist, list) {
 		ret = cntlr_gen_tx_link_metric_tlv(c, frm, l);
 		if (ret) {
-			trace("%s |%d|: tlv gen error\n", __func__, __LINE__);
+			warn("%s |%d|: tlv gen error\n", __func__, __LINE__);
 			return -1;
 		}
 		ret = cntlr_gen_rx_link_metric_tlv(c, frm, l);
 		if (ret) {
-			trace("%s |%d|: tlv gen error\n", __func__, __LINE__);
+			warn("%s |%d|: tlv gen error\n", __func__, __LINE__);
 			return -1;
 		}
 	}
@@ -1120,7 +1120,7 @@ int cntlr_gen_sta_mac(struct controller *c,
 	memcpy(data->macaddr, sta, 6);
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1168,7 +1168,7 @@ int cntlr_gen_unassociated_sta_link_metrics(struct controller *c,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1193,7 +1193,7 @@ int cntlr_gen_searched_role(struct controller *c, struct cmdu_buff *frm,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1217,7 +1217,7 @@ int cnltr_gen_searched_service(struct controller *c, struct cmdu_buff *frm,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1242,7 +1242,7 @@ int cntlr_gen_autoconf_freq_band(struct controller *c, struct cmdu_buff *frm,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1269,7 +1269,7 @@ int cntlr_gen_tlv_error_code(struct controller *c,
 		memcpy(data->macaddr, macaddr, 6);
 
 	if (cmdu_put_tlv(frm, t)) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1343,7 +1343,7 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1465,7 +1465,7 @@ struct cmdu_buff *cntlr_gen_channel_sel_request(struct controller *c,
 	t->len = offset;
 	ret = cmdu_put_tlv(cmdu, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(cmdu);
 		return NULL;
 	}
@@ -1493,7 +1493,7 @@ int cntlr_gen_txpower_limit(struct controller *c, struct cmdu_buff *frm,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1536,7 +1536,7 @@ int cntlr_gen_cac_tlv(struct controller *c, struct cmdu_buff *frm,
 	t->len = offset;
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1574,11 +1574,12 @@ int cntlr_gen_spr_tlv(struct controller *c,
                       uint8_t output,
                       bool always_match)
 {
+	trace("%s: --->\n", __func__);
+
 	struct tlv *t;
 	struct tlv_spr *tlv_data;
 	const uint16_t max_tlv_len = sizeof(struct tlv_spr);
 
-	dbg("%s: --->\n", __func__);
 	t = cmdu_reserve_tlv(frm, max_tlv_len);
 	if (!t)
 		return -1;
@@ -1594,7 +1595,7 @@ int cntlr_gen_spr_tlv(struct controller *c,
 	tlv_data->always_match = always_match;
 
 	if (cmdu_put_tlv(frm, t)) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1606,11 +1607,12 @@ int cntlr_gen_dscp_mapping_table_tlv(struct controller *c,
                                      struct cmdu_buff *frm,
                                      uint8_t dscp_pcp[64])
 {
+	trace("%s: --->\n", __func__);
+
 	struct tlv *t;
 	struct tlv_dscp_pcp *tlv_data;
 	const uint16_t max_tlv_len = sizeof(struct tlv_dscp_pcp);
 
-	dbg("%s: --->\n", __func__);
 	t = cmdu_reserve_tlv(frm, max_tlv_len);
 	if (!t)
 		return -1;
@@ -1622,7 +1624,7 @@ int cntlr_gen_dscp_mapping_table_tlv(struct controller *c,
 	memcpy(tlv_data->dscp_pcp, dscp_pcp, sizeof(tlv_data->dscp_pcp));
 
 	if (cmdu_put_tlv(frm, t)) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1638,6 +1640,8 @@ static int _cntlr_gen_qos_management_policy_tlv(struct controller *c,
                                                 uint8_t num_scs_disallowed,
                                                 uint8_t scs_disallowed[][6])
 {
+	trace("%s: --->\n", __func__);
+
 	struct tlv *t;
 	struct sta_macaddr *lst;
 	const uint16_t max_tlv_len =
@@ -1648,7 +1652,6 @@ static int _cntlr_gen_qos_management_policy_tlv(struct controller *c,
 		sizeof(uint8_t) * 20 /* reserved */;
 	size_t i;
 
-	dbg("%s: --->\n", __func__);
 	t = cmdu_reserve_tlv(frm, max_tlv_len);
 	if (!t)
 		return -1;
@@ -1674,7 +1677,7 @@ static int _cntlr_gen_qos_management_policy_tlv(struct controller *c,
 		   sizeof(uint8_t) * 6 * num_scs_disallowed);
 
 	if (cmdu_put_tlv(frm, t)) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -1719,11 +1722,12 @@ int cntlr_gen_qos_management_desc_tlv(struct controller *c,
                                       uint8_t  desc[],
                                       uint32_t desc_size)
 {
+	trace("%s: --->\n", __func__);
+
 	struct tlv *t;
 	struct tlv_qos_mgmt_desc *tlv_data;
 	const uint16_t max_tlv_len = sizeof(struct tlv_qos_mgmt_desc) + desc_size;
 
-	dbg("%s: --->\n", __func__);
 	t = cmdu_reserve_tlv(frm, max_tlv_len);
 	if (!t)
 		return -1;
@@ -1738,7 +1742,7 @@ int cntlr_gen_qos_management_desc_tlv(struct controller *c,
 	memcpy(tlv_data->desc, desc, desc_size);
 
 	if (cmdu_put_tlv(frm, t)) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -2435,6 +2439,8 @@ int cntlr_gen_cntlr_capability(struct controller *c, struct cmdu_buff *frm, uint
 
 int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_t security)
 {
+	trace("%s: --->\n", __func__);
+
 	int ret;
 	struct tlv *t;
 	struct tlv_agent_list *tlv_data;
@@ -2442,7 +2448,6 @@ int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_
 	int i;
 	const uint16_t max_tlv_len = 512;
 
-	dbg("%s: --->\n", __func__);
 	t = cmdu_reserve_tlv(frm, max_tlv_len);
 	if (!t)
 		return -1;
@@ -2493,13 +2498,14 @@ int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_
 int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 			    struct node *n, struct wifi7_radio_capabilities *caps)
 {
+	trace("%s: --->\n", __func__);
+
 	int ret;
 	struct tlv *t;
 	struct tlv_ap_mld_config *tlv_data;
 	struct mld_credential *mld = NULL;
 	int len = 0;
 
-	trace("%s: --->\n", __func__);
 	t = cmdu_reserve_tlv(frm, 1024);
 	if (!t)
 		return -1;
@@ -2567,7 +2573,7 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 	t->len = len;
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 
@@ -2578,6 +2584,8 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 			      struct node *n,
 			      struct wifi7_radio_capabilities *caps)
 {
+	trace("%s: --->\n", __func__);
+
 	struct tlv_bsta_mld_config *tlv_data;
 	struct mld_credential *mld = NULL;
 	uint8_t *affiliated_bstas;
@@ -2586,7 +2594,6 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 	int len = 0;
 	int ret;
 
-	trace("%s: --->\n", __func__);
 	t = cmdu_reserve_tlv(frm, 1024);
 	if (!t)
 		return -1;
@@ -2654,7 +2661,7 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 	t->len = len;
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		dbg("%s: error: cmdu_put_tlv()\n", __func__);
+		warn("%s: error: cmdu_put_tlv()\n", __func__);
 		return -1;
 	}
 

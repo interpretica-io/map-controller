@@ -1116,7 +1116,7 @@ static int create_ubus_method(struct ubus_method *m)
 	dbg("%s: name = %s\n", __func__, m->name);
 	ret = controller_command_get_policy(m->name, (void **)&pol, &n_pol);
 	if (ret) {
-		dbg("%s: Failed for cmd-name = %s\n", __func__, m->name);
+		warn("%s: Failed for cmd-name = %s\n", __func__, m->name);
 		return -1;
 	}
 
@@ -1213,7 +1213,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		m.name = strdup(methods[i].name);
 		ret = create_ubus_method(&m);
 		if (ret) {
-			dbg("%s: %d: Failed to create UBUS-method '%s'\n",
+			warn("%s: %d: Failed to create UBUS-method '%s'\n",
 			    __func__, __LINE__, m.name);
 			return -1;
 		}
@@ -1397,8 +1397,7 @@ static void ieee1905_ubus_buildcmdu_cb(struct ubus_request *req,
 		return;
 	}
 
-	dbg("|%s:%d| type = %u data = %s\n", __func__, __LINE__,
-			cmdu_type, data);
+	dbg("%s: type = %u data = %s\n", __func__, cmdu_type, data);
 
 	b_len = (strlen(data)/2) - 3;
 
@@ -1427,6 +1426,8 @@ static void ieee1905_ubus_buildcmdu_cb(struct ubus_request *req,
 struct cmdu_buff *ieee1905_ubus_buildcmdu(struct ubus_context *ubus_ctx,
 					  uint16_t msg_type)
 {
+	trace("%s: --->\n", __func__);
+
 	struct blob_buf b = { 0 };
 	int ret = 0;
 	uint32_t id;
@@ -1435,14 +1436,12 @@ struct cmdu_buff *ieee1905_ubus_buildcmdu(struct ubus_context *ubus_ctx,
 		.status = -1,
 	};
 
-	dbg("|%s:%d| Entry\n", __func__, __LINE__);
-
 	blob_buf_init(&b, 0);
 
 	blobmsg_add_u32(&b, "type", (uint32_t)msg_type);
 
 	if (ubus_lookup_id(ubus_ctx, "ieee1905", &id)) {
-		dbg("|%s:%d| not present ieee1905", __func__, __LINE__);
+		warn("%s:not present ieee1905", __func__);
 		goto out;
 	}
 
@@ -1454,8 +1453,7 @@ struct cmdu_buff *ieee1905_ubus_buildcmdu(struct ubus_context *ubus_ctx,
 		ret = ctx.status;
 
 	if (ret) {
-		dbg("|%s:%d| ubus call failed for |ieee1905 buildcmdu|",
-					__func__, __LINE__);
+		warn("%s: ubus call failed for |ieee1905 buildcmdu|", __func__);
 		goto out;
 	}
 out:

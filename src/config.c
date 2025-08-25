@@ -96,7 +96,7 @@ struct dpp_controller_cfg *create_dpp_controller_config(struct controller_config
 
 	new = calloc(1, sizeof(struct dpp_controller_cfg));
 	if (!new) {
-		warn("OOM! config\n");
+		err("%s: OOM! config\n", __func__);
 		return NULL;
 	}
 	new->band = band;
@@ -759,8 +759,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		errno = 0;
 		c->map_profile = strtol(tb[CNTLR_PROFILE]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing profile value: %s\n",
-					__func__, __LINE__, tb[CNTLR_PROFILE]->v.string);
+			err("%s Error parsing profile value: %s\n",
+				__func__, tb[CNTLR_PROFILE]->v.string);
 			return -1;
 		}
 	} else {
@@ -774,8 +774,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		errno = 0;
 		enbl = strtol(chval, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing enabled value: %s\n",
-					__func__, __LINE__, chval);
+			err("%s: Error parsing enabled value: %s\n",
+				__func__, chval);
 			return -1;
 		}
 
@@ -832,8 +832,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		errno = 0;
 		c->resend_num = strtol(chval, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing resend_num value: %s\n",
-					__func__, __LINE__, chval);
+			err("%s: Error parsing resend_num value: %s\n",
+			    __func__, chval);
 			return -1;
 		}
 	}
@@ -844,8 +844,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		errno = 0;
 		c->bcn_metrics_max_num = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing bcn_metrics_max_num value: %s\n",
-					__func__, __LINE__, val);
+			err("%s Error parsing bcn_metrics_max_num value: %s\n",
+			    __func__, val);
 			return -1;
 		}
 	} else
@@ -858,8 +858,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		errno = 0;
 		enbl = strtol(chval, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing initial_channel_scan value: %s\n",
-					__func__, __LINE__, chval);
+			err("%s: Error parsing initial_channel_scan value: %s\n",
+			    __func__, chval);
 			return -1;
 		}
 		c->initial_channel_scan = (enbl == 1) ? true : false;
@@ -873,8 +873,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		if (tm > 0 && tm < MAX_STALE_STA_TIMEOUT)
 			c->stale_sta_timeout = tm;
 	}
-	cntlr_dbg(LOG_MISC, "|%s:%d| stale_sta_timeout set to %d seconds\n",
-		  __func__, __LINE__, c->stale_sta_timeout);
+	cntlr_dbg(LOG_MISC, "%s: stale_sta_timeout set to %d seconds\n",
+		  __func__, c->stale_sta_timeout);
 
 	if (tb[CNTLR_PRIMARY_VID]) {
 		const char *val = tb[CNTLR_PRIMARY_VID]->v.string;
@@ -882,8 +882,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		errno = 0;
 		c->primary_vid = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing primary_vid value: %s\n",
-					__func__, __LINE__, val);
+			err("%s: Error parsing primary_vid value: %s\n",
+			    __func__, val);
 			return -1;
 		}
 		if (c->primary_vid > 0xfff)
@@ -897,8 +897,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		errno = 0;
 		enbl = strtol(chval, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing enable_ts value: %s\n",
-					__func__, __LINE__, chval);
+			err("%s: Error parsing enable_ts value: %s\n",
+					__func__, chval);
 			return -1;
 		}
 
@@ -912,8 +912,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		errno = 0;
 		max_hops = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing max_node_bh_hops value: %s\n",
-					__func__, __LINE__, val);
+			err("%s: Error parsing max_node_bh_hops value: %s\n",
+					__func__, val);
 			return -1;
 		}
 
@@ -1208,8 +1208,8 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		errno = 0;
 		c->acs = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan acs value: %s\n",
-					__func__, __LINE__, val);
+			err("%s:Error parsing channel_plan acs value: %s\n",
+			    __func__, val);
 			return -1;
 		}
 	} else {
@@ -1221,8 +1221,8 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 
 		c->acs_timeout = time_str_to_sec(val);
 		if (c->acs_timeout == -1) {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan acs_timeout value: %s\n",
-					__func__, __LINE__, val);
+			err("%s: Error parsing channel_plan acs_timeout value: %s\n",
+			    __func__, val);
 			return -1;
 		}
 	} else {
@@ -1235,8 +1235,8 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		errno = 0;
 		c->acs_skip_dfs = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan skip_dfs value: %s\n",
-					__func__, __LINE__, val);
+			err("%s: Error parsing channel_plan skip_dfs value: %s\n",
+			    __func__, val);
 			return -1;
 		}
 	} else {
@@ -1249,8 +1249,8 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		errno = 0;
 		c->acs_prevent_cac = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan prevent_cac value: %s\n",
-					__func__, __LINE__, val);
+			err("%s: Error parsing channel_plan prevent_cac value: %s\n",
+			    __func__, val);
 			return -1;
 		}
 	} else {
@@ -1263,8 +1263,8 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		errno = 0;
 		c->acs_highest_bandwidth = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan higest_bandwidth value: %s\n",
-					__func__, __LINE__, val);
+			err("%s: Error parsing channel_plan highest_bandwidth value: %s\n",
+			    __func__, val);
 			return -1;
 		}
 	} else {
@@ -1278,8 +1278,8 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		errno = 0;
 		c->acs_scan_before_recalc = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing channel_plan scan_before_recalc value: %s\n",
-					__func__, __LINE__, val);
+			err("%s: Error parsing channel_plan scan_before_recalc value: %s\n",
+			    __func__, val);
 			return -1;
 		}
 	} else {
@@ -1292,8 +1292,8 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		errno = 0;
 		c->dfs_cleanup = !!strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			cntlr_dbg(LOG_MISC, "|%s:%d| Error parsing preclear_dfs value: %s\n",
-					__func__, __LINE__, val);
+			err("%s: Error parsing preclear_dfs value: %s\n",
+			    __func__, val);
 			return -1;
 		}
 	} else {
@@ -1365,8 +1365,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		errno = 0;
 		ap->enabled = strtol(tb[CRED_ENABLED]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			dbg("|%s:%d| Error parsing enabled value: %s\n",
-			    __func__, __LINE__, tb[CRED_ENABLED]->v.string);
+			err("%s: Error parsing enabled value: %s\n",
+			    __func__, tb[CRED_ENABLED]->v.string);
 	}
 #ifndef PROVISION_DISABLED_AP
 	if (!(ap->enabled)) {
@@ -1381,8 +1381,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		errno = 0;
 		band = strtol(tb[CRED_BAND]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			dbg("|%s:%d| Error parsing band value: %s\n",
-			    __func__, __LINE__, tb[CRED_BAND]->v.string);
+			err("%s: Error parsing band value: %s\n",
+			    __func__, tb[CRED_BAND]->v.string);
 
 		if (band == 5) {
 			ap->band = ap->cred.band = (uint8_t) BAND_5;
@@ -1408,8 +1408,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		if (ap->band == BAND_6 &&
 		    strcmp(sec, "sae") && strcmp(sec, "dpp") &&
 		    strcmp(sec, "dpp+sae") && strcmp(sec, "sae+dpp")) {
-			dbg("|%s:%d| cred:%s sec:%s is not valid\n", __func__,
-				__LINE__, ap->cred.ssid, sec);
+			err("%s: cred:%s sec:%s is not valid\n",
+			    __func__, ap->cred.ssid, sec);
 			free(ap);
 			return -1;
 		}
@@ -1462,14 +1462,14 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		errno = 0;
 		ap->vlanid = strtoul(tb[CRED_VLAN]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			dbg("|%s:%d| Error parsing vid value: %s\n",
-			    __func__, __LINE__, tb[CRED_VLAN]->v.string);
+			err("%s: Error parsing vid value: %s\n",
+			    __func__, tb[CRED_VLAN]->v.string);
 			free(ap);
 			return -1;
 		}
 		if (!is_vid_valid(ap->vlanid)) {
-			dbg("|%s:%d| ap:%s vid:%d is not valid\n", __func__,
-			     __LINE__, ap->cred.ssid, ap->vlanid);
+			err("%s: ap:%s vid:%d is not valid\n",
+			    __func__, ap->cred.ssid, ap->vlanid);
 			free(ap);
 			return -1;
 		}
@@ -1517,8 +1517,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			errno = 0;
 			profile = strtol(x->name, &endptr, 10);
 			if (errno || *endptr != '\0') {
-				dbg("|%s:%d| Error parsing disallow_bsta_profile value: %s\n",
-				    __func__, __LINE__, x->name);
+				err("%s: Error parsing disallow_bsta_profile value: %s\n",
+				    __func__, x->name);
 				continue;
 			}
 			if (profile > 2)
@@ -1688,8 +1688,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		errno = 0;
 		ap->mld_id = strtol(tb[CRED_MLD_ID]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			dbg("|%s:%d| Error parsing mld_id value: %s\n",
-			    __func__, __LINE__, tb[CRED_MLD_ID]->v.string);
+			err("%s: Error parsing mld_id value: %s\n",
+			    __func__, tb[CRED_MLD_ID]->v.string);
 			return -1;
 		}
 	}
@@ -1950,15 +1950,15 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 	uci_parse_section(s, opts, NUM_POLICIES, tb);
 
 	if (!tb[RADIO_AGENT] || !tb[RADIO_MAC] || !tb[RADIO_BAND]) {
-		warn("|%s:%d| invalid radio config! Must hold agent_id, macaddr and band", __func__, __LINE__);
+		warn("%s: invalid radio config! Must hold agent_id, macaddr and band", __func__);
 		return -1;
 	}
 
 	errno = 0;
 	band = strtol(tb[RADIO_BAND]->v.string, &endptr, 10);
 	if (errno || *endptr != '\0') {
-		warn("|%s:%d| Error parsing band value: %s\n",
-		     __func__, __LINE__, tb[RADIO_BAND]->v.string);
+		err("%s: Error parsing band value: %s\n",
+		    __func__, tb[RADIO_BAND]->v.string);
 		return -1;
 	}
 
@@ -2001,8 +2001,8 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		errno = 0;
 		rp->policy = strtol(tb[RADIO_STEER_POLICY]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			dbg("|%s:%d| Error parsing steer_policy value: %s\n",
-			    __func__, __LINE__, tb[RADIO_STEER_POLICY]->v.string);
+			err("%s: Error parsing steer_policy value: %s\n",
+			    __func__, tb[RADIO_STEER_POLICY]->v.string);
 	}
 
 
@@ -2012,8 +2012,8 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		errno = 0;
 		val = strtol(tb[RADIO_RCPI_TH]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			dbg("|%s:%d| Error parsing rcpi_threshold value: %s\n",
-			    __func__, __LINE__, tb[RADIO_RCPI_TH]->v.string);
+			err("%s: Error parsing rcpi_threshold value: %s\n",
+			    __func__, tb[RADIO_RCPI_TH]->v.string);
 		else if (val >= 0 && val <= 220)
 			rp->rcpi_threshold = val;
 	}
@@ -2024,8 +2024,8 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		errno = 0;
 		val = strtol(tb[RADIO_RPT_RCPI_TH]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			dbg("|%s:%d| Error parsing report_rcpi_threshold value: %s\n",
-			    __func__, __LINE__, tb[RADIO_RPT_RCPI_TH]->v.string);
+			err("%s: Error parsing report_rcpi_threshold value: %s\n",
+			    __func__, tb[RADIO_RPT_RCPI_TH]->v.string);
 		else if (val >= 0 && val <= 220)
 			rp->report_rcpi_threshold = val;
 	}
@@ -2036,8 +2036,8 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		errno = 0;
 		val = strtol(tb[RADIO_UTIL_TH]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			dbg("|%s:%d| Error parsing util_threshold value: %s\n",
-			    __func__, __LINE__, tb[RADIO_UTIL_TH]->v.string);
+			err("%s: Error parsing util_threshold value: %s\n",
+			    __func__, tb[RADIO_UTIL_TH]->v.string);
 		else if (val > 0 && val <= 255)
 			rp->util_threshold = val;
 	}
@@ -2048,8 +2048,8 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		errno = 0;
 		val = strtol(tb[RADIO_RPT_UTIL_TH]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			dbg("|%s:%d| Error parsing report_util_threshold value: %s\n",
-			    __func__, __LINE__, tb[RADIO_RPT_UTIL_TH]->v.string);
+			err("%s: Error parsing report_util_threshold value: %s\n",
+			    __func__, tb[RADIO_RPT_UTIL_TH]->v.string);
 		else if (val > 0 && val <= 255)
 			rp->report_util_threshold = val;
 	}
@@ -2060,8 +2060,8 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		errno = 0;
 		val = strtol(tb[RADIO_RPT_HYS_MARGIN]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			dbg("|%s:%d| Error parsing report_rcpi_hysteresis_margin value: %s\n",
-			    __func__, __LINE__, tb[RADIO_RPT_HYS_MARGIN]->v.string);
+			err("%s: Error parsing report_rcpi_hysteresis_margin value: %s\n",
+			    __func__, tb[RADIO_RPT_HYS_MARGIN]->v.string);
 		else if (rp->report_rcpi_threshold - (2 * val) > 0 &&
 		    rp->report_rcpi_threshold + (2 * val) <= 220) {
 			rp->report_rcpi_hysteresis_margin = val;
@@ -2074,8 +2074,8 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		errno = 0;
 		enbl = strtol(tb[RADIO_INCL_STA_STATS]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			dbg("|%s:%d| Error parsing include_sta_stats value: %s\n",
-			    __func__, __LINE__, tb[RADIO_INCL_STA_STATS]->v.string);
+			err("%s: Error parsing include_sta_stats value: %s\n",
+			    __func__, tb[RADIO_INCL_STA_STATS]->v.string);
 		else
 			/* 1 = true, 0 = false */
 			rp->include_sta_stats = (enbl == 1) ? true : false;
@@ -2087,8 +2087,8 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		errno = 0;
 		enbl = strtol(tb[RADIO_INCL_STA_METRIC]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			dbg("|%s:%d| Error parsing include_sta_metric value: %s\n",
-			    __func__, __LINE__, tb[RADIO_INCL_STA_METRIC]->v.string);
+			err("%s: Error parsing include_sta_metric value: %s\n",
+			    __func__, tb[RADIO_INCL_STA_METRIC]->v.string);
 		else
 			/* 1 = true, 0 = false */
 			rp->include_sta_metric = (enbl == 1) ? true : false;
@@ -2101,8 +2101,8 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		errno = 0;
 		enbl = strtol(tb[RADIO_INCL_WIFI6_STA_STATUS]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			dbg("|%s:%d| Error parsing include_wifi6_sta_status value: %s\n",
-			    __func__, __LINE__, tb[RADIO_INCL_WIFI6_STA_STATUS]->v.string);
+			err("%s: Error parsing include_wifi6_sta_status value: %s\n",
+			    __func__, tb[RADIO_INCL_WIFI6_STA_STATUS]->v.string);
 		else
 			/* 1 = true, 0 = false */
 			rp->include_wifi6_sta_status = (enbl == 1) ? true : false;
@@ -2202,13 +2202,13 @@ int cntlr_config_get_mld(struct controller_config *c,
 		errno = 0;
 		mld->id = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			warn("|%s:%d| Error parsing id value: %s\n",
-			     __func__, __LINE__, tb[MLD_ID]->v.string);
+			err("%s: Error parsing id value: %s\n",
+			    __func__, tb[MLD_ID]->v.string);
 			free(mld);
 			return -1;
 		}
 	} else {
-		warn("%s: MLD section must ID must be defined\n", __func__);
+		err("%s: MLD section MLD ID must be defined\n", __func__);
 		free(mld);
 		return -1;
 	}
@@ -2276,14 +2276,14 @@ int cntlr_config_get_mld(struct controller_config *c,
 		errno = 0;
 		mld->vlanid = strtol(tb[MLD_VLAN]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			warn("|%s:%d| Error parsing vid value: %s\n",
-			     __func__, __LINE__, tb[MLD_VLAN]->v.string);
+			err("%s: Error parsing vid value: %s\n",
+			    __func__, tb[MLD_VLAN]->v.string);
 			free(mld);
 			return -1;
 		}
 		if (!is_vid_valid(mld->vlanid)) {
-			warn("|%s:%d| cred:%s vid:%d is not valid\n", __func__,
-			     __LINE__, mld->cred.ssid, mld->vlanid);
+			err("%s: cred:%s vid:%d is not valid\n", __func__,
+			    mld->cred.ssid, mld->vlanid);
 			free(mld);
 			return -1;
 		}
@@ -2699,8 +2699,8 @@ static int cntlr_config_get_qos_rule_scs(struct controller_config *cc,
 		errno = 0;
 		scs->scsid = strtol(tb[QOS_RULE_SCS_ID]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			dbg("|%s:%d| Error parsing scs id value: %s\n",
-			    __func__, __LINE__, tb[QOS_RULE_SCS_ID]->v.string);
+			err("%s: Error parsing scs id value: %s\n",
+			    __func__, tb[QOS_RULE_SCS_ID]->v.string);
 			return -1;
 		}
 	}
@@ -2711,9 +2711,8 @@ static int cntlr_config_get_qos_rule_scs(struct controller_config *cc,
 			strtol(tb[QOS_RULE_SCS_INTRA_ACCESS_PRIORITY]->v.string,
 			       &endptr, 10);
 		if (errno || *endptr != '\0') {
-			dbg("|%s:%d| Error parsing intra_access_category_priority value: %s\n",
-			    __func__, __LINE__,
-			    tb[QOS_RULE_SCS_INTRA_ACCESS_PRIORITY]->v.string);
+			err("%s: Error parsing intra_access_category_priority value: %s\n",
+			    __func__, tb[QOS_RULE_SCS_INTRA_ACCESS_PRIORITY]->v.string);
 			return -1;
 		}
 	}
@@ -2723,9 +2722,8 @@ static int cntlr_config_get_qos_rule_scs(struct controller_config *cc,
 		scs->processing = strtol(tb[QOS_RULE_SCS_PROCESSING]->v.string,
 					 &endptr, 10);
 		if (errno || *endptr != '\0') {
-			dbg("|%s:%d| Error parsing processing value: %s\n",
-			    __func__, __LINE__,
-			    tb[QOS_RULE_SCS_PROCESSING]->v.string);
+			err("%s: Error parsing processing value: %s\n",
+			    __func__, tb[QOS_RULE_SCS_PROCESSING]->v.string);
 			return -1;
 		}
 		scs->processing_present = true;
@@ -2765,8 +2763,8 @@ static int cntlr_config_get_qos_rule_qm_dscp(struct controller_config *cc,
 		qm->dscp_policy.dscp_policy_id =
 			strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			dbg("|%s:%d| Error parsing dscp_policy_id value: %s\n",
-			    __func__, __LINE__, tb[QOS_RULE_QM_DSCP_POLICY_ID]->v.string);
+			err("%s: Error parsing dscp_policy_id value: %s\n",
+			    __func__, tb[QOS_RULE_QM_DSCP_POLICY_ID]->v.string);
 			return -1;
 		}
 	}
@@ -2778,8 +2776,8 @@ static int cntlr_config_get_qos_rule_qm_dscp(struct controller_config *cc,
 		qm->dscp_policy.dscp =
 			strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			dbg("|%s:%d| Error parsing dscp value: %s\n",
-			    __func__, __LINE__, tb[QOS_RULE_QM_DSCP_DSCP]->v.string);
+			err("%s: Error parsing dscp value: %s\n",
+			    __func__, tb[QOS_RULE_QM_DSCP_DSCP]->v.string);
 			return -1;
 		}
 	}
@@ -2862,8 +2860,8 @@ static int cntlr_config_get_qos_rule_mgmt(struct controller_config *cc,
 		errno = 0;
 		rule->mgmt.qmid = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			dbg("|%s:%d| Error parsing qmid value: %s\n",
-			    __func__, __LINE__, tb[QOS_MGMT_RULE_QMID]->v.string);
+			err("%s: Error parsing qmid value: %s\n",
+			    __func__, tb[QOS_MGMT_RULE_QMID]->v.string);
 			return -1;
 		}
 	}
@@ -3086,8 +3084,8 @@ int cntlr_config_get_qos(struct controller_config *cc,
 		errno = 0;
 		enbl = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
-			dbg("|%s:%d| Error parsing qos enabled value: %s\n",
-			    __func__, __LINE__, tb[QOS_ENABLED]->v.string);
+			err("%s: Error parsing qos enabled value: %s\n",
+			    __func__, tb[QOS_ENABLED]->v.string);
 			return -1;
 		}
 		cc->qos.enabled = (enbl == 1) ? true : false;
@@ -3346,14 +3344,14 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 	if (first_load && c->log.level != LOGLEVEL_UNSET) {
 		/* verbosity explicitly set with -v cmd option */
 		restart_logging(&c->log);
-		cntlr_info(LOG_MISC, "%s: log.level set to %d\n",
-			   __func__, c->log.level);
+		info("%s: log.level set to %d\n",
+		     __func__, c->log.level);
 	} else if (c->log.level != cfg->debug_level) {
 		/* verbosity changed at runtime or no -v option */
 		c->log.level = cfg->debug_level;
 		restart_logging(&c->log);
-		cntlr_info(LOG_MISC, "%s: log.level changed to %d\n",
-			   __func__, c->log.level);
+		info("%s: log.level changed to %d\n",
+			 __func__, c->log.level);
 	}
 
 #if (EASYMESH_VERSION >= 6)

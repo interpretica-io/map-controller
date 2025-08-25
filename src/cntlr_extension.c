@@ -109,7 +109,7 @@ int cntlr_gen_vendor_specific_disassociate_sta_tlv(struct controller *c,
 	/* prepare TLVs */
 	t = cmdu_reserve_tlv(frm, 32);
 	if (!t) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -141,7 +141,7 @@ struct cmdu_buff *cntlr_gen_vendor_specific_disassociate_sta(struct controller *
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_VENDOR_SPECIFIC, &mid);
 	if (!frm) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -173,7 +173,7 @@ int cntlr_gen_vendor_specific_reset_agent_tlv(struct controller *c, struct cmdu_
 	/* prepare TLVs */
 	t = cmdu_reserve_tlv(frm, 32);
 	if (!t) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -201,7 +201,7 @@ struct cmdu_buff *cntlr_gen_vendor_specific_reset_agent(struct controller *c)
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_VENDOR_SPECIFIC, &mid);
 	if (!frm) {
-		dbg("%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 

@@ -880,7 +880,7 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 
 	/* If current channel equal to best don't switch */
 	if (pref_cur == pref_best) {
-		cntlr_warn(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " current channel %d is the best\n",
+		cntlr_dbg(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " current channel %d is the best\n",
 			   MAC2STR(node->almacaddr), MAC2STR(radio->macaddr), params->best_channel);
 
 		params->status = ACS_RECALC_STATUS_BEST_ALREADY_SET;
@@ -1060,7 +1060,7 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 			continue;
 		}
 
-		cntlr_warn(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " switch to best channel %d/%d ctrl %d mid %u\n",
+		cntlr_info(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " switch to best channel %d/%d ctrl %d mid %u\n",
 			   MAC2STR(node->almacaddr), MAC2STR(r->radio_el->macaddr), acs_params.best_channel,
 			   acs_params.best_bw, ctrl_channel, ret);
 
@@ -1320,7 +1320,7 @@ void cntlr_dfs_radio_cleanup(struct node *node, struct netif_radio *radio)
 		}
 	}
 
-	cntlr_warn(LOG_CHANNEL, "dfs node " MACFMT " radio " MACFMT " preCAC run chan %d opclass %d\n",
+	cntlr_info(LOG_CHANNEL, "dfs node " MACFMT " radio " MACFMT " preCAC run chan %d opclass %d\n",
 		   MAC2STR(node->almacaddr), MAC2STR(radio->radio_el->macaddr),
 		   cac_data.data.channel, cac_data.data.opclass);
 	memcpy(last_cac_data, &cac_data, sizeof(*last_cac_data));

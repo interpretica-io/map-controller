@@ -786,7 +786,7 @@ int COMMAND(cac_start)(void *priv, void *args, void *out)
 	do {
 		tmp = realloc((void *)cac_data, (num_data + 1) * sizeof(struct cac_data));
 		if (!tmp) {
-			dbg("%s:%d -ENOMEM\n", __func__, __LINE__);
+			err("%s:%d -ENOMEM\n", __func__, __LINE__);
 			if (cac_data)
 				free(cac_data);
 
@@ -876,7 +876,7 @@ int COMMAND(cac_stop)(void *priv, void *args, void *out)
 	do {
 		tmp = realloc((void *)cac_data, (num_data + 1) * sizeof(*cac_data));
 		if (!tmp) {
-			dbg("%s:%d -ENOMEM\n", __func__, __LINE__);
+			err("%s:%d -ENOMEM\n", __func__, __LINE__);
 			if (cac_data)
 				free(cac_data);
 
@@ -1003,7 +1003,7 @@ int COMMAND(send_hld)(void *priv, void *args, void *out)
 			len = len / 2;
 			data = calloc(len, sizeof(uint8_t));
 			if (!data) {
-				dbg("%s(): alloc failure!\n", __func__);
+				err("%s(): alloc failure!\n", __func__);
 				return -ENOMEM;
 			}
 
@@ -1329,8 +1329,7 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 							      mbo_reason,
 							      1);
 			if (!cmdu) {
-				dbg("%s: Error generating steer CMDU\n",
-				    __func__);
+				warn("%s: Error generating steer CMDU\n", __func__);
 				return -1;
 			}
 
@@ -1455,8 +1454,7 @@ int COMMAND(steer_op)(void *priv, void *args, void *out)
 						      mbo_reason,
 						      0);
 		if (!cmdu) {
-			dbg("%s: Error generating steer CMDU\n",
-				__func__);
+			warn("%s: Error generating steer CMDU\n", __func__);
 			return -1;
 		}
 	} else if (!hwaddr_is_zero(bssid)) {
@@ -1555,8 +1553,7 @@ int COMMAND(assoc_control)(void *priv, void *args, void *out)
 							   validity_period,
 							   num_sta, stalist);
 		if (!cmdu) {
-			dbg("%s: Error generating CMDU\n",
-				__func__);
+			warn("%s: Error generating CMDU\n", __func__);
 			ret = -EINVAL;
 			goto error;
 		}

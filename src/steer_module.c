@@ -106,7 +106,7 @@ int cntlr_load_steer_module(struct controller *priv, const char *name,
 	if (p->init)
 		p->init(&p->priv);
 
-	dbg("Registered %s (priv = 0x%p)\n", name, p->priv);
+	info("Registered %s (priv = 0x%p)\n", name, p->priv);
 	return 0;
 }
 

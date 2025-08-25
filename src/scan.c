@@ -351,8 +351,9 @@ int add_scanres_element(struct controller *c,
 			memcpy(buf, &tv_data[offset], bw_len);
 			nbr->bw = strtol(buf, &endptr, 10);
 			if (errno || *endptr != '\0') {
-				warn("%s: Error parsing bw value: %s\n",
-				     __func__, (char *)&tv_data[offset]);
+				err("%s: Error parsing bw value: %s\n",
+				    __func__, (char *)&tv_data[offset]);
+				goto error;
 			}
 		}
 		offset += bw_len;
@@ -370,7 +371,7 @@ int add_scanres_element(struct controller *c,
 	return 0;
 
 error:
-	warn("%s: hit error condition\n", __func__);
+	err("%s: hit error condition\n", __func__);
 	cntlr_radio_clean_scanlist_el(el);
 	return -1;
 }

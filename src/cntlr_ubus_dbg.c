@@ -116,8 +116,7 @@ static int cntlr_dbg_clear_steer_summary(struct ubus_context *ctx, struct ubus_o
 		strncpy(sta, blobmsg_data(tb[CLR_STEER_SUMMARY_STA]),
 				sizeof(sta) - 1);
 		if (!hwaddr_aton(sta, macaddr)) {
-			dbg("|%s:%d|Must provide valid STA address!\n",
-					__func__, __LINE__);
+			cntlr_warn(LOG_STEER, "%s: Must provide valid STA address!\n", __func__);
 			return UBUS_STATUS_UNKNOWN_ERROR;
 		}
 	}

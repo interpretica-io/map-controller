@@ -197,9 +197,9 @@ int cntlr_get_node_assoclist(struct controller *c, uint8_t *node_alid,
 
 struct bcnreq *cntlr_find_bcnreq(struct controller *c, uint8_t *sta, uint8_t *almacaddr)
 {
-	struct bcnreq *br = NULL;
-
 	trace("%s: --->\n", __func__);
+
+	struct bcnreq *br = NULL;
 
 	list_for_each_entry(br, &c->bcnreqlist, list) {
 		if (!memcmp(br->sta_mac, sta, 6) && !memcmp(br->agent_mac, almacaddr, 6))
@@ -297,7 +297,7 @@ int cntlr_update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetr
 		/* Find or alloc the backhaul link to the controller */
 		txlink = cntlr_alloc_link(c, txlinfo->local_macaddr, txlinfo->neighbor_macaddr);
 		if (!txlink) {
-			trace("No link!\n");
+			dbg("%s: No link!\n", __func__);
 			return -1;
 		}
 		metrics = txlink->metrics;
@@ -332,7 +332,7 @@ int cntlr_update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetr
 		/* Find or alloc the backhaul link to the controller */
 		rxlink = cntlr_alloc_link(c, rxlinfo->local_macaddr, rxlinfo->neighbor_macaddr);
 		if (!rxlink) {
-			trace("No link!\n");
+			dbg("%s: No link!\n", __func__);
 			return 0;
 		}
 		metrics = rxlink->metrics;
@@ -363,8 +363,8 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 	if (!n) {
 		n = cntlr_alloc_node(c, almacaddr);
 		if (!n) {
-			err("|%s:%d| failed to allocate node "MACFMT"\n",
-			    __func__, __LINE__, MAC2STR(almacaddr));
+			err("%s: failed to allocate node "MACFMT"\n",
+			    __func__, MAC2STR(almacaddr));
 			return NULL;
 		}
 	} else {
@@ -425,7 +425,6 @@ void cntlr_send_max_wifi_bh_hops_policy(struct controller *c)
 
 	if (c->cfg.max_node_bh_hops == 0)
 		return;
-
 
 	trace("%s: max_node_bh_hops %d\n",
 		  __func__, c->cfg.max_node_bh_hops);
@@ -552,6 +551,9 @@ int node_add_sta(struct node *n, struct sta *s)
 	list_add(&s->list, &n->stalist);
 	n->sta_count++;
 	sta_inc_ref(s);
+
+	info("%s: Client " MACFMT " attached to node " MACFMT "\n",
+	     __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
 
 	return 0;
 }
@@ -792,7 +794,7 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 
 	n = calloc(1, sizeof(struct node));
 	if (!n) {
-		warn("OOM: node malloc failed!\n");
+		err("OOM: node malloc failed!\n");
 		return NULL;
 	}
 
@@ -811,7 +813,8 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 
 	mactable_add_entry(c->mac_table, almacaddr, MAC_ENTRY_ALID, (void *)n);
 
-	dbg("%s %d --------- " MACFMT "\n", __func__, __LINE__, MAC2STR(almacaddr));
+	info("%s: New node " MACFMT " added\n", __func__, MAC2STR(almacaddr));
+
 	return n;
 }
 
@@ -854,7 +857,8 @@ uint32_t cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *n
 
 void cntlr_clean_bcnreqlist(struct controller *c)
 {
-	dbg("%s: --->\n", __func__);
+	trace("%s: --->\n", __func__);
+
 	struct bcnreq *b = NULL, *tmp;
 
 	list_for_each_entry_safe(b, tmp, &c->bcnreqlist, list) {
@@ -865,7 +869,8 @@ void cntlr_clean_bcnreqlist(struct controller *c)
 
 void cntlr_clean_bcnreqlist_sta(struct controller *c, struct sta *s)
 {
-	dbg("%s: --->\n", __func__);
+	trace("%s: --->\n", __func__);
+
 	struct bcnreq *b = NULL, *tmp;
 
 	list_for_each_entry_safe(b, tmp, &c->bcnreqlist, list) {
@@ -951,8 +956,8 @@ static void node_clean_stalist(struct controller *c, struct node *n)
 	}
 
 	if (WARN_ON(n->sta_count != 0)) {
-		err("%s: Misalligned station counter (cnt=%d)!\n",
-		    __func__, n->sta_count);
+		dbg("%s: Misalligned station counter (cnt=%d)!\n",
+		     __func__, n->sta_count);
 		n->sta_count = 0;
 	}
 }
@@ -1020,7 +1025,7 @@ struct netif_link *cntlr_alloc_link(struct controller *c,
 	if (!l->downstream)
 		goto out_metrics;
 
-	trace("Adding link | " MACFMT " <---> " MACFMT " |\n",
+	dbg("Adding link | " MACFMT " <---> " MACFMT " |\n",
 		  MAC2STR(l->upstream->bss->bssid),
 		  MAC2STR(l->downstream->bss->bssid));
 	list_add(&l->list, &c->linklist);
@@ -1167,9 +1172,15 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 		struct cmdu_buff *cmdu;
 		uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
 
-		trace("Config changed, triggering renew!\n");
+		if (diff & CONFIG_DIFF_CREDENTIALS)
+			info("%s: credentials changed!\n", __func__);
+		if (diff & CONFIG_DIFF_VLAN)
+			info("%s: traffic separation toggled!\n", __func__);
+
 		cmdu = cntlr_gen_ap_autoconfig_renew(c, origin);
 		if (cmdu) {
+			dbg("%s: Sending autoconfig renew to " MACFMT "\n",
+			    __func__, MAC2STR(origin));
 			send_cmdu(c, cmdu);
 			cmdu_free(cmdu);
 			reloaded = true;
@@ -1178,7 +1189,7 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 		struct node_policy *p = NULL;
 		struct node *n = NULL;
 
-		trace("agent policy config changed\n");
+		dbg("%s: agent policy config changed\n", __func__);
 
 		/* send the policy config cmdu to the marked agent */
 		list_for_each_entry(n, &c->nodelist, list) {
@@ -1229,7 +1240,7 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 	if ((diff & CONFIG_DIFF_QOS) && c->cfg.qos.enabled) {
 		struct node *n = NULL;
 
-		cntlr_dbg(LOG_QOS, "qos config changed\n");
+		cntlr_dbg(LOG_QOS, "%s: qos config changed\n", __func__);
 
 		/* send the policy config cmdu to the marked agent */
 		list_for_each_entry(n, &c->nodelist, list) {
@@ -1241,7 +1252,7 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 	if ((diff & CONFIG_DIFF_AP_MLD) || (diff & CONFIG_DIFF_PUNCT_BITMAP)) {
 		struct node *n = NULL;
 
-		trace("ap mld config changed\n");
+		dbg("%s: ap mld config changed\n", __func__);
 
 		/* send the ap mld config cmdu to the agent */
 		list_for_each_entry(n, &c->nodelist, list)
@@ -1251,7 +1262,7 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 	if (diff & CONFIG_DIFF_BSTA_MLD) {
 		struct node *n = NULL;
 
-		trace("bsta mld config changed\n");
+		trace("%s: bsta mld config changed\n", __func__);
 
 		/* send the ap mld config cmdu to the agent */
 		list_for_each_entry(n, &c->nodelist, list)
@@ -1323,28 +1334,29 @@ bool cntlr_resync_config(struct controller *c, bool reload)
 
 static void cntlr_signal_periodic_run(atimer_t *t)
 {
+	cntlr_trace(LOG_TIMER, "%s --->\n", __func__);
+
 	struct controller *c = container_of(t, struct controller, signal_handler);
 	sigset_t waiting_mask;
 
 	sigpending(&waiting_mask);
 
 	if (sigismember(&waiting_mask, SIGHUP)) {
-		cntlr_dbg(LOG_TIMER, "|%s:%d| Received SIGHUP, reload config\n", __func__, __LINE__);
+		cntlr_info(LOG_TIMER, "%s: Received SIGHUP, reload config\n", __func__);
 		signal(SIGHUP, SIG_IGN);
 
 		cntlr_resync_config(c, true);
 	}
 
-	cntlr_dbg(LOG_TIMER, "%s --->\n", __func__);
 	timer_set(&c->signal_handler, 1 * 1000);
 }
 
 static void cntlr_ageout_nodes(struct controller *c)
 {
+	trace("%s: --->\n", __func__);
+
 	struct node *n = NULL, *tmp;
 	struct netif_radio *r = NULL, *temp;
-
-	trace("%s: --->\n", __func__);
 
 	/* Here we need to see that all nodes in nodelist */
 	/* and check there timestamp */
@@ -1360,6 +1372,10 @@ static void cntlr_ageout_nodes(struct controller *c)
 			node_clean_stalist(c, n);
 			cntlr_clean_radiolist(c, n);
 			mactable_del_entry(c->mac_table, n->almacaddr, MAC_ENTRY_ALID);
+
+			info("%s: Node " MACFMT " removed due to ageout\n",
+			     __func__, MAC2STR(n->almacaddr));
+
 			list_del(&n->list);
 			free(n);
 			if (c->num_nodes > 0)
@@ -1371,6 +1387,7 @@ static void cntlr_ageout_nodes(struct controller *c)
 static void cntlr_renew_nodes_configuration(struct controller *c)
 {
 	trace("%s: --->\n", __func__);
+
 	struct node *node = NULL;
 
 	/* When at least one running node was configured with older config, */
@@ -1383,10 +1400,12 @@ static void cntlr_renew_nodes_configuration(struct controller *c)
 			struct cmdu_buff *cmdu =
 				cntlr_gen_ap_autoconfig_renew(c, multicast_addr);
 
-			dbg("Found possibly unconfigured node: "MACFMT"\n", MAC2STR(node->almacaddr));
+			info("%s: Renewing configuration of " MACFMT "\n",
+			    __func__, MAC2STR(node->almacaddr));
 
 			if (cmdu) {
-				dbg("Sending AP_AUTOCONFIGURATION_RENEW\n");
+				dbg("%s: Sending autoconfig renew to " MACFMT "\n",
+				    __func__, MAC2STR(multicast_addr));
 				send_cmdu(c, cmdu);
 				cmdu_free(cmdu);
 			}
@@ -1415,6 +1434,7 @@ static void cntlr_renew_nodes_configuration(struct controller *c)
 static void combined_link_metric_periodic_collection(struct controller *c)
 {
 	trace("%s: --->\n", __func__);
+
 	uint8_t *radiolist = NULL, *bsslist = NULL;
 	struct cmdu_buff *cmdu;
 	struct node *n = NULL;
@@ -1440,7 +1460,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 							6 * (num_radio + 1) * sizeof(uint8_t));
 
 			if (!new_radiolist) {
-				trace("realloc of radiolist failed\n");
+				err("realloc of radiolist failed\n");
 				goto error;
 			}
 
@@ -1463,7 +1483,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 							6 * (num_bss + 1) * sizeof(uint8_t));
 
 				if (!new_bsslist) {
-					trace("realloc of bsslist failed\n");
+					err("realloc of bsslist failed\n");
 					goto error;
 				}
 
@@ -1477,7 +1497,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		if (num_bss > 0) {
 			cmdu = cntlr_gen_ap_metrics_query(c, hwaddr, num_bss, bsslist, num_radio, radiolist);
 			if (!cmdu) {
-				trace("cmdu cntlr_gen_ap_metrics_query failed!\n");
+				warn("cmdu cntlr_gen_ap_metrics_query failed!\n");
 				goto error;
 			}
 			send_cmdu(c, cmdu);
@@ -1488,7 +1508,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 
 		cmdu = cntlr_gen_1905_link_metric_query(c, n->almacaddr);
 		if (!cmdu) {
-			trace("cmdu cntlr_gen_1905_link_metric_query failed!\n");
+			warn("cmdu cntlr_gen_1905_link_metric_query failed!\n");
 			goto error;
 		}
 
@@ -1499,8 +1519,8 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 	/* query i1905d base CMDU */
 	cmdu = ieee1905_ubus_buildcmdu(c->ubus_ctx, CMDU_TYPE_LINK_METRIC_RESPONSE);
 	if (!cmdu)
-		dbg("No response from stack when generating 0x%04x\n",
-				CMDU_TYPE_LINK_METRIC_RESPONSE);
+		warn("No response from stack when generating 0x%04x\n",
+		    CMDU_TYPE_LINK_METRIC_RESPONSE);
 
 	n = cntlr_find_node(c, c->almacaddr);
 	if (!n) {
@@ -1553,10 +1573,10 @@ static void cntlr_acs_run(atimer_t *t)
 
 static void cntlr_steer_sched_run(atimer_t *t)
 {
+	cntlr_trace(LOG_STEER, "%s: --->\n", __func__);
+
 	struct controller *c = container_of(t, struct controller, steer_sched_timer);
 	int i;
-
-	cntlr_dbg(LOG_STEER, "%s: --->\n", __func__);
 
 	for (i = 0; i < c->inform_sta_num; i++) {
 		struct sta *s = cntlr_find_sta(c->sta_table, &c->inform_stalist[i * 6]);
@@ -1681,7 +1701,7 @@ static int cntlr_subscribe_for_cmdus(struct controller *c)
 			-1);
 	memcpy(c->cmdu_mask, cmdu_mask, sizeof(c->cmdu_mask));
 
-	trace("%s: wait for map-plugin\n", __func__);
+	dbg("%s: wait for map-plugin\n", __func__);
 	cntlr_wait_for_object_timeout(c, map_plugin, -1, &map_id);
 	c->map_oid = map_id;
 
@@ -1695,7 +1715,7 @@ static int cntlr_subscribe_for_cmdus(struct controller *c)
 	if (!ret) {
 		c->subscribed = true;
 	} else {
-		trace("Failed to 'register' with %s (err = %s)\n",
+		warn("Failed to 'register' with %s (err = %s)\n",
 		      map_plugin, ubus_strerror(ret));
 	}
 
@@ -1714,7 +1734,7 @@ static int cntlr_ackq_timeout_cb(struct cmdu_ackq *q, struct cmdu_ackq_entry *e)
 	if (e->resend_cnt-- > 0) {
 		ret = send_cmdu_ubus(a, cmdu);
 		if (ret < 0)
-			err("%s fail to send cmdu\n", __func__);
+			err("%s: Failed to send cmdu\n", __func__);
 
 		return CMDU_ACKQ_TMO_REARM;
 	}
@@ -1794,8 +1814,8 @@ static void cntlr_periodic_run(atimer_t *t)
 
 	c->uptime += 1;
 
-	cntlr_dbg(LOG_TIMER, "|%s:%d| periodic time (elapsed:%"PRIu64")\n",
-		  __func__, __LINE__, c->uptime);
+	cntlr_trace(LOG_TIMER, "%s: periodic time (elapsed:%"PRIu64")\n",
+		  __func__, c->uptime);
 
 	if ((c->uptime % METRIC_REP_INTERVAL) == 0)
 		cntlr_metric_collection(c);
@@ -1807,8 +1827,8 @@ static void cntlr_periodic_run(atimer_t *t)
 		list_for_each_entry(n, &c->nodelist, list) {
 			uint32_t est_thput = cntlr_estimate_max_throughput_for_node(c, n->almacaddr);
 
-			cntlr_info(LOG_DEFAULT, "** Node = " MACFMT ": est-throughput = %d\n",
-				   MAC2STR(n->almacaddr), est_thput);
+			dbg("** Node = " MACFMT ": est-throughput = %d\n",
+			    MAC2STR(n->almacaddr), est_thput);
 			n->est_thput_dl = est_thput;
 		}
 	}
@@ -1851,7 +1871,7 @@ void run_controller(void *opts)
 
 		ret = dpp_init(&c->dpp, argc, argv);
 		if (ret) {
-			cntlr_dbg(LOG_DPP, "Failed to init dpp context\n");
+			warn("Failed to init dpp context\n");
 			free(c);
 			return;
 		}
@@ -1869,11 +1889,9 @@ void run_controller(void *opts)
 	cntlr_config_defaults(c, &c->cfg);
 	cntlr_resync_config(c, false);
 
-	cntlr_info(LOG_MISC,
-		   "Starting Controller build %s %s, EasyMesh ver%d.\n",
-		   __DATE__, __TIME__, EASYMESH_VERSION);
-
-	cntlr_dbg(LOG_MISC, "%s: cntlr = %p\n", __func__, c);
+	info("Starting Controller build %s %s, EasyMesh ver%d.\n",
+	     __DATE__, __TIME__, EASYMESH_VERSION);
+	dbg("%s: cntlr = %p\n", __func__, c);
 
 	uloop_init();
 	ctx = ubus_connect(ubus_socket);
@@ -1944,14 +1962,15 @@ void run_controller(void *opts)
 
 	/* The counters in MultiAPSteeringSummaryStats are all reset on reboot. */
 	memset(&c->dlem.network.steer_summary, 0, sizeof(struct wifi_steer_summary));
-	cntlr_dbg(LOG_MISC, "current wifi_cntlr profile %d\n", c->cfg.map_profile);
+	info("Configured Multi-AP Profile %d\n", c->cfg.map_profile);
 
 	uloop_run();
 
 out_exit:
+	info("exit!\n");
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
-	err("free dpp!!\n");
+	cntlr_info(LOG_DPP, "free dpp\n");
 	dpp_free(c->dpp);
 #endif
 #endif

@@ -150,11 +150,12 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 				     enum steer_trigger trigger,
 				     uint8_t dst_rcpi)
 {
+	cntlr_trace(LOG_STEER, "%s:--->\n", __func__);
+
 	struct sta *s = cntlr_find_sta(c->sta_table, sta_mac);
 	struct wifi_multiap_sta *mapsta;
 	struct wifi_steer_history *a;
 
-	trace("%s:--->\n", __func__);
 	if (!s) {
 		cntlr_dbg(LOG_STA, "%s: Unknown STA "MACFMT"\n", __func__,
 			  MAC2STR(sta_mac));
@@ -261,7 +262,8 @@ void cntlr_notify_client_steer_result(struct controller *c,
 
 void cntlr_btm_req_timer_cb(atimer_t *t)
 {
-	trace("%s:--->\n", __func__);
+	cntlr_trace(LOG_STEER, "%s:--->\n", __func__);
+
 	struct sta *s = container_of(t, struct sta, btm_req_timer);
 	struct controller *c = s->cntlr;
 
@@ -275,11 +277,11 @@ void cntlr_btm_req_timer_cb(atimer_t *t)
 int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 		    uint32_t mode, uint32_t reason)
 {
+	cntlr_trace(LOG_STEER, "%s:--->\n", __func__);
+
 	int ret = 0;
 	uint16_t mid;
 	enum steer_trigger trigger_reason;
-
-	trace("%s:--->\n", __func__);
 
 	if (!target_bssid || hwaddr_is_zero(target_bssid)) {
 		cntlr_dbg(LOG_STEER, "%s: steer verdict = OK, but target AP = NULL\n", __func__);
@@ -295,7 +297,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 		return 0;
 	}
 
-	cntlr_dbg(LOG_STEER,
+	cntlr_info(LOG_STEER,
 		  "%s: Try to steer " MACFMT " from " MACFMT " to " MACFMT "\n",
 		  __func__, MAC2STR(s->macaddr), MAC2STR(s->bssid),
 		  MAC2STR(target_bssid));
@@ -311,7 +313,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 							   s->macaddr,
 							   &mid);
 		if (ret) {
-			cntlr_dbg(LOG_STEER, "%s: Failed to send cmdu for assoc control!\n", __func__);
+			cntlr_warn(LOG_STEER, "%s: Failed to send cmdu for assoc control!\n", __func__);
 			//s->de_sta->mapsta.failed_steer_attempts++;
 			return ret;
 		}
@@ -330,7 +332,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 						      mode,
 						      reason);
 		if (ret) {
-			cntlr_dbg(LOG_STEER, "%s: Failed to send cmdu for steering sta!\n", __func__);
+			cntlr_warn(LOG_STEER, "%s: Failed to send cmdu for steering sta!\n", __func__);
 			return ret;
 		}
 
@@ -341,7 +343,7 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 		break;
 	case STEER_MODE_UNDEFINED:
 	default:
-		dbg("%s: steer mode is undefined\n", __func__);
+		cntlr_dbg(LOG_STEER, "%s: steer mode is undefined\n", __func__);
 		return 0;
 	}
 
@@ -367,11 +369,12 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 
 void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 {
+	cntlr_trace(LOG_STEER, "%s:--->\n", __func__);
+
 	struct steer_sta *ss = s->steer_data;
 	struct node *n = NULL;
 	struct netif_radio *r;
 
-	trace("%s:--->\n", __func__);
 	if (s->state == STA_DISCONNECTED) {
 		ss->bss.connected = 0;
 		return;
@@ -474,7 +477,7 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 		switch (ss->verdict) {
 		case STEER_VERDICT_OK:
 			if (c->cfg.steer.plugin_policy == STEER_PLUGIN_POLICY_OR) {
-				cntlr_warn(LOG_STEER,
+				cntlr_info(LOG_STEER,
 					   "Steer STA: " MACFMT ", src-BSSID:" MACFMT
 					   ", target-BSSID:" MACFMT ", reason: %s\n",
 					   MAC2STR(s->macaddr),

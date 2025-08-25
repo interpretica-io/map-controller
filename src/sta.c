@@ -129,6 +129,9 @@ struct sta *cntlr_add_sta(void *cntlr, struct hlist_head *table, uint8_t *macadd
 	s->cntlr = cntlr;
 	s->state = STA_UNKNOWN;
 
+	info("%s: New client " MACFMT " connected\n",
+	     __func__, MAC2STR(macaddr));
+
 	return s;
 }
 
@@ -176,11 +179,12 @@ int sta_link_metrics_process(struct sta *s)
 
 void sta_free_bcn_metrics(struct sta *s)
 {
-	dbg("%s: --->\n", __func__);
+	cntlr_trace(LOG_STA, "%s: --->\n", __func__);
+ 
 	struct wifi_sta_meas_report *b = NULL, *tmp;
 
 	if (!s || !s->de_sta) {
-		cntlr_dbg(LOG_STA, "%s: Unexpected empty STA reference!\n", __func__);
+		cntlr_warn(LOG_STA, "%s: Unexpected empty STA reference!\n", __func__);
 		return;
 	}
 
@@ -203,10 +207,10 @@ void sta_free_usta_metrics(struct sta *s)
 
 void sta_free_assoc_frame(struct sta *s)
 {
-	dbg("%s: --->\n", __func__);
+	cntlr_trace(LOG_STA, "%s: --->\n", __func__);
 
 	if (!s || !s->de_sta) {
-		cntlr_dbg(LOG_STA, "%s: Unexpected empty STA reference!\n", __func__);
+		cntlr_warn(LOG_STA, "%s: Unexpected empty STA reference!\n", __func__);
 		return;
 	}
 

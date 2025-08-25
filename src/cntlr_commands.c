@@ -8,6 +8,7 @@
  */
 
 #include "cntlr_commands.h"
+#include "cntlr_commands_impl.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,7 +18,7 @@
 #include <libubox/utils.h>
 #include <libubox/blobmsg.h>
 
-#include "cntlr_commands_impl.h"
+#include "utils/debug.h"
 
 
 int COMMAND(null_command)(void *controller, void *args, void *out)
@@ -1164,7 +1165,7 @@ int controller_command_get_policy(const char *command,
 
 			*num_policy = cmd->num_attrs;
 			*policy = pol;
-			fprintf(stderr, "%s: num-policy = %zu\n", __func__, *num_policy);
+			dbg("%s: num-policy = %zu\n", __func__, *num_policy);
 			return 0;
 		}
 	}
@@ -1181,12 +1182,12 @@ int controller_command_parse(const char *command, void *args, struct blob_attr *
 
 	cmd = controller_command_lookup(command);
 	if (!cmd) {
-		fprintf(stderr, "cmd '%s' not found\n", command);
+		warn("%s: cmd '%s' not found\n", __func__, command);
 		return -1;
 	}
 
 	for (int i = 0; i < cmd->num_attrs; i++)  {
-		fprintf(stderr, "%s: attr[%d] = %s, type = %d, optional = %d\n",
+		dbg("%s: attr[%d] = %s, type = %d, optional = %d\n",
 			__func__, i, cmd->attrs[i].pol.name,
 			cmd->attrs[i].pol.type, cmd->attrs[i].optional);
 	}
@@ -1199,8 +1200,8 @@ int controller_command_parse(const char *command, void *args, struct blob_attr *
 	if (!msg || !blob_len(msg)) {
 		for (int i = 0; i < cmd->num_attrs; i++)  {
 			if (cmd->attrs[i].optional == 0) {
-				fprintf(stderr, "%s: mandatory arg '%s' not provided\n",
-					__func__, cmd->attrs[i].pol.name);
+				warn("%s: mandatory arg '%s' not provided\n",
+					 __func__, cmd->attrs[i].pol.name);
 				//blob_buf_free(&bi);
 				return -1;
 			}
@@ -1230,15 +1231,15 @@ int controller_command_parse(const char *command, void *args, struct blob_attr *
 
 	ret = blobmsg_parse(pol, cmd->num_attrs, tb, blob_data(msg), blob_len(msg));
 	if (ret) {
-		fprintf(stderr, "%s: blobmsg_parse() error\n", __func__);
+		err("%s: blobmsg_parse() error\n", __func__);
 		//blob_buf_free(&bi);
 		return -1;
 	}
 
 	for (int i = 0; i < cmd->num_attrs; i++)  {
 		if (cmd->attrs[i].optional == 0 && !tb[i]) {
-			fprintf(stderr, "%s: mandatory argument '%s' not provided\n",
-				__func__, cmd->attrs[i].pol.name);
+			warn("%s: mandatory argument '%s' not provided\n",
+				 __func__, cmd->attrs[i].pol.name);
 			//blob_buf_free(&bi);
 			return -1;
 		}

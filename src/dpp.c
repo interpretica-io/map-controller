@@ -210,18 +210,18 @@ out:
 int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 		      uint8_t *frame, size_t framelen)
 {
+	cntlr_trace(LOG_DPP, "%s: ----->\n", __func__);
+
 	struct controller *c;
 	int ret = 0;
 
-	err("%s: ----->\n", __func__);
-
 	if (!smac) {
-		warn("%s: Error: smac = NULL\n", __func__);
+		cntlr_warn(LOG_DPP, "%s: Error: smac = NULL\n", __func__);
 		ret = -1;
 		goto out;
 	}
 
-	err("%s: DPP_EVENT: event = %d smac = " MACFMT", frame = %p, len = %zu\n",
+	cntlr_info(LOG_DPP, "%s: DPP_EVENT: event = %d smac = " MACFMT", frame = %p, len = %zu\n",
 		__func__, ev, MAC2STR(smac), frame, framelen);
 
 	switch (ev) {
@@ -232,42 +232,42 @@ int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 
 		frametype = dpp_get_frame_type(frame + 1, framelen - 1);
 		if (frametype == 255) {
-			warn("Invalid frametype\n");
+			cntlr_warn(LOG_DPP, "Invalid frametype\n");
 			ret = -1;
 			goto out;
 		}
 
-		err("DPP frametype %s\n", dpp_frame_type2str(frametype));
+		cntlr_dbg(LOG_DPP, "DPP frametype %s\n", dpp_frame_type2str(frametype));
 
 		c = dpp_get_ctx_private_data(dpp);
 		if (!c) {
 			ret = -1;
 			goto out;
 		}
+#ifdef DEBUG
 		dump(frame, framelen, "DPP Frame Response");
+#endif /* DEBUG */
 
 		/* if peer has private data, it is the proxy node
 		 * thus we can infer its a proxied encap DPP message
 		 */
 		proxy = dpp_get_peer_private_data(dpp, smac);
 		if (proxy) {
-			err("|%s:%d|\n", __func__, __LINE__);
 			resp = cntlr_gen_proxied_encap_dpp(c, smac, frametype,
 							   frame, framelen,
 							   NULL, 0);
 			if (!resp) {
-				warn("|%s:%d| DPP: ----> Error generating proxy encap\n",
-				__func__, __LINE__);
+				cntlr_warn(LOG_DPP, "%s: DPP: ----> Error generating proxy encap\n",
+					   __func__);
 				ret = -1;
 				goto out;
 			}
 		} else {
-			err("|%s:%d|\n", __func__, __LINE__);
 			resp = cntlr_gen_direct_encap_dpp(c, smac, frame,
 							  framelen);
 			if (!resp) {
-				warn("|%s:%d| DPP: ----> Error generating direct encap\n",
-				__func__, __LINE__);
+				cntlr_warn(LOG_DPP, "%s: DPP: ----> Error generating direct encap\n",
+					  __func__);
 				ret = -1;
 				goto out;
 			}
@@ -280,7 +280,8 @@ int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 
 				list_for_each_entry(n, &c->nodelist, list) {
 					memcpy(resp->origin, n->almacaddr, 6);
-					err("|%s:%d| send frame to "MACFMT"\n", __func__, __LINE__, MAC2STR(n->almacaddr));
+					cntlr_dbg(LOG_DPP, "|%s:%d| send frame to "MACFMT"\n",
+						  __func__, __LINE__, MAC2STR(n->almacaddr));
 					send_cmdu(c, resp);
 				}
 				cmdu_free(resp);
@@ -299,18 +300,19 @@ int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 			cmdu_free(resp);
 			break;
 		default:
-			warn("|%s:%d| DPP: ----> Unknown frame\n", __func__, __LINE__);
+			cntlr_warn(LOG_DPP, "%s: DPP: ----> Unknown frame\n",
+				   __func__);
 			break;
 		}
 		break;
 	}
 	case DPP_EVENT_BAD_AUTH:
-		err("DPP: BAD AUTH!\n");
+		cntlr_warn(LOG_DPP, "%s: DPP: BAD AUTH!\n", __func__);
 		/* FALLTHROUGH */
 	case DPP_EVENT_TIMEOUT: {
 		struct dpp_peer *peer = dpp_lookup_peer(dpp, smac);
 
-		err("DPP: EVENT TIMEOUT!\n");
+		cntlr_info(LOG_DPP, "%s: DPP: EVENT TIMEOUT!\n", __func__);
 
 		if (peer) {
 			list_del(&peer->list);
