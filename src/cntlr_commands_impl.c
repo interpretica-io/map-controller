@@ -1893,7 +1893,7 @@ int COMMAND(query_ap_metrics)(void *priv, void *args, void *out)
 	if (tb[AP_METRICS_ATTR_BSSIDS]) {
 		int rem, num;
 
-		num = blobmsg_check_array(tb[AP_METRICS_ATTR_BSSIDS], BLOBMSG_TYPE_ARRAY);
+		num = blobmsg_check_array(tb[AP_METRICS_ATTR_BSSIDS], BLOBMSG_TYPE_STRING);
 
 		blobmsg_for_each_attr(attr, tb[AP_METRICS_ATTR_BSSIDS], rem) {
 			uint8_t bssid[6] = {0};
@@ -1941,7 +1941,7 @@ int COMMAND(query_ap_metrics)(void *priv, void *args, void *out)
 	if (tb[AP_METRICS_ATTR_RADIOS]) {
 		int rem, num;
 
-		num = blobmsg_check_array(tb[AP_METRICS_ATTR_RADIOS], BLOBMSG_TYPE_ARRAY);
+		num = blobmsg_check_array(tb[AP_METRICS_ATTR_RADIOS], BLOBMSG_TYPE_STRING);
 		blobmsg_for_each_attr(attr, tb[AP_METRICS_ATTR_RADIOS], rem) {
 			uint8_t radioid[6] = {0};
 			char radio[18] = {0};
