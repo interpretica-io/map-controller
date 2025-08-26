@@ -93,3 +93,8 @@ uint32_t cntlr_get_max_thput_estimate_for_node(void *cntlr, uint8_t *node_almaca
 
 	return n->est_thput_dl;
 }
+
+char *cntlr_get_topology_json_string(void *cntlr)
+{
+	return cntlr_get_topology(cntlr);
+}

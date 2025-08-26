@@ -27,4 +27,6 @@ struct wifi_sta_element *cntlr_get_sta_element(void *cntlr, uint8_t *macaddr);
 uint32_t cntlr_estimate_max_thput_for_node(void *cntlr, uint8_t *node_almacaddr);
 uint32_t cntlr_get_max_thput_estimate_for_node(void *cntlr, uint8_t *node_almacaddr);
 
+char *cntlr_get_topology_json_string(void *cntlr);
+
 #endif /* CNTLR_APIS_H */
