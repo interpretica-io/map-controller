@@ -3469,10 +3469,18 @@ int COMMAND(dump_topology)(void *priv, void *args, void *out)
 
 		tt = blobmsg_open_table(bb, "");
 		blobmsg_add_macaddr(bb, "alid", dev->al_macaddr);
+		if (dev->bh.parent) {
+			blobmsg_add_macaddr(bb, "parent", dev->bh.parent->al_macaddr);
+			if (dev->bh.parent_iface)
+				blobmsg_add_macaddr(bb, "parent_iface", dev->bh.parent_iface->macaddr);
+
+			if (dev->bh.own_iface) {
+				blobmsg_add_macaddr(bb, "own_iface", dev->bh.own_iface->macaddr);
+				blobmsg_add_string(bb, "media", i1905_media_type_to_str(dev->bh.own_iface->media_type));
+			}
+		}
 		blobmsg_add_u32(bb, "depth", dev->bh.depth);
 		blobmsg_add_u32(bb, "depth_wifi", dev->bh.wifi_hops_from_root);
-		if (dev->bh.parent)
-			blobmsg_add_macaddr(bb, "parent", dev->bh.parent->al_macaddr);
 
 		blobmsg_close_table(bb, tt);
 	}
