@@ -1,41 +1,65 @@
+#include <dlfcn.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
+#include "utils/debug.h"
 #include "cntlr.h"
 #include "cntlr_apis.h"
-
 #include "timer.h"
 #include "timer_impl.h"
 
-int cntlr_son_plugin_response_cb(void *cntlr, const char *json)
+int cntlr_son_response_cb(void *cntlr, const char *json)
 {
+	cntlr_err(LOG_SON, "%s: ------------>\n", __func__);
 	struct controller *c = (struct controller *)cntlr;
+
+	if (json)
+		cntlr_err(LOG_SON, "%s: response = %s\n", __func__, json);
 
 	// TODO: parse received topology json
 	// and issue bsta steer to the appropriate agents.
 	
 	UNUSED(c);
-	cntlr_err(LOG_SON, "%s: ------------>\n", __func__);
+	return 0;
+}
+
+#define CNTLR_PLUGIN_PATH		"/usr/lib/mapcontroller"
+
+int cntlr_son_init(void *cntlr)
+{
+	struct controller *c = (struct controller *)cntlr;
+	char abspath[256] = {0};
+	int flags = 0;
+	void *h;
+
+	flags |= RTLD_NOW | RTLD_GLOBAL;
+	snprintf(abspath, sizeof(abspath) - 1, "%s/%s", CNTLR_PLUGIN_PATH, "son.so");
+	h = dlopen(abspath, flags);
+	if (!h) {
+		cntlr_err(LOG_SON, "%s: Error: %s\n", __func__, dlerror());
+		return -1;
+	}
+
+	c->son = h;
+	c->son_doit = dlsym(h, "cntlr_son_plugin_doit");
+	if (!c->son_doit) {
+		cntlr_err(LOG_SON, "%s: Error: %s\n", __func__, dlerror());
+		dlclose(h);
+		c->son = NULL;
+		return -1;
+	}
 
 	return 0;
 }
 
-int cntlr_son_plugin_doit(void *cntlr, void *plugin_private,
-			  int (*son_plugin_response_cb)(void *cntlr, void *json_response))
+void cntlr_son_exit(void *cntlr)
 {
-	cntlr_err(LOG_SON, "%s: ------------>\n", __func__);
 	struct controller *c = (struct controller *)cntlr;
-	char *jstr = cntlr_get_topology(cntlr);
 
-	if (!jstr) {
-		if (errno == EAGAIN) {
-			timer_set(&c->son_timer, 2000);
-			return 0;
-		}
-
-		return -1;
+	if (c->son) {
+		dlclose(c->son);
+		c->son = NULL;
 	}
-
-	cntlr_err(LOG_SON, "%s", jstr);
-	free(jstr);
-
-	return 0;
 }

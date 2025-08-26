@@ -20,6 +20,7 @@
 #include <cmdu_ackq.h>
 #include <wifidefs.h>
 
+#include "son.h"
 #include "topology.h"
 #include "config.h"
 #include "easy/hlist.h"
@@ -335,6 +336,9 @@ struct controller {
 #endif
 
 	struct bh_topology_data topology;
+
+	void *son;
+	son_func_t son_doit;
 
 	struct wifi_data_element dlem; /* wifi data elements */
 };

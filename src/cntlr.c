@@ -1685,9 +1685,22 @@ static void cntlr_steer_sched_run(atimer_t *t)
 static void cntlr_son_timer_cb(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, son_timer);
+	int ret;
 
 	cntlr_dbg(LOG_SON, "%s: --->\n", __func__);
-	cntlr_son_plugin_doit(c, NULL, cntlr_son_plugin_response_cb);
+	if (!c->son || !c->son_doit) {
+		cntlr_dbg(LOG_SON, "%s: SON plugin not available\n", __func__);
+		return;
+	}
+
+	if (c->topology.num_devs < 2)
+		return;
+
+	ret = c->son_doit(c, NULL, cntlr_son_response_cb);
+	if (ret == -1 && errno == EAGAIN) {
+		cntlr_dbg(LOG_SON, "%s: -- %d --\n", __func__, __LINE__);
+		timer_set(&c->son_timer, 2000);
+	}
 }
 
 static void cntlr_start(atimer_t *t)
@@ -2064,6 +2077,8 @@ void run_controller(void *opts)
 	memset(&c->dlem.network.steer_summary, 0, sizeof(struct wifi_steer_summary));
 	info("Configured Multi-AP Profile %d\n", c->cfg.map_profile);
 
+	cntlr_son_init(c);
+
 	uloop_run();
 
 out_exit:
@@ -2075,6 +2090,7 @@ out_exit:
 #endif
 #endif
 	cntlr_unload_steer_modules(c);
+	cntlr_son_exit(c);
 	map_unsubscribe(ctx, c->subscriber);
 	cntlr_clean_mac_hashtable(c);
 	cntlr_clean_bcnreqlist(c);
