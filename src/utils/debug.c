@@ -68,6 +68,9 @@ uint32_t logfeature_to_enum(const char *s)
 	if (!strncmp(s, "channel", 7))
 		return BIT(LOG_CHANNEL);
 
+	if (!strncmp(s, "son", 3))
+		return BIT(LOG_SON);
+
 	if (!strncmp(s, "default", 7))
 		return BIT(LOG_DEFAULT);
 
@@ -91,6 +94,7 @@ const char *logfeature_to_string(uint32_t e)
 	case LOG_QOS:     return "qos";
 	case LOG_MISC:    return "misc";
 	case LOG_CHANNEL: return "channel";
+	case LOG_SON:     return "son";
 	case LOG_DEFAULT: return "default";
 	}
 

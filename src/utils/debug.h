@@ -30,6 +30,7 @@ enum {
 	LOG_QOS,	/* QoS and Service Prioritization */
 	LOG_MISC,	/* Misc logs to aid debugging */
 	LOG_CHANNEL,	/* Channel preferences */
+	LOG_SON,        /* Self-organizing network */
 	LOG_DEFAULT,	/* uncategorized messages */
 };
 
