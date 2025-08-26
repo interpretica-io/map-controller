@@ -25,20 +25,22 @@ rm -fr libeasy
 mkdir -p /usr/include/easy
 exec_cmd git clone -b devel https://dev.iopsys.eu/iopsys/libeasy.git
 cd libeasy
+exec_cmd cmake .
 exec_cmd make CFLAGS+="-I/usr/include/libnl3"
+exec_cmd mkdir -p /usr/include/easy
+exec_cmd cp easy.h event.h utils.h if_utils.h debug.h hlist.h bufutil.h cryptutil.h ecc_cryptutil.h timestamp.h /usr/include/easy
 exec_cmd cp -a libeasy*.so* /usr/lib
-exec_cmd cp -a easy.h event.h utils.h if_utils.h debug.h hlist.h bufutil.h cryptutil.h ecc_cryptutil.h timestamp.h /usr/include/easy/
-
 
 # libwifiutils
 cd /opt/dev
 rm -fr libwifiutils
 exec_cmd git clone -b devel https://dev.iopsys.eu/iopsys/libwifi.git libwifiutils
 cd libwifiutils
-exec_cmd make libwifiutils.so
+exec_cmd cmake .
+exec_cmd make
+cd libwifiutils
 exec_cmd cp wifidefs.h wifiutils.h /usr/include
 exec_cmd cp -a libwifiutils.so /usr/lib
-sudo ldconfig
 
 # libdpp
 cd /opt/dev
@@ -54,10 +56,8 @@ cd /opt/dev
 rm -fr ieee1905
 exec_cmd git clone --depth 1 -b devel https://dev.iopsys.eu/iopsys/ieee1905.git
 cd ieee1905
-exec_cmd ./gitlab-ci/install-dependencies.sh
-exec_cmd ./gitlab-ci/setup.sh
 cd src
-CFLAGS+="-DHAS_WIFI -DDYNAMIC_CNTLR_SYNC_CONFIG -DHAS_UBUS -DEXTENSION_ALLOWED -DEASYMESH_VERSION=6" make
+CFLAGS+="-DDYNAMIC_CNTLR_SYNC_CONFIG -DHAS_UBUS -DEXTENSION_ALLOWED -DEASYMESH_VERSION=6" make
 mkdir -p /usr/include /usr/lib/ieee1905
 exec_cmd cp -a cmdu.h /usr/include/
 exec_cmd cp -a cmdu_ackq.h /usr/include/
