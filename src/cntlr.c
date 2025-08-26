@@ -271,6 +271,11 @@ char *cntlr_get_topology(struct controller *c)
 			num_links++;
 	}
 
+	if (hwaddr_is_zero(root_aladdr)) {
+		errno = EAGAIN;
+		return NULL;
+	}
+
 	json_object_object_add(jobj, "num_nodes", json_object_new_int(c->topology.num_devs));
 	json_object_object_add(jobj, "num_links", json_object_new_int(num_links));
 
