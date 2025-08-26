@@ -302,6 +302,7 @@ struct controller {
 	atimer_t start_timer;
 	atimer_t signal_handler;
 	atimer_t query_nodes;
+	atimer_t son_timer;
 
 	uint32_t num_sta;
 	struct hlist_head sta_table[STA_HASHTABLE_SIZE];

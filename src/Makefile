@@ -36,7 +36,8 @@ OBJS = \
 	dpp.o \
 	scan.o \
 	steer.o \
-	steer_module.o
+	steer_module.o \
+	son.o
 
 
 INCDIR=/usr/include/map-controller

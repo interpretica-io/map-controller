@@ -368,6 +368,8 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 			    __func__, MAC2STR(almacaddr));
 			return NULL;
 		}
+
+		timer_set(&c->son_timer, 0);
 	} else {
 		return n;
 	}
@@ -1358,6 +1360,7 @@ static void cntlr_ageout_nodes(struct controller *c)
 
 	struct node *n = NULL, *tmp;
 	struct netif_radio *r = NULL, *temp;
+	bool son = false;
 
 	/* Here we need to see that all nodes in nodelist */
 	/* and check there timestamp */
@@ -1379,10 +1382,15 @@ static void cntlr_ageout_nodes(struct controller *c)
 
 			list_del(&n->list);
 			free(n);
-			if (c->num_nodes > 0)
+			if (c->num_nodes > 0) {
 				c->num_nodes--;
+				son = true;
+			}
 		}
 	}
+
+	if (son /* && c->son_enabled */)
+		timer_set(&c->son_timer, 0);
 }
 
 static void cntlr_renew_nodes_configuration(struct controller *c)
@@ -1590,6 +1598,14 @@ static void cntlr_steer_sched_run(atimer_t *t)
 		else if (c->cfg.steer.enable_bsta_steer && s->is_bsta)
 			cntlr_inform_bsteer_modules(c, s, c->inform_cmdu_type);
 	}
+}
+
+static void cntlr_son_timer_cb(atimer_t *t)
+{
+	struct controller *c = container_of(t, struct controller, son_timer);
+
+	cntlr_dbg(LOG_SON, "%s: --->\n", __func__);
+	cntlr_son_plugin_doit(c, NULL, cntlr_son_plugin_response_cb);
 }
 
 static void cntlr_start(atimer_t *t)
@@ -1946,6 +1962,7 @@ void run_controller(void *opts)
 	timer_init(&c->query_nodes, cntlr_query_nodes);
 	timer_init(&c->acs, cntlr_acs_run);
 	timer_init(&c->steer_sched_timer, cntlr_steer_sched_run);
+	timer_init(&c->son_timer, cntlr_son_timer_cb);
 
 	timer_set(&c->heartbeat, 1 * 1000);
 	timer_set(&c->start_timer, waitext ? 5 * 1000 : 0);
