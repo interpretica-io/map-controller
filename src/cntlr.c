@@ -15,6 +15,7 @@
 #include <errno.h>
 #include <easy/easy.h>
 #include <inttypes.h>
+#include <json-c/json.h>
 #include <libubox/blob.h>
 #include <libubox/blobmsg_json.h>
 #include <libubox/uloop.h>
@@ -55,6 +56,7 @@
 #include "wifi_dataelements.h"
 #include "wifi_opclass.h"
 #include "steer.h"
+#include "son.h"
 
 #define map_plugin	"ieee1905.map"
 
@@ -247,6 +249,81 @@ struct node *cntlr_find_node_with_sta(struct controller *c, uint8_t *stamacaddr)
 	}
 
 	return NULL;
+}
+
+/* returns topology json string */
+char *cntlr_get_topology(struct controller *c)
+{
+	struct json_object *jobj = json_object_new_object();
+	struct bh_topology_dev *n = NULL;
+	uint8_t root_aladdr[6] = {0};
+	const char *json_str = NULL;
+	char macbuf[32] = {0};
+	int num_links = 0;
+	char *out;
+
+
+	list_for_each_entry(n, &c->topology.dev_list, list) {
+		if (n->bh.depth == 0)
+			memcpy(root_aladdr, n->al_macaddr, 6);
+
+		if (n->bh.parent)
+			num_links++;
+	}
+
+	json_object_object_add(jobj, "num_nodes", json_object_new_int(c->topology.num_devs));
+	json_object_object_add(jobj, "num_links", json_object_new_int(num_links));
+
+	hwaddr_ntoa(root_aladdr, macbuf);
+	json_object_object_add(jobj, "root", json_object_new_string(macbuf));
+
+	/* nodes */
+	struct json_object *jnodes = json_object_new_array();
+	list_for_each_entry(n, &c->topology.dev_list, list) {
+		hwaddr_ntoa(n->al_macaddr, macbuf);
+		json_object_array_add(jnodes, json_object_new_string(macbuf));
+	}
+	json_object_object_add(jobj, "nodes", jnodes);
+
+	/* links */
+	struct json_object *jlinks = json_object_new_array();
+	list_for_each_entry(n, &c->topology.dev_list, list) {
+		if (n->bh.parent) {
+			struct json_object *jlink = json_object_new_object();
+
+			//hwaddr_ntoa(n->bh.parent_iface->macaddr, macbuf);	/* bBSS */
+			hwaddr_ntoa(n->bh.parent->al_macaddr, macbuf);
+			json_object_object_add(jlink, "u", json_object_new_string(macbuf));
+
+			//hwaddr_ntoa(n->bh.own_iface->macaddr, macbuf);	/* bSTA */
+			hwaddr_ntoa(n->al_macaddr, macbuf);
+			json_object_object_add(jlink, "v", json_object_new_string(macbuf));
+
+			if (!!(n->bh.own_iface->media_type & 0x0100)) {
+				uint32_t max_thput;
+				int w = 0;
+
+				json_object_object_add(jlink, "f", json_object_new_int(0));
+				max_thput = cntlr_estimate_max_throughput_for_node(c, n->al_macaddr);
+				w = 100 - (float)max_thput * (float)(100) / (float)(10000);	//FIXME
+
+				json_object_object_add(jlink, "w", json_object_new_int(w));
+			} else {
+				json_object_object_add(jlink, "w", json_object_new_int(0));
+				json_object_object_add(jlink, "f", json_object_new_int(1));
+			}
+
+			json_object_array_add(jlinks, jlink);
+		}
+	}
+	json_object_object_add(jobj, "links", jlinks);
+
+	json_str = json_object_to_json_string_ext(jobj, JSON_C_TO_STRING_PRETTY);
+	out = strdup(json_str);
+	json_object_put(jobj);
+
+	cntlr_info(LOG_SON, "%s", out);
+	return out;
 }
 
 #if (EASYMESH_VERSION >= 6)

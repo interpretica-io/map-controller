@@ -452,4 +452,6 @@ void cntlr_qos_sync_node(struct controller *c,
 
 uint32_t cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_almacaddr);
 
+char *cntlr_get_topology(struct controller *c);
+
 #endif /* CNTLR_H */
