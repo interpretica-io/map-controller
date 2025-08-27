@@ -66,6 +66,56 @@ struct wifi_radio_element *cntlr_get_radio_element_in_node_by_band(void *cntlr,
 	return r ? r->radio_el : NULL;
 }
 
+struct wifi_bss_element *cntlr_get_backhaul_bss_element_in_node(void *cntlr,
+								uint8_t *node_almacaddr,
+								enum wifi_band band)
+{
+	struct controller *c = (struct controller *)cntlr;
+	struct netif_radio *r = NULL;
+	struct node *n;
+
+	n = cntlr_find_node(c, node_almacaddr);
+	if (!n)
+		return NULL;
+
+	r = cntlr_find_radio_in_node_by_band(c, n, band);
+	if (r) {
+		struct netif_iface *p = NULL;
+
+		list_for_each_entry(p, &r->iflist, list) {
+			if (p->bss->is_bbss)
+				return p->bss;
+		}
+	}
+
+	return NULL;
+}
+
+struct wifi_bss_element *cntlr_get_fronthaul_bss_element_in_node(void *cntlr,
+								 uint8_t *node_almacaddr,
+								 enum wifi_band band)
+{
+	struct controller *c = (struct controller *)cntlr;
+	struct netif_radio *r = NULL;
+	struct node *n;
+
+	n = cntlr_find_node(c, node_almacaddr);
+	if (!n)
+		return NULL;
+
+	r = cntlr_find_radio_in_node_by_band(c, n, band);
+	if (r) {
+		struct netif_iface *p = NULL;
+
+		list_for_each_entry(p, &r->iflist, list) {
+			if (p->bss->is_fbss)
+				return p->bss;
+		}
+	}
+
+	return NULL;
+}
+
 struct wifi_sta_element *cntlr_get_sta_element(void *cntlr, uint8_t *macaddr)
 {
 	struct controller *c = (struct controller *)cntlr;
