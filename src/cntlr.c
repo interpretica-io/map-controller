@@ -258,6 +258,7 @@ char *cntlr_get_topology(struct controller *c)
 	struct bh_topology_dev *n = NULL;
 	uint8_t root_aladdr[6] = {0};
 	const char *json_str = NULL;
+	char macbuf_if[32] = {0};
 	char macbuf[32] = {0};
 	int num_links = 0;
 	char *out;
@@ -294,15 +295,18 @@ char *cntlr_get_topology(struct controller *c)
 	struct json_object *jlinks = json_object_new_array();
 	list_for_each_entry(n, &c->topology.dev_list, list) {
 		if (n->bh.parent) {
+
 			struct json_object *jlink = json_object_new_object();
 
-			//hwaddr_ntoa(n->bh.parent_iface->macaddr, macbuf);	/* bBSS */
 			hwaddr_ntoa(n->bh.parent->al_macaddr, macbuf);
+			hwaddr_ntoa(n->bh.parent_iface->macaddr, macbuf_if);	/* is bBSS for wifi link */
 			json_object_object_add(jlink, "u", json_object_new_string(macbuf));
+			json_object_object_add(jlink, "u_iface", json_object_new_string(macbuf_if));
 
-			//hwaddr_ntoa(n->bh.own_iface->macaddr, macbuf);	/* bSTA */
 			hwaddr_ntoa(n->al_macaddr, macbuf);
+			hwaddr_ntoa(n->bh.own_iface->macaddr, macbuf_if);	/* is bSTA for wifi link */
 			json_object_object_add(jlink, "v", json_object_new_string(macbuf));
+			json_object_object_add(jlink, "v_iface", json_object_new_string(macbuf_if));
 
 			if (!!(n->bh.own_iface->media_type & 0x0100)) {
 				uint32_t max_thput;
