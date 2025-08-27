@@ -29,6 +29,11 @@ struct wifi_bss_element *cntlr_get_fronthaul_bss_element_in_node(void *cntlr,
 								 uint8_t *node_almacaddr,
 								 enum wifi_band band);
 
+enum wifi_band cntlr_get_bss_band(void *cntlr, uint8_t *bssid);
+uint8_t cntlr_get_bss_opclass(void *cntlr, uint8_t *bssid);
+uint8_t cntlr_get_bss_channel(void *cntlr, uint8_t *bssid);
+uint32_t cntlr_get_bss_bandwidth(void *cntlr, uint8_t *bssid);
+
 struct wifi_sta_element *cntlr_get_sta_element(void *cntlr, uint8_t *macaddr);
 
 /* Estimate max-throughput achievable for an EasyMesh device */

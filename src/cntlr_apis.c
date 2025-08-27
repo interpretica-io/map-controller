@@ -8,6 +8,7 @@
  */
 #include "cntlr.h"
 #include "sta.h"
+#include "acs.h"
 #include "cntlr_apis.h"
 
 
@@ -114,6 +115,54 @@ struct wifi_bss_element *cntlr_get_fronthaul_bss_element_in_node(void *cntlr,
 	}
 
 	return NULL;
+}
+
+enum wifi_band cntlr_get_bss_band(void *cntlr, uint8_t *bssid)
+{
+	struct controller *c = (struct controller *)cntlr;
+	struct netif_iface *bss;
+
+	bss = cntlr_find_bss(c, bssid);
+	if (bss && bss->radio && bss->radio->radio_el)
+		return bss->radio->radio_el->band;
+
+	return BAND_UNKNOWN;
+}
+
+uint8_t cntlr_get_bss_opclass(void *cntlr, uint8_t *bssid)
+{
+	struct controller *c = (struct controller *)cntlr;
+	struct netif_iface *bss;
+
+	bss = cntlr_find_bss(c, bssid);
+	if (bss && bss->radio && bss->radio->radio_el)
+		return ctrl_radio_cur_opclass_id(bss->radio->radio_el);
+
+	return 0;
+}
+
+uint8_t cntlr_get_bss_channel(void *cntlr, uint8_t *bssid)
+{
+	struct controller *c = (struct controller *)cntlr;
+	struct netif_iface *bss;
+
+	bss = cntlr_find_bss(c, bssid);
+	if (bss && bss->radio && bss->radio->radio_el)
+		return ctrl_radio_cur_opclass_ctrl_chan(bss->radio->radio_el);
+
+	return 0;
+}
+
+uint32_t cntlr_get_bss_bandwidth(void *cntlr, uint8_t *bssid)
+{
+	struct controller *c = (struct controller *)cntlr;
+	struct netif_iface *bss;
+
+	bss = cntlr_find_bss(c, bssid);
+	if (bss && bss->radio && bss->radio->radio_el)
+		return ctrl_radio_cur_opclass_max_bw(bss->radio->radio_el);
+
+	return 0;
 }
 
 struct wifi_sta_element *cntlr_get_sta_element(void *cntlr, uint8_t *macaddr)
