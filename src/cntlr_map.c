@@ -1005,18 +1005,22 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 
 	ss = (struct tlv_supported_service *) t->data;
 
+	trace("%s: Node " MACFMT " supports %d service(s)\n",
+		  __func__, MAC2STR(almacaddr), ss->num_services);
+
 	/* if supports agent, add to config */
-	for (i = 0; i <= ss->num_services; i++) {
+	for (i = 0; i < ss->num_services; i++) {
+		trace("%s: Supported Service (%d): 0x%02x\n",
+		      __func__, (i+1), ss->services[i]);
 		if (ss->services[i] == SUPPORTED_SERVICE_MULTIAP_AGENT) {
 			if (c->state == CNTLR_INIT) {
-				info("%s: Discard ap-autoconfig search from"\
-				     " agent during INIT phase\n", __func__);
+				dbg("%s: Discard ap-autoconfig search from" \
+				    " agent during INIT phase\n", __func__);
 				return -1;
 			}
 		} else if (ss->services[i] == SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
 			if (!memcmp(almacaddr, c->almacaddr, 6)) {
-				dbg("%s: Discard ap-autoconfig search"\
-				     " from self\n", __func__);
+				dbg("%s: Discard ap-autoconfig search from self\n", __func__);
 				return -1;
 			}
 
@@ -1048,8 +1052,8 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 							NULL, NULL,
 							2 * 1000);
 					if (res)
-						err("Failed to get 'commit' (ret = %d), exit anyway\n",
-								res);
+						err("%s: Failed to get 'commit' (ret = %d), exit anyway\n",
+						    __func__, res);
 					blob_buf_free(&bb);
 				}
 
@@ -1061,8 +1065,7 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 				cntlr_notify_event_raw(c, "map.controller", data);
 			}
 		} else {
-			warn("%s: Invalid Supported Service value %d, return\n",
-			     __func__, ss->services[i]);
+			dbg("%s: Invalid Supported Service, return!\n", __func__);
 			return -1;
 		}
 	}
@@ -1179,30 +1182,33 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	}
 
 	/* SupportedService TLV */
-	if (tv[3][0])
-		handle_supported_service(c, almacaddr, tv[3][0]);
+	if (tv[AP_AUTOCONFIGURATION_SEARCH_SUPPORTED_SERVICE_IDX][0]) {
+		handle_supported_service(c, almacaddr,
+				tv[AP_AUTOCONFIGURATION_SEARCH_SUPPORTED_SERVICE_IDX][0]);
+	}
 
-#if (EASYMESH_VERSION > 2)
-	if (tv[6][0] && c->cfg.map_profile > 2) {
+#if (EASYMESH_VERSION >= 3)
+	if (tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]
+			&& c->cfg.map_profile >= 3) {
 		int offset = 0;
 		uint8_t flag = 0;
 		bool mac_present;
 		uint8_t *mac;
 
-		flag = tv[6][0]->data[offset++];
+		flag = tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]->data[offset++];
 
 		mac_present = (flag & DPP_CHIRP_ENROLLEE_MAC_PRESENT);
 		hash_validity = (flag & DPP_CHIRP_HASH_VALIDITY);
 		UNUSED(hash_validity);
 
 		if (mac_present) {
-			mac = &tv[6][0]->data[offset];
+			mac = &tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]->data[offset];
 			UNUSED(mac);
 			offset += 6;
 		}
 
-		hashlen = tv[6][0]->data[offset++];
-		hash = &tv[6][0]->data[offset];
+		hashlen = tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]->data[offset++];
+		hash = &tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]->data[offset];
 
 #ifdef DEBUG
 		dump(hash, hashlen, "AP-autoconfig search chirp hash");
