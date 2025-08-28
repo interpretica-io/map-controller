@@ -435,20 +435,20 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 				if (memcmp(p->bss->ssid, s->ssid, s->ssidlen))
 					continue;
 
-				//TODO: appropriate check when 'is_bsta = true'
+				//if (!p->bss->sta_assoc_allowed)
+				//	continue;
 
-				if (!p->bss->is_fbss /* || !p->bss->sta_assoc_allowed */)
-					continue;
+				if ((s->is_bsta && p->bss->is_bbss) || p->bss->is_fbss) {
+					memcpy(t->bssid, p->bss->bssid, 6);
+					memcpy(t->agent, n->almacaddr, 6);
+					memcpy(t->ruid, r->radio_el->macaddr, 6);
+					t->opclass = opclass;
+					t->channel = ctrl_channel;
+					ss->num_nbr++;
 
-				memcpy(t->bssid, p->bss->bssid, 6);
-				memcpy(t->agent, n->almacaddr, 6);
-				memcpy(t->ruid, r->radio_el->macaddr, 6);
-				t->opclass = opclass;
-				t->channel = ctrl_channel;
-				ss->num_nbr++;
-
-				if (ss->num_nbr >= MAX_NUM_NBRS)
-					return;
+					if (ss->num_nbr >= MAX_NUM_NBRS)
+						return;
+				}
 			}
 		}
 	}
