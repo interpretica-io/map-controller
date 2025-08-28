@@ -3148,16 +3148,7 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 				memset(frmstr, 0, s->de_sta->reassoc_framelen * 2 + 1);
 				btostr(s->de_sta->reassoc_frame, s->de_sta->reassoc_framelen, frmstr);
 				blobmsg_add_string(bb, "reassoc_frame", frmstr);
-
-				blobmsg_add_u8(bb, "rrm_supported", sta_is_rm_supported(s) ? 1 : 0);
-				blobmsg_add_u8(bb, "rrm_mode_active",
-						!!(sta_get_rm_mode(s) & WIFI_CAP_RM_BCN_ACTIVE) ? 1 : 0);
-				blobmsg_add_u8(bb, "rrm_mode_passive",
-						!!(sta_get_rm_mode(s) & WIFI_CAP_RM_BCN_PASSIVE) ? 1 : 0);
-				blobmsg_add_u8(bb, "rrm_mode_table",
-						!!(sta_get_rm_mode(s) & WIFI_CAP_RM_BCN_TABLE) ? 1 : 0);
 			}
-
 			add_array_meas_reportlist(bb, s);
 			blobmsg_close_table(bb, ttt);
 		}

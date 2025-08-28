@@ -218,29 +218,6 @@ void sta_free_assoc_frame(struct sta *s)
 	s->de_sta->reassoc_framelen = 0;
 }
 
-uint8_t sta_get_rm_mode(struct sta *s)
-{
-	uint8_t rrm_mode = NBR_PARAM_BCN_NONE;
-
-	if (!!(s->de_sta->caps.valid & WIFI_CAP_RM_VALID)) {
-		if (wifi_cap_isset(s->de_sta->cbitmap, WIFI_CAP_RM_BCN_ACTIVE))
-			rrm_mode |= NBR_PARAM_BCN_ACTIVE;
-
-		if (wifi_cap_isset(s->de_sta->cbitmap, WIFI_CAP_RM_BCN_PASSIVE))
-			rrm_mode |= NBR_PARAM_BCN_PASSIVE;
-
-		if (wifi_cap_isset(s->de_sta->cbitmap, WIFI_CAP_RM_BCN_TABLE))
-			rrm_mode |= NBR_PARAM_BCN_TABLE;
-	}
-
-	return rrm_mode;
-}
-
-bool sta_is_rm_supported(struct sta *s)
-{
-	return (sta_get_rm_mode(s) != NBR_PARAM_BCN_NONE);
-}
-
 int sta_inc_ref(struct sta *s)
 {
 	s->nref++;

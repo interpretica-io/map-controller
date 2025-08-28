@@ -52,7 +52,6 @@ LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -rdynamic -ldl
 LIBS += -leasy -lwifiutils
 LIBS += -lieee1905 -lmaputil
-LIBS += -lwifiutils
 ifneq (,$(findstring USE_LIBDPP,$(CFLAGS)))
 LIBS += -ldpp
 endif

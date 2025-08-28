@@ -84,9 +84,6 @@ void sta_free_bcn_metrics(struct sta *s);
 void sta_free_usta_metrics(struct sta *s);
 void sta_free_assoc_frame(struct sta *s);
 
-uint8_t sta_get_rm_mode(struct sta *s);
-bool sta_is_rm_supported(struct sta *s);
-
 int sta_inc_ref(struct sta *s);
 int sta_dec_ref(struct sta *s);
 #endif /* STA_H */

@@ -30,7 +30,6 @@
 #include <easymesh.h>
 #include <map_module.h>
 #include <wifidefs.h>
-#include <wifiutils.h>
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 #include <dpp_api.h>
@@ -2011,52 +2010,6 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	return 0;
 }
 
-int sync_wifi_caps_from_assoc(struct wifi_sta_element *e)
-{
-	struct assoc_frame {
-		uint16_t cap_info;
-		uint16_t listen_int;
-		uint8_t tagged[0];
-	} __attribute__((packed)) *af;
-	uint8_t *af_ies;
-	size_t fix_len;
-	int ies_len;
-	int ret;
-
-	if (WARN_ON(!e->reassoc_framelen))
-		return -1;
-
-	af = (struct assoc_frame *)e->reassoc_frame;
-	fix_len = sizeof(af->cap_info) + sizeof(af->listen_int);
-	ies_len = e->reassoc_framelen - fix_len;
-
-	if (WARN_ON(ies_len <= 0))
-		return -1;
-
-	af_ies = af->tagged;
-	ret = wifi_caps_from_ies(af_ies, ies_len, &e->caps, e->cbitmap);
-
-	return ret;
-}
-
-/* Compare reassociation frame data to detect changes */
-bool reassoc_frame_changed(struct wifi_sta_element *e,
-		uint8_t *frame, uint8_t frame_len)
-
-{
-	if (!e->reassoc_frame || e->reassoc_framelen == 0)
-		return true;
-
-	if (e->reassoc_framelen != frame_len)
-		return true;
-
-	/* Direct comparison of frame data */
-	if (memcmp(e->reassoc_frame, frame, frame_len) != 0)
-		return true;
-
-	return false;
-}
-
 int handle_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
@@ -2110,11 +2063,6 @@ int handle_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	/* Success. Store the frame in the sta */
 	frame_len = tlv_length(tv[1][0]) - 1; /* result code */
 
-	if (!reassoc_frame_changed(s->de_sta, r->frame, frame_len)) {
-		cntlr_dbg(LOG_DEFAULT, "%s: no change in reassoc frame\n", __func__);
-		return 0;
-	}
-
 	if(s->de_sta->reassoc_frame)
 		sta_free_assoc_frame(s);
 
@@ -2125,8 +2073,6 @@ int handle_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	}
 	s->de_sta->reassoc_framelen = frame_len;
 	memcpy(s->de_sta->reassoc_frame, r->frame, frame_len);
-
-	sync_wifi_caps_from_assoc(s->de_sta);
 
 	return 0;
 }
