@@ -1697,7 +1697,7 @@ static void cntlr_son_timer_cb(atimer_t *t)
 		return;
 	}
 
-	if (c->topology.num_devs < 2)
+	if (c->topology.num_devs < 3)
 		return;
 
 	ret = c->son_doit(c, NULL, cntlr_son_response_cb);
