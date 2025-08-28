@@ -1,9 +1,9 @@
 /*
- * Copyright (C) 2025 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis Sweden AB.
  */
 
 #include "steer.h"
-
 
 #include <easymesh.h>
 #include <libubox/list.h>
@@ -24,94 +24,6 @@
 #include "timer.h"
 #include "wifi_dataelements.h"
 
-#if 0 // unused
-/* use unassociated STA measurements to steer */
-void cntlr_check_usta_steer(struct controller *c, struct sta *s)
-{
-	struct unassoc_sta_metrics *best = NULL, *u = NULL;
-	struct node *n = s->fh->agent;
-	struct netif_iface *best_fh = s->fh;
-	struct steer_control_config *scc;
-
-	scc  = get_steer_control_config(c);
-	if (!scc)
-		return;
-
-	if (!scc->use_usta_metrics) {
-		dbg("%s %d Will not use unassociated STA metrics \
-		    data to steer\n", __func__, __LINE__);
-		return;
-	}
-
-	dbg("%s %d for "MACFMT" attached to bssid " MACFMT " node = " \
-	    MACFMT "\n", __func__, __LINE__, MAC2STR(s->macaddr),
-	    MAC2STR(s->bssid), MAC2STR(n->almacaddr));
-
-	list_for_each_entry(u, &s->umetriclist, list) {
-		dbg("%s %d check usta node "MACFMT"\n",
-		    __func__, __LINE__, MAC2STR(u->agent->almacaddr));
-
-		if (!best) {
-			best = u;
-			continue;
-		}
-
-		dbg("%s %d best ul_rcpi %u this ul_rcpi %u\n", __func__, __LINE__,
-				best->ul_rcpi, u->ul_rcpi);
-
-		if ((best->ul_rcpi - u->ul_rcpi) > USTA_STEER_UL_RCPI_DELTA) {
-			dbg("%s %d new best usta node "MACFMT" with ul_rcpi %d\n",
-					__func__, __LINE__,
-					MAC2STR(u->agent->almacaddr),
-					u->ul_rcpi);
-			best = u;
-		}
-	}
-
-	if (!best)
-		return;
-
-	if (best_fh && !hwaddr_is_zero(best_fh->bss->bssid)
-			&& memcmp(best_fh->bss->bssid, s->bssid, 6)) {
-
-		struct cmdu_buff *cmdu;
-		int ret = 0;
-
-		if ((s->type == IEEE1905 && !scc->enable_bsta_steer) ||
-		    (s->type == NON_IEEE1905 && !scc->enable_sta_steer)) {
-			trace("|%s:%d| better bssid found, but will not steer "MACFMT",\
-			       because the 'enable_(b)sta_steer' is not set!\n",
-			       __func__, __LINE__, MAC2STR(s->macaddr));
-			return;
-		}
-
-		dbg("%s %d better bssid found! try to steer " MACFMT " \
-		    from " MACFMT " to " MACFMT "\n",
-		    __func__, __LINE__,
-		    MAC2STR(s->macaddr), MAC2STR(s->bssid),
-		    MAC2STR(best_fh->bss->bssid));
-
-		if (s->type == IEEE1905) {
-			cmdu = cntlr_gen_backhaul_steer_request(c, s->agent_almacaddr,
-								s->macaddr,
-								best_fh->bss->bssid,
-								0, 0);
-			if (cmdu) {
-				send_cmdu(c, cmdu);
-				cmdu_free(cmdu);
-			}
-		} else {
-			ret = cntlr_send_client_steer_request(c, s->fh->agent->almacaddr,
-					s->bssid, 0,
-					1, (uint8_t (*)[6])s->macaddr,
-					1, (uint8_t (*)[6])best_fh->bss->bssid,
-					STEER_MODE_BTM_REQ); /* mandate */
-			if (ret)
-				warn("%s: Failed to send cmdu for steering sta!\n", __func__);
-		}
-	}
-}
-#endif
 
 struct wifi_steer_history *sta_lookup_steer_attempt(struct sta *s,
 						    uint8_t *src_bssid,
