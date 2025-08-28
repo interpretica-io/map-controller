@@ -1679,10 +1679,8 @@ static void cntlr_steer_sched_run(atimer_t *t)
 		if (!s)
 			continue;
 
-		if (c->cfg.steer.enable_sta_steer && !s->is_bsta)
+		if (c->cfg.steer.enable_sta_steer || c->cfg.steer.enable_bsta_steer)
 			cntlr_inform_steer_modules(c, s, c->inform_cmdu_type);
-		else if (c->cfg.steer.enable_bsta_steer && s->is_bsta)
-			cntlr_inform_bsteer_modules(c, s, c->inform_cmdu_type);
 	}
 }
 
