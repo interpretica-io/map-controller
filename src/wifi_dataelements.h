@@ -288,13 +288,21 @@ struct wifi_multiap_sta {
 	//int latest_assoc_cntrl_mid;
 };
 
+enum nbr_param_bcn_mode {
+	NBR_PARAM_BCN_NONE = 0,
+	NBR_PARAM_BCN_ACTIVE  = 1 << 0,
+	NBR_PARAM_BCN_PASSIVE = 1 << 1,
+	NBR_PARAM_BCN_TABLE   = 1 << 2,
+};
+
 struct wifi_sta_element {
 	int invalidate;
 	time_t tsp;                   /* when the last STA-Link metrics response received */
 	uint32_t time_delta;          /* tsp - time_delta (in ms) = when STA's metrics actually collected */
 	uint8_t macaddr[6];
 	uint8_t bssid[6];
-	struct wifi_caps_element caps;
+	uint8_t cbitmap[32];        	/**< bitmap for capflags */
+	struct wifi_caps caps;
 	struct wifi_wifi6_capabilities wifi6caps;
 	uint32_t dl_rate;             /* latest data rate in Kbps: ap -> sta */
 	uint32_t ul_rate;             /* latest data rate in Kbps: sta -> ap */
@@ -319,8 +327,10 @@ struct wifi_sta_element {
 
 	struct list_head umetriclist;       /* list of struct unassoc_sta_metrics */
 
+#define REASSOC_MAX_LEN 8192
 	size_t reassoc_framelen;
 	uint8_t *reassoc_frame;
+
 	struct list_head tid_qsizelist;     /* list of wifi_tid_queuesize */
 	struct wifi_multiap_sta mapsta;
 };
@@ -942,7 +952,7 @@ struct wifi_assoc_event {
 	uint8_t macaddr[6];
 	uint8_t bssid[6];
 	uint16_t status_code;
-	struct wifi_caps_element caps;
+	struct wifi_caps caps;
 	struct list_head list;
 };
 
