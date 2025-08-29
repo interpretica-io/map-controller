@@ -281,15 +281,31 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 
 void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 {
-	cntlr_trace(LOG_STEER, "%s:--->\n", __func__);
-
 	struct steer_sta *ss = s->steer_data;
+	struct netif_iface *bsta_iface = NULL;
+	uint8_t *bsta_agent_id = NULL;
 	struct node *n = NULL;
 	struct netif_radio *r;
+
+
+	cntlr_dbg(LOG_STEER | LOG_BSTEER, "%s:---> STA = " MACFMT " (is bsta = %d)\n",
+		  __func__, MAC2STR(s->macaddr), s->is_bsta);
 
 	if (s->state == STA_DISCONNECTED) {
 		ss->bss.connected = 0;
 		return;
+	}
+
+	if (s->is_bsta) {
+		bsta_iface = cntlr_find_bsta(c, s->macaddr);
+
+		if (!bsta_iface) {
+			cntlr_dbg(LOG_BSTEER, "%s: skip unknown bSTA " MACFMT" interface\n",
+				  __func__, MAC2STR(s->macaddr));
+			return;
+		}
+
+		bsta_agent_id = bsta_iface->agent->almacaddr;
 	}
 
 	ss->bss.connected = 1;
@@ -324,6 +340,10 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 	list_for_each_entry(n, &c->nodelist, list) {
 		int ret;
 
+		/* for bSTA, do not include self-node in nbrlist */
+		if (s->is_bsta && !memcmp(n->almacaddr, bsta_agent_id, 6))
+			continue;
+
 		list_for_each_entry(r, &n->radiolist, list) {
 			struct netif_iface *p = NULL;
 			uint8_t ctrl_channel = 0;	/* 20MHz */
@@ -351,6 +371,9 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 				//	continue;
 
 				if ((s->is_bsta && p->bss->is_bbss) || p->bss->is_fbss) {
+					cntlr_dbg(LOG_STEER | LOG_BSTEER,
+						  "%s: bss " MACFMT" fBSS = %d, bBSS = %d\n", __func__,
+						  MAC2STR(p->bss->bssid), p->bss->is_fbss, p->bss->is_bbss);
 					memcpy(t->bssid, p->bss->bssid, 6);
 					memcpy(t->agent, n->almacaddr, 6);
 					memcpy(t->ruid, r->radio_el->macaddr, 6);
