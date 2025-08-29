@@ -220,6 +220,10 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 		fh = cntlr_find_fbss(c, ev->bssid);
 		bh = cntlr_find_bbss(c, ev->bssid);
+		cntlr_dbg(LOG_STA, "%s: STA " MACFMT" is connected to bssid "MACFMT" (fh = %d, bh = %d)\n",
+			  __func__, MAC2STR(ev->macaddr), MAC2STR(ev->bssid),
+			  fh ? 1 : 0, bh ? 1 : 0);
+
 		if (!fh && !bh) {
 			cntlr_warn(LOG_STA,
 				  "%s: Ignore unknown STA " MACFMT " %sassociation event on bssid " MACFMT "\n",
@@ -300,8 +304,8 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 		bsta_iface = cntlr_find_iface_type(c, ev->macaddr, MAC_ENTRY_BSTA);
 		s->is_bsta = bsta_iface || bh ? true : false;
 
-		cntlr_info(LOG_STA, "%s: STA " MACFMT " %s Node " MACFMT"\n",
-			   __func__, MAC2STR(s->macaddr),
+		cntlr_info(LOG_STA, "%s: %sSTA " MACFMT " %s Node " MACFMT"\n",
+			   __func__, s->is_bsta ? "b" : "", MAC2STR(s->macaddr),
 			   s->state == STA_CONNECTED ? "connected to" : "disconnected from",
 			   MAC2STR(s->agent_almacaddr));
 
@@ -329,7 +333,7 @@ int handle_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 
 int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
-	trace("%s: --->\n", __func__);
+	trace("%s: from node " MACFMT " --->\n", __func__, MAC2STR(n->almacaddr));
 
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[TOPOLOGY_RESPONSE_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
@@ -526,6 +530,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				struct netif_iface *fh;
 				uint8_t ssidlen = 0;
 				uint8_t report = 0;
+				//uint32_t bss_type = MAC_ENTRY_UNKNOWN;
 
 				dbg("\t\t\tbssid: " MACFMT "\n",
 					MAC2STR(&tv_data[offset]));
@@ -542,6 +547,17 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				dbg("\t\t\treport: %d\n", report);
 				fh->bss->is_bbss = (report & BSS_CONFIG_BBSS) ? 1 : 0 ;
 				fh->bss->is_fbss = (report & BSS_CONFIG_FBSS) ? 1 : 0 ;
+
+				/* TODO
+				if (fh->bss->is_bbss)
+					bss_type |= MAC_ENTRY_BBSS;
+
+				if (fh->bss->is_fbss)
+					bss_type |= MAC_ENTRY_FBSS;
+
+				cntlr_set_iface_type(c, fh->bss->bssid, bss_type);
+				*/
+
 				fh->bss->r1_disallowed = (report & BSS_CONFIG_R1_DISALLOWED) ? 1 : 0 ;
 				fh->bss->r2_disallowed = (report & BSS_CONFIG_R2_DISALLOWED) ? 1 : 0 ;
 				fh->bss->multi_bssid = (report & BSS_CONFIG_MBSSID) ? 1 : 0 ;
@@ -676,6 +692,22 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 		}
 		node_update_stalist(n, stas, (idx <= max_stas ? idx : max_stas));
 	}
+
+#if 1	//debug
+	{
+		struct netif_radio *r = NULL;
+		struct netif_iface *p = NULL;
+
+		dbg("Node: " MACFMT "\n", MAC2STR(n->almacaddr));
+		list_for_each_entry(r, &n->radiolist, list) {
+			list_for_each_entry(p, &r->iflist, list) {
+				dbg("BSS: " MACFMT" is_bbss = %d, is_fbss = %d\n",
+				    MAC2STR(p->bss->bssid),
+				    p->bss->is_bbss, p->bss->is_fbss);
+			}
+		}
+	}
+#endif	//debug
 
 	/* Check opclass preferency age */
 	if (cntlr_node_pref_opclass_expired(n, 300)) {
@@ -3444,15 +3476,16 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu,
 		}
 
 		if (p->macaddr_included) {
-			struct netif_iface *fh;
+			struct netif_iface *iface;
 
-			fh = cntlr_radio_add_iface(c, r, (uint8_t *)p->macaddr);
-			if (!fh)
+			iface = cntlr_radio_add_iface(c, r, (uint8_t *)p->macaddr);
+			if (!iface)
 				continue;
 
 			/* bsta - unmark bbss & fbss */
-			fh->bss->is_bbss = false;
-			fh->bss->is_fbss = false;
+			iface->bss->is_bbss = false;
+			iface->bss->is_fbss = false;
+			//cntlr_set_iface_type(c, (uint8_t *)p->macaddr, MAC_ENTRY_BSTA);
 		}
 
 		num++;
