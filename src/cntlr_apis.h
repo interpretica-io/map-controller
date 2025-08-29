@@ -35,6 +35,7 @@ uint8_t cntlr_get_bss_channel(void *cntlr, uint8_t *bssid);
 uint32_t cntlr_get_bss_bandwidth(void *cntlr, uint8_t *bssid);
 
 struct wifi_sta_element *cntlr_get_sta_element(void *cntlr, uint8_t *macaddr);
+bool cntlr_is_sta_bsta(void *cntlr, uint8_t *macaddr);
 
 /* Estimate max-throughput achievable for an EasyMesh device */
 uint32_t cntlr_estimate_max_thput_for_node(void *cntlr, uint8_t *node_almacaddr);

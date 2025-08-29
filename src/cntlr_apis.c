@@ -174,6 +174,15 @@ struct wifi_sta_element *cntlr_get_sta_element(void *cntlr, uint8_t *macaddr)
 	return s ? s->de_sta : NULL;
 }
 
+bool cntlr_is_sta_bsta(void *cntlr, uint8_t *macaddr)
+{
+	struct controller *c = (struct controller *)cntlr;
+	struct sta *s;
+
+	s = cntlr_find_sta(c->sta_table, macaddr);
+	return s->is_bsta ? true : false;
+}
+
 uint32_t cntlr_estimate_max_thput_for_node(void *cntlr, uint8_t *node_almacaddr)
 {
 	struct controller *c = (struct controller *)cntlr;
