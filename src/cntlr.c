@@ -86,20 +86,58 @@ struct netif_iface *cntlr_find_iface_type(struct controller *c, uint8_t *macaddr
 	return (struct netif_iface *)entry->data;
 }
 
-struct netif_iface *cntlr_find_fbss(struct controller *c, uint8_t *macaddr)
-{
-	return cntlr_find_iface_type(c, macaddr, MAC_ENTRY_FBSS);
-}
-
-struct netif_iface *cntlr_find_bbss(struct controller *c, uint8_t *macaddr)
-{
-	return cntlr_find_iface_type(c, macaddr, MAC_ENTRY_BBSS);
-}
-
 struct netif_iface *cntlr_find_bss(struct controller *c, uint8_t *macaddr)
 {
 	return cntlr_find_iface_type(c, macaddr, MAC_ENTRY_FBSS | MAC_ENTRY_BBSS);
 }
+
+struct netif_iface *cntlr_find_fbss(struct controller *c, uint8_t *macaddr)
+{
+	//return cntlr_find_iface_type(c, macaddr, MAC_ENTRY_FBSS);	//FIXME
+
+	struct netif_iface *iface;
+
+	iface = cntlr_find_bss(c, macaddr);
+	if (iface && iface->bss->is_fbss)
+		return iface;
+
+	return NULL;
+}
+
+struct netif_iface *cntlr_find_bbss(struct controller *c, uint8_t *macaddr)
+{
+	// return cntlr_find_iface_type(c, macaddr, MAC_ENTRY_BBSS);	//FIXME
+
+	struct netif_iface *iface;
+
+	iface = cntlr_find_bss(c, macaddr);
+	if (iface && iface->bss->is_bbss)
+		return iface;
+
+	return NULL;
+}
+
+struct netif_iface *cntlr_find_bsta(struct controller *c, uint8_t *macaddr)
+{
+	struct netif_iface *iface;
+
+	iface = cntlr_find_bss(c, macaddr);
+	if (iface && iface->bss->is_bbss == false && iface->bss->is_fbss == false)
+		return iface;
+
+	return NULL;
+}
+
+int cntlr_set_iface_type(struct controller *c, uint8_t *macaddr, uint32_t type)
+{
+	return mactable_set_entry_type(c->mac_table, macaddr, type);
+}
+
+int cntlr_get_iface_type(struct controller *c, uint8_t *macaddr, uint32_t *type)
+{
+	return mactable_get_entry_type(c->mac_table, macaddr, type);
+}
+
 
 struct netif_radio *cntlr_find_radio(struct controller *c, uint8_t *macaddr)
 {

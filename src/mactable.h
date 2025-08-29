@@ -53,6 +53,15 @@ int mactable_del_entry(struct hlist_head *table,
 		       uint8_t *macaddr,
 		       enum macaddr_type type);
 
+
+int mactable_set_entry_type(struct hlist_head *table,
+			    uint8_t *macaddr,
+			    uint32_t type);
+
+int mactable_get_entry_type(struct hlist_head *table,
+			    uint8_t *macaddr,
+			    uint32_t *type);
+
 void mactable_flush(struct hlist_head *table);
 void mactable_print(struct hlist_head *table);
 const char *macaddr_type2str(enum macaddr_type type);

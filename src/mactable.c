@@ -58,6 +58,58 @@ struct macaddr_entry *mactable_lookup(struct hlist_head *table, uint8_t *macaddr
 	return NULL;
 }
 
+int mactable_set_entry_type(struct hlist_head *table,
+			    uint8_t *macaddr,
+			    uint32_t type)
+{
+	struct macaddr_entry *e = NULL;
+	int idx;
+
+	if (hwaddr_is_zero(macaddr)) {
+		dbg("%s: macaddr = zero\n", __func__);
+		return -1;
+	}
+
+	idx = mac_hash(macaddr);
+	if (hlist_empty(&table[idx]))
+		return -1;
+
+	hlist_for_each_entry(e, &table[idx], hlist) {
+		if (!memcmp(e->macaddr, macaddr, 6)) {
+			e->type = type;
+			return 0;
+		}
+	}
+
+	return -1;
+}
+
+int mactable_get_entry_type(struct hlist_head *table,
+			    uint8_t *macaddr,
+			    uint32_t *type)
+{
+	struct macaddr_entry *e = NULL;
+	int idx;
+
+	if (hwaddr_is_zero(macaddr)) {
+		dbg("%s: macaddr = zero\n", __func__);
+		return -1;
+	}
+
+	idx = mac_hash(macaddr);
+	if (hlist_empty(&table[idx]))
+		return -1;
+
+	hlist_for_each_entry(e, &table[idx], hlist) {
+		if (!memcmp(e->macaddr, macaddr, 6)) {
+			*type = e->type;
+			return 0;
+		}
+	}
+
+	return -1;
+}
+
 int mactable_del_entry(struct hlist_head *table, uint8_t *macaddr,
 		       enum macaddr_type type)
 {
