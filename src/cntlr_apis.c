@@ -174,6 +174,21 @@ struct wifi_sta_element *cntlr_get_sta_element(void *cntlr, uint8_t *macaddr)
 	return s ? s->de_sta : NULL;
 }
 
+int cntlr_get_agent_id(void *cntlr, uint8_t *if_macaddr, uint8_t *agent_almacaddr)
+{
+	struct controller *c = (struct controller *)cntlr;
+	struct netif_iface *iface = NULL;
+	int ret = -1;
+
+	iface = cntlr_find_bss(c, if_macaddr);
+	if (iface && agent_almacaddr) {
+		memcpy(agent_almacaddr, iface->agent->almacaddr, 6);
+		ret = 0;
+	}
+
+	return ret;
+}
+
 bool cntlr_is_sta_bsta(void *cntlr, uint8_t *macaddr)
 {
 	struct controller *c = (struct controller *)cntlr;
