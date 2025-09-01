@@ -1797,7 +1797,7 @@ static void cntlr_event_handler(struct ubus_context *ctx,
 	if (!str)
 		return;
 
-	info("[ &controller = %p ] Received [event = %s]  [val = %s]\n",
+	dbg("[ &controller = %p ] Received [event = %s]  [val = %s]\n",
 			c, type, str);
 
 	for (i = 0; i < ARRAY_SIZE(evs); i++) {

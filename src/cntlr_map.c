@@ -2184,7 +2184,7 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 			if (s->is_bsta) {
 				uint32_t est_thput = cntlr_estimate_max_throughput_for_node(c, n->almacaddr);
 
-				cntlr_info(LOG_DEFAULT, "Node = " MACFMT ": est-throughput = %d\n",
+				cntlr_dbg(LOG_DEFAULT, "Node = " MACFMT ": est-throughput = %d\n",
 					   MAC2STR(n->almacaddr), est_thput);
 				n->est_thput_dl = est_thput;
 			}
