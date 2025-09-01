@@ -454,6 +454,13 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 	}
 }
 
+int cntlr_steer_bsta(struct controller *c, uint8_t *agent, uint8_t *bsta,
+		     uint8_t *tbssid, uint8_t opclass, uint8_t channel)
+{
+	return cntlr_send_backhaul_steer_request(c, agent, bsta, tbssid,
+						 opclass, channel);
+}
+
 void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type)
 {
 	//TODO: bSTA steer plugins

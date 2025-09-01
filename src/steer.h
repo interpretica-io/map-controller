@@ -40,6 +40,8 @@ void cntlr_btm_req_timer_cb(atimer_t *t);
 
 int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 		    uint32_t mode, uint32_t reason);
+int cntlr_steer_bsta(struct controller *c, uint8_t *agent, uint8_t *bsta,
+		     uint8_t *tbssid, uint8_t opclass, uint8_t channel);
 
 void cntlr_update_sta_steer_data(struct controller *c, struct sta *s);
 void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type);

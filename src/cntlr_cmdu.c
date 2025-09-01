@@ -217,6 +217,24 @@ struct cmdu_buff *cntlr_gen_backhaul_steer_request(struct controller *c,
 	return resp;
 }
 
+int cntlr_send_backhaul_steer_request(struct controller *c, uint8_t *agent,
+				      uint8_t *bsta, uint8_t *tbssid,
+				      uint8_t opclass, uint8_t channel)
+{
+	trace("%s:--->\n", __func__);
+
+	struct cmdu_buff *cmdu = NULL;
+
+	cmdu = cntlr_gen_backhaul_steer_request(c, agent, bsta, tbssid,
+						opclass, channel);
+	if (!cmdu)
+		return -1;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+	return 0;
+}
+
 struct cmdu_buff *cntlr_gen_1905_link_metric_query(struct controller *c,
 		uint8_t *origin)
 {

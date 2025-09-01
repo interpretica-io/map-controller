@@ -122,7 +122,9 @@ int cntlr_send_client_steer_request(struct controller *c, uint8_t *agent,
 				    uint32_t num_sta, uint8_t stas[][6],
 				    uint32_t num_bssid, uint8_t target_bssid[][6],
 				    uint32_t request_mode, uint32_t reason);
-
+int cntlr_send_backhaul_steer_request(struct controller *c, uint8_t *agent,
+				      uint8_t *bsta, uint8_t *tbssid,
+				      uint8_t opclass, uint8_t channel);
 #if (EASYMESH_VERSION > 2)
 struct cmdu_buff *cntlr_gen_proxied_encap_dpp(struct controller *c,
 					      uint8_t *enrollee,
