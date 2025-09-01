@@ -439,13 +439,23 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 						 (ss->target.ul_rcpi ? "UL" : "DL"),
 						 (unsigned int) (ss->target.ul_rcpi ? ss->target.ul_rcpi : ss->target.dl_rcpi));
 				}
-				snprintf(fmt + strlen(fmt), sizeof(fmt) - strlen(fmt),
-					 "\n");
+				snprintf(fmt + strlen(fmt), sizeof(fmt) - strlen(fmt), "\n");
 				cntlr_info(LOG_STEER, "%s", fmt);
 
-				cntlr_steer_sta(c, s, ss->target.bssid,
-						STEER_MODE_BTM_REQ,
-						ss->reason);
+				if (s->is_bsta) {
+					cntlr_steer_bsta(c,
+							 ss->target.agent,
+							 s->macaddr,
+							 ss->target.bssid,
+							 ss->target.opclass,
+							 ss->target.channel);
+				} else {
+					cntlr_steer_sta(c,
+							s,
+							ss->target.bssid,
+							STEER_MODE_BTM_REQ,
+							ss->reason);
+				}
 
 				return;
 			}
