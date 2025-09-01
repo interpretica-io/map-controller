@@ -15,10 +15,7 @@
 
 #include "timer_impl.h"
 
-#include <stdbool.h>
 #include <stdint.h>
-
-struct timespec;
 
 #ifndef ATIMER_T
 #error "atimer_t not defined!"
@@ -30,10 +27,5 @@ int timer_set(atimer_t *t, uint32_t tmo_ms);
 int timer_del(atimer_t *t);
 int timer_pending(atimer_t *t);
 int timer_remaining_ms(atimer_t *t);
-
-int timestamp_invalid(struct timespec *ts);
-bool timestamp_less_than(const struct timespec *lhs, const struct timespec *rhs);
-bool timestamp_greater_than(const struct timespec *lhs, const struct timespec *rhs);
-
 
 #endif /* ATIMER_H */

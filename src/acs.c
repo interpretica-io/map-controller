@@ -23,6 +23,7 @@
 #include "wifi_dataelements.h"
 #include "wifi_opclass.h"
 #include "timer.h"
+#include "timeutils.h"
 #include "sta.h"
 
 /* Per radio ACS recalc timer */

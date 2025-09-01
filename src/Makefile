@@ -13,6 +13,7 @@ $(info EASYMESH_VERSION passed is $(EASYMESH_VERSION))
 endif
 
 OBJS = \
+	timeutils.o \
 	timer.o \
 	utils/debug.o \
 	utils/liblist.o \
@@ -40,7 +41,7 @@ OBJS = \
 
 INCDIR=/usr/include/map-controller
 header-files=cntlr_commands.h cntlr_commands_impl.h \
-	wifi_dataelements.h timer.h timer_impl.h \
+	wifi_dataelements.h timer.h timeutils.h timer_impl.h \
 	cntlr_apis.h wifi_opclass.h steer_module.h \
 	utils/debug.h
 

@@ -28,6 +28,7 @@
 #include <string.h>
 #include <wifidefs.h>
 #include "timer.h"
+#include "timeutils.h"
 #if (EASYMESH_VERSION >= 3)
 #ifdef USE_LIBDPP
 #include <dpp_api.h>
