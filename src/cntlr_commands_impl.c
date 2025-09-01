@@ -153,9 +153,23 @@ int COMMAND(log)(void *priv, void *args, void *out)
 	if (tb[LOG_ATTR_LEVEL]) {
 		uint32_t loglevel = blobmsg_get_u32(tb[LOG_ATTR_LEVEL]);
 
-		if (loglevel <= LOGLEVEL_MAX && loglevel != c->log.level) {
+		if (loglevel > LOGLEVEL_MAX)
+			return -EINVAL;
+
+		if (loglevel != c->log.level) {
 			c->log.level = loglevel;
 			restart = true;
+			/* update config */
+			if (c->cfg.debug_level != loglevel) {
+				char fmt[2] = {0};
+
+				c->cfg.debug_level = loglevel;
+				snprintf(fmt, sizeof(fmt), "%u", loglevel);
+				set_value_by_string("mapcontroller",
+						"controller",
+						"debug", fmt,
+						UCI_TYPE_STRING);
+			}
 		}
 	}
 
