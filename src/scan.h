@@ -5,6 +5,7 @@
 
 struct controller;
 struct node;
+struct netif_radio;
 struct tlv;
 struct tlv_channel_scan_result;
 struct wifi_radio_scan_capabilities;
@@ -31,5 +32,6 @@ void cntlr_radio_remove_old_scanres(struct controller *c);
 int cntlr_radio_update_scanlist(void *cntlr, char *timestamp,
 		struct tlv **tv_scan, int num_result);
 int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el);
+void cntlr_request_scan_cache(struct controller *c, struct node *n, const struct netif_radio *r);
 
 #endif

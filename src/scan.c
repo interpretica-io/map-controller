@@ -14,6 +14,7 @@
 #include <wifidefs.h>
 
 #include "cntlr.h"
+#include "cntlr_map.h"
 #include "cntlr_cmdu.h"
 #include "config.h"
 #include "utils/utils.h"
@@ -455,3 +456,35 @@ int cntlr_radio_clean_scanlist_el(struct wifi_scanres_element *el)
 	return 0;
 }
 
+void cntlr_request_scan_cache(struct controller *c, struct node *n, const struct netif_radio *re)
+{
+	trace("%s---->\n", __func__);
+
+	struct scan_req_data req = {};
+	struct cmdu_buff *cmdu;
+	uint16_t mid;
+	struct netif_radio *r = NULL;
+
+	if (!c || !n)
+		return;
+
+	req.is_fresh_scan = false;
+	req.num_radio = 0;
+
+	list_for_each_entry(r, &n->radiolist, list) {
+		if (re && r != re)
+			continue;
+
+		memcpy(req.radios[req.num_radio].radio_mac, r->radio_el->macaddr, 6);
+		req.radios[req.num_radio].num_opclass = 0;
+		req.num_radio++;
+	}
+
+	cmdu = cntlr_gen_channel_scan_request(c, n->almacaddr, &req);
+	if (cmdu) {
+		mid = send_cmdu(c, cmdu);
+		cmdu_free(cmdu);
+		dbg("%s: triggered cached scan request (mid=%u) for node " MACFMT "\n",
+				__func__, mid, MAC2STR(n->almacaddr));
+	}
+}

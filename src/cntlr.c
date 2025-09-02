@@ -57,6 +57,7 @@
 #include "wifi_opclass.h"
 #include "steer.h"
 #include "son.h"
+#include "scan.h"
 
 #define map_plugin	"ieee1905.map"
 
@@ -885,6 +886,8 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 	memcpy(r->radio_el->macaddr, macaddr, 6);
 
 	mactable_add_entry(c->mac_table, macaddr, MAC_ENTRY_RADIO, (void *)r);
+
+	cntlr_request_scan_cache(c, n, r);
 
 	cntlr_send_channel_selection(c, n->almacaddr, macaddr, NULL);
 
