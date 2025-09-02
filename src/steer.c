@@ -484,15 +484,29 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 		switch (ss->verdict) {
 		case STEER_VERDICT_OK:
 			if (c->cfg.steer.plugin_policy == STEER_PLUGIN_POLICY_OR) {
-				cntlr_info(LOG_STEER,
-					   "Steer STA: " MACFMT ", src-BSSID:" MACFMT
-					   ", target-BSSID:" MACFMT ", reason: %s\n",
-					   MAC2STR(s->macaddr),
-					   MAC2STR(s->bssid),
-					   MAC2STR(ss->target.bssid),
-					   ss->reason == STEER_REASON_LOW_RCPI ? "link quality" :
-					   ss->reason == STEER_REASON_LOW_THPUT ? "phyrate" :
-					   "unknown");
+				char fmt[256] = {0};
+
+				snprintf(fmt, sizeof(fmt),  "Steer STA: " MACFMT
+					 ", src-BSSID:" MACFMT ", target-BSSID:"
+					 MACFMT ", reason: %s",
+					 MAC2STR(s->macaddr),
+					 MAC2STR(s->bssid),
+					 MAC2STR(ss->target.bssid),
+					 ss->reason == STEER_REASON_LOW_RCPI ? "link quality" :
+					 ss->reason == STEER_REASON_LOW_THPUT ? "phyrate" :
+					 "unknown");
+
+				if (ss->reason == STEER_REASON_LOW_RCPI) {
+					/* log RCPI values for RCPI steer decision */
+					snprintf(fmt + strlen(fmt), sizeof(fmt) - strlen(fmt),
+						 " src-RCPI: %u, target-RCPI (%s): %u",
+						 (unsigned int) s->de_sta->rcpi,
+						 (ss->target.ul_rcpi ? "UL" : "DL"),
+						 (unsigned int) (ss->target.ul_rcpi ? ss->target.ul_rcpi : ss->target.dl_rcpi));
+				}
+				snprintf(fmt + strlen(fmt), sizeof(fmt) - strlen(fmt),
+					 "\n");
+				cntlr_info(LOG_STEER, "%s", fmt);
 
 				cntlr_steer_sta(c, s, ss->target.bssid,
 						STEER_MODE_BTM_REQ,
