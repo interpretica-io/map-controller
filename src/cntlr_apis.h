@@ -1,6 +1,6 @@
 /*
  * cntlr_apis.h
- * Library header file for libcntlr-apis.so.
+ * Public library header file for libcntlr-apis.so.
  *
  * Copyright (C) 2025 Genexis Sweden AB.
  *
@@ -10,6 +10,11 @@
 #define CNTLR_APIS_H
 
 #include "wifi_dataelements.h"
+
+/* IMPORTANT -
+ * APIs in the file are not stable yet and subject to change.
+ * Please use them with caution from the external plugins.
+ */
 
 int cntlr_register_module(void **controller, void *module);
 void cntlr_unregister_module(void *module);
