@@ -381,15 +381,15 @@ DEFINE_ATTR(query_beacon_metrics) = {
 
 DEFINE_ATTR(steer) = {
 	[STEER_ATTR_AGENT] = {
-		.optional = 0,
+		.optional = 1,
 		.pol = {
 			.name = "agent",
 			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "AL-address of Agent to which Steer Request is to be sent",
+		.help = "AL-address of Agent to which the STA is connected to",
 	},
 	[STEER_ATTR_STA] = {
-		.optional = 1,
+		.optional = 0,
 		.pol = {
 			.name = "sta",
 			.type = BLOBMSG_TYPE_STRING,
@@ -402,7 +402,7 @@ DEFINE_ATTR(steer) = {
 			.name = "src_bssid",
 			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "source BSSID",
+		.help = "source BSSID (may be specified when sta is wildcard, or not specified)",
 	},
 	[STEER_ATTR_TARGET_AGENT] = {
 		.optional = 1,
@@ -410,10 +410,10 @@ DEFINE_ATTR(steer) = {
 			.name = "target_agent",
 			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "target Agent's AL-address",
+		.help = "target Agent's AL-address (optional when 'target_bssid' is specified)",
 	},
 	[STEER_ATTR_TARGET_BSSID] = {
-		.optional = 1,
+		.optional = 0,
 		.pol = {
 			.name = "target_bssid",
 			.type = BLOBMSG_TYPE_STRING,
@@ -434,7 +434,7 @@ DEFINE_ATTR(steer) = {
 			.name = "disassoc_tmo",
 			.type = BLOBMSG_TYPE_INT32,
 		},
-		.help = "maps to Diassoc Immenent field and Disassoc Timer in TUs. When not set, Controller doesnot set the Disassoc Immenent field. Otherwise, it holds the Disassoc timer value in TUs",
+		.help = "maps to Diassoc Immenent field and Disassoc Timer in TUs. When not set, Controller does not set the Disassoc Immenent field. Otherwise, it holds the Disassoc timer value in TUs",
 	},
 	[STEER_ATTR_MBO_REASON] = {
 		.optional = 1,
@@ -442,7 +442,7 @@ DEFINE_ATTR(steer) = {
 			.name = "mbo_reason",
 			.type = BLOBMSG_TYPE_INT32,
 		},
-		.help = "MBO Transition Reason Code to be sent if STA is Agile Multiband capable",
+		.help = "MBO Transition Reason Code to be sent when the STA is Agile Multiband capable",
 	},
 };
 

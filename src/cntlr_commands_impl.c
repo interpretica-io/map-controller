@@ -1280,12 +1280,46 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	strncpy(agentstr, blobmsg_data(tb[STEER_ATTR_AGENT]), sizeof(agentstr) - 1);
-	if (!hwaddr_aton(agentstr, agent))
+	/* Either target-bssid or target-agent has to be specified */
+	if (!tb[STEER_ATTR_TARGET_BSSID] && !tb[STEER_ATTR_TARGET_AGENT])
 		return -EINVAL;
 
-	if (!tb[STEER_ATTR_TARGET_BSSID] && !tb[STEER_ATTR_TARGET_AGENT]) {
-		return -EINVAL;
+	if (tb[STEER_ATTR_STA]) {
+		strncpy(stastr, blobmsg_data(tb[STEER_ATTR_STA]), sizeof(stastr) - 1);
+		if (!hwaddr_aton(stastr, sta))
+			return -EINVAL;
+	}
+
+	if (!tb[STEER_ATTR_AGENT]) {
+		if (!hwaddr_is_zero(sta)) {
+			struct node *n;
+
+			n = cntlr_find_node_with_sta(c, sta);
+			if (!n)
+				return -EINVAL;
+
+			memcpy(agent, n->almacaddr, 6);
+		} else if (tb[STEER_ATTR_FROM_BSSID]) {
+			char src_bssidstr[18] = {0};
+			uint8_t from_bssid[6] = {0};
+			struct netif_iface *bss;
+
+			strncpy(src_bssidstr, blobmsg_data(tb[STEER_ATTR_FROM_BSSID]), sizeof(src_bssidstr) - 1);
+			if (!hwaddr_aton(src_bssidstr, from_bssid))
+				return -EINVAL;
+
+			bss = cntlr_find_bss(c, from_bssid);
+			if (!bss)
+				return -EINVAL;
+
+			memcpy(agent, bss->agent->almacaddr, 6);
+		} else {
+			return -EINVAL;
+		}
+	} else {
+		strncpy(agentstr, blobmsg_data(tb[STEER_ATTR_AGENT]), sizeof(agentstr) - 1);
+		if (!hwaddr_aton(agentstr, agent))
+			return -EINVAL;
 	}
 
 	if (tb[STEER_ATTR_TARGET_BSSID]) {
@@ -1297,12 +1331,6 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 	if (tb[STEER_ATTR_TARGET_AGENT]) {
 		strncpy(tagentstr, blobmsg_data(tb[STEER_ATTR_TARGET_AGENT]), sizeof(tagentstr) - 1);
 		if (!hwaddr_aton(tagentstr, target_agent))
-			return -EINVAL;
-	}
-
-	if (tb[STEER_ATTR_STA]) {
-		strncpy(stastr, blobmsg_data(tb[STEER_ATTR_STA]), sizeof(stastr) - 1);
-		if (!hwaddr_aton(stastr, sta))
 			return -EINVAL;
 	}
 
