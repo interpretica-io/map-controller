@@ -189,8 +189,6 @@ struct wifi7_radio_capabilities {
 #endif
 
 struct netif_radio {
-	char name[16];
-
 	struct node *agent;
 	struct list_head iflist; /** list of netif_iface */
 
