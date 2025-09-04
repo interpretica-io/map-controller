@@ -560,7 +560,7 @@ struct wifi_scanres_neighbor_element {
 	struct list_head list;
 	uint8_t bssid[6];
 	char ssid[33];
-	int rssi;
+	int rssi;                /* normalized as RCPI */
 	uint32_t bw;
 	uint8_t mld_macaddr[6];
 

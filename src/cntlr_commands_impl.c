@@ -679,7 +679,8 @@ int COMMAND(scanresults)(void *priv, void *args, void *out)
 							hwaddr_ntoa(nbr->bssid, bssstr);
 							blobmsg_add_string(bb, "bssid", bssstr);
 							blobmsg_add_string(bb, "ssid", nbr->ssid);
-							blobmsg_add_u32(bb, "rssi", nbr->rssi);
+							blobmsg_add_u32(bb, "rssi", rcpi_to_rssi(nbr->rssi));
+							blobmsg_add_u32(bb, "rcpi", nbr->rssi);
 							blobmsg_add_u32(bb, "bw", nbr->bw);
 							blobmsg_add_u32(bb, "utilization", nbr->utilization);
 							blobmsg_add_u32(bb, "num_stations", nbr->num_stations);
