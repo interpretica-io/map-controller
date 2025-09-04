@@ -664,17 +664,17 @@ DEFINE_ATTR(scanresults) = {
 		.optional = 1,
 		.pol = {
 			.name = "band",
-			.type = BLOBMSG_TYPE_ARRAY,
+			.type = BLOBMSG_TYPE_INT32,
 		},
-		.help = "dump scanresults for radio frequency bands (2, 5 or 6)",
+		.help = "radio frequency band to dump scanresults for. Valid values are 2, 5 or 6 for 2.4, 5 or 6 GHz respectively",
 	},
 	[SCANRESULTS_ATTR_RADIO] = {
 		.optional = 1,
 		.pol = {
 			.name = "radio",
-			.type = BLOBMSG_TYPE_ARRAY,
+			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "array of Radio-IDs or radio macaddress in Agent",
+		.help = "Radio-ID or radio macaddress in Agent",
 	},
 };
 

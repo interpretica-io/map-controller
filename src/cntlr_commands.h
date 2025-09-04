@@ -363,7 +363,7 @@ enum scan_attrs {
  * @ingroup cmdattrs
  * @SCANRESULTS_ATTR_AGENT: Agent's AL-address.
  * @SCANRESULTS_ATTR_BAND: Radio band 2, 5 or 6.
- * @SCANRESULTS_ATTR_RADIO: array of radio-IDs or radio macaddress.
+ * @SCANRESULTS_ATTR_RADIO: Radio-ID or radio macaddress.
  * @NUM_ATTRS_SCANRESULTS: Number of Scan-Results attributes.
  */
 enum scanresults_attrs {

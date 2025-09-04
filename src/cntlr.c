@@ -1930,7 +1930,6 @@ static void uobj_add_event_handler(void *cntlr, struct blob_attr *msg)
 	}
 }
 
-
 static void cntlr_event_handler(struct ubus_context *ctx,
 		struct ubus_event_handler *ev,
 		const char *type, struct blob_attr *msg)

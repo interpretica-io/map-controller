@@ -550,6 +550,7 @@ int COMMAND(scanresults)(void *priv, void *args, void *out)
 	uint8_t radios[MAX_NUM_RADIO][6] = {0};
 	char agentstr[18] = {0};
 	uint8_t agent[6] = {0};
+	struct netif_radio *r = NULL;
 	struct node *n = NULL;
 	int num_radio = 0;
 	void *b;
@@ -571,75 +572,45 @@ int COMMAND(scanresults)(void *priv, void *args, void *out)
 		return -EINVAL;
 
 	if (tb[SCANRESULTS_ATTR_BAND]) {
-		int num_band = blobmsg_check_array(tb[SCANRESULTS_ATTR_BAND], BLOBMSG_TYPE_INT32);
-		if (num_band > 0) {
-			struct blob_attr *cur;
-			int rem = 0;
-			int k = 0;
+		int band = blobmsg_get_u32(tb[SCANRESULTS_ATTR_BAND]);
 
-			blobmsg_for_each_attr(cur, tb[SCANRESULTS_ATTR_BAND], rem) {
-				int band = blobmsg_get_u32(cur);
-				struct netif_radio *r = NULL;
-				bool found = false;
+		if (band != 2 && band != 5 && band != 6)
+			return -EINVAL;
 
-				if (band != 2 && band != 5 && band != 6)
-					return -EINVAL;
-
-				list_for_each_entry(r, &n->radiolist, list) {
-					if ((band == 2 && r->radio_el->band == BAND_2) ||
-					    (band == 5 && r->radio_el->band == BAND_5) ||
-					    (band == 6 && r->radio_el->band == BAND_6)) {
-
-						memcpy(radios[k++], r->radio_el->macaddr, 6);
-						found = true;
-					}
-				}
-
-				if (!found) {
-					dbg("radio for band %d not found in Agent\n", band);
-						return -EINVAL;
-				}
-
-				if (k == MAX_NUM_RADIO)
-					break;
-			}
-			num_radio = k;
+		r = cntlr_find_radio_in_node_by_band(c, n, wifi_freqband_to_band(band));
+		if (!r || !r->radio_el) {
+			dbg("%s: radio for band %d not found in Agent\n", __func__, band);
+			return -EINVAL;
 		}
+		memcpy(radios[0], r->radio_el->macaddr, 6);
+		num_radio = 1;
 	} else if (tb[SCANRESULTS_ATTR_RADIO]) {
-		num_radio = blobmsg_check_array(tb[SCANRESULTS_ATTR_RADIO], BLOBMSG_TYPE_STRING);
-		if (num_radio > 0) {
-			struct blob_attr *cur;
-			int rem = 0;
-			int k = 0;
+		char radiostr[18] = {0};
+		uint8_t radio[6] = {0};
 
-			blobmsg_for_each_attr(cur, tb[SCANRESULTS_ATTR_RADIO], rem) {
-				struct netif_radio *r = NULL;
-				char radiostr[18] = {0};
-				uint8_t radio[6] = {0};
-				bool found = false;
+		strncpy(radiostr, blobmsg_get_string(tb[SCANRESULTS_ATTR_RADIO]), sizeof(radiostr) - 1);
 
-				strncpy(radiostr, blobmsg_get_string(cur), sizeof(radiostr) - 1);
-				if (!hwaddr_aton(radiostr, radio))
-					return -EINVAL;
-
-				list_for_each_entry(r, &n->radiolist, list) {
-					if (!memcmp(r->radio_el->macaddr, radio, 6)) {
-						memcpy(radios[k++], radio, 6);
-						found = true;
-						break;
-					}
-				}
-
-				if (!found) {
-					dbg("Radio " MACFMT " not found in Agent\n", MAC2STR(radio));
-					return -EINVAL;
-				}
-
-				if (k == MAX_NUM_RADIO)
-					break;
-			}
-			num_radio = k;
+		if (!hwaddr_aton(radiostr, radio)) {
+			dbg("%s: RUID %s malformed\n", __func__, radiostr);
+			return -EINVAL;
 		}
+
+		r = cntlr_find_radio(c, radio);
+		if (!r || !r->radio_el) {
+			dbg("%s: Radio %s not found in Agent\n", __func__, radiostr);
+			return -EINVAL;
+		}
+
+		memcpy(radios[0], r->radio_el->macaddr, 6);
+		num_radio = 1;
+	} else {
+		int ri = 0;
+
+		/* Include all radios */
+		list_for_each_entry(r, &n->radiolist, list) {
+			memcpy(radios[ri++], r->radio_el->macaddr, 6);
+		}
+		num_radio = ri;
 	}
 
 	/* dump scanresults */
