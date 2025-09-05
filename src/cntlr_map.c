@@ -3242,6 +3242,14 @@ int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu,
 
 	cntlr_notify_event(c, "backhaul_steer_result", ev_data);
 
+	/* Inform steering plugins */
+	c->inform_cmdu_type = CMDU_BACKHAUL_STEER_RESPONSE;
+	c->inform_sta_num = 1;
+	memset(c->inform_stalist, 0, sizeof(c->inform_stalist));
+	memcpy(c->inform_stalist, resp->macaddr, 6);
+
+	timer_set(&c->steer_sched_timer, 0);
+
 	return 0;
 }
 
