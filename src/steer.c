@@ -338,8 +338,6 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 	ss->num_nbr = 0;
 
 	list_for_each_entry(n, &c->nodelist, list) {
-		int ret;
-
 		/* for bSTA, do not include self-node in nbrlist */
 		if (s->is_bsta && !memcmp(n->almacaddr, bsta_agent_id, 6))
 			continue;
@@ -354,8 +352,9 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 			}
 			*/
 
-			ret = cntlr_radio_get_beacon_channel(r->radio_el, &opclass, &ctrl_channel);
-			if (ret)
+			opclass = ctrl_radio_cur_opclass_id(r->radio_el);
+			ctrl_channel = ctrl_radio_cur_opclass_ctrl_chan(r->radio_el);
+			if (opclass == 0 || ctrl_channel == 0)
 				continue;
 
 			list_for_each_entry(p, &r->iflist, list) {
