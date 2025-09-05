@@ -406,10 +406,20 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 	}
 }
 
-int cntlr_steer_bsta(struct controller *c, uint8_t *agent, uint8_t *bsta,
+int cntlr_steer_bsta(struct controller *c, uint8_t *bsta,
 		     uint8_t *tbssid, uint8_t opclass, uint8_t channel)
 {
-	return cntlr_send_backhaul_steer_request(c, agent, bsta, tbssid,
+	struct netif_iface *bsta_iface = cntlr_find_bsta(c, bsta);
+	uint8_t *bsta_agent_id = NULL;
+
+	if (!bsta_iface) {
+		cntlr_dbg(LOG_BSTEER, "%s: skip unknown bSTA " MACFMT" interface\n",
+			  __func__, MAC2STR(bsta));
+		return -1;
+	}
+
+	bsta_agent_id = bsta_iface->agent->almacaddr;
+	return cntlr_send_backhaul_steer_request(c, bsta_agent_id, bsta, tbssid,
 						 opclass, channel);
 }
 
@@ -461,7 +471,6 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 
 				if (s->is_bsta) {
 					cntlr_steer_bsta(c,
-							 ss->target.agent,
 							 s->macaddr,
 							 ss->target.bssid,
 							 ss->target.opclass,
