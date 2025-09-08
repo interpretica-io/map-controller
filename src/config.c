@@ -3189,6 +3189,10 @@ uint32_t cntlr_config_diff(struct controller_config *cfg,
 {
 	uint32_t diff = 0;
 
+	/* Check for debug level changes */
+	if (prev->debug_level != cfg->debug_level)
+		diff |= CONFIG_DIFF_DEBUG;
+
 	/* traffic separation change */
 	if (prev->primary_vid != cfg->primary_vid ||
 	    prev->default_pcp != cfg->default_pcp ||
@@ -3276,7 +3280,6 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 	struct uci_package *pkg;
 	struct uci_element *e;
 	struct controller_config old = {0};
-	bool first_load = !!(cfg->debug_level == LOGLEVEL_UNSET);
 	uint32_t diff = 0;
 
 	ctx = uci_alloc_context();
@@ -3339,19 +3342,6 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 				}
 			}
 		}
-	}
-
-	if (first_load && c->log.level != LOGLEVEL_UNSET) {
-		/* verbosity explicitly set with -v cmd option */
-		restart_logging(&c->log);
-		info("%s: log.level set to %d\n",
-		     __func__, c->log.level);
-	} else if (c->log.level != cfg->debug_level) {
-		/* verbosity changed at runtime or no -v option */
-		c->log.level = cfg->debug_level;
-		restart_logging(&c->log);
-		info("%s: log.level changed to %d\n",
-			 __func__, c->log.level);
 	}
 
 #if (EASYMESH_VERSION >= 6)

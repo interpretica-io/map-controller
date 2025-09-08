@@ -159,17 +159,6 @@ int COMMAND(log)(void *priv, void *args, void *out)
 		if (loglevel != c->log.level) {
 			c->log.level = loglevel;
 			restart = true;
-			/* update config */
-			if (c->cfg.debug_level != loglevel) {
-				char fmt[2] = {0};
-
-				c->cfg.debug_level = loglevel;
-				snprintf(fmt, sizeof(fmt), "%u", loglevel);
-				set_value_by_string("mapcontroller",
-						"controller",
-						"debug", fmt,
-						UCI_TYPE_STRING);
-			}
 		}
 	}
 

@@ -1403,6 +1403,13 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 			cntlr_send_bsta_mld_configuration_request(c, n);
 	}
 #endif
+	if ((diff & CONFIG_DIFF_DEBUG)
+			&& c->log.level != c->cfg.debug_level) {
+		/* verbosity changed at runtime */
+		c->log.level = c->cfg.debug_level;
+		restart_logging(&c->log);
+		info("%s: log.level changed to %d\n", __func__, c->log.level);
+	}
 
 	return reloaded;
 }
@@ -2047,9 +2054,19 @@ void run_controller(void *opts)
 	cntlr_config_defaults(c, &c->cfg);
 	cntlr_resync_config(c, false);
 
+	if (c->log.level == LOGLEVEL_UNSET &&
+			c->log.level != c->cfg.debug_level) {
+		/* verbosity not explicitly set with -v
+		 * use value from config (or default)
+		 */
+		c->log.level = c->cfg.debug_level;
+	}
+	restart_logging(&c->log);
+
 	info("Starting Controller build %s %s, EasyMesh ver%d.\n",
 	     __DATE__, __TIME__, EASYMESH_VERSION);
 	dbg("%s: cntlr = %p\n", __func__, c);
+	info("%s: log.level set to %d\n", __func__, c->log.level);
 
 	uloop_init();
 	ctx = ubus_connect(ubus_socket);

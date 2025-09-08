@@ -31,7 +31,7 @@ struct controller;
 #define CONFIG_DEFAULT_REPORT_RCPI_TH_2G	80
 
 enum cred_diff {
-	CONFIG_DIFF_BASE             = 1 << 0,
+	CONFIG_DIFF_DEBUG            = 1 << 0,
 	CONFIG_DIFF_CREDENTIALS      = 1 << 1,
 	CONFIG_DIFF_AGENT_POLICY     = 1 << 2,
 	CONFIG_DIFF_VLAN             = 1 << 3,
