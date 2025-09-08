@@ -825,9 +825,13 @@ struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 		int ret;
 
 		n->band = r->radio_el->band;
-		ret = cntlr_config_add_node_radio(&c->cfg, r->agent->almacaddr, r->radio_el->macaddr, n->band);
-		if (!ret)
-			cntlr_resync_config(c, true);
+		if (n->band != BAND_UNKNOWN) {
+			ret = cntlr_config_add_node_radio(&c->cfg, r->agent->almacaddr,
+					r->radio_el->macaddr, n->band);
+			if (!ret)
+				cntlr_resync_config(c, true);
+		} else
+			warn("%s: iface %s has unknown band %d\n", __func__, n->ifname, n->band);
 	}
 	n->bss->is_fbss = true;
 	n->bss->is_bbss = false;

@@ -572,10 +572,6 @@ int cntlr_config_add_node_radio(struct controller_config *c, uint8_t *alid,
 	ptr.value = name;
 	uci_rename(ctx, &ptr);
 
-	ret = uci_save(ctx, pkg);
-	if (ret)
-		goto out_pkg;
-
 	/* add default values */
 	ret = set_value(ctx, pkg, section, "agent_id", alstr, UCI_TYPE_STRING);
 	if (ret)
@@ -586,6 +582,10 @@ int cntlr_config_add_node_radio(struct controller_config *c, uint8_t *alid,
 		goto out_pkg;
 
 	ret = set_value(ctx, pkg, section, "band", wifi_freqband_to_str(band), UCI_TYPE_STRING);
+	if (ret)
+		goto out_pkg;
+
+	ret = uci_save(ctx, pkg);
 	if (ret)
 		goto out_pkg;
 
