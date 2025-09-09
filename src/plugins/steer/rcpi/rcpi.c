@@ -980,6 +980,11 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 	}
 
 	cntlr = ((struct steer_control *)(sc->self))->controller;
+	if (cntlr_is_sta_bsta(cntlr, s->macaddr)) {
+		cntlr_dbg(LOG_STEER, "%s: " MACFMT " is bSTA; Exit\n", __func__, MAC2STR(s->macaddr));
+		return 0;
+	}
+
 	sta = cntlr_get_sta_element(cntlr, s->macaddr);
 	if (!sta)
 		return 0;
