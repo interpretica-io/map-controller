@@ -698,6 +698,7 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 	cfg->steer.plugin_policy = STEER_PLUGIN_POLICY_OR;
 
 	cfg->debug_level = LOGLEVEL_UNSET;
+	cfg->log_features = 0;
 
 	INIT_LIST_HEAD(&cfg->steerplugins);
 #if (EASYMESH_VERSION > 2)
@@ -721,6 +722,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_NETWORK_ID,	/* UUID of the Multi-AP network */
 		CNTLR_REGISTRAR,
 		CNTLR_DEBUG,
+		CNTLR_LOG_FEATURE,
 		CNTLR_RESEND_NUM,
 		CNTLR_BCN_METRICS_MAX_NUM,
 		CNTLR_INITIAL_CHANNEL_SCAN,
@@ -739,6 +741,7 @@ static int cntlr_config_get_base(struct controller_config *c,
 		[CNTLR_NETWORK_ID] = { .name = "network_id", .type = UCI_TYPE_STRING },
 		[CNTLR_REGISTRAR] = { .name = "registrar", .type = UCI_TYPE_STRING },
 		[CNTLR_DEBUG] = { .name = "debug", .type = UCI_TYPE_STRING },
+		[CNTLR_LOG_FEATURE] = { .name = "log_feature", .type = UCI_TYPE_LIST },
 		[CNTLR_RESEND_NUM] = { .name = "resend_num", .type = UCI_TYPE_STRING },
 		[CNTLR_BCN_METRICS_MAX_NUM] = { .name = "bcn_metrics_max_num", .type = UCI_TYPE_STRING },
 		[CNTLR_INITIAL_CHANNEL_SCAN] = { .name = "initial_channel_scan", .type = UCI_TYPE_STRING },
@@ -824,6 +827,24 @@ static int cntlr_config_get_base(struct controller_config *c,
 	} else {
 		/* debug option missing in config */
 		c->debug_level = DEFAULT_LOGLEVEL;
+	}
+
+	if (tb[CNTLR_LOG_FEATURE]) {
+		struct uci_element *e;
+		uint32_t features = 0;
+
+		uci_foreach_element(&tb[CNTLR_LOG_FEATURE]->v.list, e) {
+			if (!strcmp(e->name, "none"))
+				features = 0;
+			else if (!strcmp(e->name, "all"))
+				features = LOG_FEATURE_ALL;
+			else
+				features |= logfeature_to_enum(e->name);
+		}
+		c->log_features = features;
+	} else {
+		/* log_feature option missing in config - default to all */
+		c->log_features = LOG_FEATURE_ALL;
 	}
 
 	if (tb[CNTLR_RESEND_NUM]) {
@@ -3189,8 +3210,9 @@ uint32_t cntlr_config_diff(struct controller_config *cfg,
 {
 	uint32_t diff = 0;
 
-	/* Check for debug level changes */
-	if (prev->debug_level != cfg->debug_level)
+	/* Check for debug level and log feature changes */
+	if (prev->debug_level != cfg->debug_level ||
+	    prev->log_features != cfg->log_features)
 		diff |= CONFIG_DIFF_DEBUG;
 
 	/* traffic separation change */

@@ -1404,9 +1404,11 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 	}
 #endif
 	if ((diff & CONFIG_DIFF_DEBUG)
-			&& c->log.level != c->cfg.debug_level) {
-		/* verbosity changed at runtime */
+			&& (c->log.level != c->cfg.debug_level ||
+			    c->log.features != c->cfg.log_features)) {
+		/* verbosity or features changed at runtime */
 		c->log.level = c->cfg.debug_level;
+		c->log.features = c->cfg.log_features;
 		restart_logging(&c->log);
 		info("%s: log.level changed to %d\n", __func__, c->log.level);
 	}
@@ -2061,6 +2063,10 @@ void run_controller(void *opts)
 		 */
 		c->log.level = c->cfg.debug_level;
 	}
+
+	/* Apply log features from config */
+	c->log.features = c->cfg.log_features;
+
 	restart_logging(&c->log);
 
 	info("Starting Controller build %s %s, EasyMesh ver%d.\n",

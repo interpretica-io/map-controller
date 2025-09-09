@@ -252,6 +252,7 @@ struct controller_config {
 	bool has_registrar_5g;
 	bool has_registrar_2g;
 	int debug_level;
+	uint32_t log_features;
 	int resend_num;
 #define BCN_METRICS_MAX_NUM 10
 	int bcn_metrics_max_num;  /* max num of metrics stored per STA */
