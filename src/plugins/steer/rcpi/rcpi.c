@@ -968,6 +968,17 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 	if (!sc || !s)
 		return 0;
 
+	if (hwaddr_is_zero(s->bss.bssid) || hwaddr_is_zero(s->bss.agent) ||
+	    s->bss.channel == 0 || s->bss.opclass == 0) {
+		cntlr_dbg(LOG_STEER, "%s: s->bss.bssid = "MACFMT", s->bss.agent = " MACFMT
+			  ", channel = %d, opclass = %d\n",
+			  __func__, MAC2STR(s->bss.bssid), MAC2STR(s->bss.agent),
+			  s->bss.channel, s->bss.opclass);
+		cntlr_dbg(LOG_STEER, "%s: Incomplete/invalid STA data. Exit\n", __func__);
+
+		return 0;
+	}
+
 	cntlr = ((struct steer_control *)(sc->self))->controller;
 	sta = cntlr_get_sta_element(cntlr, s->macaddr);
 	if (!sta)
