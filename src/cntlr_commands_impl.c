@@ -32,6 +32,8 @@
 #include "wifi_opclass.h"
 #include "wifi_dataelements.h"
 #include "cntlr_extension.h"
+#include "steer_module.h"
+#include "steer.h"
 
 static const char *blobmsg_type2str(unsigned int type)
 {
@@ -1335,6 +1337,12 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 				warn("%s: Error generating steer CMDU\n", __func__);
 				return -1;
 			}
+
+			// TODO: unify steer handling
+			cntlr_update_sta_steer_counters(c, s->macaddr, s->bssid,
+							target_bssid, STEER_MODE_BTM_REQ,
+							STEER_REASON_UNDEFINED,
+							255);
 
 		} else {
 			/* select all STAs of Agent in the same band as target_bssid */

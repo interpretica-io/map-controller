@@ -97,7 +97,7 @@ void cntlr_update_sta_steer_counters(struct controller *c,
 	if (mapsta->num_steer_hist < MAX_STEER_HISTORY) {
 		mapsta->num_steer_hist++;
 	} else {
-		mapsta->first = (mapsta->next + 1) % MAX_STEER_HISTORY;
+		mapsta->first = (mapsta->first + 1) % MAX_STEER_HISTORY;
 	}
 
 	//FIXME: mode mappings
