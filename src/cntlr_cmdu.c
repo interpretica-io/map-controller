@@ -230,6 +230,8 @@ int cntlr_send_backhaul_steer_request(struct controller *c, uint8_t *agent,
 	if (!cmdu)
 		return -1;
 
+	cntlr_notify_backhaul_steer_req_evt(c, agent, bsta, tbssid, opclass, channel);
+
 	send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 	return 0;

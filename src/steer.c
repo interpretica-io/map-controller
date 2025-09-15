@@ -186,6 +186,19 @@ void cntlr_btm_req_timer_cb(atimer_t *t)
 					 STEER_RESULT_FAIL_TIMEOUT);
 }
 
+void cntlr_notify_backhaul_steer_req_evt(struct controller *c, uint8_t *agent,
+		uint8_t *bsta, uint8_t *tbssid, uint8_t opclass, uint8_t channel)
+{
+	char ev_data[512] = {0};
+
+	snprintf(ev_data, sizeof(ev_data), "{\"agent\":\"" MACFMT "\"," "\"bsta\":\""
+			MACFMT "\"," "\"target_bssid\":\"" MACFMT "\"," "\"opclass\":%u,"
+			"\"channel\":%u}", MAC2STR(agent), MAC2STR(bsta), MAC2STR(tbssid),
+			opclass, channel);
+
+	cntlr_notify_event(c, "backhaul_steer_request", ev_data);
+}
+
 int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 		    uint32_t mode, uint32_t reason)
 {

@@ -37,6 +37,8 @@ void cntlr_notify_client_steer_req_evt(struct controller *c,
 void cntlr_notify_client_steer_result(struct controller *c,
 		uint8_t *sta_mac, int result);
 void cntlr_btm_req_timer_cb(atimer_t *t);
+void cntlr_notify_backhaul_steer_req_evt(struct controller *c, uint8_t *agent,
+		uint8_t *bsta, uint8_t *tbssid, uint8_t opclass, uint8_t channel);
 
 int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 		    uint32_t mode, uint32_t reason);
