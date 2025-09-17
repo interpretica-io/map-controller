@@ -19,8 +19,6 @@ struct wifi_scanres_element;
 
 void cntlr_scan_caps_opclass_dump(struct wifi_radio_scan_capabilities *scan_caps);
 
-void cntlr_initial_channel_scan_from_caps(struct controller *c, struct node *n,
-		uint8_t (*macs)[6], int num_radio);
 int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 		struct tlv *t);
 struct wifi_scanres_element *find_scanres_el(struct controller *c,

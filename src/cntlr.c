@@ -891,6 +891,7 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 
 	mactable_add_entry(c->mac_table, macaddr, MAC_ENTRY_RADIO, (void *)r);
 
+	/* get cached results for this radio from agent */
 	cntlr_request_scan_cache(c, n, r);
 
 	cntlr_send_channel_selection(c, n->almacaddr, macaddr, NULL);

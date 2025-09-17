@@ -725,7 +725,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_LOG_FEATURE,
 		CNTLR_RESEND_NUM,
 		CNTLR_BCN_METRICS_MAX_NUM,
-		CNTLR_INITIAL_CHANNEL_SCAN,
 		CNTLR_STALE_STA_TIMEOUT,
 		CNTLR_PRIMARY_VID,
 		CNTLR_DEFAULT_PCP,
@@ -744,7 +743,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 		[CNTLR_LOG_FEATURE] = { .name = "log_feature", .type = UCI_TYPE_LIST },
 		[CNTLR_RESEND_NUM] = { .name = "resend_num", .type = UCI_TYPE_STRING },
 		[CNTLR_BCN_METRICS_MAX_NUM] = { .name = "bcn_metrics_max_num", .type = UCI_TYPE_STRING },
-		[CNTLR_INITIAL_CHANNEL_SCAN] = { .name = "initial_channel_scan", .type = UCI_TYPE_STRING },
 		[CNTLR_STALE_STA_TIMEOUT] = { .name = "stale_sta_timeout", .type = UCI_TYPE_STRING },
 		[CNTLR_PRIMARY_VID] = { .name = "primary_vid", .type = UCI_TYPE_STRING },
 		[CNTLR_DEFAULT_PCP] = { .name = "default_pcp", .type = UCI_TYPE_STRING },
@@ -872,19 +870,6 @@ static int cntlr_config_get_base(struct controller_config *c,
 	} else
 		c->bcn_metrics_max_num = BCN_METRICS_MAX_NUM;
 
-	if (tb[CNTLR_INITIAL_CHANNEL_SCAN]) {
-		const char *chval = tb[CNTLR_INITIAL_CHANNEL_SCAN]->v.string;
-		int enbl;
-
-		errno = 0;
-		enbl = strtol(chval, &endptr, 10);
-		if (errno || *endptr != '\0') {
-			err("%s: Error parsing initial_channel_scan value: %s\n",
-			    __func__, chval);
-			return -1;
-		}
-		c->initial_channel_scan = (enbl == 1) ? true : false;
-	}
 
 	c->stale_sta_timeout = MAX_STALE_STA_TIMEOUT;
 	if (tb[CNTLR_STALE_STA_TIMEOUT]) {

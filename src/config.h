@@ -256,7 +256,6 @@ struct controller_config {
 	int resend_num;
 #define BCN_METRICS_MAX_NUM 10
 	int bcn_metrics_max_num;  /* max num of metrics stored per STA */
-	bool initial_channel_scan;
 	int num_bss;
 	int num_apolicy;
 	bool acs;

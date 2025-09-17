@@ -36,60 +36,6 @@ void cntlr_scan_caps_opclass_dump(struct wifi_radio_scan_capabilities *scan_caps
 	dbg("<<<\n");
 }
 
-/* Issue initial channel scan based upon received scan capabilities */
-void cntlr_initial_channel_scan_from_caps(struct controller *c, struct node *n,
-		uint8_t (*macs)[6], int num_radio)
-{
-	trace("%s: --->\n", __func__);
-
-	struct scan_req_data srd = {};
-	struct netif_radio *r = NULL;
-	int i;
-
-	for (i = 0; i < num_radio; i++) {
-		r = cntlr_find_radio(c, macs[i]);
-		if (!r)
-			/* no such radio - try next */
-			continue;
-
-		/* TODO: improve by scanning when newest tsp gets old enough */
-
-		/* There're no scan results - mark for initial channel scan */
-		if (list_empty(&r->radio_el->scanlist)) {
-			int j;
-
-			if (r->radio_el->scan_caps.boot_only)
-				srd.is_fresh_scan = false;
-			else
-				srd.is_fresh_scan = true;
-
-			/* TODO: utilize scan_caps's impact */
-
-			memcpy(&srd.radios[srd.num_radio].radio_mac,
-					r->radio_el->macaddr,
-					6);
-
-			/* limitation of bottom layers - only one opclass can be scanned */
-			if (r->radio_el->scan_caps.opclass.num_opclass > 1)
-				warn("%s: only first opclass from the caps will get scanned\n", __func__);
-			srd.radios[srd.num_radio].num_opclass = 1;
-			srd.radios[srd.num_radio].opclasses[0].classid =
-				r->radio_el->scan_caps.opclass.opclass[0].id;
-
-			srd.radios[srd.num_radio].opclasses[0].num_channel =
-				r->radio_el->scan_caps.opclass.opclass[0].num_channel;
-
-			for (j = 0; j < r->radio_el->scan_caps.opclass.opclass[0].num_channel; j++) {
-				srd.radios[srd.num_radio].opclasses[0].channels[j] =
-					r->radio_el->scan_caps.opclass.opclass[0].channel[j].channel;
-			}
-
-			srd.num_radio++;
-		}
-	}
-	/* Issue channel scan for all radios at once */
-	cntlr_send_channel_scan_request(c, n->almacaddr, &srd);
-}
 
 /* Check Channel Scan Capabilities TLV */
 int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
@@ -98,8 +44,6 @@ int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 	struct tlv_channel_scan_capability *tlv;
 	uint8_t *tv_data;
 	int i, j, k, offset = 0;
-	uint8_t radio_id[MAX_NUM_RADIO][6] = {};
-	int num_radio = 0;
 
 	tlv = (struct tlv_channel_scan_capability *)t->data;
 	tv_data = (uint8_t *)tlv;
@@ -148,18 +92,8 @@ int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 		nr->radio_el->scan_caps = caps;
 
 
-		/* put addr into an array of radio MACs to be scanned */
-		if (c->cfg.initial_channel_scan)
-			memcpy(&radio_id[num_radio],
-					nr->radio_el->macaddr,
-					6);
-
-		num_radio++;
 	}
 
-	/* issue a channel scan on reported radios */
-	if (c->cfg.initial_channel_scan)
-		cntlr_initial_channel_scan_from_caps(c, n, radio_id, num_radio);
 
 	return 0;
 }
