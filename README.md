@@ -887,3 +887,20 @@ root@eagle-44d43771bf50:~# ubus -v list map.controller
 	"dpp_cce_indication":{"agent":"String","cce_advertise":"Boolean"}
 
 ```
+
+## UBUS events
+
+Map-controller generates following events over UBUS -
+
+Event | Event Data
+------|-----------
+map.controller | {"event":"client_steer_request","data":{"bssid":"aa:bb:cc:dd:ee:ff","sta_mac":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc"}} |
+map.controller | {"event":"client_steer_report","data":{"bssid":"aa:bb:cc:dd:ee:ff","sta_mac":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc","status":1}} |
+map.controller | {"event":"client_steer_result","data":{"sta_mac":"aa:bb:cc:dd:ee:ff","status":1}} |
+map.controller | {"event":"backhaul_steer_result","data":{"agent":"aa:bb:cc:dd:ee:ff","macaddr":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc","result":0}} |
+map.controller | {"event":"probe-req","data":{"macaddr":"aa:bb:cc:dd:ee:ff","almacaddr":"11:22:33:44:55:66","bssid":"77:88:99:aa:bb:cc","rcpi":42}} |
+||
+map.controller | {"type":"error","reason":"multiple controllers","data":{"remote_almac":"aa:bb:cc:dd:ee:ff"}} |
+map.controller | {"protocol":5,"data":"12ab34"} |
+||
+---------------
