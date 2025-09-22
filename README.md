@@ -840,53 +840,73 @@ config controller 'controller'
 NOTE: Ethernet daisy-chains are still supported at any length, and forming a
 daisy-chain with Eth to Wi-Fi is still possible.
 
-## UBUS APIs
+## Objects and APIs
 
-Map-controller offers a variety of UBUS APIs, most of them map to CMDU request
-messages. The exceptions to this are:
-* `status` - Shows mapcontrollers view of the network and some stored data for
-each agent
-* `timers` - Will show time remaining till certain internal timers are triggered
-(so far only channel planning timers are added)
-* `steer_summary` and `steer_history` - Maps to TR-181 data model.
+Map-controller offers a variety of UBUS APIs which can be categorized as:
 
-```
-root@eagle-44d43771bf50:~# ubus -v list map.controller
-'map.controller' @52dd51f5
-	"status":{}
-	"status_full":{}
-	"timers":{}
-	"dpp_enrollee_uri":{"uri":"String","type":"String"}
-	"steer_summary":{"sta":"String"}
-	"steer_history":{"sta":"String"}
-	"ap_caps":{"agent":"String"}
-	"sta_caps":{"agent":"String","sta":"String","bssid":"String"}
-	"channel_pref":{"agent":"String"}
-	"channel_recalc":{"agent":"String","skip_dfs":"Boolean"}
-	"channel_cleanup":{"agent":"String"}
-	"bk_steer":{"agent":"String","bssid":"String","channel":"Integer","op_class":"Integer","bksta":"String"}
-	"agent_policy":{"agent":"String","radiolist":"Array","bsslist":"Array"}
-	"channel_select":{"agent":"String","radio_id":"String","class_id":"Integer","channel":"Array","preference":"Integer","transmit_power":"Integer"}
-	"reconfig_ap":{"agent":"String"}
-	"steer":{"agent":"String","src_bssid":"String","sta":"Array","target_bssid":"Array","steer_timeout":"Integer","btm_timeout":"Integer","steer_req_mode":"Boolean"}
-	"client_assoc_cntlr":{"agent":"String","bssid":"String","assoc_cntl_mode":"Integer","assoc_valid_timeout":"Integer","stalist":"Array"}
-	"ap_metric_query":{"agent":"String","bsslist":"Array","radiolist":"Array"}
-	"scan":{"agent":"String","radio":"Array","opclass":"Array","channel":"Array","fresh_scan":"Boolean"}
-	"scan_results":{"radio":"Array"}
-	"sta_metric_query":{"agent":"String","sta":"String"}
-	"unassoc_sta_lm_query":{"agent":"String","opclass":"Integer","metrics":"Array"}
-	"bcn_metrics_query":{"agent":"String","sta":"String","opclass":"Integer","channel":"Integer","bssid":"String","reporting_detail":"Integer","ssid":"String","channel_report":"Array","request_element":"Array"}
-	"bcn_metrics_resp":{"sta":"String"}
-	"bk_caps":{"agent":"String"}
-	"topology_query":{"agent":"String"}
-	"cac_req":{"agent":"String","radiolist":"Array"}
-	"cac_term":{"agent":"String","radiolist":"Array"}
-	"higher_layer_data":{"agent":"String","protocol":"Integer","data":"String"}
-	"send_combined_metrics":{"agent":"String","bssid":"String"}
-	"sync":{"agent":"String"}
-	"dpp_cce_indication":{"agent":"String","cce_advertise":"Boolean"}
+**CMDU Request APIs** (send messages to agents):
+* `query_*` commands - Send capability and metrics queries to agents
+* `send_*` commands - Send specific requests like topology query, channel selection
+* `trigger_*` commands - Trigger operations like ACS and channel clearing
+* `steer*` commands - Client and backhaul steering operations
+* `assoc_control` - Association control requests
+* `cac_*` commands - CAC start/stop requests
+* `dpp_*` commands - DPP enrollment operations
+* `scan` - Scanning requests
 
-```
+**Data Retrieval APIs** (return stored/cached data):
+* `status` and `status_full` - Network view and stored data
+* `scanresults` - Previously collected scan data
+* `dump_*` commands - Diagnostic and statistical information
+* `timers` - Internal timer status
+
+**Utility APIs**:
+* `help` and `log` - Debugging and assistance commands
+* `reset_agent` and `disassociate_sta` - Administrative operations
+
+The Multi-AP Controller object along with the supported APIs is given below -
+
+````bash
+'map.controller' @7a5eee22
+        "help":{"command":"String"}
+        "log":{"feature":"String","level":"Integer"}
+        "status":{}
+        "status_full":{}
+        "timers":{}
+        "query_ap_caps":{"agent":"String"}
+        "query_sta_caps":{"agent":"String","sta":"String","bssid":"String"}
+        "query_bsta_caps":{"agent":"String"}
+        "query_ap_metrics":{"agent":"String","bsslist":"Array","radiolist":"Array"}
+        "query_sta_metrics":{"agent":"String","sta":"String"}
+        "query_unassoc_sta_metrics":{"agent":"String","opclass":"Integer","channel":"Integer","stalist":"Array"}
+        "query_channel_pref":{"agent":"String"}
+        "query_beacon_metrics":{"agent":"String","sta":"String","opclass":"Integer","channel":"Integer","bssid":"String","reporting_detail":"Integer","ssid":"String","channel_report":"Array","request_element":"Array"}
+        "send_channel_sel":{"agent":"String","radioid":"String","channel":"Integer","bandwidth":"Integer"}
+        "trigger_channel_clearing":{"agent":"String"}
+        "trigger_acs":{"agent":"String","band":"Integer","skip_dfs":"Integer","opclass":"Integer","bandwidth":"Integer","prevent_cac":"Integer"}
+        "steer":{"agent":"String","sta":"String","src_bssid":"String","target_agent":"String","target_bssid":"String","abridged":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
+        "steer_op":{"agent":"String","sta":"String","src_bssid":"String","abridged":"Integer","window":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
+        "assoc_control":{"agent":"String","bssid":"String","mode":"Integer","validity_int":"Integer","stalist":"Array"}
+        "steer_backhaul":{"agent":"String","target_agent":"String","target_band":"Integer","target_bssid":"String","bsta":"String","timeout":"Integer"}
+        "scan":{"agent":"String","band":"Integer","radio":"String","opclass":"Array","channel":"Array","fresh_scan":"Boolean"}
+        "scanresults":{"agent":"String","band":"Integer","radio":"String"}
+        "cac_start":{"agent":"String","radio":"String","opclass":"Integer","channel":"Integer","method":"Integer","action":"Integer"}
+        "cac_stop":{"agent":"String","radio":"String","opclass":"Integer","channel":"Integer"}
+        "send_topology_query":{"agent":"String"}
+        "send_hld":{"agent":"String","protocol":"Integer","data":"String"}
+        "send_combined_metrics":{"agent":"String","bssid":"String"}
+        "dump_unassoc_sta_metrics":{"sta":"String"}
+        "dump_beacon_metrics":{"sta":"String"}
+        "dump_policy":{"agent":"String"}
+        "dump_steer_summary":{"sta":"String"}
+        "dump_steer_history":{"sta":"String"}
+        "dump_mlo_caps":{"agent":"String"}
+        "dpp_enrollee_uri":{"uri":"String","type":"String"}
+        "dpp_advertise_cce":{"agent":"String","enable":"Integer"}
+        "disassociate_sta":{"agent":"String","sta":"String","reason":"Integer"}
+        "reset_agent":{"agent":"String"}
+        "dump_topology":{}
+````
 
 ## UBUS events
 
@@ -897,10 +917,11 @@ Event | Event Data
 map.controller | {"event":"client_steer_request","data":{"bssid":"aa:bb:cc:dd:ee:ff","sta_mac":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc"}} |
 map.controller | {"event":"client_steer_report","data":{"bssid":"aa:bb:cc:dd:ee:ff","sta_mac":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc","status":1}} |
 map.controller | {"event":"client_steer_result","data":{"sta_mac":"aa:bb:cc:dd:ee:ff","status":1}} |
+map.controller | {"event":"backhaul_steer_request","data":{"agent":"aa:bb:cc:dd:ee:ff","macaddr":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc","op_class":128,"channel":36}} |
 map.controller | {"event":"backhaul_steer_result","data":{"agent":"aa:bb:cc:dd:ee:ff","macaddr":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc","result":0}} |
 map.controller | {"event":"probe-req","data":{"macaddr":"aa:bb:cc:dd:ee:ff","almacaddr":"11:22:33:44:55:66","bssid":"77:88:99:aa:bb:cc","rcpi":42}} |
 ||
 map.controller | {"type":"error","reason":"multiple controllers","data":{"remote_almac":"aa:bb:cc:dd:ee:ff"}} |
-map.controller | {"protocol":5,"data":"12ab34"} |
+map.controller.higher_layer_data | {"protocol":5,"data":"12ab34"} |
 ||
 ---------------
