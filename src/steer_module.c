@@ -255,7 +255,7 @@ int cntlr_unregister_steer_module(struct controller *c, char *name)
 	return cntlr_unload_steer_module(sc);
 }
 
-int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu)
+int cntlr_notify_steer_modules(struct controller *c, struct cmdu_buff *cmdu)
 {
 	struct steer_control *sc = NULL;
 	int ret = 0;
