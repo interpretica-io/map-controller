@@ -330,6 +330,8 @@ struct controller {
 
 	struct list_head sclist;	/* struct steer_control list */
 
+	struct list_head plugins;	/* struct cntlr_plugin list */
+
 #if (EASYMESH_VERSION > 2)
 	void *dpp;
 #endif

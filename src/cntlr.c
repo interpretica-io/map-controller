@@ -2029,6 +2029,7 @@ void run_controller(void *opts)
 	INIT_LIST_HEAD(&c->bcnreqlist);
 	INIT_LIST_HEAD(&c->linklist);
 	INIT_LIST_HEAD(&c->sclist);
+	INIT_LIST_HEAD(&c->plugins);
 
 #if (EASYMESH_VERSION > 2)
 	{
