@@ -132,6 +132,71 @@ static int clean_steer_btm_excl(struct node_policy *p)
 	return 0;
 }
 
+static int clean_btm_exclude_list(struct controller_config *cfg)
+{
+	struct stax *btex = NULL, *tmp;
+
+	list_for_each_entry_safe(btex, tmp, &cfg->btmsteer_exlist, list) {
+		list_del(&btex->list);
+		free(btex);
+	}
+
+	cfg->num_btmsteer_excl_stas = 0;
+
+	return 0;
+}
+
+static struct stax *stax_add_entry(struct list_head *h, char *sta_macstr)
+{
+	struct stax *n;
+
+	n = calloc(1, sizeof(struct stax));
+	if (n) {
+		snprintf(n->macstring, 18, "%s", sta_macstr);
+		list_add(&n->list, h);
+	}
+	return n;
+}
+
+/* Add missing global BTM exclusions to agent's local list */
+static bool sync_agent_btm_exclusions(struct controller_config *cfg,
+				       struct node_policy *agent_policy)
+{
+	struct stax *btex = NULL, *new_btex;
+	bool changed = false;
+
+	/* Add all current global exclusions to agent's local list if not already present */
+	list_for_each_entry(btex, &cfg->btmsteer_exlist, list) {
+		struct stax *agent_btex = NULL;
+		bool found = false;
+
+		/* Check if agent already has this global exclusion locally */
+		list_for_each_entry(agent_btex, &agent_policy->btmsteer_exlist, list) {
+			if (strcmp(btex->macstring, agent_btex->macstring) == 0) {
+				found = true;
+				break;
+			}
+		}
+
+		if (found)
+			continue;
+
+		/* Add global exclusion to agent's local list */
+		new_btex = stax_add_entry(&agent_policy->btmsteer_exlist, btex->macstring);
+		if (!new_btex)
+			continue;
+
+		agent_policy->num_btmsteer_stas++;
+		changed = true;
+		cntlr_dbg(LOG_STEER,
+			  "%s: Added global BTM exclusion %s to agent policy\n",
+			  __func__, btex->macstring);
+	}
+
+	/* Note: We never remove local exclusions */
+	return changed;
+}
+
 static int clean_steer_excl(struct node_policy *p)
 {
 	struct stax *n = NULL, *tmp;
@@ -143,6 +208,26 @@ static int clean_steer_excl(struct node_policy *p)
 
 	return 0;
 }
+
+/* Check if STA MAC address is in controller BTM exclusion list */
+bool is_sta_in_controller_btm_exclude(struct controller *c, uint8_t *sta_mac)
+{
+	struct stax *btex = NULL;
+	char sta_mac_str[18];
+
+	if (!c || !sta_mac)
+		return false;
+
+	hwaddr_ntoa(sta_mac, sta_mac_str);
+
+	list_for_each_entry(btex, &c->cfg.btmsteer_exlist, list) {
+		if (strcmp(btex->macstring, sta_mac_str) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
 
 int clean_radio_list(struct list_head *radiolist)
 {
@@ -258,16 +343,6 @@ int clean_plugins(struct controller_config *cfg)
 	return 0;
 }
 
-static void stax_add_entry(struct list_head *h, char *sta_macstr)
-{
-	struct stax *n;
-
-	n = calloc(1, sizeof(struct stax));
-	if (n) {
-		snprintf(n->macstring, 18, "%s", sta_macstr);
-		list_add(&n->list, h);
-	}
-}
 
 struct uci_package *uci_load_pkg(struct uci_context **ctx, const char *config)
 {
@@ -689,6 +764,7 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 	INIT_LIST_HEAD(&cfg->radiolist);
 	INIT_LIST_HEAD(&cfg->nodelist);
 	INIT_LIST_HEAD(&cfg->aplist);
+	INIT_LIST_HEAD(&cfg->btmsteer_exlist);
 
 	/* steer policy defaults */
 	cfg->steer.enable_sta_steer = true;
@@ -1069,6 +1145,7 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		STEER_PLUGIN_ENABLED,
 		STEER_PLUGIN_POLICY,
 		STEER_PLUGINS,
+		STEER_BTM_EXCLUDE,
 		NUM_STEER_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
@@ -1083,6 +1160,7 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		[STEER_PLUGIN_ENABLED] = { .name = "plugins_enabled", .type = UCI_TYPE_STRING },
 		[STEER_PLUGIN_POLICY] = { .name = "plugins_policy", .type = UCI_TYPE_STRING },
 		[STEER_PLUGINS] = { .name = "plugins", .type = UCI_TYPE_LIST },
+		[STEER_BTM_EXCLUDE] = { .name = "btm_exclude", .type = UCI_TYPE_LIST },
 	};
 	struct uci_option *tb[NUM_STEER_ATTRS];
 	struct steer_policy *sc = &cc->steer;
@@ -1204,6 +1282,23 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		rcpi = strtol(val, &endptr, 10);
 		if (!errno && *endptr == '\0' && rcpi > 0 && rcpi <= 220)
 			sc->report_rcpi_threshold_6g = rcpi;
+	}
+
+	/* Load controller-level BTM exclusion list */
+	if (tb[STEER_BTM_EXCLUDE]) {
+		struct uci_element *x;
+		struct stax *btex;
+
+		/* Clear existing list in controller_config */
+		clean_btm_exclude_list(cc);
+
+		/* Add entries from config to controller_config */
+		uci_foreach_element(&tb[STEER_BTM_EXCLUDE]->v.list, x) {
+			btex = stax_add_entry(&cc->btmsteer_exlist, x->name);
+			if (!btex)
+				continue;
+			cc->num_btmsteer_excl_stas++;
+		}
 	}
 
 	return 0;
@@ -1857,14 +1952,16 @@ static int cntlr_config_get_agent_node(struct controller_config *c,
 
 	if (tb[NODE_STEER_EXCLUDE]) {
 		uci_foreach_element(&tb[NODE_STEER_EXCLUDE]->v.list, x) {
-			stax_add_entry(&a->steer_exlist, x->name);
+			if (!stax_add_entry(&a->steer_exlist, x->name))
+				continue;
 			a->num_steer_stas++;
 		}
 	}
 
 	if (tb[NODE_STEER_EXCLUDE_BTM]) {
 		uci_foreach_element(&tb[NODE_STEER_EXCLUDE_BTM]->v.list, x) {
-			stax_add_entry(&a->btmsteer_exlist, x->name);
+			if (!stax_add_entry(&a->btmsteer_exlist, x->name))
+				continue;
 			a->num_btmsteer_stas++;
 		}
 	}
@@ -3218,6 +3315,38 @@ uint32_t cntlr_mld_diff(struct controller_config *cfg,
 }
 #endif
 
+static uint32_t cntlr_btm_exclude_diff(struct controller_config *cfg,
+		struct controller_config *prev)
+{
+	uint32_t diff = 0;
+
+	/* Check if controller BTM exclusion list changed */
+	if (prev->num_btmsteer_excl_stas != cfg->num_btmsteer_excl_stas ||
+	    list_memcmp(&prev->btmsteer_exlist, &cfg->btmsteer_exlist,
+			struct stax, offsetof(struct stax, list))) {
+		struct node_policy *np = NULL;
+		int agents_changed = 0;
+
+		diff |= CONFIG_DIFF_BTM_EXCLUDE;
+
+		/* Sync each agent's local BTM exclusion list with global changes */
+		list_for_each_entry(np, &cfg->nodelist, list) {
+			if (sync_agent_btm_exclusions(cfg, np)) {
+				/* This agent's local list changed - mark for policy update */
+				np->is_policy_diff = true;
+				diff |= CONFIG_DIFF_AGENT_POLICY;
+				agents_changed++;
+			}
+		}
+
+		cntlr_dbg(LOG_STEER,
+			  "%s: Synchronized agent BTM exclusion lists - %d agents affected\n",
+			  __func__, agents_changed);
+	}
+
+	return diff;
+}
+
 uint32_t cntlr_config_diff(struct controller_config *cfg,
 		struct controller_config *prev)
 {
@@ -3255,6 +3384,9 @@ uint32_t cntlr_config_diff(struct controller_config *cfg,
 		diff |= cntlr_policy_lists_diff(&prev->nodelist, &cfg->nodelist);
 	}
 
+	/* controller BTM exclusion list diff */
+	diff |= cntlr_btm_exclude_diff(cfg, prev);
+
 #if (EASYMESH_VERSION > 2)
 	/* qos diff */
 	diff |= cntlr_qos_diff(cfg, prev);
@@ -3279,6 +3411,7 @@ void config_copy_cntlr_config(struct controller_config *curr,
 	INIT_LIST_HEAD(&old->radiolist);
 	INIT_LIST_HEAD(&old->nodelist);
 	INIT_LIST_HEAD(&old->aplist);
+	INIT_LIST_HEAD(&old->btmsteer_exlist);
 #if (EASYMESH_VERSION > 2)
 	INIT_LIST_HEAD(&old->qos.rule);
 	INIT_LIST_HEAD(&old->qos.policy.mscs_disallowed);
@@ -3306,6 +3439,8 @@ void config_copy_cntlr_config(struct controller_config *curr,
 #if (EASYMESH_VERSION >= 6)
 	list_copy(&curr->mldlist, &old->mldlist, struct mld_credential);
 #endif
+	list_copy(&curr->btmsteer_exlist, &old->btmsteer_exlist, struct stax);
+	old->num_btmsteer_excl_stas = curr->num_btmsteer_excl_stas;
 }
 
 uint32_t cntlr_config_reload(struct controller_config *cfg)
@@ -3387,6 +3522,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 	/* get bitmap of what sections changed */
 	diff = cntlr_config_diff(cfg, &old);
 
+
 #if (EASYMESH_VERSION >= 6)
 	if (diff & CONFIG_DIFF_AP_MLD) {
 		bool nonwifi7_node = false;
@@ -3422,6 +3558,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 	clean_cred_list(&old);
 	clean_agent_policies(&old); /* cleans nodelist */
 	clean_radio_list(&old.radiolist);
+	clean_btm_exclude_list(&old);
 #if (EASYMESH_VERSION > 2)
 	list_flush(&old.qos.rule, struct qos_rule, list);
 	list_flush(&old.qos.policy.mscs_disallowed, struct qos_mgmt_policy_elem, list);
@@ -3445,6 +3582,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 		}
 	}
 
+
 #if (EASYMESH_VERSION >= 6)
 	clean_mld_list(&old.mldlist);
 #endif
@@ -3459,6 +3597,7 @@ int cntlr_config_clean(struct controller_config *cfg)
 	clean_cred_list(cfg);
 	clean_agent_policies(cfg); /* cleans nodelist */
 	clean_radio_list(&cfg->radiolist);
+	clean_btm_exclude_list(cfg);
 #if (EASYMESH_VERSION > 2)
 	list_flush(&cfg->qos.rule, struct qos_rule, list);
 	list_flush(&cfg->qos.policy.mscs_disallowed, struct qos_mgmt_policy_elem, list);

@@ -36,13 +36,14 @@ enum cred_diff {
 	CONFIG_DIFF_AGENT_POLICY     = 1 << 2,
 	CONFIG_DIFF_VLAN             = 1 << 3,
 	CONFIG_DIFF_AGENT_POLICY_CNT = 1 << 4,
+	CONFIG_DIFF_BTM_EXCLUDE      = 1 << 5,
 #if (EASYMESH_VERSION >= 3)
-	CONFIG_DIFF_QOS              = 1 << 5,
+	CONFIG_DIFF_QOS              = 1 << 6,
 #endif
 #if (EASYMESH_VERSION >= 6)
-	CONFIG_DIFF_AP_MLD           = 1 << 6,
-	CONFIG_DIFF_BSTA_MLD         = 1 << 7,
-	CONFIG_DIFF_PUNCT_BITMAP     = 1 << 8,
+	CONFIG_DIFF_AP_MLD           = 1 << 7,
+	CONFIG_DIFF_BSTA_MLD         = 1 << 8,
+	CONFIG_DIFF_PUNCT_BITMAP     = 1 << 9,
 #endif
 };
 
@@ -283,6 +284,8 @@ struct controller_config {
 	struct list_head radiolist;     /* struct radio_policy list */
 	struct steer_policy steer;	/* global STA steering config */
 	struct list_head steerplugins;  /* struct cntlr_plugin_name list */	//TODO: remove
+	struct list_head btmsteer_exlist;     /* controller BTM exclusion list - struct stax list */
+	int num_btmsteer_excl_stas;
 
 	bool plugin_enabled;            /* steer plugins enabled */
 	struct list_head plugins;       /* struct cntlr_plugin_name list */
@@ -319,6 +322,8 @@ uint32_t cntlr_config_reload(struct controller_config *cfg);
 int cntlr_config_defaults(struct controller *c, struct controller_config *cfg);
 void cntlr_config_dump(struct controller_config *cfg);
 int cntlr_config_clean(struct controller_config *cfg);
+
+bool is_sta_in_controller_btm_exclude(struct controller *c, uint8_t *sta_mac);
 int cntlr_config_del_node(uint8_t *almacaddr);
 int cntlr_config_del_radio(uint8_t *almacaddr);
 

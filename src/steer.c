@@ -249,6 +249,12 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 			  __func__, mid);
 		break;
 	case STEER_MODE_BTM_REQ:
+		if (is_sta_in_controller_btm_exclude(c, s->macaddr)) {
+			cntlr_dbg(LOG_STEER,
+				  "%s: STA " MACFMT " in global BTM exclude list - skip steering\n",
+				  __func__, MAC2STR(s->macaddr));
+		}
+		/* no break */
 	case STEER_MODE_OPPORTUNITY:
 		ret = cntlr_send_client_steer_request(c,
 						      s->agent_almacaddr,

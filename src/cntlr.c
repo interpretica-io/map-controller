@@ -1326,6 +1326,9 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 
 		dbg("%s: agent policy config changed\n", __func__);
 
+		if (diff & CONFIG_DIFF_BTM_EXCLUDE)
+			dbg("%s: controller BTM exclusion list changed\n", __func__);
+
 		/* send the policy config cmdu to the marked agent */
 		list_for_each_entry(n, &c->nodelist, list) {
 			struct cmdu_buff *cmdu;
