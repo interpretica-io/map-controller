@@ -2968,9 +2968,6 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 	memcpy(c->inform_stalist, s->de_sta->macaddr, 6);
 
 	timer_set(&c->steer_sched_timer, 0);
-
-	//ret = cntlr_notify_plugins(c, cmdu);
-
 	return 0;
 }
 
@@ -4239,8 +4236,10 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 	memcpy(cmdu->origin, origin, 6);
 	dbg("%s: cmdu_alloc_custom() succeeded! cmdu->cdata->hdr.mid %u\n", __func__, cmdu_get_mid(cmdu));
 
-	if (f[idx].handle)
+	if (f[idx].handle) {
 		ret = f[idx].handle(c, cmdu, n);
+		cntlr_notify_plugins(c, cmdu);
+	}
 
 	if (!n)
 		n = cntlr_find_node(c, origin);
