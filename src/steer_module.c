@@ -9,7 +9,7 @@
  *
  */
 
- #include "steer_module.h"
+#include "steer_module.h"
 
 #include <cmdu.h>
 #include <dlfcn.h>
@@ -126,7 +126,7 @@ static struct steer_control *cntlr_lookup_steer_module(struct controller *c,
 /* reorder steer plugins as per the order they appear in config */
 void cntlr_reorder_steer_modules(struct controller *c)
 {
-	struct steer_plugin_name *e = NULL;
+	struct cntlr_plugin_name *e = NULL;
 
 	list_for_each_entry(e, &c->cfg.steerplugins, list) {
 		struct steer_control *sc = NULL, *tmp;
@@ -149,7 +149,7 @@ void cntlr_reorder_steer_modules(struct controller *c)
 /* Load missing steer plugins based on config */
 void cntlr_load_steer_modules(struct controller *c)
 {
-	struct steer_plugin_name *e = NULL;
+	struct cntlr_plugin_name *e = NULL;
 	struct steer_control *sc = NULL;
 
 	list_for_each_entry(sc, &c->sclist, list) {

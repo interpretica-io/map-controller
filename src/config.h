@@ -172,7 +172,7 @@ struct steer_policy {
 	uint8_t plugin_policy;                /* STEER_PLUGIN_POLICY_* */
 };
 
-struct steer_plugin_name {
+struct cntlr_plugin_name {
 	char name[32];
 	struct list_head list;
 };

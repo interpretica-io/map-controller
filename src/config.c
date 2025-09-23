@@ -240,9 +240,9 @@ int clean_cred_list(struct controller_config *cfg)
 	return 0;
 }
 
-int clean_steerplugins(struct controller_config *cfg)
+int clean_plugins(struct controller_config *cfg)
 {
-	struct steer_plugin_name *p = NULL, *tmp;
+	struct cntlr_plugin_name *p = NULL, *tmp;
 
 	list_for_each_entry_safe(p, tmp, &cfg->steerplugins, list) {
 		list_del(&p->list);
@@ -1084,10 +1084,10 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 	if (tb[STEER_PLUGINS]) {
 		struct uci_element *e;
 
-		list_flush(&cc->steerplugins, struct steer_plugin_name, list);
+		list_flush(&cc->steerplugins, struct cntlr_plugin_name, list);
 
 		uci_foreach_element(&tb[STEER_PLUGINS]->v.list, e) {
-			struct steer_plugin_name *n;
+			struct cntlr_plugin_name *n;
 
 			n = calloc(1, sizeof(*n));
 			if (n) {
