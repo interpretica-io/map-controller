@@ -281,8 +281,11 @@ struct controller_config {
 	struct list_head nodelist;      /* struct node_policy list */
 	struct list_head aplist;        /* struct iface_credential list */
 	struct list_head radiolist;     /* struct radio_policy list */
-	struct steer_policy steer;		/* global STA steering config */
-	struct list_head steerplugins;  /* struct steer_plugin_name list */
+	struct steer_policy steer;	/* global STA steering config */
+	struct list_head steerplugins;  /* struct cntlr_plugin_name list */	//TODO: remove
+
+	bool plugin_enabled;            /* steer plugins enabled */
+	struct list_head plugins;       /* struct cntlr_plugin_name list */
 #if (EASYMESH_VERSION >= 6)
 	struct list_head mldlist;	    /* struct mld_credential list */
 #endif

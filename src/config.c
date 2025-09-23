@@ -35,6 +35,7 @@
 #include "utils/debug.h"
 #include "utils/utils.h"
 #include "cntlr_extension.h"
+#include "cntlr_plugin.h"
 
 
 static int clean_agentlist(struct node_policy *p)
@@ -245,6 +246,11 @@ int clean_plugins(struct controller_config *cfg)
 	struct cntlr_plugin_name *p = NULL, *tmp;
 
 	list_for_each_entry_safe(p, tmp, &cfg->steerplugins, list) {
+		list_del(&p->list);
+		free(p);
+	}
+
+	list_for_each_entry_safe(p, tmp, &cfg->plugins, list) {
 		list_del(&p->list);
 		free(p);
 	}
@@ -701,6 +707,7 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 	cfg->log_features = 0;
 
 	INIT_LIST_HEAD(&cfg->steerplugins);
+	INIT_LIST_HEAD(&cfg->plugins);
 #if (EASYMESH_VERSION > 2)
 	INIT_LIST_HEAD(&cfg->qos.rule);
 	INIT_LIST_HEAD(&cfg->qos.policy.mscs_disallowed);
@@ -713,8 +720,9 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 	return 0;
 }
 
-static int cntlr_config_get_base(struct controller_config *c,
-						struct uci_section *s)
+static int cntlr_config_get_base(struct controller *cntlr,
+				 struct controller_config *c,
+				 struct uci_section *s)
 {
 	enum {
 		CNTLR_ENABLED,
@@ -730,7 +738,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		CNTLR_DEFAULT_PCP,
 		CNTLR_ENABLE_TS,
 		CNTLR_PROFILE,
-		CNTRL_MAX_NODE_BH_HOPS,
+		CNTLR_MAX_NODE_BH_HOPS,
+		CNTLR_PLUGIN,
 
 		NUM_CNTLR_ATTRS
 	};
@@ -748,7 +757,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		[CNTLR_DEFAULT_PCP] = { .name = "default_pcp", .type = UCI_TYPE_STRING },
 		[CNTLR_ENABLE_TS] = { .name = "enable_ts", .type = UCI_TYPE_STRING },
 		[CNTLR_PROFILE] = { .name = "profile", .type = UCI_TYPE_STRING },
-		[CNTRL_MAX_NODE_BH_HOPS] = { .name = "max_node_bh_hops", .type = UCI_TYPE_STRING },
+		[CNTLR_MAX_NODE_BH_HOPS] = { .name = "max_node_bh_hops", .type = UCI_TYPE_STRING },
+		[CNTLR_PLUGIN] = { .name = "plugin", .type = UCI_TYPE_LIST },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 	char uuidstr[37] = {0};
@@ -911,8 +921,8 @@ static int cntlr_config_get_base(struct controller_config *c,
 		c->enable_ts = !!enbl;
 	}
 
-	if (tb[CNTRL_MAX_NODE_BH_HOPS]) {
-		const char *val = tb[CNTRL_MAX_NODE_BH_HOPS]->v.string;
+	if (tb[CNTLR_MAX_NODE_BH_HOPS]) {
+		const char *val = tb[CNTLR_MAX_NODE_BH_HOPS]->v.string;
 		int max_hops;
 
 		errno = 0;
@@ -925,6 +935,24 @@ static int cntlr_config_get_base(struct controller_config *c,
 
 		c->max_node_bh_hops = (max_hops > 0) ? max_hops : 0;
 	}
+
+	if (tb[CNTLR_PLUGIN]) {
+		struct uci_element *e;
+
+		list_flush(&c->plugins, struct cntlr_plugin_name, list);
+
+		uci_foreach_element(&tb[CNTLR_PLUGIN]->v.list, e) {
+			struct cntlr_plugin_name *n;
+
+			n = calloc(1, sizeof(*n));
+			if (n) {
+				strncpy(n->name, e->name, 32);
+				list_add_tail(&n->list, &c->plugins);
+			}
+		}
+	}
+
+	cntlr_load_plugins(cntlr);
 
 	return 0;
 }
@@ -3309,7 +3337,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 	uci_foreach_element(&pkg->sections, e) {
 		struct uci_section *s = uci_to_section(e);
 		if (!strcmp(s->type, "controller")) {
-			cntlr_config_get_base(cfg, s);
+			cntlr_config_get_base(c, cfg, s);
 		} else if (!strcmp(s->type, "sta_steering")) {
 			cntlr_config_get_steer_policy(cfg, s);
 			cntlr_load_steer_modules(c);
@@ -3427,7 +3455,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 
 int cntlr_config_clean(struct controller_config *cfg)
 {
-	clean_steerplugins(cfg);
+	clean_plugins(cfg);
 	clean_cred_list(cfg);
 	clean_agent_policies(cfg); /* cleans nodelist */
 	clean_radio_list(&cfg->radiolist);
