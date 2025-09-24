@@ -1093,8 +1093,8 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 			} else {
 				char data[128] = {0};
 
-				snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(almacaddr));
-				cntlr_notify_event_raw(c, "map.controller", data);
+				snprintf(data, sizeof(data), "{\"remote_almac\":\""MACFMT"\"}", MAC2STR(almacaddr));
+				cntlr_notify_event(c, CNTLR_EVENT_MULTIPLE_CNTLR, data);
 			}
 		} else {
 			dbg("%s: Invalid Supported Service, return!\n", __func__);
@@ -1379,8 +1379,8 @@ int handle_ap_autoconfig_response(void *cntlr, struct cmdu_buff *rx_cmdu, struct
 	} else {
 		char data[128] = {0};
 
-		snprintf(data, sizeof(data), "{\"type\":\"error\", \"reason\":\"multiple controllers\", \"data\": {\"remote_almac\":\""MACFMT"\"}}", MAC2STR(rx_cmdu->origin));
-		cntlr_notify_event_raw(c, "map.controller", data);
+		snprintf(data, sizeof(data), "{\"remote_almac\":\""MACFMT"\"}", MAC2STR(rx_cmdu->origin));
+		cntlr_notify_event(c, CNTLR_EVENT_MULTIPLE_CNTLR, data);
 	}
 
 	return 0;
@@ -3019,7 +3019,7 @@ int handle_sta_steer_btm_report(void *cntlr, struct cmdu_buff *cmdu,
 			 ",\"status\":%u}",
 			 MAC2STR(resp->bssid), MAC2STR(resp->sta_macaddr),
 			 MAC2STR(resp->target_bssid[0]), resp->status);
-	cntlr_notify_event(c, "client_steer_report", ev_data);
+	cntlr_notify_event(c, CNTLR_EVENT_CLIENT_STEER_REPORT, ev_data);
 
 
 	attempt = sta_lookup_steer_attempt(s, resp->bssid,
@@ -3092,7 +3092,7 @@ static int cntlr_hld_event(struct controller *c, uint8_t proto, uint8_t *data,
 	idx += data_len*2;
 	snprintf(str + idx, len - idx, "\"}");
 
-	cntlr_notify_event_raw(c, "map.controller.higher_layer_data", str);
+	cntlr_notify_event(c, CNTLR_EVENT_HLD, str);
 
 	free(str);
 
@@ -3240,7 +3240,7 @@ int handle_backhaul_sta_steer_response(void *cntlr, struct cmdu_buff *cmdu,
 			 MAC2STR(n->almacaddr), MAC2STR(resp->macaddr), MAC2STR(resp->target_bssid),
 			 err ? err->reason : resp->result);
 
-	cntlr_notify_event(c, "backhaul_steer_result", ev_data);
+	cntlr_notify_event(c, CNTLR_EVENT_BSTA_STEER_RESULT, ev_data);
 
 	/* Inform steering plugins */
 	c->inform_cmdu_type = CMDU_BACKHAUL_STEER_RESPONSE;

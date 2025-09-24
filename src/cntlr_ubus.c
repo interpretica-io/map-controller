@@ -1292,6 +1292,7 @@ void cntlr_remove_object(struct controller *c)
 	}
 }
 
+/* Do not use for events' reporting. Only for debug purpose */
 void cntlr_notify_event_raw(struct controller *c, void *ev_type, void *ev_data)
 {
 	struct blob_buf b;
@@ -1305,7 +1306,7 @@ void cntlr_notify_event_raw(struct controller *c, void *ev_type, void *ev_data)
 	blob_buf_free(&b);
 }
 
-/* { "map.controller": {"event":"<ev_type>","data":{<ev_data>}} } */
+/* { "map.controller": {"event":"<ev_type>" [,"data":{<ev_data>}]} } */
 void cntlr_notify_event(struct controller *c, void *ev_type, void *ev_data)
 {
     struct blob_buf b;

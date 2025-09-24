@@ -27,6 +27,7 @@
 #include "mactable.h"
 #include "utils/debug.h"
 #include "wifi_dataelements.h"
+#include "cntlr_events.h"
 
 struct blob_attr;
 struct cmdu_buff;

@@ -920,8 +920,7 @@ map.controller | {"event":"client_steer_result","data":{"sta_mac":"aa:bb:cc:dd:e
 map.controller | {"event":"backhaul_steer_request","data":{"agent":"aa:bb:cc:dd:ee:ff","macaddr":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc","op_class":128,"channel":36}} |
 map.controller | {"event":"backhaul_steer_result","data":{"agent":"aa:bb:cc:dd:ee:ff","macaddr":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc","result":0}} |
 map.controller | {"event":"probe-req","data":{"macaddr":"aa:bb:cc:dd:ee:ff","almacaddr":"11:22:33:44:55:66","bssid":"77:88:99:aa:bb:cc","rcpi":42}} |
-||
-map.controller | {"type":"error","reason":"multiple controllers","data":{"remote_almac":"aa:bb:cc:dd:ee:ff"}} |
-map.controller.higher_layer_data | {"protocol":5,"data":"12ab34"} |
+map.controller | {"event":"multiple_controllers","data":{"remote_almac":"aa:bb:cc:dd:ee:ff"}} |
+map.controller | {"event":"higher_layer_data", "data":{"protocol":5,"data":"12ab34"}} |
 ||
 ---------------

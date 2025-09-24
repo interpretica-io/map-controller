@@ -156,11 +156,11 @@ void cntlr_notify_client_steer_req_evt(struct controller *c,
 
 	strncat(ev_data, "}", sizeof(ev_data) - strlen(ev_data));
 
-	cntlr_notify_event(c, "client_steer_request", ev_data);
+	cntlr_notify_event(c, CNTLR_EVENT_CLIENT_STEER_REQUEST, ev_data);
 }
 
 void cntlr_notify_client_steer_result(struct controller *c,
-		uint8_t *sta_mac, int result)
+				      uint8_t *sta_mac, int result)
 {
 	char ev_data[1024] = {0};
 
@@ -169,7 +169,7 @@ void cntlr_notify_client_steer_result(struct controller *c,
 		 ",\"status\":%d}",
 		 MAC2STR(sta_mac), result);
 
-	cntlr_notify_event(c, "client_steer_result", ev_data);
+	cntlr_notify_event(c, CNTLR_EVENT_CLIENT_STEER_RESULT, ev_data);
 }
 
 void cntlr_btm_req_timer_cb(atimer_t *t)
@@ -187,7 +187,8 @@ void cntlr_btm_req_timer_cb(atimer_t *t)
 }
 
 void cntlr_notify_backhaul_steer_req_evt(struct controller *c, uint8_t *agent,
-		uint8_t *bsta, uint8_t *tbssid, uint8_t opclass, uint8_t channel)
+					 uint8_t *bsta, uint8_t *tbssid,
+					 uint8_t opclass, uint8_t channel)
 {
 	char ev_data[512] = {0};
 
@@ -196,7 +197,7 @@ void cntlr_notify_backhaul_steer_req_evt(struct controller *c, uint8_t *agent,
 			"\"channel\":%u}", MAC2STR(agent), MAC2STR(bsta), MAC2STR(tbssid),
 			opclass, channel);
 
-	cntlr_notify_event(c, "backhaul_steer_request", ev_data);
+	cntlr_notify_event(c, CNTLR_EVENT_BSTA_STEER_REQUEST, ev_data);
 }
 
 int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,

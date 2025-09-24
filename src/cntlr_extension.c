@@ -11,9 +11,8 @@
 
 
 #ifdef PROPAGATE_PROBE_REQ
-
 int handle_vendor_specific_probe_req(void *cntlr, struct cmdu_buff *rx_cmdu,
-    struct tlv_vendor_probe_req *tlv)
+				     struct tlv_vendor_probe_req *tlv)
 {
 	struct controller *c = (struct controller *) cntlr;
 	char evt_data[120];
@@ -28,11 +27,10 @@ int handle_vendor_specific_probe_req(void *cntlr, struct cmdu_buff *rx_cmdu,
 	    MAC2STR(rx_cmdu->origin),
 	    MAC2STR(tlv->bssid),
 	    tlv->rcpi);
-	cntlr_notify_event(c, "probe-req", evt_data);
+	cntlr_notify_event(c, CNTLR_EVENT_PROBE_REQ, evt_data);
 
 	return 0;
 }
-
 #endif
 
 int handle_vendor_extension(void *cntlr, struct cmdu_buff *rx_cmdu, struct node *n)
