@@ -158,8 +158,12 @@ void cntlr_load_steer_modules(struct controller *c)
 		if (!sc) {
 			info("Loading steer module '%s'\n", e->name);
 			ret = cntlr_load_steer_module(c, e->name, &sc);
-			if (!ret)
+			if (!ret) {
 				list_add_tail(&sc->list, &c->sclist);
+			} else {
+				warn("Failed to load plugin %s\n", e->name);
+				continue;
+			}
 		} else {
 			dbg("Steer module '%s', already loaded\n", e->name);
 		}
