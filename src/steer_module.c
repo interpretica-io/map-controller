@@ -130,14 +130,19 @@ void cntlr_reorder_steer_modules(struct controller *c)
 
 	list_for_each_entry(e, &c->cfg.steerplugins, list) {
 		struct steer_control *sc = NULL, *tmp;
+		bool found = false;
 
 		list_for_each_entry_safe(sc, tmp, &c->sclist, list) {
 			if (!strncmp(sc->name, e->name, strlen(sc->name))) {
 				list_del(&sc->list);
+				found = true;
 				break;
 			}
 		}
-		list_add_tail(&sc->list, &c->sclist);
+		if (found) {
+			info("Adding plugin '%s' to sclist, steer=%p\n", sc->name, sc->steer);
+			list_add_tail(&sc->list, &c->sclist);
+		}
 	}
 }
 
