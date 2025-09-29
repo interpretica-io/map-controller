@@ -2106,6 +2106,9 @@ int handle_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	s->de_sta->reassoc_framelen = frame_len;
 	memcpy(s->de_sta->reassoc_frame, r->frame, frame_len);
 
+	/* Parse and cache WiFi capabilities */
+	sta_update_capabilities(s);
+
 	return 0;
 }
 

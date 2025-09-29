@@ -24,6 +24,12 @@
 #define STA_HASHTABLE_SIZE	256
 #define sta_hash(o)		(MAC_ADDR_HASH(o) & (STA_HASHTABLE_SIZE - 1))
 
+enum rm_caps {
+	RM_CAP_NBR_REPORT  = 1 << 0,
+	RM_CAP_BCN_ACTIVE  = 1 << 1,
+	RM_CAP_BCN_PASSIVE = 1 << 2,
+	RM_CAP_BCN_TABLE   = 1 << 3,
+};
 
 /* STA states */
 enum sta_state {
@@ -68,6 +74,15 @@ struct sta {
 
 	struct steer_sta *steer_data;
 
+	/* Cached WiFi capabilities from association frame */
+	struct {
+		bool valid;
+		uint8_t rm_caps;
+		bool btm_support;
+		bool mbo_support;
+		bool agile_multiband;
+	} sta_caps;
+
 	void *cntlr;
 	struct hlist_node hlist;	/* link in sta_table */
 	struct list_head list;		/* link in node */
@@ -83,6 +98,9 @@ int sta_link_metrics_process(struct sta *s);
 void sta_free_bcn_metrics(struct sta *s);
 void sta_free_usta_metrics(struct sta *s);
 void sta_free_assoc_frame(struct sta *s);
+
+void sta_update_capabilities(struct sta *s);
+bool sta_is_agile_multiband(struct sta *s);
 
 int sta_inc_ref(struct sta *s);
 int sta_dec_ref(struct sta *s);

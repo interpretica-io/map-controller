@@ -3159,7 +3159,25 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 				memset(frmstr, 0, s->de_sta->reassoc_framelen * 2 + 1);
 				btostr(s->de_sta->reassoc_frame, s->de_sta->reassoc_framelen, frmstr);
 				blobmsg_add_string(bb, "reassoc_frame", frmstr);
+
+				/* Ensure capabilities are parsed */
+				if (!s->sta_caps.valid)
+					sta_update_capabilities(s);
+
+				blobmsg_add_u8(bb, "dot11k_nbr_report",
+						!!(s->sta_caps.rm_caps & RM_CAP_NBR_REPORT) ? 1 : 0);
+				blobmsg_add_u8(bb, "dot11k_bcn_active",
+						!!(s->sta_caps.rm_caps & RM_CAP_BCN_ACTIVE) ? 1 : 0);
+				blobmsg_add_u8(bb, "dot11k_bcn_passive",
+						!!(s->sta_caps.rm_caps & RM_CAP_BCN_PASSIVE) ? 1 : 0);
+				blobmsg_add_u8(bb, "dot11k_bcn_table",
+						!!(s->sta_caps.rm_caps & RM_CAP_BCN_TABLE) ? 1 : 0);
+				blobmsg_add_u8(bb, "dot11v_btm",
+						s->sta_caps.btm_support ? 1 : 0);
+				blobmsg_add_u8(bb, "mbo_ie",
+						s->sta_caps.mbo_support ? 1 : 0);
 			}
+
 			add_array_meas_reportlist(bb, s);
 			blobmsg_close_table(bb, ttt);
 		}

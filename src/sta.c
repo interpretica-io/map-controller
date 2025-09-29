@@ -14,6 +14,7 @@
 #include <string.h>
 #include <easy/easy.h>
 #include <wifidefs.h>
+#include <wifiutils.h>
 
 #include "cntlr.h"
 #include "steer_module.h"
@@ -76,6 +77,13 @@ static struct sta *sta_alloc(uint8_t *macaddr)
 	memcpy(ss->macaddr, macaddr, 6);
 	ss->meas_reportlist = &s->de_sta->meas_reportlist;
 	ss->unassoc_metriclist = &s->de_sta->umetriclist;
+
+	/* Initialize cached capabilities */
+	s->sta_caps.valid = false;
+	s->sta_caps.rm_caps = 0;
+	s->sta_caps.btm_support = false;
+	s->sta_caps.mbo_support = false;
+	s->sta_caps.agile_multiband = false;
 
 	return s;
 }
@@ -216,6 +224,115 @@ void sta_free_assoc_frame(struct sta *s)
 
 	free(s->de_sta->reassoc_frame);
 	s->de_sta->reassoc_framelen = 0;
+}
+
+/* Check if association frame contains MBO IE (OUI: 50:6F:9A) */
+static bool reassoc_support_mbo(uint8_t *ies, int ies_len)
+{
+	uint8_t *pos = ies;
+	uint8_t *end = ies + ies_len;
+	uint8_t mbo_oui[3] = {0x50, 0x6F, 0x9A}; /* Wi-Fi Alliance OUI */
+	uint8_t mbo_oui_type = 0x16; /* MBO OUI Type */
+
+	while (pos + 1 < end) {
+		uint8_t ie_id = *pos++;
+		uint8_t ie_len = *pos++;
+
+		if (pos + ie_len > end)
+			break;
+
+		/* Check for vendor-specific IE (0xDD) */
+		if (ie_id == 0xDD && ie_len >= 4) {
+			/* Check if OUI matches Wi-Fi Alliance (50:6F:9A) */
+			if (memcmp(pos, mbo_oui, 3) == 0) {
+				/* Check if OUI Type is MBO (0x16) */
+				if (pos[3] == mbo_oui_type) {
+					return true;
+				}
+			}
+		}
+		pos += ie_len;
+	}
+
+	return false;
+}
+
+void sta_update_capabilities(struct sta *s)
+{
+	struct wifi_caps caps;
+	uint8_t cbitmap[32];
+	struct assoc_frame {
+		uint16_t cap_info;
+		uint16_t listen_int;
+		uint8_t tagged[0];
+	} __attribute__((packed)) *af;
+	uint8_t *af_ies;
+	size_t fix_len;
+	int ies_len;
+	int ret;
+
+	/* Initialize capabilities as invalid */
+	s->sta_caps.valid = false;
+	s->sta_caps.rm_caps = 0;
+	s->sta_caps.btm_support = false;
+	s->sta_caps.mbo_support = false;
+	s->sta_caps.agile_multiband = false;
+
+	if (!s->de_sta->reassoc_framelen || !s->de_sta->reassoc_frame)
+		return;
+
+	af = (struct assoc_frame *)s->de_sta->reassoc_frame;
+	fix_len = sizeof(af->cap_info) + sizeof(af->listen_int);
+	ies_len = s->de_sta->reassoc_framelen - fix_len;
+
+	if (ies_len <= 0)
+		return;
+
+	af_ies = af->tagged;
+
+	/* Parse WiFi capabilities */
+	memset(&caps, 0, sizeof(caps));
+	memset(cbitmap, 0, 32);
+	ret = wifi_caps_from_ies(af_ies, ies_len, &caps, cbitmap);
+
+	if (ret >= 0) {
+		/* Extract RM capabilities */
+		if (caps.valid & WIFI_CAP_RM_VALID) {
+			if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_BCN_ACTIVE))
+				s->sta_caps.rm_caps |= RM_CAP_BCN_ACTIVE;
+			if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_BCN_PASSIVE))
+				s->sta_caps.rm_caps |= RM_CAP_BCN_PASSIVE;
+			if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_BCN_TABLE))
+				s->sta_caps.rm_caps |= RM_CAP_BCN_TABLE;
+			if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_NBR_REPORT))
+				s->sta_caps.rm_caps |= RM_CAP_NBR_REPORT;
+		}
+
+		/* Extract BTM support */
+		s->sta_caps.btm_support = wifi_cap_isset(cbitmap, WIFI_CAP_11V_BSS_TRANS);
+	}
+
+	/* Extract MBO support */
+	s->sta_caps.mbo_support = reassoc_support_mbo(af_ies, ies_len);
+
+	/* Calculate agile multiband capability */
+	if (s->sta_caps.mbo_support) {
+		bool has_beacon_modes = !!(s->sta_caps.rm_caps &
+				(RM_CAP_BCN_ACTIVE | RM_CAP_BCN_PASSIVE | RM_CAP_BCN_TABLE));
+
+		s->sta_caps.agile_multiband = s->sta_caps.btm_support && has_beacon_modes;
+	}
+
+	/* Mark capabilities as valid */
+	s->sta_caps.valid = true;
+}
+
+bool sta_is_agile_multiband(struct sta *s)
+{
+	if (!s->sta_caps.valid)
+		sta_update_capabilities(s);
+
+	return s->sta_caps.agile_multiband;
 }
 
 int sta_inc_ref(struct sta *s)
