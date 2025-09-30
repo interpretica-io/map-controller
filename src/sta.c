@@ -78,7 +78,6 @@ static struct sta *sta_alloc(uint8_t *macaddr)
 	ss->meas_reportlist = &s->de_sta->meas_reportlist;
 	ss->unassoc_metriclist = &s->de_sta->umetriclist;
 
-	/* Initialize cached capabilities */
 	s->sta_caps.valid = false;
 	s->sta_caps.rm_caps = 0;
 	s->sta_caps.btm_support = false;

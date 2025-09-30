@@ -1398,17 +1398,24 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 	struct node_policy *np;
 	struct cmdu_buff *cmdu;
 	uint8_t wsc_mtype = 0;
+	struct tlv *wsc_tlv;
+
+	/* Peek at WSC TLV to check message type before parsing */
+	wsc_tlv = cmdu_peek_tlv(rx_cmdu, TLV_TYPE_WSC);
+	if (!wsc_tlv) {
+		cntlr_dbg(LOG_APCFG, "%s: No WSC TLV found\n", __func__);
+		return -1;
+	}
+
+	wsc_mtype = wsc_get_message_type(wsc_tlv->data, tlv_length(wsc_tlv));
+	if (wsc_mtype != WPS_M1) {
+		cntlr_dbg(LOG_APCFG, "%s: Ignore WSC msg not M1\n", __func__);
+		return -1;
+	}
 
 	if (!map_cmdu_validate_parse(rx_cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
 		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
 		     __func__, map_error, map_strerror(map_error));
-		return -1;
-	}
-
-	wsc_mtype = wsc_get_message_type(tv[AP_AUTOCONFIGURATION_WSC_WSC_IDX][0]->data,
-					 tlv_length(tv[AP_AUTOCONFIGURATION_WSC_WSC_IDX][0]));
-	if (wsc_mtype != WPS_M1) {
-		cntlr_dbg(LOG_APCFG, "%s: Ignore WSC msg not M1\n", __func__);
 		return -1;
 	}
 
