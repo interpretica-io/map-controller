@@ -468,7 +468,6 @@ int cntlr_gen_steering_policy(struct controller *c, struct node_policy *a,
 	int offset = 0;
 	struct tlv *t;
 	struct stax *ex = NULL, *btex = NULL;
-	uint8_t sta_mac[6] = {0};
 	uint8_t num_nosteer_index = 0;
 	uint8_t num_nobtmsteer_index = 0;
 	uint8_t num_nosteer = 0;
@@ -483,8 +482,7 @@ int cntlr_gen_steering_policy(struct controller *c, struct node_policy *a,
 	num_nosteer_index = offset++;
 	list_for_each_entry(ex, &a->steer_exlist, list) {
 		num_nosteer++;
-		hwaddr_aton(ex->macstring, sta_mac);
-		memcpy(t->data + offset, sta_mac, 6);
+		memcpy(t->data + offset, ex->macaddr, 6);
 		offset += 6;
 	}
 	t->data[num_nosteer_index] = num_nosteer;
@@ -492,8 +490,7 @@ int cntlr_gen_steering_policy(struct controller *c, struct node_policy *a,
 	num_nobtmsteer_index = offset++;
 	list_for_each_entry(btex, &a->btmsteer_exlist, list) {
 		num_nobtmsteer++;
-		hwaddr_aton(btex->macstring, sta_mac);
-		memcpy(t->data + offset, sta_mac, 6);
+		memcpy(t->data + offset, btex->macaddr, 6);
 		offset += 6;
 	}
 	t->data[num_nobtmsteer_index] = num_nobtmsteer;

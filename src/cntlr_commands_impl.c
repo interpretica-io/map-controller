@@ -2725,9 +2725,11 @@ int COMMAND(dump_policy)(void *priv, void *args, void *out)
 		arr_steer = blobmsg_open_array(bb, "steer_exception");
 		list_for_each_entry(steer_itm, &np->steer_exlist, list) {
 			void *tt;
+			char macstr[18];
 
+			hwaddr_ntoa(steer_itm->macaddr, macstr);
 			tt = blobmsg_open_table(bb, "");
-			blobmsg_add_string(bb, "mac", steer_itm->macstring);
+			blobmsg_add_string(bb, "mac", macstr);
 			blobmsg_close_table(bb, tt);
 		}
 		blobmsg_close_array(bb, arr_steer);
@@ -2735,9 +2737,11 @@ int COMMAND(dump_policy)(void *priv, void *args, void *out)
 		arr_steer = blobmsg_open_array(bb, "btmsteer_exception");
 		list_for_each_entry(steer_itm, &np->btmsteer_exlist, list) {
 			void *tt;
+			char macstr[18];
 
+			hwaddr_ntoa(steer_itm->macaddr, macstr);
 			tt = blobmsg_open_table(bb, "");
-			blobmsg_add_string(bb, "mac", steer_itm->macstring);
+			blobmsg_add_string(bb, "mac", macstr);
 			blobmsg_close_table(bb, tt);
 		}
 		blobmsg_close_array(bb, arr_steer);

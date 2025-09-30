@@ -48,7 +48,7 @@ enum cred_diff {
 };
 
 struct stax {
-	char macstring[32];     /* ':' separated mac address string */
+	uint8_t macaddr[6];
 	struct list_head list;
 };
 

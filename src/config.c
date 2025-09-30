@@ -149,10 +149,17 @@ static int clean_btm_exclude_list(struct controller_config *cfg)
 static struct stax *stax_add_entry(struct list_head *h, char *sta_macstr)
 {
 	struct stax *n;
+	uint8_t macaddr[6];
+
+	if (!hwaddr_aton(sta_macstr, macaddr)) {
+		cntlr_err(LOG_MISC, "%s: Invalid MAC address format: %s\n",
+			  __func__, sta_macstr);
+		return NULL;
+	}
 
 	n = calloc(1, sizeof(struct stax));
 	if (n) {
-		snprintf(n->macstring, 18, "%s", sta_macstr);
+		memcpy(n->macaddr, macaddr, 6);
 		list_add(&n->list, h);
 	}
 	return n;
@@ -169,10 +176,11 @@ static bool sync_agent_btm_exclusions(struct controller_config *cfg,
 	list_for_each_entry(btex, &cfg->btmsteer_exlist, list) {
 		struct stax *agent_btex = NULL;
 		bool found = false;
+		char macstr[18];
 
 		/* Check if agent already has this global exclusion locally */
 		list_for_each_entry(agent_btex, &agent_policy->btmsteer_exlist, list) {
-			if (strcmp(btex->macstring, agent_btex->macstring) == 0) {
+			if (memcmp(btex->macaddr, agent_btex->macaddr, 6) == 0) {
 				found = true;
 				break;
 			}
@@ -182,7 +190,8 @@ static bool sync_agent_btm_exclusions(struct controller_config *cfg,
 			continue;
 
 		/* Add global exclusion to agent's local list */
-		new_btex = stax_add_entry(&agent_policy->btmsteer_exlist, btex->macstring);
+		hwaddr_ntoa(btex->macaddr, macstr);
+		new_btex = stax_add_entry(&agent_policy->btmsteer_exlist, macstr);
 		if (!new_btex)
 			continue;
 
@@ -190,7 +199,7 @@ static bool sync_agent_btm_exclusions(struct controller_config *cfg,
 		changed = true;
 		cntlr_dbg(LOG_STEER,
 			  "%s: Added global BTM exclusion %s to agent policy\n",
-			  __func__, btex->macstring);
+			  __func__, macstr);
 	}
 
 	/* Note: We never remove local exclusions */
@@ -213,15 +222,12 @@ static int clean_steer_excl(struct node_policy *p)
 bool is_sta_in_controller_btm_exclude(struct controller *c, uint8_t *sta_mac)
 {
 	struct stax *btex = NULL;
-	char sta_mac_str[18];
 
 	if (!c || !sta_mac)
 		return false;
 
-	hwaddr_ntoa(sta_mac, sta_mac_str);
-
 	list_for_each_entry(btex, &c->cfg.btmsteer_exlist, list) {
-		if (strcmp(btex->macstring, sta_mac_str) == 0) {
+		if (memcmp(btex->macaddr, sta_mac, 6) == 0) {
 			return true;
 		}
 	}
@@ -747,10 +753,16 @@ void cntlr_config_dump(struct controller_config *c)
 	// INIT_LIST_HEAD(&c->apolicy.steer_exlist); // TODO: remove INIT_LIST_HEAD
 	// INIT_LIST_HEAD(&c->apolicy.btmsteer_exlist);
 	list_for_each_entry(x, &c->apolicy.steer_exlist, list) {
-		dbg("  Disallowed STA        : %s\n", x->macstring);
+		char macstr[18];
+
+		hwaddr_ntoa(x->macaddr, macstr);
+		dbg("  Disallowed STA        : %s\n", macstr);
 	}
 	list_for_each_entry(x, &c->apolicy.btmsteer_exlist, list) {
-		dbg("  Disallowed BTM STA    : %s\n", x->macstring);
+		char macstr[18];
+
+		hwaddr_ntoa(x->macaddr, macstr);
+		dbg("  Disallowed BTM STA    : %s\n", macstr);
 	}
 #endif
 
@@ -1145,7 +1157,7 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		STEER_PLUGIN_ENABLED,
 		STEER_PLUGIN_POLICY,
 		STEER_PLUGINS,
-		STEER_BTM_EXCLUDE,
+		STEER_STEER_EXCLUDE,
 		NUM_STEER_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
@@ -1160,7 +1172,7 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		[STEER_PLUGIN_ENABLED] = { .name = "plugins_enabled", .type = UCI_TYPE_STRING },
 		[STEER_PLUGIN_POLICY] = { .name = "plugins_policy", .type = UCI_TYPE_STRING },
 		[STEER_PLUGINS] = { .name = "plugins", .type = UCI_TYPE_LIST },
-		[STEER_BTM_EXCLUDE] = { .name = "btm_exclude", .type = UCI_TYPE_LIST },
+		[STEER_STEER_EXCLUDE] = { .name = "steer_exclude", .type = UCI_TYPE_LIST },
 	};
 	struct uci_option *tb[NUM_STEER_ATTRS];
 	struct steer_policy *sc = &cc->steer;
@@ -1285,7 +1297,7 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 	}
 
 	/* Load controller-level BTM exclusion list */
-	if (tb[STEER_BTM_EXCLUDE]) {
+	if (tb[STEER_STEER_EXCLUDE]) {
 		struct uci_element *x;
 		struct stax *btex;
 
@@ -1293,7 +1305,7 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 		clean_btm_exclude_list(cc);
 
 		/* Add entries from config to controller_config */
-		uci_foreach_element(&tb[STEER_BTM_EXCLUDE]->v.list, x) {
+		uci_foreach_element(&tb[STEER_STEER_EXCLUDE]->v.list, x) {
 			btex = stax_add_entry(&cc->btmsteer_exlist, x->name);
 			if (!btex)
 				continue;
@@ -3338,7 +3350,6 @@ static uint32_t cntlr_btm_exclude_diff(struct controller_config *cfg,
 				agents_changed++;
 			}
 		}
-
 		cntlr_dbg(LOG_STEER,
 			  "%s: Synchronized agent BTM exclusion lists - %d agents affected\n",
 			  __func__, agents_changed);
