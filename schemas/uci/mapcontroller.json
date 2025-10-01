@@ -104,6 +104,62 @@
             ]
         },
         {
+            "section": "channel_plan",
+            "description": "Channel planning and ACS configuration",
+            "multi": false,
+            "required": "no",
+            "options": [{
+                    "name": "acs",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": false,
+                    "description": "Enable Automatic Channel Selection (ACS) functionality"
+                },
+                {
+                    "name": "acs_timeout",
+                    "type": "string",
+                    "required": "no",
+                    "default": "0",
+                    "description": "Interval for ACS recalculation. Value can be specified using suffix for seconds/minutes/hours/days. For eg. 60s/10m/2h/1d. If no suffix is provided, the value is treated as seconds. 0 means disabled"
+                },
+                {
+                    "name": "acs_skip_dfs",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": false,
+                    "description": "Skip DFS channels when selecting best channel during ACS"
+                },
+                {
+                    "name": "acs_prevent_cac",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": true,
+                    "description": "Prevent DFS CAC during ACS channel selection (only use available DFS channels)"
+                },
+                {
+                    "name": "acs_highest_bandwidth",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": false,
+                    "description": "Use highest possible bandwidth during ACS channel selection"
+                },
+                {
+                    "name": "acs_scan_before_recalc",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": true,
+                    "description": "Perform channel scan before ACS recalculation"
+                },
+                {
+                    "name": "preclear_dfs",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": false,
+                    "description": "Enable background DFS channel clearing (pre-CAC) functionality"
+                }
+            ]
+        },
+        {
             "section": "sta_steering",
             "description": "STA Steer plugin configuration",
             "multi": true,
