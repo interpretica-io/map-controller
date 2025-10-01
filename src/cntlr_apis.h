@@ -40,6 +40,7 @@ uint8_t cntlr_get_bss_channel(void *cntlr, uint8_t *bssid);
 uint32_t cntlr_get_bss_bandwidth(void *cntlr, uint8_t *bssid);
 
 struct wifi_sta_element *cntlr_get_sta_element(void *cntlr, uint8_t *macaddr);
+void *cntlr_get_sta_steer_data(void *cntlr, uint8_t *macaddr);
 bool cntlr_is_sta_bsta(void *cntlr, uint8_t *macaddr);
 
 int cntlr_get_agent_id(void *cntlr, uint8_t *if_macaddr, uint8_t *agent_almacaddr);

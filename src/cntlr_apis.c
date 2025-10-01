@@ -174,6 +174,15 @@ struct wifi_sta_element *cntlr_get_sta_element(void *cntlr, uint8_t *macaddr)
 	return s ? s->de_sta : NULL;
 }
 
+void *cntlr_get_sta_steer_data(void *cntlr, uint8_t *macaddr)
+{
+	struct controller *c = (struct controller *)cntlr;
+	struct sta *s;
+
+	s = cntlr_find_sta(c->sta_table, macaddr);
+	return s ? s->steer_data : NULL;
+}
+
 int cntlr_get_agent_id(void *cntlr, uint8_t *if_macaddr, uint8_t *agent_almacaddr)
 {
 	struct controller *c = (struct controller *)cntlr;
