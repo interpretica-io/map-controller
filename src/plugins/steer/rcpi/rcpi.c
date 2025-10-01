@@ -259,7 +259,14 @@ int rcpi_sta_table_entry_process(struct rcpi_steer_control *sc,
 	/* if action = STA_TIMER_ADD, set 'st->interval' as desired.
 	 * Otherwise, the existing 'st->interval' will be used.
 	 */
-	s = (struct steer_sta *)st->sta;
+
+	s = cntlr_get_sta_steer_data(cntlr, st->macaddr);
+	if (!s || s != st->sta) {
+		cntlr_dbg(LOG_STEER, "%s: "MACFMT" updating steer_sta = %p\n",
+			  __func__, MAC2STR(st->macaddr), s);
+		st->sta = s;
+	}
+
 	if (st->cleanup) {
 		cntlr_dbg(LOG_STEER, "STA " MACFMT ": Reset steer data\n",
 			  MAC2STR(st->macaddr));
@@ -736,11 +743,15 @@ int rcpi_query_beacon_metrics(struct rcpi_steer_control *sc, struct rcpi_steer_s
 
 void rcpi_reset_steer_sta_data(struct rcpi_steer_sta_data *st)
 {
+	struct steer_sta *sta = (struct steer_sta *)st->sta;
+
 	st->t = 0;
 	memset(st->rcpi, 0, sizeof(st->rcpi));
 	st->tprev = 0;
 
-	st->connected = ((struct steer_sta *)st->sta)->bss.connected;
+	if (sta)
+		st->connected = sta->bss.connected;
+
 	st->state = st->connected ? RCPI_STA_CONNECTED : RCPI_STA_DISCONNECTED;
 	st->bcn_metrics_processed = false;
 	st->bcn_query_sent = false;
