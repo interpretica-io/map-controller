@@ -12,11 +12,11 @@
                     "description": "Enables mapcontroller daemon"
                 },
                 {
-                    "name": "debug",
-                    "type": "integer",
+                    "name": "network_id",
+                    "type": "string",
                     "required": "no",
-                    "default": "0",
-                    "description": "Mapcontroller debug level"
+                    "default": "auto",
+                    "description": "Multi-AP network UUID"
                 },
                 {
                     "name": "registrar",
@@ -26,52 +26,25 @@
                     "description": "The bands on which mapcontroller acts as registrar, space separated"
                 },
                 {
+                    "name": "debug",
+                    "type": "integer",
+                    "required": "no",
+                    "default": "0",
+                    "description": "Mapcontroller debug level"
+                },
+                {
+                    "name": "log_feature",
+                    "type": "list",
+                    "required": "no",
+                    "default": "all",
+                    "description": "List of logging features to enable. Possible values: timer, steer, bsteer, apconfig, sta, dpp, dyncntlr, ts, qos, misc, channel, son, default, none, all"
+                },
+                {
                     "name": "resend_num",
                     "type": "integer",
                     "required": "no",
                     "default": "0",
                     "description": "Number of retry attempts for CMDUs which expect a response if none is received"
-                },
-                {
-                    "name": "channel_plan",
-                    "type": "integer",
-                    "required": "no",
-                    "default": "0",
-                    "description": "Interval in seconds at which channel planning calculations will take place. 0 means disabled and a value less than than 180 will default to 180"
-                },
-                {
-                    "name": "allow_bgdfs",
-                    "type": "integer",
-                    "required": "no",
-                    "default": "0",
-                    "description": "Interval in seconds at which background CAC will be triggered. 0 means disabled and a value less than than 120 will default to 120"
-                },
-                {
-                    "name": "stale_sta_timeout",
-                    "type": "string",
-                    "required": "no",
-                    "default": "30d",
-                    "description": "Interval at which the disassociated stations are removed. Value can be specified using suffix for seconds/minutes/hours/days. For eg. 60s/10m/2h/1d. If no suffix is provided, the value is treated as seconds. Defaults to 30days for invalid or missing input"
-                },
-                {
-                    "name": "enable_ts",
-                    "type": "boolean",
-                    "required": "no",
-                    "default": false,
-                    "description": "Enable traffic separation in the EasyMesh network."
-                }, {
-                    "name": "primary_vid",
-                    "type": "integer",
-                    "required": "no",
-                    "default": "0",
-                    "description": "Primary VID used for VLAN segregation. Today only 0 (vlan not supported) and 1 are supported."
-                },
-                {
-                    "name": "primary_pcp",
-                    "type": "integer",
-                    "required": "no",
-                    "default": "0",
-                    "description": "Default PCP used"
                 },
                 {
                     "name": "bcn_metrics_max_num",
@@ -81,11 +54,32 @@
                     "description": "Number of beacon metrics stored (per client)."
                 },
                 {
-                    "name": "initial_channel_scan",
+                    "name": "stale_sta_timeout",
+                    "type": "string",
+                    "required": "no",
+                    "default": "30d",
+                    "description": "Interval at which the disassociated stations are removed. Value can be specified using suffix for seconds/minutes/hours/days. For eg. 60s/10m/2h/1d. If no suffix is provided, the value is treated as seconds. Defaults to 30days for invalid or missing input"
+                },
+                {
+                    "name": "primary_vid",
+                    "type": "integer",
+                    "required": "no",
+                    "default": "0",
+                    "description": "Primary VID used for VLAN segregation. Today only 0 (vlan not supported) and 1 are supported."
+                },
+                {
+                    "name": "default_pcp",
+                    "type": "integer",
+                    "required": "no",
+                    "default": "0",
+                    "description": "Default PCP value"
+                },
+                {
+                    "name": "enable_ts",
                     "type": "boolean",
                     "required": "no",
                     "default": false,
-                    "description": "Trigger a channel scan upon receiving initial radio scan capabilities."
+                    "description": "Enable traffic separation in the EasyMesh network."
                 },
                 {
                     "name": "profile",
@@ -100,6 +94,13 @@
                     "required": "no",
                     "default": 0,
                     "description": "Limit the max number of Wi-Fi backhaul links that are allowed in daisy-chained topology"
+                },
+                {
+                    "name": "plugin",
+                    "type": "list",
+                    "required": "no",
+                    "default": "",
+                    "description": "List of controller plugins to load"
                 }
             ]
         },
@@ -248,6 +249,30 @@
                 "required": "no",
                 "default": 96,
                 "description": "Default reporting RCPI threshold to be set for 6GHz band."
+            }, {
+                "name": "plugins_enabled",
+                "type": "boolean",
+                "required": "no",
+                "default": false,
+                "description": "Enable steering plugins"
+            }, {
+                "name": "plugins_policy",
+                "type": "string",
+                "required": "no",
+                "default": "any",
+                "description": "Plugin policy: 'any' (steer when any plugin approves) or 'all' (steer when all plugins approve)"
+            }, {
+                "name": "plugins",
+                "type": "list",
+                "required": "no",
+                "default": "",
+                "description": "List of steering plugins"
+            }, {
+                "name": "steer_exclude",
+                "type": "list",
+                "required": "no",
+                "default": "",
+                "description": "Global steering exclusion list for both BTM and controller mandated steering"
             }]
         },
         {
@@ -284,18 +309,18 @@
                     "description": "Password for the SSID"
                 },
                 {
-                    "name": "type",
-                    "type": "string",
-                    "required": "no",
-                    "default": "fronthaul",
-                    "description": "Interface type, may be set to fronthaul, backhaul or combined"
-                },
-                {
                     "name": "vid",
                     "type": "integer",
                     "required": "no",
                     "default": "0",
                     "description": "VLAN ID of the configured interface"
+                },
+                {
+                    "name": "type",
+                    "type": "string",
+                    "required": "no",
+                    "default": "fronthaul",
+                    "description": "Interface type, may be set to fronthaul, backhaul or combined"
                 },
                 {
                     "name": "disallow_bsta_profile",
@@ -317,6 +342,13 @@
                     "required": "no",
                     "default": "",
                     "description": "Pass any custom vendor extension as a part of the WSC M2."
+                },
+                {
+                    "name": "bridge",
+                    "type": "string",
+                    "required": "no",
+                    "default": "",
+                    "description": "Bridge interface name. Requires vendor extension CFLAG to be passed in the Multi-AP IE"
                 },
                 {
                     "name": "mld_id",
@@ -400,6 +432,13 @@
                     "required": "no",
                     "default": "",
                     "description": "List of 'dscp_min-dscp_max,pcp' or 'dscp,pcp' pairs"
+                },
+                {
+                    "name": "policy_type",
+                    "type": "string",
+                    "required": "no",
+                    "default": "",
+                    "description": "QoS policy type"
                 }
             ]
         },
@@ -416,25 +455,18 @@
                     "description": "AL mac of the node represented by this section"
                 },
                 {
-                    "name": "steer_exclude",
-                    "type": "list",
-                    "required": "no",
-                    "default": "",
-                    "description": "List of clients to be excluded from steering."
-                },
-                {
-                    "name": "steer_exclude_btm",
-                    "type": "list",
-                    "required": "no",
-                    "default": "",
-                    "description": "List of clients to be excluded from BTM steering."
-                },
-                {
-                    "name": "report_scan",
+                    "name": "primary_vid",
                     "type": "integer",
                     "required": "no",
                     "default": "1",
-                    "description": "Whether independent channel shall be reported."
+                    "description": "Currently not used and overriden by global option."
+                },
+                {
+                    "name": "primary_pcp",
+                    "type": "integer",
+                    "required": "no",
+                    "default": "0",
+                    "description": "Currently not used and overriden by global option."
                 },
                 {
                     "name": "report_sta_assocfails",
@@ -458,39 +490,25 @@
                     "description": "The interval at which AP Metrics shall be reported."
                 },
                 {
-                    "name": "backhaul_ul_macaddr",
-                    "type": "string",
-                    "required": "no",
-                    "default": "",
-                    "description": "Mac address of the upstream device interface"
-                },
-                {
-                    "name": "backhaul_dl_macaddr",
-                    "type": "string",
-                    "required": "no",
-                    "default": "",
-                    "description": "Mac address of the downstream device interface"
-                },
-                {
-                    "name": "backhaul_type",
-                    "type": "string",
-                    "required": "no",
-                    "default": "",
-                    "description": "wifi or eth"
-                },
-                {
-                    "name": "primary_vid",
+                    "name": "report_scan",
                     "type": "integer",
                     "required": "no",
                     "default": "1",
-                    "description": "Currently not used and overriden by global option."
+                    "description": "Whether independent channel scan shall be reported."
                 },
                 {
-                    "name": "primary_pcp",
-                    "type": "integer",
+                    "name": "steer_exclude",
+                    "type": "list",
                     "required": "no",
-                    "default": "0",
-                    "description": "Currently not used and overriden by global option."
+                    "default": "",
+                    "description": "List of client macaddresses to be excluded from local steering."
+                },
+                {
+                    "name": "steer_exclude_btm",
+                    "type": "list",
+                    "required": "no",
+                    "default": "",
+                    "description": "List of client macaddresses to be excluded from BTM steering."
                 },
                 {
                     "name": "steer_disallow",
@@ -528,18 +546,18 @@
                     "description": "AL mac of the node which has this radio"
                 },
                 {
-                    "name": "band",
-                    "type": "string",
-                    "required": "yes",
-                    "default": "",
-                    "description": "2 or 5"
-                },
-                {
                     "name": "macaddr",
                     "type": "string",
                     "required": "yes",
                     "default": "",
                     "description": "Mac address of the radio"
+                },
+                {
+                    "name": "band",
+                    "type": "string",
+                    "required": "yes",
+                    "default": "",
+                    "description": "2, 5 or 6"
                 },
                 {
                     "name": "steer_policy",
@@ -603,6 +621,13 @@
                     "required": "no",
                     "default": false,
                     "description": "Inclusion policy of Associated Wi-Fi 6 STA Status Report TLV in the AP metrics response."
+                },
+                {
+                    "name": "punct_bitmap",
+                    "type": "string",
+                    "required": "no",
+                    "default": "",
+                    "description": "WiFi 7 preamble puncturing bitmap. 4-character hex string where each bit represents a 20MHz subchannel: bit 0 = punctured (disabled), bit 1 = active. LSB maps to lowest frequency subchannel. Examples for 80MHz: 'FFFF' = no puncturing, 'FFFE' = lowest 20MHz punctured, 'FFF7' = highest 20MHz punctured"
                 }
             ]
         },
