@@ -693,7 +693,7 @@ int cntlr_gen_tlv_steer_request(struct controller *c,
 			uint8_t opclass = 0;
 			uint8_t channel = 0;
 
-			radio = cntlr_find_radio_with_bssid(c, bssid);
+			radio = cntlr_find_radio_with_bssid(c, target_bssid[i]);
 			if (!radio)
 				continue;
 
