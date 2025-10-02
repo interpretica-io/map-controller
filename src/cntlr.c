@@ -2080,6 +2080,8 @@ void run_controller(void *opts)
 	dbg("%s: cntlr = %p\n", __func__, c);
 	info("%s: log.level set to %d\n", __func__, c->log.level);
 
+	init_topology(&c->topology);
+
 	uloop_init();
 	ctx = ubus_connect(ubus_socket);
 	if (!ctx) {
@@ -2092,8 +2094,6 @@ void run_controller(void *opts)
 	if (ret)
 		goto out_exit;
 	memcpy(c->cfg.id, c->almacaddr, 6);
-
-	init_topology(&c->topology);
 
 	cmdu_ackq_init(&c->cmdu_ack_q);
 	c->cmdu_ack_q.timeout_cb = cntlr_ackq_timeout_cb;
