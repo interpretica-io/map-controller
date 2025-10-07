@@ -1400,7 +1400,7 @@ static void ieee1905_ubus_buildcmdu_cb(struct ubus_request *req,
 
 	dbg("%s: type = %u data = %s\n", __func__, cmdu_type, data);
 
-	b_len = (strlen(data)/2) - 3;
+	b_len = (strlen(data)/2) - 3; /* strip EOM */
 
 	tlv = (uint8_t *) calloc(1, b_len);
 	if (!tlv) {

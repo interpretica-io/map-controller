@@ -1671,9 +1671,14 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 
 	/* query i1905d base CMDU */
 	cmdu = ieee1905_ubus_buildcmdu(c->ubus_ctx, CMDU_TYPE_LINK_METRIC_RESPONSE);
-	if (!cmdu)
-		warn("No response from stack when generating 0x%04x\n",
-		    CMDU_TYPE_LINK_METRIC_RESPONSE);
+	if (!cmdu) {
+		warn("%s: ieee1905 stack returned NULL when generating 0x%04x\n",
+		     __func__, CMDU_TYPE_LINK_METRIC_RESPONSE);
+		goto error;
+	}
+
+	/* UBUS layer strips EOM (subtracts 3 bytes), add it back for internal use */
+	cmdu_put_eom(cmdu);
 
 	n = cntlr_find_node(c, c->almacaddr);
 	if (!n) {
