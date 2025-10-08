@@ -48,10 +48,11 @@ struct cntlr_plugin {
 
 void cntlr_load_plugins(struct controller *c);
 void cntlr_unload_plugins(struct controller *c);
-struct cntlr_plugin *cntlr_lookup_plugin(struct controller *c, const char *name);
 
 int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu);
 int cntlr_process_plugins(struct controller *c, void *data, uint16_t cmdu_type);
+
+struct cntlr_plugin *cntlr_lookup_plugin(struct controller *c, const char *name);
 
 #ifdef __cplusplus
 }

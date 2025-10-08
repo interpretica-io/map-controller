@@ -66,6 +66,9 @@ DECLARE_COMMAND(timers);
 #ifdef USE_LIBDPP
 DECLARE_COMMAND(dpp_enrollee_uri);
 DECLARE_COMMAND(dpp_advertise_cce);
+#ifdef ZEROTOUCH_DPP
+DECLARE_COMMAND(zerotouch_set_key);
+#endif
 #endif
 #endif
 #ifdef EASYMESH_VENDOR_EXT

@@ -575,6 +575,21 @@ enum dpp_advertise_cce_attrs {
 	DPP_ADVERTISE_CCE_ATTR_ENABLE,
 	NUM_ATTRS_DPP_ADVERTISE_CCE,
 };
+
+#ifdef ZEROTOUCH_DPP
+/**
+ * @enum zerotouch_set_key_attrs
+ * @brief DPP Zero-touch Bootstrapping Attributes
+ *
+ * @ingroup cmdattrs
+ * @DPP_ZT_ATTR_KEY: Wi-Fi key of extender
+ * @NUM_ATTRS_DPP_ZT: Number of zerotouch_set_key_attrs attributes.
+ */
+enum zerotouch_set_key_attrs {
+	ZEROTOUCH_SET_KEY_ATTR_KEY,
+	NUM_ATTRS_ZEROTOUCH_SET_KEY,
+};
+#endif
 #endif
 #endif
 

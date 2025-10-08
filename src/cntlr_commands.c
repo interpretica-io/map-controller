@@ -937,6 +937,18 @@ DEFINE_ATTR(dpp_advertise_cce) = {
 		.help = "Enable (1), disable (0), if not provided defaults to enable (1)",
 	}
 };
+#ifdef ZEROTOUCH_DPP
+DEFINE_ATTR(zerotouch_set_key) = {
+	[ZEROTOUCH_SET_KEY_ATTR_KEY] = {
+		.optional = 0,
+		.pol = {
+			.name = "key",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "Extender Wi-Fi key",
+	}
+};
+#endif
 #endif
 #endif
 
@@ -969,7 +981,7 @@ DEFINE_ATTR(disassociate_sta) = {
 };
 
 DEFINE_ATTR(reset_agent) = {
-	[DISASSOCIATE_STA_ATTR_AGENT] = {
+	[RESET_AGENT_ATTR_AGENT] = {
 		.optional = 0,
 		.pol = {
 			.name = "agent",
@@ -1022,6 +1034,7 @@ DEFINE_ATTR(dump_topology) = {
  * @dpp_enrollee_uri: Provide a DPP URI to be used for Wi-Fi based onboarding,
  * @dpp_enrollee_uri: Provide a DPP URI to be used for Eth based onboarding,
  * @dpp_advertise_cce: Inform an agent to start or stop advertising CCE,
+ * @zerotouch_set_key: Pass Wi-Fi key of extender for DPP bootstrapping,
  * @dump_topology: Show topology tree of the Multi-AP network.
  */
 static struct controller_command cntlr_commandlist[] = {
@@ -1068,6 +1081,9 @@ static struct controller_command cntlr_commandlist[] = {
 #ifdef USE_LIBDPP
 	CNTLR_CMD(dpp_enrollee_uri, "Provide a DPP URI to be used for Eth based onboarding"),
 	CNTLR_CMD(dpp_advertise_cce, "Inform an agent to start or stop advertising CCE"),
+#ifdef ZEROTOUCH_DPP
+	CNTLR_CMD(zerotouch_set_key, "Pass Wi-Fi key of extender for DPP bootstrapping."),
+#endif
 #endif
 #endif
 #ifdef EASYMESH_VENDOR_EXT

@@ -7,6 +7,9 @@
 #include <stddef.h>
 
 struct uloop_fd;
+#ifdef ZEROTOUCH_DPP
+struct controller;
+#endif
 
 #define FRAME_DST_ENROLLEE(type) \
 		((type == DPP_PA_AUTHENTICATION_REQ) || \
@@ -14,10 +17,17 @@ struct uloop_fd;
 
 #define DPP_URI_FILE "/etc/multiap/dpp_uris.json"
 
+#ifdef ZEROTOUCH_DPP
+#define ZEROTOUCH_KEYFILE "/etc/multiap/.zt-keys.json"
+#endif
 
 enum dpp_event;
 
 const char *dpp_frame_type2str(uint8_t type);
+
+#ifdef ZEROTOUCH_DPP
+int zerotouch_append_keyfile(struct controller *c, char *keystr);
+#endif
 
 #if 0
 int dpp_append_uri_file(struct controller *c, char *uri);

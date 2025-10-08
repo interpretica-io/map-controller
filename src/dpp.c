@@ -12,12 +12,13 @@
 #include <dpp_api.h>
 #include <dpputils.h>
 #include <string.h>
+#include <json-c/json.h>
 
 #include "cmdu.h"
 #include "cntlr.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_map.h"
-#include "easy/utils.h"
+#include "utils/utils.h"
 #include "utils/debug.h"
 
 
@@ -69,6 +70,79 @@ const char *dpp_frame_type2str(uint8_t type)
 		return "Private Peer Introduction Update";
 	return "Unknown";
 }
+
+#ifdef ZEROTOUCH_DPP
+int zerotouch_append_keyfile(struct controller *c, char *keystr)
+{
+	struct json_object *key_json = NULL, *arr = NULL;
+	struct json_object *val;
+	int rv, len, i;
+
+	key_json = json_object_from_file(ZEROTOUCH_KEYFILE);
+	if (!key_json) {
+		dbg("%s: failed to read json:%s error:%s. Generate new\n",
+			__func__, ZEROTOUCH_KEYFILE, json_util_get_last_err());
+
+		key_json = json_object_new_object();
+		if (!key_json) {
+			err("%s: error generating json obj\n", __func__);
+			goto out;
+		}
+
+		arr = json_object_new_array();
+		if (!arr) {
+			err("%s: error generating array obj\n", __func__);
+			goto out_put_json;
+		}
+
+		json_object_object_add(key_json, "keys", arr);
+	}
+
+	rv = json_object_object_get_ex(key_json, "keys", &arr);
+	if (!rv || !arr) {
+		err("%s: couldn't find 'keys' array in file:%s\n",
+			__func__, ZEROTOUCH_KEYFILE);
+		goto out_put_json;
+	}
+
+	if (!json_object_is_type(arr, json_type_array)) {
+		warn("%s: file:%s is not expected format (not an array)\n",
+			__func__, ZEROTOUCH_KEYFILE);
+		goto out_put_json;
+	}
+
+	/* Check if key already exists */
+	len = json_object_array_length(arr);
+	for (i = 0; i < len; i++) {
+		struct json_object *t = json_object_array_get_idx(arr, i);
+		const char *p = json_object_get_string(t);
+
+		if (p && strcmp(p, keystr) == 0) {
+			dbg("%s: key '%s' already exists, skipping\n",
+			__func__, keystr);
+			goto out_put_json;
+		}
+	}
+
+	val = json_object_new_string(keystr);
+	if (!val) {
+		err("%s: failed to create string object\n", __func__);
+		goto out_put_json;
+	}
+
+	json_object_array_add(arr, val);
+
+	if (json_object_to_file(ZEROTOUCH_KEYFILE, key_json) != 0)
+		err("%s: failed to write file:%s\n", __func__, ZEROTOUCH_KEYFILE);
+	else
+		dbg("%s: appended key '%s' successfully\n", __func__, keystr);
+
+out_put_json:
+	json_object_put(key_json);
+out:
+	return 0;
+}
+#endif
 
 #if 0
 /* will generate an enrollee if it does not exist */

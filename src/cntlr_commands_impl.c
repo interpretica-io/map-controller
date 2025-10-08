@@ -25,6 +25,13 @@
 #include "cntlr_commands.h"
 #include "cntlr_map.h"
 #include "cntlr_tlv.h"
+#if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
+#ifdef ZEROTOUCH_DPP
+#include "dpp.h"
+#endif
+#endif
+#endif
 #include "config.h"
 #include "utils/utils.h"
 #include "timer.h"
@@ -32,6 +39,7 @@
 #include "wifi_opclass.h"
 #include "wifi_dataelements.h"
 #include "cntlr_extension.h"
+#include "cntlr_plugin.h"
 #include "steer_module.h"
 #include "steer.h"
 
@@ -3301,6 +3309,42 @@ int COMMAND(dpp_advertise_cce)(void *priv, void *args, void *out)
 
 	return mid != 0xffff ? 0 : -1;
 }
+#ifdef ZEROTOUCH_DPP
+int COMMAND(zerotouch_set_key)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_ZEROTOUCH_SET_KEY];
+	struct cntlr_plugin *plugin;
+	uint8_t macaddr[6] = { 0 };
+	struct cmdu_buff *cmdu;
+	char *keystr;
+	int ret;
+	int len;
+
+	UNUSED(c);
+
+	ret = controller_command_parse("zerotouch_set_key", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	keystr = blobmsg_get_string(tb[ZEROTOUCH_SET_KEY_ATTR_KEY]);
+	if (!keystr) {
+		warn("%s: failed to get key\n", __func__);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	zerotouch_append_keyfile(c, keystr);
+	plugin = cntlr_lookup_plugin(c, "zerotouch");
+	if (plugin)
+		plugin->process(plugin->priv, keystr, 0);
+
+	blobmsg_add_string(bb, "status", !!plugin ? "ok" : "fail");
+	return ret;
+}
+#endif
 #endif
 #endif
 #if (EASYMESH_VERSION >= 6)
