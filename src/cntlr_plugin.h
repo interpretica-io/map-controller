@@ -48,6 +48,7 @@ struct cntlr_plugin {
 
 void cntlr_load_plugins(struct controller *c);
 int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu);
+int cntlr_process_plugins(struct controller *c, void *data, uint16_t cmdu_type);
 
 #ifdef __cplusplus
 }

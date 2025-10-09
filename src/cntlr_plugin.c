@@ -171,6 +171,15 @@ int cntlr_notify_plugin(struct controller *c, struct cntlr_plugin *p, struct cmd
 	return 0;
 }
 
+int cntlr_process_plugin(struct controller *c, struct cntlr_plugin *p, void *data, uint16_t cmdu_type)
+{
+	UNUSED(c);
+	if (p && p->process)
+		return p->process(p->priv, data, cmdu_type);
+
+	return 0;
+}
+
 /* Load (missing) plugins based on config */
 void cntlr_load_plugins(struct controller *c)
 {
@@ -219,6 +228,24 @@ int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu)
 		for (i = 0; i < p->num_cmdu; i++) {
 			if (cmdu_get_type(cmdu) == p->cmdulist[i]) {
 				ret = cntlr_notify_plugin(c, p, cmdu);
+				break;
+			}
+		}
+	}
+
+	return ret;
+}
+
+int cntlr_process_plugins(struct controller *c, void *data, uint16_t cmdu_type)
+{
+	struct cntlr_plugin *p = NULL;
+	int ret = 0;
+	int i;
+
+	list_for_each_entry(p, &c->plugins, list) {
+		for (i = 0; i < p->num_cmdu; i++) {
+			if (cmdu_type == p->cmdulist[i]) {
+				ret = cntlr_process_plugin(c, p, data, cmdu_type);
 				break;
 			}
 		}
