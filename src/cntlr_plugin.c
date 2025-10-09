@@ -218,6 +218,15 @@ void cntlr_load_plugins(struct controller *c)
 	}
 }
 
+void cntlr_unload_plugins(struct controller *c)
+{
+	struct cntlr_plugin *p = NULL;
+
+	list_for_each_entry(p, &c->plugins, list) {
+		cntlr_unload_plugin(p);
+	}
+}
+
 int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu)
 {
 	struct cntlr_plugin *p = NULL;
