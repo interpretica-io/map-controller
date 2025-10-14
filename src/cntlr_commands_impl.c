@@ -3186,8 +3186,10 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 						!!(s->sta_caps.rm_caps & RM_CAP_BCN_TABLE) ? 1 : 0);
 				blobmsg_add_u8(bb, "dot11v_btm",
 						s->sta_caps.btm_support ? 1 : 0);
-				blobmsg_add_u8(bb, "mbo_ie",
-						s->sta_caps.mbo_support ? 1 : 0);
+				blobmsg_add_u8(bb, "mbo_ie_cdc_attr",
+						s->sta_caps.mbo_ie_cdc_attr ? 1 : 0);
+				blobmsg_add_u8(bb, "multiband_operation",
+						s->sta_caps.multiband_operation ? 1 : 0);
 			}
 
 			add_array_meas_reportlist(bb, s);

@@ -21,6 +21,7 @@
 #include "timer.h"
 #include "utils/debug.h"
 #include "wifi_dataelements.h"
+#include "wifi_opclass.h"
 
 
 extern void cntlr_bcn_metrics_timer_cb(atimer_t *t);
@@ -81,7 +82,8 @@ static struct sta *sta_alloc(uint8_t *macaddr)
 	s->sta_caps.valid = false;
 	s->sta_caps.rm_caps = 0;
 	s->sta_caps.btm_support = false;
-	s->sta_caps.mbo_support = false;
+	s->sta_caps.mbo_ie_cdc_attr = false;
+	s->sta_caps.multiband_operation = false;
 	s->sta_caps.agile_multiband = false;
 
 	return s;
@@ -225,35 +227,85 @@ void sta_free_assoc_frame(struct sta *s)
 	s->de_sta->reassoc_framelen = 0;
 }
 
-/* Check if association frame contains MBO IE (OUI: 50:6F:9A) */
-static bool reassoc_support_mbo(uint8_t *ies, int ies_len)
+/* Check if MBO attribute 0x03 (Cellular Data Capabilities) is present.
+ * Also serves as MBO IE (OUI: 50:6F:9A) presence check.
+ */
+static bool reassoc_mbo_cell_attr_present(uint8_t *ies, int ies_len)
 {
-	uint8_t *pos = ies;
-	uint8_t *end = ies + ies_len;
 	uint8_t mbo_oui[3] = {0x50, 0x6F, 0x9A}; /* Wi-Fi Alliance OUI */
-	uint8_t mbo_oui_type = 0x16; /* MBO OUI Type */
+	uint8_t *vsie;
+	uint8_t ie_len;
+	uint8_t *attr;
+	uint8_t *attr_end;
 
-	while (pos + 1 < end) {
-		uint8_t ie_id = *pos++;
-		uint8_t ie_len = *pos++;
+	/* Find MBO IE (OUI: 50:6F:9A, type: 0x16) */
+	vsie = wifi_find_vsie(ies, ies_len, mbo_oui, 0x16, 0xff);
+	if (!vsie)
+		return false;  /* No MBO IE found */
 
-		if (pos + ie_len > end)
-			break;
+	/* Parse MBO attributes inside the IE */
+	ie_len = vsie[1];
+	attr = vsie + 6;  /* Skip IE ID, len, OUI(3), type(1) */
+	attr_end = vsie + 2 + ie_len;
 
-		/* Check for vendor-specific IE (0xDD) */
-		if (ie_id == 0xDD && ie_len >= 4) {
-			/* Check if OUI matches Wi-Fi Alliance (50:6F:9A) */
-			if (memcmp(pos, mbo_oui, 3) == 0) {
-				/* Check if OUI Type is MBO (0x16) */
-				if (pos[3] == mbo_oui_type) {
-					return true;
-				}
-			}
+	while (attr + 2 <= attr_end) {
+		uint8_t attr_id = attr[0];
+		uint8_t attr_len = attr[1];
+
+		if (attr + 2 + attr_len > attr_end)
+			break;  /* Malformed */
+
+		if (attr_id == 0x03 && attr_len == 1) {
+			/* Cellular Data Capabilities attr found */
+			return true;
 		}
-		pos += ie_len;
+
+		attr += 2 + attr_len;
 	}
 
+	/* MBO IE found but no cellular attribute */
 	return false;
+}
+
+/* Check multi-band capability from Supported Operating Classes IE */
+static bool reassoc_multiband_capable(uint8_t *ies, int ies_len)
+{
+	uint8_t *ie;
+	uint8_t ie_len;
+	uint8_t *opclass;
+	uint8_t *opclass_end;
+	bool has_2_4ghz = false;
+	bool has_5ghz = false;
+	bool has_6ghz = false;
+	int band_count = 0;
+
+	/* IE 0x3B = Supported Operating Classes */
+	ie = wifi_find_ie(ies, ies_len, 0x3B);
+	if (!ie || ie[1] < 2)
+		return false;
+
+	ie_len = ie[1];
+	opclass = ie + 3;  /* Skip IE ID, len, current operating class */
+	opclass_end = ie + 2 + ie_len;
+
+	/* Parse operating class list */
+	while (opclass < opclass_end) {
+		enum wifi_band band = wifi_opclass_get_band(opclass[0]);
+
+		if (band == BAND_2)
+			has_2_4ghz = true;
+		else if (band == BAND_5)
+			has_5ghz = true;
+		else if (band == BAND_6)
+			has_6ghz = true;
+
+		opclass++;
+	}
+
+	/* Device is multi-band if it supports 2+ bands */
+	band_count = (has_2_4ghz ? 1 : 0) + (has_5ghz ? 1 : 0) + (has_6ghz ? 1 : 0);
+
+	return band_count >= 2;
 }
 
 void sta_update_capabilities(struct sta *s)
@@ -265,6 +317,7 @@ void sta_update_capabilities(struct sta *s)
 		uint16_t listen_int;
 		uint8_t tagged[0];
 	} __attribute__((packed)) *af;
+	bool has_beacon_modes;
 	uint8_t *af_ies;
 	size_t fix_len;
 	int ies_len;
@@ -274,7 +327,8 @@ void sta_update_capabilities(struct sta *s)
 	s->sta_caps.valid = false;
 	s->sta_caps.rm_caps = 0;
 	s->sta_caps.btm_support = false;
-	s->sta_caps.mbo_support = false;
+	s->sta_caps.mbo_ie_cdc_attr = false;
+	s->sta_caps.multiband_operation = false;
 	s->sta_caps.agile_multiband = false;
 
 	if (!s->de_sta->reassoc_framelen || !s->de_sta->reassoc_frame)
@@ -307,22 +361,26 @@ void sta_update_capabilities(struct sta *s)
 				s->sta_caps.rm_caps |= RM_CAP_NBR_REPORT;
 		}
 
-		/* Extract BTM support */
+		/* 1. Extract BTM support */
 		s->sta_caps.btm_support = wifi_cap_isset(cbitmap, WIFI_CAP_11V_BSS_TRANS);
 	}
 
-	/* Extract MBO support */
-	s->sta_caps.mbo_support = reassoc_support_mbo(af_ies, ies_len);
+	/* 2. Check for MBO IE */
+	s->sta_caps.mbo_ie_cdc_attr = reassoc_mbo_cell_attr_present(af_ies, ies_len);
 
-	/* Calculate agile multiband capability */
-	if (s->sta_caps.mbo_support) {
-		bool has_beacon_modes = !!(s->sta_caps.rm_caps &
-				(RM_CAP_BCN_ACTIVE | RM_CAP_BCN_PASSIVE | RM_CAP_BCN_TABLE));
+	/* 3. Check if STA advertises support of operation in multiple bands */
+	s->sta_caps.multiband_operation = reassoc_multiband_capable(af_ies, ies_len);
 
-		s->sta_caps.agile_multiband = s->sta_caps.btm_support && has_beacon_modes;
-	}
+	/* 4. Check if at least one beacon mode is supported (beacon metrics supported) */
+	has_beacon_modes = (s->sta_caps.rm_caps &
+			(RM_CAP_BCN_ACTIVE | RM_CAP_BCN_PASSIVE | RM_CAP_BCN_TABLE));
 
-	/* Mark capabilities as valid */
+	/* Agile multiband STA requires ALL 4 above conditions */
+	s->sta_caps.agile_multiband = s->sta_caps.btm_support &&
+				      has_beacon_modes &&
+				      s->sta_caps.mbo_ie_cdc_attr &&
+				      s->sta_caps.multiband_operation;
+
 	s->sta_caps.valid = true;
 }
 

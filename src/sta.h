@@ -79,7 +79,8 @@ struct sta {
 		bool valid;
 		uint8_t rm_caps;
 		bool btm_support;
-		bool mbo_support;
+		bool mbo_ie_cdc_attr;
+		bool multiband_operation;
 		bool agile_multiband;
 	} sta_caps;
 
