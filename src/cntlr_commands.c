@@ -902,7 +902,7 @@ DEFINE_ATTR(timers) = {
 #ifdef USE_LIBDPP
 DEFINE_ATTR(dpp_enrollee_uri) = {
 	[DPP_ENROLLEE_URI_ATTR_URI] = {
-		.optional = 0,
+		.optional = 1,
 		.pol = {
 			.name = "uri",
 			.type = BLOBMSG_TYPE_STRING,
@@ -1031,8 +1031,7 @@ DEFINE_ATTR(dump_topology) = {
  * @status: Show controller status information.
  * @status_full: Show verbose controller status information.
  * @timers: Show status of timers in controller (for debug).
- * @dpp_enrollee_uri: Provide a DPP URI to be used for Wi-Fi based onboarding,
- * @dpp_enrollee_uri: Provide a DPP URI to be used for Eth based onboarding,
+ * @dpp_enrollee_uri: Provide a DPP URI to be used for onboarding,
  * @dpp_advertise_cce: Inform an agent to start or stop advertising CCE,
  * @zerotouch_set_key: Pass Wi-Fi key of extender for DPP bootstrapping,
  * @dump_topology: Show topology tree of the Multi-AP network.
@@ -1075,11 +1074,8 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(status_full, "Show verbose status"),
 	CNTLR_CMD(timers, "Show timers (for debugging)"),
 #if (EASYMESH_VERSION > 2)
-#if 0
-	CNTLR_CMD(dpp_enrollee_uri, "Provide a DPP URI to be used for Wi-Fi based onboarding"),
-#endif
 #ifdef USE_LIBDPP
-	CNTLR_CMD(dpp_enrollee_uri, "Provide a DPP URI to be used for Eth based onboarding"),
+	CNTLR_CMD(dpp_enrollee_uri, "Provide a DPP URI to be used for onboarding"),
 	CNTLR_CMD(dpp_advertise_cce, "Inform an agent to start or stop advertising CCE"),
 #ifdef ZEROTOUCH_DPP
 	CNTLR_CMD(zerotouch_set_key, "Pass Wi-Fi key of extender for DPP bootstrapping."),

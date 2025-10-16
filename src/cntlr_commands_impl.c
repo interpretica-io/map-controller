@@ -12,6 +12,7 @@
 #include <wifidefs.h>
 #include <cmdu.h>
 #include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 #include <dpp_api.h>
@@ -27,9 +28,7 @@
 #include "cntlr_tlv.h"
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
-#ifdef ZEROTOUCH_DPP
 #include "dpp.h"
-#endif
 #endif
 #endif
 #include "config.h"
@@ -3234,6 +3233,7 @@ int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
 	struct blob_attr *tb[NUM_ATTRS_DPP_ENROLLEE_URI];
+	struct blob_buf *bb = (struct blob_buf *)out;
 	struct dpp_bootstrap_info *enrollee_bi;
 	char *uri;
 	int ret;
@@ -3242,6 +3242,17 @@ int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 	if (ret) {
 		err("%s: Error (ret = %d)\n", __func__, ret);
 		return -EINVAL;
+	}
+
+	if (!tb[DPP_ENROLLEE_URI_ATTR_URI] && !tb[DPP_ENROLLEE_URI_ATTR_TYPE]) {
+		if (!blobmsg_add_json_from_file(bb, DPP_URI_FILE)) {
+			void *a;
+
+			dbg("%s: Failed to parse %s\n", __func__, DPP_URI_FILE);
+			a = blobmsg_open_array(bb, "uris");
+			blobmsg_close_array(bb, a);
+		}
+		return 0;
 	}
 
 	uri = blobmsg_data(tb[DPP_ENROLLEE_URI_ATTR_URI]);
@@ -3267,8 +3278,8 @@ int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 		return UBUS_STATUS_UNKNOWN_ERROR;
 	}
 
-	//dpp_append_uri_file(c, uri);
-
+	dpp_append_uri_file(c, uri);
+	blobmsg_add_string(bb, "status", "ok");
 	return 0;
 }
 
@@ -3318,11 +3329,8 @@ int COMMAND(zerotouch_set_key)(void *priv, void *args, void *out)
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct blob_attr *tb[NUM_ATTRS_ZEROTOUCH_SET_KEY];
 	struct cntlr_plugin *plugin;
-	uint8_t macaddr[6] = { 0 };
-	struct cmdu_buff *cmdu;
 	char *keystr;
 	int ret;
-	int len;
 
 	UNUSED(c);
 

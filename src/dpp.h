@@ -29,10 +29,8 @@ const char *dpp_frame_type2str(uint8_t type);
 int zerotouch_append_keyfile(struct controller *c, char *keystr);
 #endif
 
-#if 0
 int dpp_append_uri_file(struct controller *c, char *uri);
 int dpp_cntlr_read_uris(struct controller *c);
-#endif
 
 void dpp_event_uloop_cb(struct uloop_fd *fd, unsigned int events);
 

@@ -2077,8 +2077,6 @@ void run_controller(void *opts)
 
 		dpp_register_cb(c->dpp, dpp_frame_handler);
 		dpp_set_ctx_private_data(c->dpp, c);
-#endif
-#if 0
 		dpp_cntlr_read_uris(c);
 #endif
 	}

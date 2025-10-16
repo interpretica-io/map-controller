@@ -13,6 +13,7 @@
 #include <dpputils.h>
 #include <string.h>
 #include <json-c/json.h>
+#include <libubox/blobmsg_json.h>
 
 #include "cmdu.h"
 #include "cntlr.h"
@@ -144,17 +145,15 @@ out:
 }
 #endif
 
-#if 0
-/* will generate an enrollee if it does not exist */
 int dpp_append_uri_file(struct controller *c, char *uri)
 {
-	struct json_object *uri_json, *arr, *val, *new;
+	struct json_object *uri_json, *arr, *val;
 	int rv, len, i;
 
 	uri_json = json_object_from_file(DPP_URI_FILE);
 	if (!uri_json) {
-		dbg("|%s:%d| failed to read json:%s error:%s. "\
-		     "Try to generate new\n", __func__, __LINE__, DPP_URI_FILE,
+		dbg("%s: failed to read json:%s error:%s. "\
+		     "Try to generate new\n", __func__, DPP_URI_FILE,
 		     json_util_get_last_err());
 
 		uri_json = json_object_new_object();
@@ -173,53 +172,37 @@ int dpp_append_uri_file(struct controller *c, char *uri)
 		goto out_uri;
 
 	if (!json_object_is_type(arr, json_type_array)) {
-		warn("|%s:%d| file:%s is not expected format\n", __func__,
-		     __LINE__, DPP_URI_FILE);
+		warn("%s: file:%s is not expected format\n", __func__,
+			DPP_URI_FILE);
 		goto out_uri;
 	}
 
-	len = json_object_array_length(uri_json);
+	len = json_object_array_length(arr);
 	for (i = 0; i < len; i++) {
 		struct json_object *t;
 		const char *p;
 
 		t = json_object_array_get_idx(arr, i);
 		if (!t) {
-			warn("|%s:%d| couldn't get entry:%d from uri array",
-			     __func__, __LINE__, i);
+			warn("%s: couldn't get entry:%d from uri array", __func__, i);
 			continue;
 		}
 
-		p = json_get_string(t, "uri");
+		p = json_object_get_string(t);
 		if (strncmp(p, uri, 128))
 			continue;
-
-		/* hash already exists in file */
-		/* TODO: possibly type has changed? */
 		goto out;
 	}
 
-	new = json_object_new_object();
-	if (!new)
-		goto out_uri;
-
 	val = json_object_new_string(uri);
-	if (!val) {
-		json_object_put(new);
+	if (!val)
 		goto out_uri;
-	}
 
-	json_object_object_add(new, "uri", val);
-
-	val = json_object_new_string("qr");
-	if (!val) {
-		json_object_put(new);
-		goto out_uri;
-	}
-
-	json_object_object_add(new, "type", val);
-	json_object_array_add(arr, new);
-	json_object_to_file(DPP_URI_FILE, uri_json);
+	json_object_array_add(arr, val);
+	if (json_object_to_file(DPP_URI_FILE, uri_json) != 0)
+		err("%s: failed to write file:%s\n", __func__, DPP_URI_FILE);
+	else
+		dbg("%s: appended key '%s' successfully\n", __func__, uri);
 out_uri:
 	json_object_put(uri_json);
 out:
@@ -228,14 +211,15 @@ out:
 
 int dpp_cntlr_read_uris(struct controller *c)
 {
+	struct dpp_bootstrap_info *enrollee_bi;
 	struct blob_buf uris = { 0 };
-	struct blob_attr *uri;
-	int rem;
-	int rc = -1;
+	struct blob_attr *cur;
 	static const struct blobmsg_policy attr[] = {
 		[0] = { .name = "uris", .type = BLOBMSG_TYPE_ARRAY },
 	};
 	struct blob_attr *tb[ARRAY_SIZE(attr)];
+	int rc = -1;
+	int rem;
 
 	blob_buf_init(&uris, 0);
 
@@ -248,38 +232,39 @@ int dpp_cntlr_read_uris(struct controller *c)
 	if (!tb[0])
 		goto out;
 
-	blobmsg_for_each_attr(uri, tb[0], rem) {
-		static const struct blobmsg_policy uri_attr[4] = {
-			[0] = { .name = "uri", .type = BLOBMSG_TYPE_STRING },
-			[1] = { .name = "type", .type = BLOBMSG_TYPE_STRING },
-		};
-		struct blob_attr *tb1[ARRAY_SIZE(uri_attr)];
-		struct dpp_enrollee *e;
-		char *uri_str;
+	blobmsg_for_each_attr(cur, tb[0], rem) {
+		const char *uri;
+		int ret;
 
-		blobmsg_parse(uri_attr, ARRAY_SIZE(uri_attr), tb1, blobmsg_data(uri), blob_len(uri));
-		if (!tb1[0] || !tb1[1])
+		if (blobmsg_type(cur) != BLOBMSG_TYPE_STRING)
 			continue;
 
-		uri_str = blobmsg_data(tb1[0]);
-		if (!uri_str)
-			continue;
+		uri = blobmsg_get_string(cur);
+		dbg("%s: found URI: %s\n", __func__, uri);
 
-		e = dpp_process_new_uri(c, uri_str);
-		if (!e)
-			continue;
+		enrollee_bi = calloc(1, sizeof(*enrollee_bi));
+		if (!enrollee_bi) {
+			fprintf(stderr, "Failed to allocate enrollee_bi\n");
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
 
-		if (strcmp("qr", blobmsg_data(tb1[1])))
-			e->type = DPP_BOOTSTRAP_QR_CODE_WIFI;
-		else
-			e->type = DPP_BOOTSTRAP_QR_CODE_WIFI;
+		ret = dpp_build_bootstrap_info_from_uri(uri, enrollee_bi);
+		if (ret) {
+			fprintf(stderr, "Failed to build bootstrap info\n");
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
+
+		ret = dpp_bootstrap_add(c->dpp, enrollee_bi);
+		if (ret) {
+			fprintf(stderr, "Failed to add bootstrap\n");
+			return UBUS_STATUS_UNKNOWN_ERROR;
+		}
 	}
 
 out:
 	blob_buf_free(&uris);
 	return rc;
 }
-#endif
 
 int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 		      uint8_t *frame, size_t framelen)

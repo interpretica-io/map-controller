@@ -939,6 +939,7 @@ int cntlr_ubus_dpp_enrollee_uri(struct ubus_context *ctx,
 		goto out;
 	}
 
+	ubus_send_reply(ctx, req, bb.head);
 out:
 	blob_buf_free(&bb);
 	return ret;
