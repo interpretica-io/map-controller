@@ -84,7 +84,7 @@ static struct sta *sta_alloc(uint8_t *macaddr)
 	s->sta_caps.rm_caps = 0;
 	s->sta_caps.btm_support = false;
 	s->sta_caps.mbo_ie_cdc_attr = false;
-	s->sta_caps.multiband_operation = false;
+	s->sta_caps.multiband = false;
 	s->sta_caps.agile_multiband = false;
 
 	return s;
@@ -329,7 +329,7 @@ void sta_update_capabilities(struct sta *s)
 	s->sta_caps.rm_caps = 0;
 	s->sta_caps.btm_support = false;
 	s->sta_caps.mbo_ie_cdc_attr = false;
-	s->sta_caps.multiband_operation = false;
+	s->sta_caps.multiband = false;
 	s->sta_caps.agile_multiband = false;
 
 	if (!s->de_sta->reassoc_framelen || !s->de_sta->reassoc_frame)
@@ -370,7 +370,7 @@ void sta_update_capabilities(struct sta *s)
 	s->sta_caps.mbo_ie_cdc_attr = reassoc_mbo_cell_attr_present(af_ies, ies_len);
 
 	/* 3. Check if STA advertises support of operation in multiple bands */
-	s->sta_caps.multiband_operation = reassoc_multiband_capable(af_ies, ies_len);
+	s->sta_caps.multiband = reassoc_multiband_capable(af_ies, ies_len);
 
 	/* 4. Check if at least one beacon mode is supported (beacon metrics supported) */
 	has_beacon_modes = (s->sta_caps.rm_caps &
@@ -380,7 +380,7 @@ void sta_update_capabilities(struct sta *s)
 	s->sta_caps.agile_multiband = s->sta_caps.btm_support &&
 				      has_beacon_modes &&
 				      s->sta_caps.mbo_ie_cdc_attr &&
-				      s->sta_caps.multiband_operation;
+				      s->sta_caps.multiband;
 
 	s->sta_caps.valid = true;
 }
