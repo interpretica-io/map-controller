@@ -974,7 +974,7 @@ static int cntlr_config_get_base(struct controller *cntlr,
 		const char *val = tb[CNTLR_STALE_STA_TIMEOUT]->v.string;
 		int tm = time_str_to_sec(val);
 
-		if (tm > 0 && tm < MAX_STALE_STA_TIMEOUT)
+		if (tm > 0 && tm <= MAX_STALE_STA_TIMEOUT)
 			c->stale_sta_timeout = tm;
 	}
 	cntlr_dbg(LOG_MISC, "%s: stale_sta_timeout set to %d seconds\n",

@@ -657,12 +657,33 @@ void cntlr_sta_ageout_timer_cb(atimer_t *t)
 
 	struct sta *s = container_of(t, struct sta, ageout_timer);
 	struct controller *c = s->cntlr;
+	time_t now, elapsed;
 
 	if (!c)
 		return;
 
+	time(&now);
+	elapsed = now - s->disassoc_time;
+
+	if (c->cfg.stale_sta_timeout > ULOOP_MAX_TIMEOUT) {
+		/* For long timeouts, check if actual timeout period has passed */
+		if (elapsed < c->cfg.stale_sta_timeout) {
+			/* Not yet time to remove, restart timer with remaining time */
+			int remaining_timeout = c->cfg.stale_sta_timeout - elapsed;
+			int timeout_ms;
+
+			if (remaining_timeout > ULOOP_MAX_TIMEOUT) {
+				timeout_ms = ULOOP_MAX_TIMEOUT * 1000;
+			} else {
+				timeout_ms = remaining_timeout * 1000;
+			}
+			timer_set(&s->ageout_timer, timeout_ms);
+			return;
+		}
+	}
+
 	cntlr_dbg(LOG_STA, "%s: Delete STA " MACFMT " after %ds of disassociation\n",
-		  __func__, MAC2STR(s->macaddr), c->cfg.stale_sta_timeout);
+		  __func__, MAC2STR(s->macaddr), (int)elapsed);
 	cntlr_remove_sta(c, s);
 }
 

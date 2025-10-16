@@ -17,6 +17,7 @@
 #include <wifiutils.h>
 
 #include "cntlr.h"
+#include "config.h"
 #include "steer_module.h"
 #include "timer.h"
 #include "utils/debug.h"
@@ -405,13 +406,24 @@ int sta_inc_ref(struct sta *s)
 int sta_dec_ref(struct sta *s)
 {
 	struct controller *c = s->cntlr;
+	int timeout_ms;
 
 	if (WARN_ON(s->nref == 0))
 		return 0;
 
 	s->nref--;
-	if (s->nref == 0)
-		timer_set(&s->ageout_timer, c->cfg.stale_sta_timeout * 1000);
+	if (s->nref == 0) {
+		time(&s->disassoc_time);
+
+		if (c->cfg.stale_sta_timeout > ULOOP_MAX_TIMEOUT) {
+			/* For timeouts > 24 days, use maximum possible uloop timeout */
+			timeout_ms = ULOOP_MAX_TIMEOUT * 1000;
+		} else {
+			/* For timeouts <= 24 days, use configured timeout directly */
+			timeout_ms = c->cfg.stale_sta_timeout * 1000;
+		}
+		timer_set(&s->ageout_timer, timeout_ms);
+	}
 
 	return s->nref;
 }
