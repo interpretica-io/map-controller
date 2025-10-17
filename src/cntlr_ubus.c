@@ -967,6 +967,7 @@ int cntlr_ubus_dpp_advertise_cce(struct ubus_context *ctx,
 		goto out;
 	}
 
+	ubus_send_reply(ctx, req, bb.head);
 out:
 	blob_buf_free(&bb);
 	return ret;
@@ -995,6 +996,7 @@ int cntlr_ubus_zerotouch_set_key(struct ubus_context *ctx,
 		goto out;
 	}
 
+	ubus_send_reply(ctx, req, bb.head);
 out:
 	blob_buf_free(&bb);
 	return ret;
