@@ -25,6 +25,7 @@
 #include "cntlr_map.h"
 #include "cntlr_tlv.h"
 #include "steer.h"
+#include "sta.h"
 #include "wifi_dataelements.h"
 
 
@@ -1149,29 +1150,89 @@ struct cmdu_buff *cntlr_gen_client_steer_request(struct controller *c,
 						 bool is_mandate)
 {
 	struct cmdu_buff *frm;
+	struct node *n;
 	uint16_t mid = 0;
 	int ret;
 
+	n = cntlr_find_node(c, origin);
+	if (!n) {
+		cntlr_warn(LOG_STEER, "%s: Could not find node " MACFMT "\n",
+			  __func__, MAC2STR(origin));
+		return NULL;
+	}
+
 	frm = cmdu_alloc_simple(CMDU_CLIENT_STEERING_REQUEST, &mid);
 	if (!frm) {
-		cntlr_err(LOG_STEER,
+		cntlr_warn(LOG_STEER,
 			   "%s: err = -ENOMEM, Failed to generate cmdu for steering sta!\n",
 			   __func__);
 		return NULL;
 	}
 
-	cntlr_dbg(LOG_STEER, "%s: sta = " MACFMT "\n", __func__, MAC2STR(stas[0]));
-	ret = cntlr_gen_tlv_steer_request(c, frm,
-					  MAP_TLV_STEERING_REQUEST,
-					  bssid,
-					  steer_timeout,
-					  sta_nr, stas,
-					  bssid_nr, target_bssid,
-					  btm_abridged, btm_disassoc_imminent,
-					  btm_disassoc_timeout, mbo_reason,
-					  is_mandate);
-	if (ret)
-		goto error;
+	if (n->map_profile >= MULTIAP_PROFILE_2) {
+		/* Profile-2: Separate STAs into agile and non-agile groups */
+		uint8_t agile_stas[sta_nr][6];
+		uint8_t non_agile_stas[sta_nr][6];
+		uint32_t agile_count = 0;
+		uint32_t non_agile_count = 0;
+		int i;
+
+		for (i = 0; i < sta_nr; i++) {
+			struct sta *s = cntlr_find_sta(c->sta_table, stas[i]);
+
+			cntlr_dbg(LOG_STEER, "%s: sta[%u] = " MACFMT "\n",
+				  __func__, i, MAC2STR(stas[i]));
+
+			if (s && sta_is_agile_multiband(s))
+				memcpy(agile_stas[agile_count++], stas[i], 6);
+			else
+				memcpy(non_agile_stas[non_agile_count++], stas[i], 6);
+		}
+
+		if (non_agile_count > 0) {
+			cntlr_dbg(LOG_STEER, "%s: Generating Steering Request TLV for %u non-agile STA(s)\n",
+				  __func__, non_agile_count);
+			ret = cntlr_gen_tlv_steer_request(c, frm,
+							  bssid,
+							  steer_timeout,
+							  non_agile_count, non_agile_stas,
+							  bssid_nr, target_bssid,
+							  btm_abridged, btm_disassoc_imminent,
+							  btm_disassoc_timeout,
+							  is_mandate);
+			if (ret)
+				goto error;
+		}
+
+		if (agile_count > 0) {
+			cntlr_dbg(LOG_STEER, "%s: Generating Profile-2 TLV for %u agile STA(s)\n",
+				  __func__, agile_count);
+			ret = cntlr_gen_tlv_profile2_steer_request(c, frm,
+								   bssid,
+								   steer_timeout,
+								   agile_count, agile_stas,
+								   bssid_nr, target_bssid,
+								   btm_abridged, btm_disassoc_imminent,
+								   btm_disassoc_timeout, mbo_reason,
+								   is_mandate);
+			if (ret)
+				goto error;
+		}
+	} else {
+		cntlr_dbg(LOG_STEER,
+			  "%s: Agent doesn't support Profile-2, using Steering Request TLV for all %u STA(s)\n",
+			  __func__, sta_nr);
+		ret = cntlr_gen_tlv_steer_request(c, frm,
+						  bssid,
+						  steer_timeout,
+						  sta_nr, stas,
+						  bssid_nr, target_bssid,
+						  btm_abridged, btm_disassoc_imminent,
+						  btm_disassoc_timeout,
+						  is_mandate);
+		if (ret)
+			goto error;
+	}
 
 	memcpy(frm->origin, origin, 6);
 	cmdu_put_eom(frm);

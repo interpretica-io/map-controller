@@ -71,13 +71,22 @@ int cntlr_gen_channel_scan_req(struct controller *c, struct cmdu_buff *frm,
 		struct scan_req_data *req_data);
 
 int cntlr_gen_tlv_steer_request(struct controller *c,
-				struct cmdu_buff *frm, uint8_t tlv_type,
+				struct cmdu_buff *frm,
 				uint8_t *bssid, uint32_t steer_op_window,
 				uint32_t num_sta, uint8_t stas[][6],
 				uint32_t num_target_bssid, uint8_t target_bssid[][6],
 				bool btm_abridged, bool btm_disassoc_imminent,
-				uint32_t btm_disassoc_timeout, uint8_t mbo_reason,
+				uint32_t btm_disassoc_timeout,
 				bool is_mandate);
+
+int cntlr_gen_tlv_profile2_steer_request(struct controller *c,
+					 struct cmdu_buff *frm,
+					 uint8_t *bssid, uint32_t steer_op_window,
+					 uint32_t num_sta, uint8_t stas[][6],
+					 uint32_t num_target_bssid, uint8_t target_bssid[][6],
+					 bool btm_abridged, bool btm_disassoc_imminent,
+					 uint32_t btm_disassoc_timeout, uint8_t mbo_reason,
+					 bool is_mandate);
 
 int cntlr_gen_tlv_assoc_ctrl_request(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *bssid,

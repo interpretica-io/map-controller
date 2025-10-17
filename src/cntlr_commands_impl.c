@@ -1535,27 +1535,22 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 
 	if (!hwaddr_is_zero(target_bssid)) {
 		if (!hwaddr_is_zero(sta)) {
-			uint8_t stas[1][6] = {0};
-			uint8_t tbssid[1][6] = {0};
 			struct sta *s = cntlr_find_sta(c->sta_table, sta);
 
 			if (!s)
 				return -EINVAL;
 
-			memcpy(stas[0], sta, 6);
-			memcpy(tbssid[0], target_bssid, 6);
-
 			/* prepare Client Steer Request */
 			cmdu = cntlr_gen_client_steer_request(c, agent,
 							      s->bssid,
 							      steer_op_window,
-							      1, stas,
-							      1, tbssid,
+							      1, (uint8_t (*)[6])sta,
+							      1, (uint8_t (*)[6])target_bssid,
 							      btm_abridged,
 							      btm_disassoc_imminent,
 							      btm_disassoc_tmo,
 							      mbo_reason,
-							      1);
+							      true);
 			if (!cmdu) {
 				warn("%s: Error generating steer CMDU\n", __func__);
 				return -1;
@@ -1662,7 +1657,6 @@ int COMMAND(steer_op)(void *priv, void *args, void *out)
 		mbo_reason = (uint8_t)blobmsg_get_u32(tb[STEER_OP_ATTR_MBO_REASON]);
 
 	if (!hwaddr_is_zero(sta)) {
-		uint8_t stas[1][6] = {0};
 		struct sta *s = cntlr_find_sta(c->sta_table, sta);
 
 		if (!s)
@@ -1674,19 +1668,17 @@ int COMMAND(steer_op)(void *priv, void *args, void *out)
 			return -EINVAL;
 		}
 
-		memcpy(stas[0], sta, 6);
-
 		/* prepare Client Steer Request */
 		cmdu = cntlr_gen_client_steer_request(c, agent,
 						      hwaddr_is_zero(bssid) ? s->bssid : bssid,
 						      steer_op_window,
-						      1, stas,
+						      1, (uint8_t (*)[6])sta,
 						      0, NULL,
 						      btm_abridged,
 						      btm_disassoc_imminent,
 						      btm_disassoc_tmo,
 						      mbo_reason,
-						      0);
+						      false);
 		if (!cmdu) {
 			warn("%s: Error generating steer CMDU\n", __func__);
 			return -1;

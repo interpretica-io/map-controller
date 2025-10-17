@@ -634,14 +634,15 @@ int cntlr_gen_backhaul_steer_req(struct controller *c, struct cmdu_buff *frm,
 	return 0;
 }
 
-int cntlr_gen_tlv_steer_request(struct controller *c,
-				struct cmdu_buff *frm, uint8_t tlv_type,
-				uint8_t *bssid, uint32_t steer_op_window,
-				uint32_t num_sta, uint8_t stas[][6],
-				uint32_t num_target_bssid, uint8_t target_bssid[][6],
-				bool btm_abridged, bool btm_disassoc_imminent,
-				uint32_t btm_disassoc_timeout, uint8_t mbo_reason,
-				bool is_mandate)
+static int _cntlr_gen_tlv_steer_request(struct controller *c,
+					struct cmdu_buff *frm,
+					uint8_t tlv_type,
+					uint8_t *bssid, uint32_t steer_op_window,
+					uint32_t num_sta, uint8_t stas[][6],
+					uint32_t num_target_bssid, uint8_t target_bssid[][6],
+					bool btm_abridged, bool btm_disassoc_imminent,
+					uint32_t btm_disassoc_timeout, uint8_t mbo_reason,
+					bool is_mandate)
 {
 	struct tlv_steer_request *st;
 	struct steer_target_bss *tbss;
@@ -650,12 +651,12 @@ int cntlr_gen_tlv_steer_request(struct controller *c,
 	int ret;
 	int i;
 
-
 	t = cmdu_reserve_tlv(frm, 512);
 	if (!t)
 		return -1;
 
 	t->type = tlv_type;
+
 	st = (struct tlv_steer_request *)t->data;
 	memcpy(st->bssid, bssid, 6);
 
@@ -718,6 +719,44 @@ int cntlr_gen_tlv_steer_request(struct controller *c,
 	}
 
 	return 0;
+}
+
+int cntlr_gen_tlv_steer_request(struct controller *c,
+				struct cmdu_buff *frm,
+				uint8_t *bssid, uint32_t steer_op_window,
+				uint32_t num_sta, uint8_t stas[][6],
+				uint32_t num_target_bssid, uint8_t target_bssid[][6],
+				bool btm_abridged, bool btm_disassoc_imminent,
+				uint32_t btm_disassoc_timeout,
+				bool is_mandate)
+{
+	return _cntlr_gen_tlv_steer_request(c, frm,
+					    MAP_TLV_STEERING_REQUEST,
+					    bssid, steer_op_window,
+					    num_sta, stas,
+					    num_target_bssid, target_bssid,
+					    btm_abridged, btm_disassoc_imminent,
+					    btm_disassoc_timeout, 0,
+					    is_mandate);
+}
+
+int cntlr_gen_tlv_profile2_steer_request(struct controller *c,
+					  struct cmdu_buff *frm,
+					  uint8_t *bssid, uint32_t steer_op_window,
+					  uint32_t num_sta, uint8_t stas[][6],
+					  uint32_t num_target_bssid, uint8_t target_bssid[][6],
+					  bool btm_abridged, bool btm_disassoc_imminent,
+					  uint32_t btm_disassoc_timeout, uint8_t mbo_reason,
+					  bool is_mandate)
+{
+	return _cntlr_gen_tlv_steer_request(c, frm,
+					    MAP_TLV_PROFILE2_STEERING_REQ,
+					    bssid, steer_op_window,
+					    num_sta, stas,
+					    num_target_bssid, target_bssid,
+					    btm_abridged, btm_disassoc_imminent,
+					    btm_disassoc_timeout, mbo_reason,
+					    is_mandate);
 }
 
 int cntlr_gen_tlv_assoc_ctrl_request(struct controller *c,
