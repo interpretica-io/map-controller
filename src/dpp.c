@@ -77,6 +77,7 @@ int zerotouch_append_keyfile(struct controller *c, char *keystr)
 {
 	struct json_object *key_json = NULL, *arr = NULL;
 	struct json_object *val;
+	int rc = ZT_PASSPHRASE_ADD_ERROR;
 	int rv, len, i;
 
 	key_json = json_object_from_file(ZEROTOUCH_KEYFILE);
@@ -121,6 +122,7 @@ int zerotouch_append_keyfile(struct controller *c, char *keystr)
 		if (p && strcmp(p, keystr) == 0) {
 			dbg("%s: key '%s' already exists, skipping\n",
 			__func__, keystr);
+			rc = ZT_PASSPHRASE_ADD_EXISTS;
 			goto out_put_json;
 		}
 	}
@@ -138,10 +140,13 @@ int zerotouch_append_keyfile(struct controller *c, char *keystr)
 	else
 		dbg("%s: appended key '%s' successfully\n", __func__, keystr);
 
+	json_object_put(key_json);
+	return ZT_PASSPHRASE_ADD_SUCCESS;
+
 out_put_json:
 	json_object_put(key_json);
 out:
-	return 0;
+	return rc;
 }
 #endif
 

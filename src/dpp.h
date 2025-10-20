@@ -21,6 +21,10 @@ struct controller;
 #define ZEROTOUCH_KEYFILE "/etc/multiap/.zt-keys.json"
 #endif
 
+#define ZT_PASSPHRASE_ADD_SUCCESS       0
+#define ZT_PASSPHRASE_ADD_EXISTS        1
+#define ZT_PASSPHRASE_ADD_ERROR        -1
+
 enum dpp_event;
 
 const char *dpp_frame_type2str(uint8_t type);

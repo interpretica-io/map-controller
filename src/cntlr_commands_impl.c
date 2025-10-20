@@ -3336,7 +3336,7 @@ int COMMAND(zerotouch_set_key)(void *priv, void *args, void *out)
 
 	ret = controller_command_parse("zerotouch_set_key", args, tb);
 	if (ret) {
-		err("%s: Error (ret = %d)\n", __func__, ret);
+		warn("%s: Error (ret = %d)\n", __func__, ret);
 		return -EINVAL;
 	}
 
@@ -3346,12 +3346,22 @@ int COMMAND(zerotouch_set_key)(void *priv, void *args, void *out)
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
-	zerotouch_append_keyfile(c, keystr);
+	ret = zerotouch_append_keyfile(c, keystr);
+	if (ret == ZT_PASSPHRASE_ADD_ERROR) {
+		warn("%s: Failed to append key, Error\n", __func__);
+		return -EINVAL;
+	} else if (ret == ZT_PASSPHRASE_ADD_EXISTS) {
+		blobmsg_add_string(bb, "status", "fail");
+		blobmsg_add_string(bb, "reason", "key exists");
+		ret = 0;
+		goto out;
+	}
+
 	plugin = cntlr_lookup_plugin(c, "zerotouch");
 	if (plugin)
 		plugin->process(plugin->priv, keystr, 0);
-
 	blobmsg_add_string(bb, "status", !!plugin ? "ok" : "fail");
+out:
 	return ret;
 }
 #endif
