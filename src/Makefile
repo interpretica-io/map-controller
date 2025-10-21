@@ -21,6 +21,7 @@ OBJS = \
 	sta.o \
 	mactable.o \
 	topology.o \
+	cntlr_apis.o \
 	cntlr_commands.o \
 	cntlr_commands_impl.o \
 	cntlr_ubus.o \

@@ -267,9 +267,10 @@ enum channel_acs_attrs {
  * @ingroup cmdattrs
  * @STEER_ATTR_AGENT: Agent's AL-address.
  * @STEER_ATTR_STA: STA's macaddress.
- * @STEER_ATTR_FROM_BSSID: Source BSSID in Agent.
  * @STEER_ATTR_TARGET_AGENT: Target Agent's AL-address.
+ * @STEER_ATTR_TARGET_BAND: Target band (2, 5, or 6).
  * @STEER_ATTR_TARGET_BSSID: Target BSSID.
+ * @STEER_ATTR_FROM_BSSID: Source BSSID in Agent.
  * @STEER_ATTR_BTM_ABRIDGED: Abridged bit in bssinfo of BTM Request.
  * @STEER_ATTR_DISASSOC_TIMEOUT: Disassoc Immenent and Disassoc timer in TUs.
  * @STEER_ATTR_MBO_REASON: Transition reason code for Agile Multiband STA.
@@ -278,9 +279,10 @@ enum channel_acs_attrs {
 enum steer_attrs {
 	STEER_ATTR_AGENT,
 	STEER_ATTR_STA,
-	STEER_ATTR_FROM_BSSID,
 	STEER_ATTR_TARGET_AGENT,
+	STEER_ATTR_TARGET_BAND,
 	STEER_ATTR_TARGET_BSSID,
+	STEER_ATTR_FROM_BSSID,
 	STEER_ATTR_BTM_ABRIDGED,
 	STEER_ATTR_DISASSOC_TIMEOUT,
 	STEER_ATTR_MBO_REASON,

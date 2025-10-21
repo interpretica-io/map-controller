@@ -437,7 +437,7 @@ DEFINE_ATTR(steer) = {
 			.name = "agent",
 			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "AL-address of Agent to which the STA is connected to",
+		.help = "AL-address of Agent to which the STA is connected to (optional; auto-determined from 'sta' if not specified)",
 	},
 	[STEER_ATTR_STA] = {
 		.optional = 0,
@@ -447,29 +447,37 @@ DEFINE_ATTR(steer) = {
 		},
 		.help = "macaddress of STA to be steered",
 	},
-	[STEER_ATTR_FROM_BSSID] = {
-		.optional = 1,
-		.pol = {
-			.name = "src_bssid",
-			.type = BLOBMSG_TYPE_STRING,
-		},
-		.help = "source BSSID (may be specified when sta is wildcard, or not specified)",
-	},
 	[STEER_ATTR_TARGET_AGENT] = {
 		.optional = 1,
 		.pol = {
 			.name = "target_agent",
 			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "target Agent's AL-address (optional when 'target_bssid' is specified)",
+		.help = "target Agent's AL-address (required if 'target_bssid' is not specified; used with 'band' to auto-determine target_bssid)",
+	},
+	[STEER_ATTR_TARGET_BAND] = {
+		.optional = 1,
+		.pol = {
+			.name = "target_band",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "target band (2, 5, or 6); used with 'target_agent' to auto-determine target_bssid when 'target_bssid' is not specified",
 	},
 	[STEER_ATTR_TARGET_BSSID] = {
-		.optional = 0,
+		.optional = 1,
 		.pol = {
 			.name = "target_bssid",
 			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "target BSSID",
+		.help = "target BSSID (required if 'target_agent'+'band' are not specified)",
+	},
+	[STEER_ATTR_FROM_BSSID] = {
+		.optional = 1,
+		.pol = {
+			.name = "src_bssid",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "source BSSID (optional; auto-determined from 'sta' if not specified)",
 	},
 	[STEER_ATTR_BTM_ABRIDGED] = {
 		.optional = 1,

@@ -21,6 +21,7 @@
 
 #include "utils/debug.h"
 #include "cntlr.h"
+#include "cntlr_apis.h"
 #include "acs.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_commands.h"
@@ -1508,16 +1509,98 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 			return -EINVAL;
 	}
 
-	if (tb[STEER_ATTR_TARGET_BSSID]) {
-		strncpy(tbssidstr, blobmsg_data(tb[STEER_ATTR_TARGET_BSSID]), sizeof(tbssidstr) - 1);
-		if (!hwaddr_aton(tbssidstr, target_bssid))
-			return -EINVAL;
-	}
-
 	if (tb[STEER_ATTR_TARGET_AGENT]) {
 		strncpy(tagentstr, blobmsg_data(tb[STEER_ATTR_TARGET_AGENT]), sizeof(tagentstr) - 1);
 		if (!hwaddr_aton(tagentstr, target_agent))
 			return -EINVAL;
+	}
+
+	if (tb[STEER_ATTR_TARGET_BSSID]) {
+		strncpy(tbssidstr, blobmsg_data(tb[STEER_ATTR_TARGET_BSSID]), sizeof(tbssidstr) - 1);
+		if (!hwaddr_aton(tbssidstr, target_bssid))
+			return -EINVAL;
+	} else if (tb[STEER_ATTR_TARGET_AGENT]) {
+		/* Auto-determine target_bssid from target_agent + band */
+		struct node *target_node;
+		struct netif_radio *r;
+		struct netif_iface *iface;
+		enum wifi_band target_band;
+		bool found = false;
+
+		if (tb[STEER_ATTR_TARGET_BAND]) {
+			uint8_t band_val = (uint8_t)blobmsg_get_u32(tb[STEER_ATTR_TARGET_BAND]);
+
+			target_band = wifi_freqband_to_band(band_val);
+			if (target_band == 0) {
+				err("%s: Invalid band %u (must be 2, 5, or 6)\n", __func__, band_val);
+				return -EINVAL;
+			}
+		} else if (!hwaddr_is_zero(sta)) {
+			/* Infer band from STA's current connection */
+			struct sta *s = cntlr_find_sta(c->sta_table, sta);
+
+			if (!s) {
+				err("%s: STA " MACFMT " not found\n", __func__, MAC2STR(sta));
+				return -EINVAL;
+			}
+
+			target_band = cntlr_get_bss_band(c, s->bssid);
+			if (target_band == BAND_UNKNOWN) {
+				err("%s: Cannot determine STA's current band\n", __func__);
+				return -EINVAL;
+			}
+		} else {
+			err("%s: target_agent requires either target_band or sta parameter\n", __func__);
+			return -EINVAL;
+		}
+
+		target_node = cntlr_find_node(c, target_agent);
+		if (!target_node) {
+			err("%s: Target agent " MACFMT " not found\n", __func__, MAC2STR(target_agent));
+			return -EINVAL;
+		}
+
+		/* Find a fronthaul BSS on target agent in the specified band with matching SSID */
+		if (!hwaddr_is_zero(sta)) {
+			struct sta *s = cntlr_find_sta(c->sta_table, sta);
+
+			if (!s) {
+				err("%s: STA " MACFMT " not found\n", __func__, MAC2STR(sta));
+				return -EINVAL;
+			}
+
+			list_for_each_entry(r, &target_node->radiolist, list) {
+				if (r->radio_el->band != target_band)
+					continue;
+
+				list_for_each_entry(iface, &r->iflist, list) {
+					if (!iface->bss || !iface->bss->is_fbss)
+						continue;
+
+					/* Match SSID if STA is connected */
+					if (s->ssidlen > 0 &&
+					    (iface->bss->ssidlen != s->ssidlen ||
+					     memcmp(iface->bss->ssid, s->ssid, s->ssidlen)))
+						continue;
+
+					/* Found a matching fronthaul BSS */
+					memcpy(target_bssid, iface->bss->bssid, 6);
+					found = true;
+					break;
+				}
+				if (found)
+					break;
+			}
+		}
+
+		if (!found) {
+			err("%s: No suitable target BSSID found on agent " MACFMT " band %d\n",
+			    __func__, MAC2STR(target_agent), target_band);
+			return -EINVAL;
+		}
+
+		dbg("%s: Auto-determined target_bssid " MACFMT " from agent " MACFMT " band %d\n",
+		    __func__, MAC2STR(target_bssid), MAC2STR(target_agent), target_band);
 	}
 
 	if (tb[STEER_ATTR_BTM_ABRIDGED])
@@ -1531,7 +1614,6 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 
 	if (tb[STEER_ATTR_MBO_REASON])
 		mbo_reason = (uint8_t)blobmsg_get_u32(tb[STEER_ATTR_MBO_REASON]);
-
 
 	if (!hwaddr_is_zero(target_bssid)) {
 		if (!hwaddr_is_zero(sta)) {
@@ -1563,26 +1645,13 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 							255);
 
 		} else {
-			/* select all STAs of Agent in the same band as target_bssid */
-			struct netif_iface *tfbss = cntlr_find_iface(c, target_bssid);
-
-			if (tfbss) {
-				//tfbss->band;
-				//TODO
-			}
-		}
-	} else if (!hwaddr_is_zero(target_agent)) {
-		if (!hwaddr_is_zero(sta)) {
-			/* find sta band and get target_bssid from target_agent */
-		} else {
-			/* wildcard sta + wildcard target_bssid => steer all
-			 * STAs from Agent node to respective target BSSIDs of
-			 * target_agent. This combination is not supported now.
-			 */
+			/* TODO: select all STAs of Agent in the same band as target_bssid */
+			err("%s: Steering without specific STA not yet supported\n", __func__);
 			return -EINVAL;
 		}
 	} else {
-		/* wildcard target_agent + wildcard target_bssid */
+		/* Should not reach here due to validation at beginning */
+		err("%s: Invalid steer parameters\n", __func__);
 		return -EINVAL;
 	}
 

@@ -888,6 +888,7 @@ struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 	n = cntlr_find_iface(c, macaddr);
 	if (n) {
 		n->bss->enabled = true;
+		n->radio = r;
 		return n;
 	}
 
@@ -919,6 +920,7 @@ struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 	n->bss->enabled = true;
 	list_add(&n->list, &r->iflist);
 	n->agent = r->agent;
+	n->radio = r;
 
 #if (EASYMESH_VERSION >= 6)
 	/* send channel selection request to propagate puncture bitmap */
