@@ -24,6 +24,7 @@
 #include <json-c/json.h>
 #include <ctype.h>
 #include <i1905_wsc.h>
+#include <libubox/blobmsg.h>
 
 #include "debug.h"
 
@@ -666,4 +667,22 @@ int time_str_to_sec(const char *val)
 	}
 
 	return timeout;
+}
+
+struct blob_attr *blobmsg_array_at(const struct blob_attr *array, size_t index)
+{
+	struct blob_attr *cur_attr;
+	size_t rem, idx = 0;
+
+	if (!array || blobmsg_type(array) != BLOBMSG_TYPE_ARRAY)
+		return NULL;
+
+	blobmsg_for_each_attr(cur_attr, array, rem) {
+		if (idx == index)
+			return cur_attr;
+
+		idx++;
+	}
+
+	return NULL;
 }

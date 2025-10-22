@@ -202,6 +202,29 @@ enum channel_sel_attrs {
 };
 
 /**
+ * @enum channel_pref_req_attrs
+ * @brief Channel Preference Request attributes
+ *
+ * @ingroup cmdattrs
+ * @CHANNEL_PREF_REQ_ATTR_AGENT: Agent's AL-address.
+ * @CHANNEL_PREF_REQ_ATTR_RADIO: Radio MAC.
+ * @CHANNEL_PREF_REQ_ATTR_BAND: Radio band 2, 5 or 6.
+ * @CHANNEL_PREF_REQ_ATTR_OPCLASS: Array of operating class IDs.
+ * @CHANNEL_PREF_REQ_ATTR_CHANNEL: Array of channel lists (one nested array per opclass).
+ * @CHANNEL_PREF_REQ_ATTR_PREF: Array of preference values (one per opclass).
+ * @NUM_ATTRS_CHANNEL_PREF_REQ: Number of Channel Preference request attributes.
+ */
+enum channel_pref_req_attrs {
+	CHANNEL_PREF_REQ_ATTR_AGENT,
+	CHANNEL_PREF_REQ_ATTR_RADIO,
+	CHANNEL_PREF_REQ_ATTR_BAND,
+	CHANNEL_PREF_REQ_ATTR_OPCLASS,
+	CHANNEL_PREF_REQ_ATTR_CHANNEL,
+	CHANNEL_PREF_REQ_ATTR_PREF,
+	NUM_ATTRS_CHANNEL_PREF_REQ
+};
+
+/**
  * @enum channel_clearing_attrs
  * @brief DFS Channel clearing attributes
  *

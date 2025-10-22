@@ -1042,14 +1042,12 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	/* Get agent */
 	strncpy(agent, blobmsg_data(tb[CHANNEL_SEL_ATTR_AGENT]), sizeof(agent) - 1);
 	if (!hwaddr_aton(agent, agent_mac)) {
 		err("%s: agent_mac error\n", __func__);
 		return -EINVAL;
 	}
 
-	/* Get radio */
 	strncpy(radio, blobmsg_data(tb[CHANNEL_SEL_ATTR_RADIO]), sizeof(radio) - 1);
 	if (!hwaddr_aton(radio, radio_mac)) {
 		err("%s: radio_mac error\n", __func__);
@@ -1062,7 +1060,6 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	/* Get channel/bandwidth */
 	channel = blobmsg_get_u32(tb[CHANNEL_SEL_ATTR_CHANNEL]);
 
 	if (tb[CHANNEL_SEL_ATTR_BANDWIDTH])
@@ -1097,7 +1094,6 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 	mid = send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
-	/* reply with mid */
 	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
 	if (mid != 0xffff)
 		blobmsg_add_u32(bb, "mid", mid);
@@ -1105,6 +1101,226 @@ int COMMAND(send_channel_sel)(void *priv, void *args, void *out)
 	return mid != 0xffff ? 0 : -1;
 }
 
+int COMMAND(send_channel_pref)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_CHANNEL_PREF_REQ];
+	struct blob_attr *opclass_arr, *channel_arr, *pref_arr;
+	struct wifi_radio_opclass_entry *op_entry;
+	struct wifi_radio_opclass opclass = {0};
+	uint8_t agent_mac[6] = {0}, radio_mac[6] = {0};
+	char agent[18] = {0}, radio[18] = {0};
+	struct netif_radio *r = NULL;
+	struct node *n = NULL;
+	struct cmdu_buff *cmdu;
+	uint16_t mid = 0xffff;
+	int opclass_count, channel_count, pref_count;
+	int idx = 0, band, ret, i;
+
+	ret = controller_command_parse("send_channel_pref", args, tb);
+	if (ret) {
+		err("%s: parse error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	if (!tb[CHANNEL_PREF_REQ_ATTR_RADIO] && !tb[CHANNEL_PREF_REQ_ATTR_BAND]) {
+		dbg("%s: either radioid or band must be specified\n", __func__);
+		return -EINVAL;
+	}
+
+	strncpy(agent, blobmsg_data(tb[CHANNEL_PREF_REQ_ATTR_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac)) {
+		err("%s: invalid agent MAC\n", __func__);
+		return -EINVAL;
+	}
+
+	n = cntlr_find_node(c, agent_mac);
+	if (!n) {
+		err("%s: find node (%s) error\n", __func__, agent);
+		return -EINVAL;
+	}
+
+	if (tb[CHANNEL_PREF_REQ_ATTR_RADIO]) {
+		strncpy(radio, blobmsg_data(tb[CHANNEL_PREF_REQ_ATTR_RADIO]), sizeof(radio) - 1);
+		if (!hwaddr_aton(radio, radio_mac)) {
+			err("%s: invalid radio MAC\n", __func__);
+			return -EINVAL;
+		}
+
+		r = cntlr_find_radio(c, radio_mac);
+		if (!r) {
+			err("%s: find radio (%s) error\n", __func__, radio);
+			return -EINVAL;
+		}
+	} else if (tb[CHANNEL_PREF_REQ_ATTR_BAND]) {
+		band = blobmsg_get_u32(tb[CHANNEL_PREF_REQ_ATTR_BAND]);
+		if (band != 2 && band != 5 && band != 6) {
+			err("%s: invalid radio band (%d)\n", __func__, band);
+			return -EINVAL;
+		}
+
+		r = cntlr_find_radio_in_node_by_band(c, n, wifi_freqband_to_band(band));
+		if (!r || !r->radio_el) {
+			err("%s: find radio error\n", __func__);
+			return -EINVAL;
+		}
+
+		memcpy(radio_mac, r->radio_el->macaddr, 6);
+	}
+
+	opclass_arr = tb[CHANNEL_PREF_REQ_ATTR_OPCLASS];
+	channel_arr = tb[CHANNEL_PREF_REQ_ATTR_CHANNEL];
+	pref_arr = tb[CHANNEL_PREF_REQ_ATTR_PREF];
+
+	if ((!opclass_arr && !channel_arr) || !pref_arr) {
+		err("%s: either opclass or channel must be specified, and pref must be specified\n", __func__);
+		return -EINVAL;
+	}
+
+	opclass_count = opclass_arr ? blobmsg_check_array(opclass_arr, BLOBMSG_TYPE_INT32) : 0;
+	channel_count = channel_arr ? blobmsg_check_array(channel_arr, BLOBMSG_TYPE_ARRAY) : 0;
+	pref_count = blobmsg_check_array(pref_arr, BLOBMSG_TYPE_INT32);
+	if ((opclass_arr && opclass_count != pref_count) ||
+		(channel_arr && channel_count != pref_count)) {
+		err("%s: inconsistent array lengths\n", __func__);
+		return -EINVAL;
+	}
+
+	/* Copy supported opclasses and clear all preferences */
+	memcpy(&opclass, &r->radio_el->supp_opclass, sizeof(opclass));
+	wifi_opclass_set_preferences(&opclass, 0x0);
+
+	if (opclass_arr && !channel_arr) { /* Case 1: opclass only (no channel array) */
+		for (idx = 0; idx < pref_count; idx++) {
+			struct blob_attr *cur_op, *cur_pref;
+			uint8_t in_op, in_pref;
+
+			/* Get nested opclass array by idx */
+			cur_op = blobmsg_array_at(opclass_arr, idx);
+			in_op = blobmsg_get_u32(cur_op);
+
+			/* Get nested preference by idx */
+			cur_pref = blobmsg_array_at(pref_arr, idx);
+			in_pref = blobmsg_get_u32(cur_pref);
+
+			/* Find matching opclass in our copy */
+			op_entry = wifi_opclass_find_entry(&opclass, in_op);
+			if (!op_entry) {
+				err("%s: opclass (%u) not supported\n", __func__, in_op);
+				return -EINVAL;
+			}
+
+			/* Apply same preference to all channels in this opclass */
+			for (i = 0; i < op_entry->num_channel; i++)
+				op_entry->channel[i].preference = in_pref << 4;
+		}
+	} else if (!opclass_arr && channel_arr) { /* Case 2: channel only (no opclass array) */
+		for (idx = 0; idx < pref_count; idx++) {
+			struct blob_attr *cur_pref, *cur_chs, *ch_attr;
+			uint8_t in_ch, in_pref;
+			size_t ch_rem;
+
+			/* Get nested channel array by idx */
+			cur_chs = blobmsg_array_at(channel_arr, idx);
+
+			/* Get nested preference by idx */
+			cur_pref = blobmsg_array_at(pref_arr, idx);
+			in_pref = blobmsg_get_u32(cur_pref);
+
+			/* Iterate each channel */
+			blobmsg_for_each_attr(ch_attr, cur_chs, ch_rem) {
+				struct wifi_radio_opclass_channel *channel_entry;
+				bool ch_found = false;
+
+				if (blobmsg_type(ch_attr) != BLOBMSG_TYPE_INT32) {
+					err("%s: invalid channel type\n", __func__);
+					return -EINVAL;
+				}
+
+				in_ch = blobmsg_get_u32(ch_attr);
+
+				/* Apply to every opclass that supports this channel */
+				for (i = 0; i < opclass.num_opclass; i++) {
+					/* Find matching channel in opclass */
+					channel_entry = wifi_opclass_find_channel(&opclass.opclass[i], in_ch);
+					if (channel_entry) {
+						channel_entry->preference = in_pref << 4;
+						ch_found = true;
+					}
+				}
+
+				if (!ch_found) {
+					err("%s: channel (%u) not found in any opclass\n", __func__, in_ch);
+					return -EINVAL;
+				}
+			}
+		}
+	} else { /* Case 3: both opclass and channel arrays present */
+		for (idx = 0; idx < pref_count; idx++) {
+			struct blob_attr *cur_op, *cur_pref, *cur_chs, *ch_attr;
+			uint8_t in_op, in_ch, in_pref;
+			size_t ch_rem;
+
+			/* Get nested opclass array by idx */
+			cur_op = blobmsg_array_at(opclass_arr, idx);
+			in_op = blobmsg_get_u32(cur_op);
+
+			/* Get nested channel array for this opclass */
+			cur_chs = blobmsg_array_at(channel_arr, idx);
+
+			/* Get nested preference by idx */
+			cur_pref = blobmsg_array_at(pref_arr, idx);
+			in_pref = blobmsg_get_u32(cur_pref);
+
+			/* Find matching opclass in our copy */
+			op_entry = wifi_opclass_find_entry(&opclass, in_op);
+			if (!op_entry) {
+				err("%s: opclass (%u) not supported \n", __func__, in_op);
+				return -EINVAL;
+			}
+
+			/* Iterate each channel for this opclass */
+			blobmsg_for_each_attr(ch_attr, cur_chs, ch_rem) {
+				struct wifi_radio_opclass_channel *channel_entry;
+
+				if (blobmsg_type(ch_attr) != BLOBMSG_TYPE_INT32) {
+					err("%s: invalid channel type for opclass (%u) \n", __func__, in_op);
+					return -EINVAL;
+				}
+
+				in_ch = blobmsg_get_u32(ch_attr);
+
+				/* Find matching channel in opclass */
+				channel_entry = wifi_opclass_find_channel(op_entry, in_ch);
+				if (!channel_entry) {
+					err("%s: channel (%u) not supported by opclass (%u) \n", __func__, in_ch, in_op);
+					return -EINVAL;
+				}
+
+				channel_entry->preference = in_pref << 4;
+			}
+		}
+	}
+
+	wifi_opclass_dump_ex(&opclass, "send_channel_pref", radio_mac, false);
+
+	cmdu = cntlr_gen_channel_sel_request(c, agent_mac, radio_mac, &opclass);
+	if (!cmdu) {
+		err("%s: gen_channel_sel_request() error\n", __func__);
+		return -1;
+	}
+
+	cmdu_put_eom(cmdu);
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
+	if (mid != 0xffff)
+		blobmsg_add_u32(bb, "mid", mid);
+
+	return mid != 0xffff ? 0 : -1;
+}
 
 int COMMAND(trigger_channel_clearing)(void *priv, void *args, void *out)
 {

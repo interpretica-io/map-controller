@@ -242,6 +242,57 @@ DEFINE_ATTR(send_channel_sel) = {
 	},
 };
 
+DEFINE_ATTR(send_channel_pref) = {
+	[CHANNEL_PREF_REQ_ATTR_AGENT] = {
+		.optional = 0,
+		.pol = {
+			.name = "agent",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "AL-address of Agent to which Channel Preference Request is to be sent",
+	},
+	[CHANNEL_PREF_REQ_ATTR_RADIO] = {
+		.optional = 1,
+		.pol = {
+			.name = "radioid",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "Radio-ID or radio MAC address in Agent",
+	},
+	[CHANNEL_PREF_REQ_ATTR_BAND] = {
+		.optional = 1,
+		.pol = {
+			.name = "band",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "radio frequency band used to identify the target radio. Valid values are 2, 5 or 6 for 2.4, 5 or 6 GHz respectively",
+	},
+	[CHANNEL_PREF_REQ_ATTR_OPCLASS] = {
+		.optional = 1,
+		.pol = {
+			.name = "opclass",
+			.type = BLOBMSG_TYPE_ARRAY,
+		},
+		.help = "Array of operating class IDs",
+	},
+	[CHANNEL_PREF_REQ_ATTR_CHANNEL] = {
+		.optional = 1,
+		.pol = {
+			.name = "channel",
+			.type = BLOBMSG_TYPE_ARRAY,
+		},
+		.help = "Array of arrays, each containing channel numbers for a given opclass",
+	},
+	[CHANNEL_PREF_REQ_ATTR_PREF] = {
+		.optional = 0,
+		.pol = {
+			.name = "pref",
+			.type = BLOBMSG_TYPE_ARRAY,
+		},
+		.help = "Array of preference values, one per opclass",
+	},
+};
+
 DEFINE_ATTR(trigger_channel_clearing) = {
 	[CHANNEL_CLEARING_ATTR_AGENT] = {
 		.optional = 1,
@@ -1048,6 +1099,7 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(query_channel_pref, "Send Channel Preference Query to Agent(s)"),
 	CNTLR_CMD(query_beacon_metrics, "Send Beacon Metrics Query to Agent"),
 	CNTLR_CMD(send_channel_sel, "Send Channel Selection Request to Agent"),
+	CNTLR_CMD(send_channel_pref, "Send Channel Preference Request to Agent"),
 	CNTLR_CMD(trigger_channel_clearing, "Trigger CAC Request in Agent for clearing DFS channels"),
 	CNTLR_CMD(trigger_acs, "Trigger ACS"),
 	CNTLR_CMD(steer, "Send STA steering request to Agent"),
