@@ -1352,24 +1352,21 @@ struct cmdu_buff *cntlr_gen_channel_sel_request(struct controller *c,
 						uint8_t *radio_id,
 						struct wifi_radio_opclass *opclass)
 {
-	struct wifi_radio_opclass_entry *entry;
 	struct wifi_radio_opclass_channel *channel;
-	struct wifi_radio_opclass empty = {};
-	int ret, offset = 0;
-	struct cmdu_buff *cmdu;
+	struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass empty = {0};
+	int opclass_num_offset, channel_num_offset;
+	int opclass_num, channel_num;
 	struct netif_radio *radio;
-	int opclass_num_offset;
-	int opclass_num;
+	struct cmdu_buff *cmdu;
+	int ch_idx, i, j, k;
+	int ret, offset = 0;
 	uint16_t mid = 0;
 	struct tlv *t;
-	int i, j;
 
 	/* Find radio and supported opclasses */
 	radio = cntlr_find_radio(c, radio_id);
-	if (!radio)
-		return NULL;
-
-	if (!radio->radio_el)
+	if (!radio || !radio->radio_el)
 		return NULL;
 
 	cmdu = cmdu_alloc_simple(CMDU_CHANNEL_SELECTION_REQ, &mid);
@@ -1395,71 +1392,69 @@ struct cmdu_buff *cntlr_gen_channel_sel_request(struct controller *c,
 		opclass = &empty;
 	}
 
-	/* Now update prefered */
-        opclass_num_offset = offset;
-        t->data[offset++] = 0;                                                  /* m */
-
 	opclass_num = 0;
-        for (i = 0; i < opclass->num_opclass; i++) {
-                entry = &opclass->opclass[i];
-                uint8_t preference;
-		int channel_offset;
-		int channel_num = 0;
+	opclass_num_offset = offset;
+	t->data[offset++] = 0;							/* m */
 
-                if (wifi_opclass_id_same_preference(opclass, entry->id, &preference)) {
-                        t->data[offset++] = entry->id;
-                        t->data[offset++] = 0;                                  /* k */
-                        t->data[offset++] = preference;
-                        opclass_num++;
-                        continue;
-                }
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
+		uint8_t preference;
 
-		if (wifi_opclass_same_preference(opclass, &preference)) {
-			/* Group disabled channels - assume other with pref=15 */
+		if (wifi_opclass_id_same_preference(opclass, entry->id, &preference)) {
+			if (((preference & CHANNEL_PREF_MASK) >> 4) == 15)
+				continue;
+
 			t->data[offset++] = entry->id;
-			channel_offset = offset;
-			t->data[offset++] = 0;                                  /* k */
-
-			for (j = 0; j < entry->num_channel; j++) {
-				channel = &entry->channel[j];
-
-				if (((channel->preference & CHANNEL_PREF_MASK) >> 4) != 0)
-					continue;
-
-				t->data[offset++] = channel->channel;
-				channel_num++;
-			}
-
-			t->data[offset++] = 0;
-			t->data[channel_offset] = channel_num;
+			t->data[offset++] = 0;					/* k */
+			t->data[offset++] = preference;
 			opclass_num++;
 			continue;
 		}
 
-		/* Setup whole opclass disabled */
-		t->data[offset++] = entry->id;
-		t->data[offset++] = 0;						/* k */
-		t->data[offset++] = 0;
-		opclass_num++;
+		for (ch_idx = 0; ch_idx < entry->num_channel; ch_idx++) {
+			channel = &entry->channel[ch_idx];
+			bool added = false;
 
-		/* Next unlock required channels */
-		for (j = 0; j < entry->num_channel; j++) {
-			channel = &entry->channel[j];
+			/* check if this preference was already handled */
+			for (j = 0; j < ch_idx; j++) {
+				if (entry->channel[j].preference == channel->preference) {
+					added = true;
+					break;
+				}
+			}
 
-			if (((channel->preference & CHANNEL_PREF_MASK) >> 4) == 0)
+			if (added || ((channel->preference & CHANNEL_PREF_MASK) >> 4) == 15)
 				continue;
 
 			t->data[offset++] = entry->id;
-			t->data[offset++] = 1;                                  /* k */
+
+			/* reserve space for channel num offset, fill later */
+			channel_num_offset = offset;
+			t->data[offset++] = 0;						/* k */
+
+			/* add the first (self) channel directly */
 			t->data[offset++] = channel->channel;
+			channel_num = 1;
+
+			/* collect remaining channels with the same preference */
+			for (k = ch_idx + 1; k < entry->num_channel; k++) {
+				if (entry->channel[k].preference != channel->preference)
+					continue;
+
+				t->data[offset++] = entry->channel[k].channel;
+				channel_num++;
+			}
+
 			t->data[offset++] = channel->preference;
+			t->data[channel_num_offset] = channel_num;	/* k */
 
 			opclass_num++;
 		}
-        }
+	}
 
-        t->data[opclass_num_offset] = opclass_num;                              /* m */
+	t->data[opclass_num_offset] = opclass_num;				/* m */
 	t->len = offset;
+
 	ret = cmdu_put_tlv(cmdu, t);
 	if (ret) {
 		warn("%s: error: cmdu_put_tlv()\n", __func__);
