@@ -7,9 +7,7 @@
 #include <stddef.h>
 
 struct uloop_fd;
-#ifdef ZEROTOUCH_DPP
 struct controller;
-#endif
 
 #define FRAME_DST_ENROLLEE(type) \
 		((type == DPP_PA_AUTHENTICATION_REQ) || \
