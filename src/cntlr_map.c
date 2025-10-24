@@ -1117,10 +1117,10 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 #ifdef USE_LIBDPP
 	void *event = NULL;
 	bool hash_known = false;
-#endif
-	bool hash_validity;
 	uint8_t hashlen;
 	uint8_t *hash;
+#endif
+	bool hash_validity;
 #endif
 	struct tlv *tv[7][TLV_MAXNUM] = {0};
 	uint8_t almacaddr[6] = {0};
@@ -1239,14 +1239,15 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 			offset += 6;
 		}
 
+#ifdef USE_LIBDPP
 		hashlen = tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]->data[offset++];
 		hash = &tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]->data[offset];
+		hash_known = dpp_is_peer_bootstrap_hash_known(c->dpp, hash, NULL);
 
 #ifdef DEBUG
 		dump(hash, hashlen, "AP-autoconfig search chirp hash");
 #endif /* DEBUG */
-#ifdef USE_LIBDPP
-		hash_known = dpp_is_peer_bootstrap_hash_known(c->dpp, hash, NULL);
+
 		if (hash_known) {
 			cntlr_dbg(LOG_DPP, "%s: Hash of DPP peer is known!\n", __func__);
 			ret = dpp_process_presence_announcement(c->dpp,

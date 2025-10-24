@@ -2136,7 +2136,7 @@ uint8_t *cntlr_gen_qos_mgmt_elem_desc(struct controller *c,
 	ve->hdr.eid = IE_VEND_SPEC;
 	ve->hdr.len = inner_len;
 	memcpy(&ve->oui, oui, sizeof(oui));
-	ve->oui_type = WFA_OUI_TYPE;
+	ve->oui_type = WFA_QOS_MGMT_OUI_TYPE;
 
 	attr = (struct qos_mgmt_attr_usr *)ve->data;
 
