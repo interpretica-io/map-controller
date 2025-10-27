@@ -32,12 +32,14 @@ enum steer_verdict {
 	STEER_VERDICT_EXCLUDE,	/* exclude the STA from subsequent steering */
 };
 
+/* MBO Transition Reason Code values from Wi-Fi Agile Multiband Specification Table 18 */
 enum steer_reason {
-	STEER_REASON_UNDEFINED,
-	STEER_REASON_LOW_RCPI,
-	STEER_REASON_LOW_THPUT,
-	STEER_REASON_HIGH_PER,
+	STEER_REASON_UNDEFINED = 0, /* MBO steer unspecified */
+	STEER_REASON_LOW_RCPI  = 5, /* MBO steer low rssi */
+	STEER_REASON_LOW_THPUT = 3, /* MBO steer insufficient bandwidth */
+	STEER_REASON_HIGH_PER  = 7, /* MBO steer high interference */
 	STEER_REASON_OTHER,
+
 };
 
 enum steer_mode {
