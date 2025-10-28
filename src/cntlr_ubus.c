@@ -1506,7 +1506,7 @@ struct cmdu_buff *ieee1905_ubus_buildcmdu(struct ubus_context *ubus_ctx,
 	blobmsg_add_u32(&b, "type", (uint32_t)msg_type);
 
 	if (ubus_lookup_id(ubus_ctx, "ieee1905", &id)) {
-		warn("%s:not present ieee1905", __func__);
+		dbg("%s:not present ieee1905", __func__);
 		goto out;
 	}
 

@@ -892,7 +892,7 @@ int send_cmdu_ubus(struct controller *c, struct cmdu_buff *cmdu)
 	}
 
 	if (ubus_lookup_id(c->ubus_ctx, "ieee1905", &id)) {
-		warn("%s: not present ieee1905", __func__);
+		dbg("%s: not present ieee1905", __func__);
 		goto out;
 	}
 
@@ -901,7 +901,7 @@ int send_cmdu_ubus(struct controller *c, struct cmdu_buff *cmdu)
 				&msgid,
 				1000);
 	if (ret) {
-		warn("%s: ubus call failed for |ieee1905 send|", __func__);
+		dbg("%s: ubus call failed for |ieee1905 send|", __func__);
 		goto out;
 	}
 
@@ -932,7 +932,7 @@ int send_frag_scheme_ubus(struct controller *c, uint8_t *origin, int frag_scheme
 	blobmsg_add_u32(&b, "mode", (uint32_t)frag_scheme);
 
 	if (ubus_lookup_id(c->ubus_ctx, "ieee1905", &id)) {
-		warn("%s: not present ieee1905", __func__);
+		dbg("%s: not present ieee1905", __func__);
 		goto out;
 	}
 
@@ -995,7 +995,7 @@ uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu)
 
 	ret = send_cmdu_ubus(a, cmdu);
 	if (ret < 0) {
-		err("fail to send cmdu %04x over ubus\n", cmdu_get_type(cmdu));
+		dbg("fail to send cmdu %04x over ubus\n", cmdu_get_type(cmdu));
 		goto error;
 	}
 
