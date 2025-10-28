@@ -1,7 +1,7 @@
 # Map-controller APIs
 
 Overview of the exposed UBUS API as well as the TR-181 DataModel Operate
-commands, which interact with map-controller.
+commands, which interact with `map-controller`.
 
 ## UBUS API
 
@@ -12,80 +12,94 @@ and debugging, such as steering statistics and network topology information.
 
 ### API Dump
 ```
-root@nvg578m-a0e7ae917984:~# ubus -v list map.controller
-'map.controller' @71542861
+root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
+'map.controller' @b9a7b60f
+	"help":{"command":"String"}
+	"log":{"feature":"String","level":"Integer"}
 	"status":{}
 	"status_full":{}
 	"timers":{}
-	"dpp_enrollee_uri":{"uri":"String","type":"String"}
-	"steer_summary":{"sta":"String"}
-	"steer_history":{"sta":"String"}
-	"ap_caps":{"agent":"String"}
-	"sta_caps":{"agent":"String","sta":"String","bssid":"String"}
-	"channel_pref":{"agent":"String"}
-	"channel_recalc":{"agent":"String","skip_dfs":"Boolean"}
-	"channel_cleanup":{"agent":"String"}
-	"bk_steer":{"agent":"String","bssid":"String","channel":"Integer","op_class":"Integer","bksta":"String"}
-	"agent_policy":{"agent":"String","radiolist":"Array","bsslist":"Array"}
-	"channel_select":{"agent":"String","radio_id":"String","class_id":"Integer","channel":"Array","preference":"Integer","transmit_power":"Integer"}
-	"reconfig_ap":{"agent":"String"}
-	"steer":{"agent":"String","src_bssid":"String","sta":"Array","target_bssid":"Array","steer_timeout":"Integer","btm_timeout":"Integer","steer_req_mode":"Boolean"}
-	"client_assoc_cntlr":{"agent":"String","bssid":"String","assoc_cntl_mode":"Integer","assoc_valid_timeout":"Integer","stalist":"Array"}
-	"ap_metric_query":{"agent":"String","bsslist":"Array","radiolist":"Array"}
-	"scan":{"agent":"String","radio":"Array","opclass":"Array","channel":"Array","fresh_scan":"Boolean"}
-	"scan_results":{"radio":"Array"}
-	"sta_metric_query":{"agent":"String","sta":"String"}
-	"unassoc_sta_lm_query":{"agent":"String","opclass":"Integer","metrics":"Array"}
-	"unassoc_sta_lm_resp":{"sta":"String"}
-	"bcn_metrics_query":{"agent":"String","sta":"String","opclass":"Integer","channel":"Integer","bssid":"String","reporting_detail":"Integer","ssid":"String","channel_report":"Array","request_element":"Array"}
-	"bcn_metrics_resp":{"sta":"String"}
-	"bk_caps":{"agent":"String"}
-	"topology_query":{"agent":"String"}
-	"cac_req":{"agent":"String","radiolist":"Array"}
-	"cac_term":{"agent":"String","radiolist":"Array"}
-	"higher_layer_data":{"agent":"String","protocol":"Integer","data":"String"}
+	"query_ap_caps":{"agent":"String"}
+	"query_sta_caps":{"agent":"String","sta":"String","bssid":"String"}
+	"query_bsta_caps":{"agent":"String"}
+	"query_ap_metrics":{"agent":"String","bsslist":"Array","radiolist":"Array"}
+	"query_sta_metrics":{"agent":"String","sta":"String"}
+	"query_unassoc_sta_metrics":{"agent":"String","opclass":"Integer","channel":"Integer","stalist":"Array"}
+	"query_channel_pref":{"agent":"String"}
+	"query_beacon_metrics":{"agent":"String","sta":"String","opclass":"Integer","channel":"Integer","bssid":"String","reporting_detail":"Integer","ssid":"String","channel_report":"Array","request_element":"Array"}
+	"send_channel_sel":{"agent":"String","radioid":"String","channel":"Integer","bandwidth":"Integer"}
+	"send_channel_pref":{"agent":"String","radioid":"String","band":"Integer","opclass":"Array","channel":"Array","pref":"Array"}
+	"trigger_channel_clearing":{"agent":"String"}
+	"trigger_acs":{"agent":"String","band":"Integer","skip_dfs":"Integer","opclass":"Integer","bandwidth":"Integer","prevent_cac":"Integer"}
+	"steer":{"agent":"String","sta":"String","src_bssid":"String","target_agent":"String","target_bssid":"String","abridged":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
+	"steer_op":{"agent":"String","sta":"String","src_bssid":"String","abridged":"Integer","window":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
+	"assoc_control":{"agent":"String","bssid":"String","mode":"Integer","validity_int":"Integer","stalist":"Array"}
+	"steer_backhaul":{"agent":"String","target_agent":"String","target_band":"Integer","target_bssid":"String","bsta":"String","timeout":"Integer"}
+	"scan":{"agent":"String","band":"Integer","radio":"String","opclass":"Array","channel":"Array","fresh_scan":"Boolean"}
+	"scanresults":{"agent":"String","band":"Integer","radio":"String"}
+	"cac_start":{"agent":"String","radio":"String","opclass":"Integer","channel":"Integer","method":"Integer","action":"Integer"}
+	"cac_stop":{"agent":"String","radio":"String","opclass":"Integer","channel":"Integer"}
+	"send_topology_query":{"agent":"String"}
+	"send_hld":{"agent":"String","protocol":"Integer","data":"String"}
 	"send_combined_metrics":{"agent":"String","bssid":"String"}
-	"sync":{"agent":"String"}
-	"dpp_cce_indication":{"agent":"String","cce_advertise":"Boolean"}
+	"dump_unassoc_sta_metrics":{"sta":"String"}
+	"dump_beacon_metrics":{"sta":"String"}
+	"dump_policy":{"agent":"String"}
+	"dump_steer_summary":{"sta":"String"}
+	"dump_steer_history":{"sta":"String"}
+	"dump_mlo_caps":{"agent":"String"}
+	"dpp_enrollee_uri":{"uri":"String","type":"String"}
+	"dpp_advertise_cce":{"agent":"String","enable":"Integer"}
+	"zerotouch_set_key":{"key":"String"}
+	"disassociate_sta":{"agent":"String","sta":"String","reason":"Integer"}
+	"reset_agent":{"agent":"String"}
+	"dump_topology":{}
 ```
 
 ### API Table
 
-| Method  		   | CMDU					 | Description 													|
-|--------------------------|---------------------------------------------|--------------------------------------------------------------------------------------------------------------|
-|status			   | Information gathered from a number of CMDUs | Show various statistics for each node, their radios, clients etc.  						|
-|status_full		   | Same as status				 | Same as status, however includes additional supported opclass information 					|
-|timers			   | N/A					 | Show internal timers, primarily used for debugging 								|
-|dpp_enrollee_uri	   | N/A					 | Provide DPP Enrollee QR Code 										|
-|steer_summary		   | Client Steering BTM Report			 | Summary of steer statistics, i.e. attempts triggered, successfully completed and failed			|
-|steer_history		   | Client Steering BTM Report			 | Per station steer attempt history  										|
-|ap_caps		   | AP Capability Query			 | Trigger AP capability gathering, i.e. HT/VHT/HE caps 							|
-|sta_caps		   | Client Capability Query			 | Trigger client capability gathering, i.e. client connectivity information and (re)assoc frame 		|
-|channel_pref		   | Channel Preference Query			 | Trigger query for an agents channel preferences, restrictions and CAC status 				|
-|channel_recalc		   | Channel Selection Request			 | Calculate and request best channel for each radio in the network   						|
-|channel_cleanup	   | CAC Request				 | Request agent to perform CAC at a radio of map-controller choosing 						|
-|bk_steer		   | Backhaul Steer Request			 | Steer a backhaul STA to a different backhaul BSSID 								|
-|agent_policy		   | Policy Config Request			 | **Deprecated trigger** Provision controller mandated policies  						|
-|channel_select		   | Channel Selection Request			 | Provision tx power and channel preferences accompanied by reason to an agent 				|
-|reconfig_ap		   | AP-Autoconfiguration Renew 		 | **Deprecated trigger** Provision newest network configuration (i.e. SSID, key, encryption) to all agents  	|
-|steer			   | Client Steering Request			 | Request to steer client to a different BSSID 								|
-|client_assoc_cntlr	   | Client Association Control Request		 | Perform client association control at a per BSSID-to-STA(s) level 						|
-|ap_metric_query	   | AP Metrics Query				 | Trigger AP statistic and associated STA statistic gathering   						|
-|scan			   | Channel Scan Request			 | Trigger fresh scan or request cached data for a set of radio(s)/opclass/channel(s) of an agent 		|
-|scan_results		   | Channel Scan Report			 | Show scan results gathered passively via Channel Scan Report  						|
-|sta_metric_query	   | Associated STA Link Metrics Query		 | Request for link metrics of an associated client, i.e. throughput and RCPI   				|
-|unassoc_sta_lm_query	   | Unassociated STA Link Metric Query		 | Trigger monitoring of an unassociated client			  						|
-|unassoc_sta_lm_resp	   | Unassociated STA Link Metric Response	 | Show link metrics of an unassociated client, as gathered passively via unassoc STA link metric responses  	|
-|bcn_metrics_query	   | Beacon Metrics Query			 | Request beacon metrics from a client										|
-|bcn_metrics_resp	   | Beacon Metrics Response 			 | Show information passively gathered from beacon metrics responses 						|
-|bk_caps		   | Backhaul STA Capability Query		 | Request backhaul STA capabilities 										|
-|topology_query		   | Topology Query				 | Request for network topology information									|
-|cac_req		   | CAC Request				 | Perform CAC on radio(s)/opclass/channel(s) using a provided CAC method and completion action			|
-|cac_term		   | CAC Termination				 | Terminate CAC on radio(s)/opclass/channel(s) 								|
-|higher_layer_data	   | Higher Layer Data				 | Send opaque payload over 1905 abstraction layer								|
-|send_combined_metrics	   | Combined Infrastructure Metrics		 | Inform agents of rx and tx link metrics over a backhaul link 						|
-|sync			   | Higher Layer Data				 | Sync map-controller configuration to all nodes with a dormant map-controller *IOPSYS Add-on* 		|
-|dpp_cce_indication	   | DPP CCE Indication				 | Inform agent to enable/disable CCE advertisement in beacons and probe responses				|
+| Method | CMDU | Description |
+|--------|------|--------------|
+|help | N/A | Show general usage information for `map.controller` commands |
+|log | N/A | Configure logging, enable/disable feature and set verbosity level |
+|status | Information gathered from a number of CMDUs | Show various statistics for each node, their radios, clients etc |
+|status_full | Same as status | Same as status, however includes additional supported opclass information |
+|timers | N/A | Show internal timers, primarily used for debugging |
+|query_ap_caps | AP Capability Query | Trigger AP capability gathering, i.e. HT/VHT/HE caps |
+|query_sta_caps | Client Capability Query | Trigger client capability gathering, i.e. client connectivity information and (re)assoc frame |
+|query_bsta_caps | Backhaul STA Capability Query | Request backhaul STA capabilities |
+|query_ap_metrics | AP Metrics Query | Trigger AP statistic and associated STA statistic gathering |
+|query_sta_metrics | Associated STA Link Metrics Query | Request for link metrics of an associated client, i.e. throughput and RCPI |
+|query_unassoc_sta_metrics | Unassociated STA Link Metrics Query | Measure signal levels and link metrics for unassociated clients |
+|query_channel_pref | Channel Preference Query | Trigger query for an agent channel preferences, restrictions and CAC status |
+|query_beacon_metrics | Beacon Metrics Query | Request beacon measurement reports from a client STA |
+|send_channel_sel | Channel Selection Request | Instruct an agent to switch channels on a specific radio |
+|send_channel_pref | Channel Preference Query | Trigger query for an agent with defined channel preferences and opclasses |
+|trigger_channel_clearing | CAC Request | Initiate DFS channel clearing on an agent |
+|trigger_acs | N/A | Trigger automatic channel selection (ACS) with optional DFS control |
+|steer | Client Steering Request | Request to steer client to a different BSSID |
+|steer_op | Steering Opportunity Request | Notify agents of a time window to perform STA steering |
+|assoc_control | Client Association Control Request | Allow, block, or time-limit client (STA/bSTA) associations |
+|steer_backhaul | Backhaul Steering Request | Steer a backhaul STA to a different backhaul BSSID |
+|scan | Channel Scan Request | Trigger fresh scan or request cached data for a set of radio(s)/opclass/channel(s) of an agent |
+|scanresults | Channel Scan Report | Show scan results gathered passively via Channel Scan Report |
+|cac_start | CAC Request | Perform CAC on radio(s)/opclass/channel(s) using a provided CAC method and completion action |
+|cac_stop | CAC Termination | Terminate CAC on radio(s)/opclass/channel(s) |
+|send_topology_query | Topology Query | Request for network topology information |
+|send_hld | Higher Layer Data | Send opaque payload over IEEE 1905 abstraction layer |
+|send_combined_metrics | Combined Infrastructure Metrics | Inform agents of rx and tx link metrics over a backhaul link |
+|dump_steer_summary | Client Steering BTM Report | Summary of steer statistics, i.e. attempts triggered, successfully completed and failed |
+|dump_steer_history | Client Steering BTM Report  | Per station steer attempt history |
+|dump_unassoc_sta_metrics | Unassociated STA Link Metric Response | Show link metrics of an unassociated client, as gathered passively via unassoc STA link metric responses |
+|dump_beacon_metrics | Beacon Metrics Response | Show information passively gathered from beacon metrics responses |
+|dump_policy | N/A | Display applied controller policy per agent |
+|dump_mlo_caps | Wi-Fi 7 Agent Capabilities | Display Multi-Link Operation capability information from agents |
+|dpp_enrollee_uri | N/A | Provide DPP Enrollee QR Code |
+|dpp_advertise_cce | DPP CCE Indication | Inform agent to enable/disable CCE advertisement in beacons and probe responses |
+|zerotouch_set_key | N/A | Configure Wi-Fi key used in zero-touch DPP onboarding |
+|disassociate_sta | Vendor Specific | Command an agent to forcibly disconnect a client STA |
+|reset_agent | Vendor Specific | Reboot or reset the Multi-AP stack on a target agent |
+|dump_topology | 1905 Topology Response | Display hierarchical Multi-AP network structure |
 
 
 ## TR-181 DataModel API
@@ -95,19 +109,42 @@ TR-181 DataModel interacts with map-controller via either its UBUS API or UCI.
 ### TR-181 Dump
 
 ```
+Device.WiFi.DataElements.Network.Device.{i}.MultiAPDevice.Backhaul.SteerWiFiBackhaul()
+Device.WiFi.DataElements.Network.Device.{i}.MultiAPDevice.Backhaul.SteerWiFiBackhaul() input:TargetBSS
+Device.WiFi.DataElements.Network.Device.{i}.MultiAPDevice.Backhaul.SteerWiFiBackhaul() input:TimeOut
+Device.WiFi.DataElements.Network.Device.{i}.MultiAPDevice.Backhaul.SteerWiFiBackhaul() output:Status
+Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.BSS.{i}.STA.{i}.ClientSteer()
+Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.BSS.{i}.STA.{i}.ClientSteer() input:BTMAbridged
+Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.BSS.{i}.STA.{i}.ClientSteer() input:BTMDisassociationTimer
+Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.BSS.{i}.STA.{i}.ClientSteer() input:TargetBSSID
+Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.BSS.{i}.STA.{i}.ClientSteer() output:Status
 Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelScanRequest()
 Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelScanRequest() input:ChannelList
 Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelScanRequest() input:OpClass
 Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelScanRequest() output:Status
-Device.WiFi.DataElements.Network.SetPreferredBackhauls()
-Device.WiFi.DataElements.Network.SetPreferredBackhauls() input:PreferredBackhauls.{i}.BackhaulMACAddress
-Device.WiFi.DataElements.Network.SetPreferredBackhauls() input:PreferredBackhauls.{i}.bSTAMACAddress
-Device.WiFi.DataElements.Network.SetPreferredBackhauls() output:Status
+Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelSelectionRequest()
+Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelSelectionRequest() input:Class.{i}.Channel.{i}.Channel
+Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelSelectionRequest() input:Class.{i}.Channel.{i}.Preference
+Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelSelectionRequest() input:Class.{i}.OpClass
+Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelSelectionRequest() output:Status
+Device.WiFi.DataElements.Network.Device.{i}.RefreshAPMetrics()
+Device.WiFi.DataElements.Network.Device.{i}.RefreshAPMetrics() input:RUID
+Device.WiFi.DataElements.Network.Device.{i}.RefreshAPMetrics() output:Status
+Device.WiFi.DataElements.Network.Device.{i}.SetSTASteeringState()
+Device.WiFi.DataElements.Network.Device.{i}.SetSTASteeringState() input:Disallowed
+Device.WiFi.DataElements.Network.Device.{i}.SetSTASteeringState() output:Status
 Device.WiFi.DataElements.Network.SetSSID()
-Device.WiFi.DataElements.Network.SetSSID() input:AddRemove
+Device.WiFi.DataElements.Network.SetSSID() input:AKMsAllowed
+Device.WiFi.DataElements.Network.SetSSID() input:AddRemoveChange
 Device.WiFi.DataElements.Network.SetSSID() input:Band
+Device.WiFi.DataElements.Network.SetSSID() input:Enable
+Device.WiFi.DataElements.Network.SetSSID() input:HaulType
 Device.WiFi.DataElements.Network.SetSSID() input:PassPhrase
 Device.WiFi.DataElements.Network.SetSSID() input:SSID
+Device.WiFi.DataElements.Network.SetSSID() input:Type
+Device.WiFi.DataElements.Network.SetSSID() input:X_IOWRT_EU_EnableMLD
+Device.WiFi.DataElements.Network.SetSSID() input:X_IOWRT_EU_NewSSID
+Device.WiFi.DataElements.Network.SetSSID() input:X_IOWRT_EU_TrafficSeparation
 Device.WiFi.DataElements.Network.SetSSID() output:Status
 Device.WiFi.DataElements.Network.SetTrafficSeparation()
 Device.WiFi.DataElements.Network.SetTrafficSeparation() input:Enable
@@ -119,9 +156,13 @@ Device.WiFi.DataElements.Network.SetTrafficSeparation() output:Status
 
 ### API Table
 
-| Object  		                                                    | API  | CMDU | Description	| Notes |
-|---------------------------------------------------------------------------|------|------|-------------|-------|
-|Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelScanRequest() | UBUS | Channel Scan Request | ubus call map.controller scan  ||
-|Device.WiFi.DataElements.Network.SetPreferredBackhauls()        | UCI  | Backhaul Steer Request | Sets preferred backhaul of an agent, set per 'node' section from "backhaul_ul_macaddr/backhaul_dl_macaddr" | Not yet implemented |
-|Device.WiFi.DataElements.Network.SetSSID() | UCI | AP-Autoconfiguration Renew, AP-Autoconfiguration WSC | Set SSID, key etc. per 'ap' section ||
-|Device.WiFi.DataElements.Network.SetTrafficSeparation()  | UCI	 | Multi-AP Policy Config Request | Enable, disable (via 'controller' section) or set SSID-to-VID mapping (via 'ap' sections) ||
+| Object  		                                                    | API  | CMDU | Description	|
+|---------------------------------------------------------------------------|------|------|-------------|
+|Device.WiFi.DataElements.Network.Device.{i}.MultiAPDevice.Backhaul.SteerWiFiBackhaul() | UBUS | Backhaul Steering Request | ubus call map.controller steer_backhaul |
+|Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.BSS.{i}.STA.{i}.ClientSteer() | UBUS | Client Steering Request | ubus call map.controller steer |
+|Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelScanRequest() | UBUS | Channel Scan Request | ubus call map.controller scan |
+|Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelSelectionRequest() | UBUS | Channel Preference Request | ubus call map.controller send_channel_pref |
+|Device.WiFi.DataElements.Network.Device.{i}.RefreshAPMetrics() | UBUS | AP Metrics Query | ubus call map.controller query_ap_metrics |
+|Device.WiFi.DataElements.Network.Device.{i}.SetSTASteeringState() | UCI | STA Steering State | Set steer_disallow per 'node' section |
+|Device.WiFi.DataElements.Network.SetSSID() | UCI | AP-Autoconfiguration Renew, AP-Autoconfiguration WSC | Set SSID, key etc. per 'ap' section |
+|Device.WiFi.DataElements.Network.SetTrafficSeparation() | UCI | Multi-AP Policy Config Request | Enable, disable (via 'controller' section) or set SSID-to-VID mapping (via 'ap' sections) |
