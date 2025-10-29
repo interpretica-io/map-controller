@@ -1295,6 +1295,7 @@ static int rcpi_steer_init(void **priv)
 
 	*priv = p;
 	p->self = &rcpi;
+	p->enabled = true;
 	p->rcpi_threshold = DEFAULT_RCPI_THRESHOLD;
 	p->rcpi_hysteresis = DEFAULT_RCPI_HYSTERESIS;
 	p->diffsnr = DEFAULT_RCPI_DIFFSNR;
