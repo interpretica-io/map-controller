@@ -460,6 +460,9 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 		struct steer_sta *ss = s->steer_data;
 		int ret;
 
+		ss->verdict = STEER_VERDICT_UNDECIDED;
+		ss->reason = STEER_REASON_UNDEFINED;
+
 		ret = cntlr_maybe_steer_sta(sc, ss, rxcmdu_type);
 		if (ret)
 			continue;
