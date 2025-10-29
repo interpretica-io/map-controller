@@ -976,7 +976,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 	void *cntlr;
 
 
-	if (!sc || !s)
+	if (!sc || !sc->enabled || !s)
 		return 0;
 
 	if (hwaddr_is_zero(s->bss.bssid) || hwaddr_is_zero(s->bss.agent) ||
