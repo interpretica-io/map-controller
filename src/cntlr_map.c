@@ -2518,11 +2518,12 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s, bo
 #endif // #if 0
 
 /* selfdevice link metrics */
-int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu,
+int handle_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				 struct node *n)
 {
 	trace("%s: --->\n", __func__);
 
+	struct controller *c = (struct controller *)cntlr;
 	struct tlv *tv[LINK_METRICS_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	int num = 0;
 	int ret;
@@ -4054,9 +4055,9 @@ static const struct map_cmdu_calltable_t i1905ftable[] = {
 	[0x04] = {
 		.handle = handle_vendor_specific,
 	},
-	// [0x06] = {
-	// 	.handle = handle_link_metric_response,
-	// },
+	[0x06] = {
+		.handle = handle_link_metrics_response,
+	},
 	[0x07] = {
 		.handle = handle_ap_autoconfig_search,
 	},

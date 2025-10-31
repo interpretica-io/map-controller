@@ -504,7 +504,7 @@ int send_cmdu_ubus(struct controller *a, struct cmdu_buff *cmdu);
 uint16_t send_cmdu(struct controller *a, struct cmdu_buff *cmdu);
 
 
-extern int handle_link_metrics_response(struct controller *c, struct cmdu_buff *cmdu, struct node *n);
+extern int handle_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n);
 
 int cntlr_set_link_profile(struct controller *c, struct node *n, struct cmdu_buff *cmdu);
 
