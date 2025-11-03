@@ -3405,6 +3405,44 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 	}
 
 	blobmsg_close_array(bb, a);
+
+	if (full) {
+		a = blobmsg_open_array(bb, "node_metrics");
+		list_for_each_entry(n, &c->nodelist, list) {
+			void *node_tbl;
+			void *tx, *rx;
+
+			/* Only output metrics for downstream nodes with upstream connection */
+			if (hwaddr_is_zero(n->upstream_bssid))
+				continue;
+
+			node_tbl = blobmsg_open_table(bb, "");
+			blobmsg_add_macaddr(bb, "node", n->almacaddr);
+			blobmsg_add_macaddr(bb, "upstream_bssid", n->upstream_bssid);
+			blobmsg_add_macaddr(bb, "downstream_mac", n->tx_metrics.local_macaddr);
+			blobmsg_add_u32(bb, "type", n->tx_metrics.mediatype);
+
+			/* TX metrics (node -> upstream bBSS) */
+			tx = blobmsg_open_table(bb, "tx");
+			blobmsg_add_u32(bb, "thp", n->tx_metrics.max_throughput);
+			blobmsg_add_u32(bb, "phy_rate", n->tx_metrics.phyrate);
+			blobmsg_add_u32(bb, "link_av", n->tx_metrics.availability);
+			blobmsg_add_u32(bb, "packets", n->tx_metrics.packets);
+			blobmsg_add_u32(bb, "errors", n->tx_metrics.errors);
+			blobmsg_close_table(bb, tx);
+
+			/* RX metrics (node receives from upstream bBSS) */
+			rx = blobmsg_open_table(bb, "rx");
+			blobmsg_add_u32(bb, "packets", n->rx_metrics.packets);
+			blobmsg_add_u32(bb, "errors", n->rx_metrics.errors);
+			blobmsg_add_u32(bb, "rssi", n->rx_metrics.rssi);
+			blobmsg_close_table(bb, rx);
+
+			blobmsg_close_table(bb, node_tbl);
+		}
+		blobmsg_close_array(bb, a);
+	}
+
 	return 0;
 }
 
