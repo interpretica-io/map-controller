@@ -19,7 +19,6 @@ struct cmdu_buff;
 struct controller;
 struct iface_credential;
 struct mscs_desc_usr;
-struct netif_link;
 struct node;
 struct node_policy;
 struct qos_mgmt_attr_usr;
@@ -105,9 +104,9 @@ int cntlr_gen_ap_metric_query(struct controller *c,
 int cntlr_gen_ap_metrics_tlv(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *listbss);
 int cntlr_gen_tx_link_metric_tlv(struct controller *c,
-		struct cmdu_buff *frm, struct netif_link *link_info);
+		struct cmdu_buff *frm, struct node *n, uint8_t *neighbor_almac);
 int cntlr_gen_rx_link_metric_tlv(struct controller *c,
-		struct cmdu_buff *frm, struct netif_link *link_info);
+		struct cmdu_buff *frm, struct node *n, uint8_t *neighbor_almac);
 int cntlr_gen_comb_infra_metrics(struct controller *c,
 		struct cmdu_buff *frm, uint8_t *bssid);
 int cntlr_gen_sta_mac(struct controller *c,

@@ -28,6 +28,7 @@
 #include "utils/debug.h"
 #include "wifi_dataelements.h"
 #include "cntlr_events.h"
+#include "1905_tlvs.h"
 
 struct blob_attr;
 struct cmdu_buff;
@@ -114,46 +115,8 @@ struct netif_iface {
 	enum wifi_band band;
 	struct node *agent;
 	struct netif_radio *radio;
-	uint8_t upstream_bssid[6]; /* valid for bSTA interface */
+	uint8_t upstream_bssid[6]; /* valid for bSTA interface - MAC of parent bBSS */
 	struct wifi_bss_element *bss;
-	struct list_head list;
-};
-
-/** Latest combined infra metrics data **/
-struct link_metrics {
-	// unsigned char downstream[6];
-	// unsigned char upstream[6];
-#define NETIF_LINK_ETH	1
-#define NETIF_LINK_WIFI	2
-	uint16_t type;	/** Media Type*/
-	/* tx link metrics */
-	bool bridge;
-	uint32_t packet_tx_error;
-	uint32_t packet_trans;
-	uint16_t thp;	/** MAC Throughput Capacity in Mbps */
-	uint16_t link_av;	/** Link Availability */
-	uint16_t phy_rate;	/* in Mpbs */
-	/* rx link metrics */
-	uint32_t packet_rx_error;
-	uint32_t packet_rec;
-	int8_t rssi;	/** in dBm */
-	struct netif_link *l;
-	struct list_head list;
-};
-
-/* cut-down version of what agents have */
-/* TODO - refine this struct */
-struct netif_link {
-//	char name[16];
-	struct netif_iface *downstream;
-	struct netif_iface *upstream;
-	int channel;
-#define NETIF_LINK_ETH	1
-#define NETIF_LINK_WIFI	2
-	/* int type; */
-	/* bool active; */
-	int capacity;
-	struct link_metrics *metrics;	/** 1905 Link Metric TLV data **/
 	struct list_head list;
 };
 
@@ -231,6 +194,11 @@ struct node {
 	uint32_t est_thput_dl;		   /* estimated l3 throughput achievable in downlink dir */
 	bool scan_supported;               /** whether scanning supported */
 	struct controller *cntlr;
+
+	/* Link metrics from this node's perspective (as downstream bSTA) */
+	uint8_t upstream_bssid[6];         /** MAC of upstream bBSS this node connects through */
+	struct tx_link_info tx_metrics;    /** For bSTA: transmit to upstream bBSS */
+	struct rx_link_info rx_metrics;    /** For bSTA: receive from upstream bBSS */
 #define MAX_UOBJECTS	8
 	atimer_t refresh_timer;
 	struct ubus_event_handler evh;
@@ -296,7 +264,6 @@ struct controller {
 	int num_rx_links;
 	struct list_head nodelist;      /* struct node list */
 	struct list_head bcnreqlist;    /* struct bcnreq list */
-	struct list_head linklist;      /* struct netif_link list */
 	atimer_t radar_timer;
 	atimer_t discovery_timer;
 	atimer_t start_timer;
@@ -373,9 +340,6 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr);
 struct node *cntlr_find_node(struct controller *c, uint8_t *almacaddr);
 struct node *cntlr_find_node_with_bssid(struct controller *c, uint8_t *bssid);
 struct node *cntlr_find_node_with_sta(struct controller *c, uint8_t *stamacaddr);
-
-struct netif_link *cntlr_alloc_link(struct controller *c,
-		uint8_t *upstream, uint8_t *downstream);
 
 struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 		uint8_t *macaddr);

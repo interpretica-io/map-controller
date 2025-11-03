@@ -194,20 +194,6 @@ struct netif_radio *cntlr_find_radio_in_node_by_band(struct controller *c, struc
 	return NULL;
 }
 
-/* find link by macaddress */
-struct netif_link *cntlr_find_link(struct controller *c, uint8_t *ul_macaddr, uint8_t *dl_macaddr)
-{
-	struct netif_link *l = NULL;
-
-	list_for_each_entry(l, &c->linklist, list) {
-		if (!memcmp(l->upstream->bss->bssid, ul_macaddr, 6)
-				&& !memcmp(l->downstream->bss->bssid, dl_macaddr, 6))
-			return l;
-	}
-
-	return NULL;
-}
-
 /* TODO: untested */
 int cntlr_get_node_assoclist(struct controller *c, uint8_t *node_alid,
 			     int *num_sta, uint8_t *sta_macaddrs)
@@ -412,31 +398,61 @@ int cntlr_update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetr
 	int i = 0;
 	int size = 0;
 	struct tx_link_info *txlinfo;
-	struct netif_link *txlink;
-	struct link_metrics *metrics;
+	struct node *n;
+
+	n = cntlr_find_node(c, txl->aladdr);
+	if (!n) {
+		dbg("%s: Node " MACFMT " not found\n", __func__, MAC2STR(txl->aladdr));
+		return -1;
+	}
 
 	/* For each tx link in the mesg */
 	size = len - (sizeof(struct tlv_tx_linkmetric));
 	size = size / (sizeof(struct tx_link_info));
 	for (i = 0; i < size; i++) {
+		struct netif_iface *local_iface;
+		uint8_t *upstream_mac, *downstream_mac;
+		bool is_downstream_reporter;
+
 		txlinfo = (struct tx_link_info *)&txl->link[i];
-		/* Find or alloc the backhaul link to the controller */
-		txlink = cntlr_alloc_link(c, txlinfo->local_macaddr, txlinfo->neighbor_macaddr);
-		if (!txlink) {
-			dbg("%s: No link!\n", __func__);
-			return -1;
+		local_iface = cntlr_find_iface(c, txlinfo->local_macaddr);
+		if (local_iface && cntlr_find_bbss(c, txlinfo->local_macaddr)) {
+			upstream_mac = txlinfo->local_macaddr;
+			downstream_mac = txlinfo->neighbor_macaddr;
+		} else {
+			struct netif_iface *neighbor_iface =
+				cntlr_find_iface(c, txlinfo->neighbor_macaddr);
+
+			if (neighbor_iface && cntlr_find_bbss(c, txlinfo->neighbor_macaddr)) {
+				upstream_mac = txlinfo->neighbor_macaddr;
+				downstream_mac = txlinfo->local_macaddr;
+			} else {
+				dbg("%s: No bBSS found in link or interface missing\n", __func__);
+				continue;
+			}
 		}
-		metrics = txlink->metrics;
-		metrics->l = txlink;
-		memcpy(metrics->l->upstream->bss->bssid, txlinfo->local_macaddr, 6);
-		memcpy(metrics->l->downstream->bss->bssid, txlinfo->neighbor_macaddr, 6);
-		metrics->type = BUF_GET_BE16(txlinfo->mediatype);
-		metrics->bridge = txlinfo->has_bridge;
-		metrics->packet_tx_error = BUF_GET_BE32(txlinfo->errors);
-		metrics->packet_trans = BUF_GET_BE32(txlinfo->packets);
-		metrics->thp = BUF_GET_BE16(txlinfo->max_throughput);
-		metrics->link_av = BUF_GET_BE16(txlinfo->availability);
-		metrics->phy_rate = BUF_GET_BE16(txlinfo->phyrate);
+
+		is_downstream_reporter = !memcmp(txlinfo->local_macaddr, downstream_mac, 6);
+		if (!is_downstream_reporter) {
+			dbg("%s: Ignoring upstream (bBSS) TX metrics\n", __func__);
+			continue;
+		}
+
+		/* bSTA reports TX metrics (bSTA -> bBSS) */
+		memcpy(n->tx_metrics.local_macaddr, txlinfo->local_macaddr, 6);
+		memcpy(n->tx_metrics.neighbor_macaddr, txlinfo->neighbor_macaddr, 6);
+		n->tx_metrics.mediatype = BUF_GET_BE16(txlinfo->mediatype);
+		n->tx_metrics.has_bridge = txlinfo->has_bridge;
+		n->tx_metrics.errors = BUF_GET_BE32(txlinfo->errors);
+		n->tx_metrics.packets = BUF_GET_BE32(txlinfo->packets);
+		n->tx_metrics.max_throughput = BUF_GET_BE16(txlinfo->max_throughput);
+		n->tx_metrics.availability = BUF_GET_BE16(txlinfo->availability);
+		n->tx_metrics.phyrate = BUF_GET_BE16(txlinfo->phyrate);
+
+		memcpy(n->upstream_bssid, upstream_mac, 6);
+
+		dbg("%s: bSTA " MACFMT " TX metrics to upstream " MACFMT ": max_throughput=%u Mbps\n",
+		    __func__, MAC2STR(txl->aladdr), MAC2STR(upstream_mac), n->tx_metrics.max_throughput);
 	}
 	c->num_tx_links += size;
 	return 0;
@@ -447,28 +463,59 @@ int cntlr_update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetr
 	int i = 0;
 	int size = 0;
 	struct rx_link_info *rxlinfo;
-	struct netif_link *rxlink;
-	struct link_metrics *metrics;
+	struct node *n;
+
+	n = cntlr_find_node(c, rxl->aladdr);
+	if (!n) {
+		dbg("%s: Node " MACFMT " not found\n", __func__, MAC2STR(rxl->aladdr));
+		return -1;
+	}
 
 	/* For each rx link in the mesg */
 	size = len - (sizeof(struct tlv_rx_linkmetric));
 	size = size / (sizeof(struct rx_link_info));
 	for (i = 0; i < size; i++) {
+		struct netif_iface *local_iface;
+		uint8_t *upstream_mac, *downstream_mac;
+		bool is_downstream_reporter;
+
 		rxlinfo = (struct rx_link_info *)&rxl->link[i];
-		/* Find or alloc the backhaul link to the controller */
-		rxlink = cntlr_alloc_link(c, rxlinfo->local_macaddr, rxlinfo->neighbor_macaddr);
-		if (!rxlink) {
-			dbg("%s: No link!\n", __func__);
-			return 0;
+		local_iface = cntlr_find_iface(c, rxlinfo->local_macaddr);
+		if (local_iface && cntlr_find_bbss(c, rxlinfo->local_macaddr)) {
+			upstream_mac = rxlinfo->local_macaddr;
+			downstream_mac = rxlinfo->neighbor_macaddr;
+		} else {
+			struct netif_iface *neighbor_iface =
+				cntlr_find_iface(c, rxlinfo->neighbor_macaddr);
+
+			if (neighbor_iface && cntlr_find_bbss(c, rxlinfo->neighbor_macaddr)) {
+				upstream_mac = rxlinfo->neighbor_macaddr;
+				downstream_mac = rxlinfo->local_macaddr;
+			} else {
+				dbg("%s: No bBSS found in link or interface missing\n", __func__);
+				continue;
+			}
 		}
-		metrics = rxlink->metrics;
-		metrics->l = rxlink;
-		memcpy(metrics->l->upstream->bss->bssid, rxlinfo->local_macaddr, 6);
-		memcpy(metrics->l->downstream->bss->bssid, rxlinfo->neighbor_macaddr, 6);
-		metrics->type = BUF_GET_BE16(rxlinfo->mediatype);
-		metrics->packet_rec = BUF_GET_BE32(rxlinfo->packets);
-		metrics->packet_rx_error = BUF_GET_BE32(rxlinfo->errors);
-		metrics->rssi = rxlinfo->rssi;
+
+		is_downstream_reporter = !memcmp(rxlinfo->local_macaddr, downstream_mac, 6);
+
+		/* Only handle downstream (bSTA) reports */
+		if (!is_downstream_reporter) {
+			dbg("%s: Ignoring upstream (bBSS) RX metrics\n", __func__);
+			continue;
+		}
+
+		memcpy(n->rx_metrics.local_macaddr, rxlinfo->local_macaddr, 6);
+		memcpy(n->rx_metrics.neighbor_macaddr, rxlinfo->neighbor_macaddr, 6);
+		n->rx_metrics.mediatype = BUF_GET_BE16(rxlinfo->mediatype);
+		n->rx_metrics.errors = BUF_GET_BE32(rxlinfo->errors);
+		n->rx_metrics.packets = BUF_GET_BE32(rxlinfo->packets);
+		n->rx_metrics.rssi = rxlinfo->rssi;  /* Beacon RSSI from bBSS */
+
+		memcpy(n->upstream_bssid, upstream_mac, 6);
+
+		dbg("%s: bSTA " MACFMT " RX metrics from upstream " MACFMT ": rssi=%d dBm\n",
+		    __func__, MAC2STR(rxl->aladdr), MAC2STR(upstream_mac), n->rx_metrics.rssi);
 	}
 	c->num_rx_links += size;
 	return 0;
@@ -1039,33 +1086,11 @@ void cntlr_clean_bcnreqlist_sta(struct controller *c, struct sta *s)
 	}
 }
 
-void cntlr_clean_linklist(struct controller *c)
-{
-        struct netif_link *l = NULL, *tmp;
-
-        list_for_each_entry_safe(l, tmp, &c->linklist, list) {
-		free(l->metrics);
-                list_del(&l->list);
-                free(l);
-        }
-}
-
 static void radio_clean_iflist(struct controller *c, struct netif_radio *r)
 {
 	struct netif_iface *ni = NULL, *tmp;
-	struct netif_link *l = NULL, *temp;
 
 	list_for_each_entry_safe(ni, tmp, &r->iflist, list) {
-
-		/* Here we need to clean the linklist */
-		list_for_each_entry_safe(l, temp, &c->linklist, list) {
-			if (l->upstream == ni || l->downstream == ni) {
-				free(l->metrics);
-				list_del(&l->list);
-				free(l);
-			}
-		}
-
 		mactable_del_entry(c->mac_table, ni->bss->bssid, MAC_ENTRY_FBSS);
 		free(ni->bss);
 		list_del(&ni->list);
@@ -1154,45 +1179,6 @@ static void cntlr_clean_nodelist(struct controller *c)
 		list_del(&n->list);
 		free(n);
 	}
-}
-
-struct netif_link *cntlr_alloc_link(struct controller *c,
-		uint8_t *upstream, uint8_t *downstream)
-{
-	struct netif_link *l;
-
-	l = cntlr_find_link(c, upstream, downstream);
-	if (l)
-		return l;
-
-	l = calloc(1, sizeof(struct netif_link));
-	if (!l)
-		return NULL;
-
-	l->metrics = calloc(1, sizeof(struct link_metrics));
-	if (!l->metrics)
-		goto out;
-
-	l->upstream = cntlr_find_iface(c, upstream);
-	if (!l->upstream)
-		goto out_metrics;
-
-	l->downstream = cntlr_find_iface(c, downstream);
-	if (!l->downstream)
-		goto out_metrics;
-
-	dbg("Adding link | " MACFMT " <---> " MACFMT " |\n",
-		  MAC2STR(l->upstream->bss->bssid),
-		  MAC2STR(l->downstream->bss->bssid));
-	list_add(&l->list, &c->linklist);
-
-	return l;
-
-out_metrics:
-	free(l->metrics);
-out:
-	free(l);
-	return NULL;
 }
 
 static void cntlr_radar_exit(atimer_t *t)
@@ -1690,25 +1676,6 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		cmdu_free(cmdu);
 	}
 
-	/* query i1905d base CMDU */
-	cmdu = ieee1905_ubus_buildcmdu(c->ubus_ctx, CMDU_TYPE_LINK_METRIC_RESPONSE);
-	if (!cmdu) {
-		dbg("%s: ieee1905 stack returned NULL when generating 0x%04x\n",
-		     __func__, CMDU_TYPE_LINK_METRIC_RESPONSE);
-		goto error;
-	}
-
-	/* UBUS layer strips EOM (subtracts 3 bytes), add it back for internal use */
-	cmdu_put_eom(cmdu);
-
-	n = cntlr_find_node(c, c->almacaddr);
-	if (!n) {
-		cmdu_free(cmdu);
-		goto error;
-	}
-
-	handle_link_metrics_response(c, cmdu, n);
-	cmdu_free(cmdu);
 error:
 	if (radiolist)
 		free(radiolist);
@@ -2057,7 +2024,6 @@ void run_controller(void *opts)
 
 	INIT_LIST_HEAD(&c->nodelist);
 	INIT_LIST_HEAD(&c->bcnreqlist);
-	INIT_LIST_HEAD(&c->linklist);
 	INIT_LIST_HEAD(&c->sclist);
 	INIT_LIST_HEAD(&c->plugins);
 
@@ -2193,7 +2159,6 @@ out_exit:
 	map_unsubscribe(ctx, c->subscriber);
 	cntlr_clean_mac_hashtable(c);
 	cntlr_clean_bcnreqlist(c);
-	cntlr_clean_linklist(c);
 	cntlr_clean_nodelist(c);
 	cntlr_clean_all_sta(c);
 	free_topology(&c->topology);
