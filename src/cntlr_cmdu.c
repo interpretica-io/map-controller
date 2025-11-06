@@ -713,6 +713,14 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 			}
 		}
 #endif
+		/* populate global WSC metadata into credential */
+		strncpy(cred.manufacturer, c->cfg.wscdev.manufacturer, 64);
+		strncpy(cred.model_name, c->cfg.wscdev.model_name, 32);
+		strncpy(cred.device_name, c->cfg.wscdev.device_name, 32);
+		memcpy(cred.model_number, c->cfg.wscdev.model_number, 32);
+		memcpy(cred.serial_number, c->cfg.wscdev.serial_number, 32);
+		memcpy(cred.device_type, c->cfg.wscdev.device_type, 8);
+
 		/* Will return non-zero if band did not match OR on failure */
 		ret = cntlr_gen_wsc(c, resp, &cred, ap, msg, msglen, e_band, e_auth);
 	}

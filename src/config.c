@@ -1045,13 +1045,13 @@ static int cntlr_config_get_base(struct controller *cntlr,
 	return 0;
 }
 
-static int cntlr_config_get_wsc_attributes(struct controller_config *cfg,
-					   struct wps_credential *cred)
+static int cntlr_config_get_wsc_attributes(struct controller_config *cfg)
 {
 	struct uci_context *ctx;
 	struct uci_package *pkg;
 	struct uci_element *e;
 
+	memset(&cfg->wscdev, 0, sizeof(cfg->wscdev));
 
 	ctx = uci_alloc_context();
 	if (!ctx)
@@ -1065,57 +1065,32 @@ static int cntlr_config_get_wsc_attributes(struct controller_config *cfg,
 	uci_foreach_element(&pkg->sections, e) {
 		struct uci_section *s = uci_to_section(e);
 
-		if (!strcmp(s->type, "ap")) {
+		if (!strcmp(s->type, "ieee1905")) {
 			uint8_t default_dev_type[8] = { 0x00, 0x06, 0x00, 0x50, 0xf2, 0x04, 0x00, 0x01 }; /* default WPS oui */
 			const char *manufacturer, *model_name, *device_name;
 			const char *model_number, *serial_number, *device_type;
-			uint32_t freqband;
-			const char *band;
-			char *endptr = NULL;
-			int val;
-
-			band = uci_lookup_option_string(ctx, s, "band");
-			if (!band)
-				continue;
-
-			errno = 0;
-			val = strtol(band, &endptr, 10);
-			if (errno || *endptr != '\0')
-				continue;
-
-			if (val == 5)
-				freqband = BAND_5;
-			else if (val == 2)
-				freqband = BAND_2;
-			else if (val == 6)
-				freqband = BAND_6;
-			else
-				continue;
-
-			if (cred->band != freqband)
-				continue;
 
 			manufacturer = uci_lookup_option_string(ctx, s, "manufacturer");
 			if (manufacturer)
-				strncpy(cred->manufacturer, manufacturer, 64);
+				strncpy(cfg->wscdev.manufacturer, manufacturer, 63);
 
 			model_name = uci_lookup_option_string(ctx, s, "model_name");
 			if (model_name)
-				strncpy(cred->model_name, model_name, 32);
+				strncpy(cfg->wscdev.model_name, model_name, 32);
 
 			device_name = uci_lookup_option_string(ctx, s, "device_name");
 			if (device_name)
-				strncpy(cred->device_name, device_name, 32);
+				strncpy(cfg->wscdev.device_name, device_name, 32);
 
 			model_number = uci_lookup_option_string(ctx, s, "model_number");
 			if (model_number)
-				strncpy(cred->model_number, model_number, 32);
+				strncpy(cfg->wscdev.model_number, model_number, 32);
 
 			serial_number = uci_lookup_option_string(ctx, s, "serial_number");
 			if (serial_number)
-				strncpy(cred->serial_number, serial_number, 32);
+				strncpy(cfg->wscdev.serial_number, serial_number, 32);
 
-			memcpy(cred->device_type, default_dev_type, 8);
+			memcpy(cfg->wscdev.device_type, default_dev_type, 8);
 			device_type = uci_lookup_option_string(ctx, s, "device_type");
 			if (device_type) {
 				int ret;
@@ -1127,12 +1102,11 @@ static int cntlr_config_get_wsc_attributes(struct controller_config *cfg,
 					     &oui[0], &oui[1], &oui[2], &oui[3],
 					     &sub_category);
 				if (ret == 6) {
-					buf_put_be16(&cred->device_type[0], category);
-					memcpy(&cred->device_type[2], oui, 4);
-					buf_put_be16(&cred->device_type[6], sub_category);
+					buf_put_be16(&cfg->wscdev.device_type[0], category);
+					memcpy(&cfg->wscdev.device_type[2], oui, 4);
+					buf_put_be16(&cfg->wscdev.device_type[6], sub_category);
 				}
 			}
-
 			break;
 		}
 	}
@@ -1799,8 +1773,6 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		}
 	}
 
-	cntlr_config_get_wsc_attributes(c, &ap->cred);
-
 	c->num_bss++;
 	list_add_tail(&ap->list, &c->aplist);
 
@@ -2466,7 +2438,6 @@ int cntlr_config_get_mld(struct controller_config *c,
 		return -1;
 	}
 
-	cntlr_config_get_wsc_attributes(c, &mld->cred);
 	c->num_mlds++;
 	list_add(&mld->list, &c->mldlist);
 
@@ -3524,6 +3495,8 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 			}
 		}
 	}
+
+	cntlr_config_get_wsc_attributes(cfg);
 
 #if (EASYMESH_VERSION >= 6)
 	config_map_ap_to_mld(cfg);

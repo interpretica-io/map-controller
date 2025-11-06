@@ -244,6 +244,15 @@ struct dpp_controller_cfg {
 };
 #endif
 
+struct wsc_metadata {
+	char manufacturer[65];          /* with terminating '\0' */
+	char model_name[33];
+	char device_name[33];
+	char model_number[33];
+	char serial_number[33];
+	uint8_t device_type[8];         /* <category>0050F204<subcategory> */
+};
+
 struct controller_config {
 	bool enabled;
 	bool update_config;       /* true if writeback to config is pending */
@@ -297,6 +306,7 @@ struct controller_config {
 	struct list_head dpp_cntlrlist; /* struct dpp_controller_cfg list */
 	struct qos_control_config qos;
 #endif
+	struct wsc_metadata wscdev;
 	struct timespec	last_change;		/* timestamp of most recent config change */
 #if (EASYMESH_VERSION >= 6)
 	struct timespec	last_apmld_change;	/* timestamp of most recent apmld config change */
