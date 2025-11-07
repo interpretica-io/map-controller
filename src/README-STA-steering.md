@@ -1,5 +1,5 @@
 
-## STA steer policy configuration parameters according to EasyMesh standard ##
+## STA steer policy configuration ##
 ````
 config sta_steering
     option enable_sta_steer '1'
@@ -13,11 +13,11 @@ config sta_steering
     .
     option plugins_enabled '1'
     option plugins_policy 'any'     # 'any' or 'all'. default = 'any'
+    list plugins 'rate'
     list plugins 'rcpi'
-    list plugins 'rate'             # TBD
 ````
 
-## Plugin 'rcpi' specific config section ##
+## Plugin 'rcpi' config options ##
 
 ````
 config sta-steer 'rcpi'
@@ -31,18 +31,19 @@ config sta-steer 'rcpi'
     option steer_disabled_int '30'        # deprecated. Not used anymore.
     :
     .
-    option max_steer_attempt '-1'   # default = -1 (unlimited)
+    option max_steer_attempt '-1'         # default = -1 (unlimited)
 ````
 
-## Plugin 'rate' specific config section <TODO> ##
+## Plugin 'rate' config options ##
 
 ````
 config sta-steer 'rate'
     option enabled '1'
+    option bandsteer '0'
     option threshold '40'
-    option margin '10'
     option boost '20'
+    option steer_int '180'
     :
     .
-    option max_steer_attempt '1'    # max 1 attempt in STA's connection session
+    option max_steer_attempt '1'         # max 1 attempt in STA's connection session
 ````
