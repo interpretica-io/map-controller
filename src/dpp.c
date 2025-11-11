@@ -19,9 +19,71 @@
 #include "cntlr.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_map.h"
+#include "cntlr_plugin.h"
 #include "utils/utils.h"
 #include "utils/debug.h"
 
+#define MAX_ALIAS_LEN		64
+#if ZEROTOUCH_DPP
+#define MAX_PASSPHRASE_LEN	64
+#endif
+#define MAX_NUM_SHKEYS		16
+
+char *dppfile_gen_alias(char *alias_buf, size_t buf_len)
+{
+	struct json_object *uris = NULL;
+	struct json_object *arr = NULL;
+	int ret, i;
+
+	strncpy(alias_buf, "cpe-1", buf_len - 1);
+
+	uris = json_object_from_file(DPP_URI_FILE);
+	if (!uris)
+		return alias_buf;
+
+	if (!json_object_is_type(uris, json_type_object)) {
+		cntlr_dbg(LOG_DPP, "%s: %s is not a JSON object (type:%d)\n", __func__,
+		    DPP_URI_FILE, json_object_get_type(uris));
+		return alias_buf;
+	}
+
+	ret = json_object_object_get_ex(uris, "enrollees", &arr);
+	if (!ret || !arr || !json_object_is_type(arr, json_type_array))
+		return alias_buf;
+
+	for (i = 1; i <= MAX_ALIAS_LEN; i++) {
+		int used = 0;
+		int j, len;
+
+		snprintf(alias_buf, buf_len, "cpe-%d", i);
+		len = json_object_array_length(arr);
+		for (j = 0; j < len; j++) {
+			struct json_object *entry = json_object_array_get_idx(arr, j);
+			struct json_object *j_alias;
+			const char *p_alias;
+
+			if (!entry || !json_object_is_type(entry, json_type_object))
+				continue;
+
+			if (!json_object_object_get_ex(entry, "alias", &j_alias))
+				continue;
+
+			p_alias = json_object_get_string(j_alias);
+			if (p_alias && !strcmp(p_alias, alias_buf)) {
+				used = 1;
+				break;
+			}
+		}
+
+		if (!used) {
+			cntlr_dbg(LOG_DPP, "%s: alias '%s' is available\n", __func__, alias_buf);
+			return alias_buf;
+		}
+	}
+
+	cntlr_info(LOG_DPP, "%s: no available alias found (max %d)\n", __func__, MAX_ALIAS_LEN);
+	return NULL;
+}
 
 const char *dpp_frame_type2str(uint8_t type)
 {
@@ -73,196 +135,301 @@ const char *dpp_frame_type2str(uint8_t type)
 }
 
 #ifdef ZEROTOUCH_DPP
-int zerotouch_append_keyfile(struct controller *c, char *keystr)
+int zerotouch_append_enrollee_key(struct controller *c, const char *key, const char *alias)
 {
-	struct json_object *key_json = NULL, *arr = NULL;
-	struct json_object *val;
+	struct json_object *root = NULL, *arr = NULL, *entry = NULL;
 	int rc = ZT_PASSPHRASE_ADD_ERROR;
 	int rv, len, i;
 
-	key_json = json_object_from_file(ZEROTOUCH_KEYFILE);
-	if (!key_json) {
-		dbg("%s: failed to read json:%s error:%s. Generate new\n",
-			__func__, ZEROTOUCH_KEYFILE, json_util_get_last_err());
+	if (!alias || !strlen(alias))
+		goto out;
 
-		key_json = json_object_new_object();
-		if (!key_json) {
-			err("%s: error generating json obj\n", __func__);
+	root = json_object_from_file(DPP_URI_FILE);
+	if (!root) {
+		cntlr_dbg(LOG_DPP, "%s: failed to read json:%s error:%s. Generating new JSON\n",
+			__func__, DPP_URI_FILE, json_util_get_last_err());
+
+		root = json_object_new_object();
+		if (!root) {
+			cntlr_warn(LOG_DPP, "%s: failed to create root JSON object\n", __func__);
 			goto out;
 		}
 
 		arr = json_object_new_array();
 		if (!arr) {
-			err("%s: error generating array obj\n", __func__);
+			cntlr_warn(LOG_DPP, "%s: failed to create enrollees array\n", __func__);
 			goto out_put_json;
 		}
 
-		json_object_object_add(key_json, "keys", arr);
+		json_object_object_add(root, "enrollees", arr);
 	}
 
-	rv = json_object_object_get_ex(key_json, "keys", &arr);
-	if (!rv || !arr) {
-		err("%s: couldn't find 'keys' array in file:%s\n",
-			__func__, ZEROTOUCH_KEYFILE);
+
+	rv = json_object_object_get_ex(root, "enrollees", &arr);
+	if (!rv || !arr || !json_object_is_type(arr, json_type_array)) {
+		cntlr_warn(LOG_DPP, "%s: malformed or missing 'enrollees' array in %s\n",
+			__func__, DPP_URI_FILE);
 		goto out_put_json;
 	}
 
-	if (!json_object_is_type(arr, json_type_array)) {
-		warn("%s: file:%s is not expected format (not an array)\n",
-			__func__, ZEROTOUCH_KEYFILE);
-		goto out_put_json;
-	}
-
-	/* Check if key already exists */
 	len = json_object_array_length(arr);
-	for (i = 0; i < len; i++) {
-		struct json_object *t = json_object_array_get_idx(arr, i);
-		const char *p = json_object_get_string(t);
 
-		if (p && strcmp(p, keystr) == 0) {
-			dbg("%s: key '%s' already exists, skipping\n",
-			__func__, keystr);
+	for (i = 0; i < len; i++) {
+		struct json_object *j_alias = NULL, *j_key = NULL, *t = NULL;
+		const char *p_alias = NULL, *p_key = NULL;
+
+		t = json_object_array_get_idx(arr, i);
+		if (!t || !json_object_is_type(t, json_type_object))
+			continue;
+
+		json_object_object_get_ex(t, "alias", &j_alias);
+		json_object_object_get_ex(t, "key", &j_key);
+
+		if (j_alias)
+			p_alias = json_object_get_string(j_alias);
+		if (j_key)
+			p_key = json_object_get_string(j_key);
+
+		if (key && p_key && !strncmp(p_key, key, MAX_PASSPHRASE_LEN - 1)) {
+			cntlr_dbg(LOG_DPP, "%s: key '%s' already exists (alias '%s'), rejecting\n",
+			    __func__, key, p_alias ? p_alias : "unknown");
 			rc = ZT_PASSPHRASE_ADD_EXISTS;
 			goto out_put_json;
 		}
+
+		if (p_alias && !strncmp(p_alias, alias, MAX_ALIAS_LEN - 1)) {
+			cntlr_dbg(LOG_DPP, "%s: found existing alias '%s', updating\n", __func__, alias);
+			if (key)
+				json_object_object_del(t, "key");
+			entry = t;
+		}
 	}
 
-	val = json_object_new_string(keystr);
-	if (!val) {
-		err("%s: failed to create string object\n", __func__);
-		goto out_put_json;
+	if (!entry) {
+		entry = json_object_new_object();
+		if (!entry) {
+			cntlr_warn(LOG_DPP, "%s: failed to create entry object\n", __func__);
+			goto out_put_json;
+		}
+		json_object_array_add(arr, entry);
+		json_object_object_add(entry, "alias", json_object_new_string(alias));
 	}
 
-	json_object_array_add(arr, val);
+	if (key)
+		json_object_object_add(entry, "key", json_object_new_string(key));
 
-	if (json_object_to_file(ZEROTOUCH_KEYFILE, key_json) != 0)
-		err("%s: failed to write file:%s\n", __func__, ZEROTOUCH_KEYFILE);
+	if (json_object_to_file_ext(DPP_URI_FILE, root, JSON_C_TO_STRING_PRETTY) != 0)
+		cntlr_dbg(LOG_DPP, "%s: failed to write file %s\n", __func__, DPP_URI_FILE);
 	else
-		dbg("%s: appended key '%s' successfully\n", __func__, keystr);
+		cntlr_info(LOG_DPP, "%s: added new alias '%s'\n", __func__, alias);
 
-	json_object_put(key_json);
-	return ZT_PASSPHRASE_ADD_SUCCESS;
+	rc = ZT_PASSPHRASE_ADD_SUCCESS;
 
 out_put_json:
-	json_object_put(key_json);
+	if (root)
+		json_object_put(root);
 out:
 	return rc;
 }
 #endif
 
-int dpp_append_uri_file(struct controller *c, char *uri)
+int dpp_append_enrollee_uri(struct controller *c, const char *uri, const char *alias)
 {
-	struct json_object *uri_json, *arr, *val;
+	struct json_object *root = NULL, *arr = NULL, *entry = NULL;
+	int rc = ZT_PASSPHRASE_ADD_ERROR;
 	int rv, len, i;
 
-	uri_json = json_object_from_file(DPP_URI_FILE);
-	if (!uri_json) {
-		dbg("%s: failed to read json:%s error:%s. "\
-		     "Try to generate new\n", __func__, DPP_URI_FILE,
-		     json_util_get_last_err());
+	if (!alias || !strlen(alias))
+		goto out;
 
-		uri_json = json_object_new_object();
-		if (!uri_json)
+	/* Load JSON file or create new */
+	root = json_object_from_file(DPP_URI_FILE);
+	if (!root) {
+		cntlr_dbg(LOG_DPP, "%s: failed to read json:%s error:%s. Generating new JSON\n",
+			__func__, DPP_URI_FILE, json_util_get_last_err());
+
+		root = json_object_new_object();
+		if (!root) {
+			cntlr_warn(LOG_DPP, "%s: failed to create root JSON object\n", __func__);
 			goto out;
+		}
 
 		arr = json_object_new_array();
-		if (!arr)
-			goto out_uri;
+		if (!arr) {
+			cntlr_warn(LOG_DPP, "%s: failed to create enrollees array\n", __func__);
+			goto out_put_json;
+		}
 
-		json_object_object_add(uri_json, "uris", arr);
+		json_object_object_add(root, "enrollees", arr);
 	}
 
-	rv = json_object_object_get_ex(uri_json, "uris", &arr);
-	if (!rv || !arr)
-		goto out_uri;
 
-	if (!json_object_is_type(arr, json_type_array)) {
-		warn("%s: file:%s is not expected format\n", __func__,
-			DPP_URI_FILE);
-		goto out_uri;
+	rv = json_object_object_get_ex(root, "enrollees", &arr);
+	if (!rv || !arr || !json_object_is_type(arr, json_type_array)) {
+		cntlr_warn(LOG_DPP, "%s: malformed or missing 'enrollees' array in %s\n",
+			__func__, DPP_URI_FILE);
+		goto out_put_json;
 	}
 
 	len = json_object_array_length(arr);
 	for (i = 0; i < len; i++) {
-		struct json_object *t;
-		const char *p;
+		struct json_object *j_alias = NULL, *j_uri = NULL, *t = NULL;
+		const char *p_alias = NULL, *p_uri = NULL;
 
 		t = json_object_array_get_idx(arr, i);
-		if (!t) {
-			warn("%s: couldn't get entry:%d from uri array", __func__, i);
+		if (!t || !json_object_is_type(t, json_type_object))
 			continue;
+
+		json_object_object_get_ex(t, "alias", &j_alias);
+		json_object_object_get_ex(t, "uri", &j_uri);
+
+		if (j_alias)
+			p_alias = json_object_get_string(j_alias);
+		if (j_uri)
+			p_uri = json_object_get_string(j_uri);
+
+		if (uri && p_uri && !strcmp(p_uri, uri)) {
+			cntlr_dbg(LOG_DPP, "%s: uri already exists (alias '%s'), rejecting\n",
+			    __func__, p_alias ? p_alias : "unknown");
+			rc = ZT_PASSPHRASE_ADD_EXISTS;
+			goto out_put_json;
 		}
 
-		p = json_object_get_string(t);
-		if (strncmp(p, uri, 128))
-			continue;
-		goto out;
+		if (p_alias && !strcmp(p_alias, alias)) {
+			cntlr_dbg(LOG_DPP, "%s: found existing alias '%s', updating\n", __func__, alias);
+
+			if (uri)
+				json_object_object_del(t, "uri");
+			entry = t;
+		}
 	}
 
-	val = json_object_new_string(uri);
-	if (!val)
-		goto out_uri;
+	if (!entry) {
+		entry = json_object_new_object();
+		if (!entry) {
+			cntlr_warn(LOG_DPP, "%s: failed to create entry object\n", __func__);
+			goto out_put_json;
+		}
+		json_object_array_add(arr, entry);
+		json_object_object_add(entry, "alias", json_object_new_string(alias));
+	}
 
-	json_object_array_add(arr, val);
-	if (json_object_to_file(DPP_URI_FILE, uri_json) != 0)
-		err("%s: failed to write file:%s\n", __func__, DPP_URI_FILE);
-	else
-		dbg("%s: appended key '%s' successfully\n", __func__, uri);
-out_uri:
-	json_object_put(uri_json);
+	if (uri)
+		json_object_object_add(entry, "uri", json_object_new_string(uri));
+
+	if (json_object_to_file_ext(DPP_URI_FILE, root, JSON_C_TO_STRING_PRETTY) != 0)
+		cntlr_dbg(LOG_DPP, "%s: failed to write file %s\n", __func__, DPP_URI_FILE);
+
+	rc = ZT_PASSPHRASE_ADD_SUCCESS;
+out_put_json:
+	if (root)
+		json_object_put(root);
 out:
-	return 0;
+	return rc;
 }
 
-int dpp_cntlr_read_uris(struct controller *c)
+int dpp_cntlr_read_enrollees(struct controller *c)
 {
-	struct dpp_bootstrap_info *enrollee_bi;
+	static const struct blobmsg_policy top_attr[] = {
+		[0] = { .name = "enrollees", .type = BLOBMSG_TYPE_ARRAY },
+	};
+#if ZEROTOUCH_DPP
+	struct cntlr_plugin *plugin = cntlr_lookup_plugin(c, "zerotouch");
+#endif
+	struct blob_attr *tb[ARRAY_SIZE(top_attr)];
 	struct blob_buf uris = { 0 };
 	struct blob_attr *cur;
-	static const struct blobmsg_policy attr[] = {
-		[0] = { .name = "uris", .type = BLOBMSG_TYPE_ARRAY },
-	};
-	struct blob_attr *tb[ARRAY_SIZE(attr)];
-	int rc = -1;
+	int rc = 0;
 	int rem;
 
 	blob_buf_init(&uris, 0);
 
 	if (!blobmsg_add_json_from_file(&uris, DPP_URI_FILE)) {
-		warn("Failed to parse %s\n", DPP_URI_FILE);
+		cntlr_dbg(LOG_DPP, "%s: failed to parse %s\n", __func__, DPP_URI_FILE);
+		rc = -1;
 		goto out;
 	}
 
-	blobmsg_parse(attr, ARRAY_SIZE(attr), tb, blob_data(uris.head), blob_len(uris.head));
-	if (!tb[0])
+	blobmsg_parse(top_attr, ARRAY_SIZE(top_attr), tb, blob_data(uris.head), blob_len(uris.head));
+	if (!tb[0]) {
+		cntlr_dbg(LOG_DPP, "%s: no 'enrollees' array found in %s\n", __func__, DPP_URI_FILE);
+		rc = -1;
 		goto out;
+	}
 
 	blobmsg_for_each_attr(cur, tb[0], rem) {
-		const char *uri;
-		int ret;
+		static const struct blobmsg_policy enrollee_attr[] = {
+			[0] = { .name = "alias", .type = BLOBMSG_TYPE_STRING },
+			[1] = { .name = "uri",   .type = BLOBMSG_TYPE_STRING },
+#if ZEROTOUCH_DPP
+			[2] = { .name = "key",   .type = BLOBMSG_TYPE_STRING },
+#endif
+		};
+		struct blob_attr *tb2[ARRAY_SIZE(enrollee_attr)];
+		const char *alias;
 
-		if (blobmsg_type(cur) != BLOBMSG_TYPE_STRING)
+		if (blobmsg_type(cur) != BLOBMSG_TYPE_TABLE)
 			continue;
 
-		uri = blobmsg_get_string(cur);
-		dbg("%s: found URI: %s\n", __func__, uri);
+		blobmsg_parse(enrollee_attr, ARRAY_SIZE(enrollee_attr), tb2,
+			      blobmsg_data(cur), blobmsg_data_len(cur));
 
-		enrollee_bi = calloc(1, sizeof(*enrollee_bi));
-		if (!enrollee_bi) {
-			fprintf(stderr, "Failed to allocate enrollee_bi\n");
-			return UBUS_STATUS_UNKNOWN_ERROR;
+		if (!tb2[0])
+			continue;
+
+		alias = blobmsg_get_string(tb2[0]);
+		if (!alias || !strlen(alias))
+			continue;
+
+#if ZEROTOUCH_DPP
+		if (tb2[2] && plugin) {
+			const char *key;
+
+			key = blobmsg_get_string(tb2[2]);
+			if (key && strlen(key)) {
+				struct {
+					char alias[MAX_ALIAS_LEN];
+					char key[MAX_PASSPHRASE_LEN];
+				} zt_priv = {0};
+
+				cntlr_dbg(LOG_DPP, "%s: found key: %s\n", __func__, key);
+
+				strncpy(zt_priv.alias, alias, sizeof(zt_priv.alias) - 1);
+				strncpy(zt_priv.key, key, sizeof(zt_priv.key) - 1);
+
+				plugin->process(plugin->priv, &zt_priv, 0);
+			}
 		}
+#endif
 
-		ret = dpp_build_bootstrap_info_from_uri(uri, enrollee_bi);
-		if (ret) {
-			fprintf(stderr, "Failed to build bootstrap info\n");
-			return UBUS_STATUS_UNKNOWN_ERROR;
-		}
+		if (tb2[1]) {
+			const char *uri;
 
-		ret = dpp_bootstrap_add(c->dpp, enrollee_bi);
-		if (ret) {
-			fprintf(stderr, "Failed to add bootstrap\n");
-			return UBUS_STATUS_UNKNOWN_ERROR;
+			uri = blobmsg_get_string(tb2[1]);
+			if (uri && strlen(uri)) {
+				struct dpp_bootstrap_info *enrollee_bi;
+
+				cntlr_dbg(LOG_DPP, "%s: found URI: %s\n", __func__, uri);
+
+				enrollee_bi = calloc(1, sizeof(*enrollee_bi));
+				if (!enrollee_bi) {
+					cntlr_warn(LOG_DPP, "%s: failed to allocate enrollee_bi\n", __func__);
+					rc = -1;
+					goto out;
+				}
+
+				if (dpp_build_bootstrap_info_from_uri(uri, enrollee_bi)) {
+					cntlr_warn(LOG_DPP, "%s: failed to build bootstrap from URI\n", __func__);
+					free(enrollee_bi);
+					continue;
+				}
+
+				if (dpp_bootstrap_add(c->dpp, enrollee_bi)) {
+					cntlr_warn(LOG_DPP, "%s: failed to add bootstrap\n", __func__);
+					free(enrollee_bi);
+					continue;
+				}
+			}
 		}
 	}
 

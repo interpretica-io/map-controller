@@ -573,12 +573,14 @@ enum dump_mlo_caps_attrs {
  *
  * @ingroup cmdattrs
  * @DPP_ENROLLEE_URI_ATTR_URI: DPP enrollee bootstrapping information URI.
+ * @DPP_ENROLLEE_URI_ATTR_ALIAS: Label this instance for future reference.
  * @DPP_ENROLLEE_URI_ATTR_TYPE: DPP bootstrapping information URI type.
  * @NUM_ATTRS_DPP_ENROLLEE_URI: Number of dpp enrollee uri attributes.
 
  */
 enum dpp_enrollee_uri_attrs {
 	DPP_ENROLLEE_URI_ATTR_URI,
+	DPP_ENROLLEE_URI_ATTR_ALIAS,
 	DPP_ENROLLEE_URI_ATTR_TYPE,
 	NUM_ATTRS_DPP_ENROLLEE_URI,
 };
@@ -606,10 +608,12 @@ enum dpp_advertise_cce_attrs {
  *
  * @ingroup cmdattrs
  * @DPP_ZT_ATTR_KEY: Wi-Fi key of extender
+ * @DPP_ZT_ATTR_ALIAS: Unique label for the entry
  * @NUM_ATTRS_DPP_ZT: Number of zerotouch_set_key_attrs attributes.
  */
 enum zerotouch_set_key_attrs {
 	ZEROTOUCH_SET_KEY_ATTR_KEY,
+	ZEROTOUCH_SET_KEY_ATTR_ALIAS,
 	NUM_ATTRS_ZEROTOUCH_SET_KEY,
 };
 #endif

@@ -2043,7 +2043,6 @@ void run_controller(void *opts)
 
 		dpp_register_cb(c->dpp, dpp_frame_handler);
 		dpp_set_ctx_private_data(c->dpp, c);
-		dpp_cntlr_read_uris(c);
 #endif
 	}
 #endif
@@ -2053,7 +2052,7 @@ void run_controller(void *opts)
 	cntlr_resync_config(c, false);
 
 	if (c->log.level == LOGLEVEL_UNSET &&
-			c->log.level != c->cfg.debug_level) {
+	    c->log.level != c->cfg.debug_level) {
 		/* verbosity not explicitly set with -v
 		 * use value from config (or default)
 		 */
@@ -2062,8 +2061,13 @@ void run_controller(void *opts)
 
 	/* Apply log features from config */
 	c->log.features = c->cfg.log_features;
-
 	restart_logging(&c->log);
+
+#if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
+	dpp_cntlr_read_enrollees(c);
+#endif
+#endif
 
 	info("Starting Controller build %s %s, EasyMesh ver%d.\n",
 	     __DATE__, __TIME__, EASYMESH_VERSION);

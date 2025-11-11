@@ -15,9 +15,6 @@ struct controller;
 
 #define DPP_URI_FILE "/etc/multiap/dpp_uris.json"
 
-#ifdef ZEROTOUCH_DPP
-#define ZEROTOUCH_KEYFILE "/etc/multiap/.zt-keys.json"
-#endif
 
 #define ZT_PASSPHRASE_ADD_SUCCESS       0
 #define ZT_PASSPHRASE_ADD_EXISTS        1
@@ -26,13 +23,13 @@ struct controller;
 enum dpp_event;
 
 const char *dpp_frame_type2str(uint8_t type);
-
+char *dppfile_gen_alias(char *alias_buf, size_t buf_len);
 #ifdef ZEROTOUCH_DPP
-int zerotouch_append_keyfile(struct controller *c, char *keystr);
+int zerotouch_append_enrollee_key(struct controller *c, const char *key, const char *alias);
 #endif
 
-int dpp_append_uri_file(struct controller *c, char *uri);
-int dpp_cntlr_read_uris(struct controller *c);
+int dpp_append_enrollee_uri(struct controller *c, const char *uri, const char *alias);
+int dpp_cntlr_read_enrollees(struct controller *c);
 
 void dpp_event_uloop_cb(struct uloop_fd *fd, unsigned int events);
 

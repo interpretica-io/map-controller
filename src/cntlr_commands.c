@@ -960,6 +960,14 @@ DEFINE_ATTR(dpp_enrollee_uri) = {
 		},
 		.help = "DPP enrollee bootstrapping URI",
 	},
+	[DPP_ENROLLEE_URI_ATTR_ALIAS] = {
+		.optional = 1,
+		.pol = {
+			.name = "alias",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "Label used for identification. If a label is not provided, one will be automatically generated as 'cpe-N'",
+	},
 	[DPP_ENROLLEE_URI_ATTR_TYPE] = {
 		.optional = 1,
 		.pol = {
@@ -997,6 +1005,14 @@ DEFINE_ATTR(zerotouch_set_key) = {
 			.type = BLOBMSG_TYPE_STRING,
 		},
 		.help = "Extender Wi-Fi key",
+	},
+	[ZEROTOUCH_SET_KEY_ATTR_ALIAS] = {
+		.optional = 1,
+		.pol = {
+			.name = "alias",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "Label used for identification. If a label is not provided, one will be automatically generated as 'cpe-N'",
 	}
 };
 #endif

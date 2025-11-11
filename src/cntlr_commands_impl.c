@@ -3481,6 +3481,7 @@ int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 	struct blob_attr *tb[NUM_ATTRS_DPP_ENROLLEE_URI];
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct dpp_bootstrap_info *enrollee_bi;
+	char alias[64];
 	char *uri;
 	int ret;
 
@@ -3505,6 +3506,17 @@ int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 	if (!uri)
 		return UBUS_STATUS_UNKNOWN_ERROR;
 
+	if (tb[DPP_ENROLLEE_URI_ATTR_ALIAS])
+		strncpy(alias, blobmsg_get_string(tb[DPP_ENROLLEE_URI_ATTR_ALIAS]), sizeof(alias) - 1);
+	else
+		dppfile_gen_alias(alias, sizeof(alias));
+
+	ret = dpp_append_enrollee_uri(c, uri, alias);
+	if (ret) {
+		blobmsg_add_string(bb, "status", "fail");
+		blobmsg_add_string(bb, "reason", "error adding to /etc/multiap/dpp_uris.json");
+		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
 
 	enrollee_bi = calloc(1, sizeof(*enrollee_bi));
 	if (!enrollee_bi) {
@@ -3515,16 +3527,17 @@ int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 	ret = dpp_build_bootstrap_info_from_uri(uri, enrollee_bi);
 	if (ret) {
 		fprintf(stderr, "Failed to build bootstrap info\n");
+		free(enrollee_bi);
 		return UBUS_STATUS_UNKNOWN_ERROR;
 	}
 
 	ret = dpp_bootstrap_add(c->dpp, enrollee_bi);
 	if (ret) {
 		fprintf(stderr, "Failed to add bootstrap\n");
+		free(enrollee_bi);
 		return UBUS_STATUS_UNKNOWN_ERROR;
 	}
 
-	dpp_append_uri_file(c, uri);
 	blobmsg_add_string(bb, "status", "ok");
 	return 0;
 }
@@ -3575,9 +3588,11 @@ int COMMAND(zerotouch_set_key)(void *priv, void *args, void *out)
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct blob_attr *tb[NUM_ATTRS_ZEROTOUCH_SET_KEY];
 	struct cntlr_plugin *plugin;
-	char *keystr;
 	int ret;
-
+	struct {
+		char alias[64];
+		char key[64];
+	} zt_priv = {0};
 	UNUSED(c);
 
 	ret = controller_command_parse("zerotouch_set_key", args, tb);
@@ -3586,13 +3601,18 @@ int COMMAND(zerotouch_set_key)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	keystr = blobmsg_get_string(tb[ZEROTOUCH_SET_KEY_ATTR_KEY]);
-	if (!keystr) {
+	strncpy(zt_priv.key, blobmsg_get_string(tb[ZEROTOUCH_SET_KEY_ATTR_KEY]), sizeof(zt_priv.key) - 1);
+	if (!strlen(zt_priv.key)) {
 		warn("%s: failed to get key\n", __func__);
 		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
-	ret = zerotouch_append_keyfile(c, keystr);
+	if (tb[ZEROTOUCH_SET_KEY_ATTR_ALIAS])
+		strncpy(zt_priv.alias, blobmsg_get_string(tb[ZEROTOUCH_SET_KEY_ATTR_ALIAS]), sizeof(zt_priv.alias) - 1);
+	else
+		dppfile_gen_alias(zt_priv.alias, sizeof(zt_priv.alias));
+
+	ret = zerotouch_append_enrollee_key(c, zt_priv.key, zt_priv.alias);
 	if (ret == ZT_PASSPHRASE_ADD_ERROR) {
 		warn("%s: Failed to append key, Error\n", __func__);
 		return -EINVAL;
@@ -3605,7 +3625,7 @@ int COMMAND(zerotouch_set_key)(void *priv, void *args, void *out)
 
 	plugin = cntlr_lookup_plugin(c, "zerotouch");
 	if (plugin)
-		plugin->process(plugin->priv, keystr, 0);
+		plugin->process(plugin->priv, &zt_priv, 0);
 	blobmsg_add_string(bb, "status", !!plugin ? "ok" : "fail");
 out:
 	return ret;
