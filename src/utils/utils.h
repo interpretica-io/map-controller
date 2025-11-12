@@ -163,6 +163,7 @@ const char *wifi_freqband_to_str(uint32_t band);
 uint8_t wifi_band_to_freqband(enum wifi_band band);
 enum wifi_band wifi_freqband_to_band(uint8_t freqband);
 int time_str_to_sec(const char *val);
+bool media_is_ieee80211(uint16_t mediatype);
 
 struct blob_attr *blobmsg_array_at(const struct blob_attr *array, size_t index);
 

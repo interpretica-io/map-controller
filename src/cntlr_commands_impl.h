@@ -62,6 +62,7 @@ DECLARE_COMMAND(dump_mlo_caps);
 #endif
 DECLARE_COMMAND(status);
 DECLARE_COMMAND(status_full);
+DECLARE_COMMAND(metrics);
 DECLARE_COMMAND(timers);
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP

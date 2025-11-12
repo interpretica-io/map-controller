@@ -109,6 +109,26 @@ static int cntlr_ubus_status_full(struct ubus_context *ctx,
 	return ret == 0 ? UBUS_STATUS_OK : UBUS_STATUS_UNKNOWN_ERROR;
 }
 
+static int cntlr_ubus_metrics(struct ubus_context *ctx,
+			  struct ubus_object *obj,
+			  struct ubus_request_data *req,
+			  const char *method,
+			  struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb = {0};
+	int ret;
+
+	blob_buf_init(&bb, 0);
+
+	ret = COMMAND(metrics)(c, msg, &bb);
+
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return ret == 0 ? UBUS_STATUS_OK : UBUS_STATUS_UNKNOWN_ERROR;
+}
+
 static int cntlr_ubus_timers(struct ubus_context *ctx,
 			     struct ubus_object *obj,
 			     struct ubus_request_data *req,
@@ -1120,6 +1140,7 @@ static int attach_ubus_method(const char *cmdname, struct ubus_method *out)
 		{ "help", cntlr_ubus_help },
 		{ "status", cntlr_ubus_status },
 		{ "status_full", cntlr_ubus_status_full },
+		{ "metrics", cntlr_ubus_metrics },
 		{ "timers", cntlr_ubus_timers },
 		{ "query_ap_caps", cntlr_ubus_query_ap_caps },
 		{ "query_sta_caps", cntlr_ubus_query_sta_caps },
@@ -1205,6 +1226,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		{ "log", cntlr_ubus_log },
 		{ "status", cntlr_ubus_status },
 		{ "status_full", cntlr_ubus_status_full },
+		{ "metrics", cntlr_ubus_metrics },
 		{ "timers", cntlr_ubus_timers },
 		{ "query_ap_caps", cntlr_ubus_query_ap_caps },
 		{ "query_sta_caps", cntlr_ubus_query_sta_caps },

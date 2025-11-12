@@ -686,3 +686,8 @@ struct blob_attr *blobmsg_array_at(const struct blob_attr *array, size_t index)
 
 	return NULL;
 }
+
+bool media_is_ieee80211(uint16_t mediatype)
+{
+	return ((mediatype & 0xFF00) == 0x0100);
+}

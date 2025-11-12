@@ -946,6 +946,9 @@ DEFINE_ATTR(status) = {
 DEFINE_ATTR(status_full) = {
 };
 
+DEFINE_ATTR(metrics) = {
+};
+
 DEFINE_ATTR(timers) = {
 };
 
@@ -1140,6 +1143,7 @@ static struct controller_command cntlr_commandlist[] = {
 #endif
 	CNTLR_CMD(status, "Show status"),
 	CNTLR_CMD(status_full, "Show verbose status"),
+	CNTLR_CMD(metrics, "Show collected link metrics"),
 	CNTLR_CMD(timers, "Show timers (for debugging)"),
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
