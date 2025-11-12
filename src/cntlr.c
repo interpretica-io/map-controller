@@ -392,6 +392,48 @@ bool cntlr_node_support_ap_wifi7(struct node *n)
 
 #endif
 
+static uint8_t *find_backhaul_upstream(
+	struct controller *c,
+	uint8_t *aladdr,
+	uint8_t *local_macaddr,
+	uint8_t *neighbor_macaddr,
+	uint16_t mediatype)
+{
+	struct netif_iface *local_iface, *neighbor_iface;
+
+	/* Try topology first - works for both WiFi and Ethernet backhaul */
+	if (is_topology_valid(&c->topology)) {
+		struct bh_topology_dev *topo_dev;
+
+		topo_dev = topology_find_device(&c->topology, aladdr);
+		if (topo_dev && topo_dev->bh.own_iface && topo_dev->bh.parent_iface) {
+			if (hwaddr_equal(local_macaddr, topo_dev->bh.own_iface->macaddr) &&
+			    hwaddr_equal(neighbor_macaddr, topo_dev->bh.parent_iface->macaddr)) {
+				dbg("%s: Found backhaul link via topology (media: %s)\n",
+				    __func__, i1905_media_type_to_str(mediatype));
+				return neighbor_macaddr;
+			}
+		}
+	}
+
+	/* Fall back to bBSS checking if topology not valid (WiFi backhaul only) */
+	local_iface = cntlr_find_iface(c, local_macaddr);
+	if (local_iface && cntlr_find_bbss(c, local_macaddr)) {
+		dbg("%s: Found WiFi backhaul link via bBSS (topology not valid)\n", __func__);
+		return local_macaddr;
+	}
+
+	neighbor_iface = cntlr_find_iface(c, neighbor_macaddr);
+	if (neighbor_iface && cntlr_find_bbss(c, neighbor_macaddr)) {
+		dbg("%s: Found WiFi backhaul link via bBSS (topology not valid)\n", __func__);
+		return neighbor_macaddr;
+	}
+
+	dbg("%s: No backhaul link found for " MACFMT " <-> " MACFMT "\n",
+	    __func__, MAC2STR(local_macaddr), MAC2STR(neighbor_macaddr));
+
+	return NULL;
+}
 
 int cntlr_update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetric *txl, int len)
 {
@@ -410,30 +452,16 @@ int cntlr_update_txlink_metric_data(struct controller *c, struct tlv_tx_linkmetr
 	size = len - (sizeof(struct tlv_tx_linkmetric));
 	size = size / (sizeof(struct tx_link_info));
 	for (i = 0; i < size; i++) {
-		struct netif_iface *local_iface;
-		uint8_t *upstream_mac, *downstream_mac;
-		bool is_downstream_reporter;
+		uint8_t *upstream_mac;
 
 		txlinfo = (struct tx_link_info *)&txl->link[i];
-		local_iface = cntlr_find_iface(c, txlinfo->local_macaddr);
-		if (local_iface && cntlr_find_bbss(c, txlinfo->local_macaddr)) {
-			upstream_mac = txlinfo->local_macaddr;
-			downstream_mac = txlinfo->neighbor_macaddr;
-		} else {
-			struct netif_iface *neighbor_iface =
-				cntlr_find_iface(c, txlinfo->neighbor_macaddr);
 
-			if (neighbor_iface && cntlr_find_bbss(c, txlinfo->neighbor_macaddr)) {
-				upstream_mac = txlinfo->neighbor_macaddr;
-				downstream_mac = txlinfo->local_macaddr;
-			} else {
-				dbg("%s: No bBSS found in link or interface missing\n", __func__);
-				continue;
-			}
-		}
+		upstream_mac = find_backhaul_upstream(c, txl->aladdr, txlinfo->local_macaddr,
+						     txlinfo->neighbor_macaddr, BUF_GET_BE16(txlinfo->mediatype));
+		if (!upstream_mac)
+			continue;
 
-		is_downstream_reporter = !memcmp(txlinfo->local_macaddr, downstream_mac, 6);
-		if (!is_downstream_reporter) {
+		if (hwaddr_equal(txlinfo->local_macaddr, upstream_mac)) {
 			dbg("%s: Ignoring upstream (bBSS) TX metrics\n", __func__);
 			continue;
 		}
@@ -475,32 +503,17 @@ int cntlr_update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetr
 	size = len - (sizeof(struct tlv_rx_linkmetric));
 	size = size / (sizeof(struct rx_link_info));
 	for (i = 0; i < size; i++) {
-		struct netif_iface *local_iface;
-		uint8_t *upstream_mac, *downstream_mac;
-		bool is_downstream_reporter;
+		uint8_t *upstream_mac;
 
 		rxlinfo = (struct rx_link_info *)&rxl->link[i];
-		local_iface = cntlr_find_iface(c, rxlinfo->local_macaddr);
-		if (local_iface && cntlr_find_bbss(c, rxlinfo->local_macaddr)) {
-			upstream_mac = rxlinfo->local_macaddr;
-			downstream_mac = rxlinfo->neighbor_macaddr;
-		} else {
-			struct netif_iface *neighbor_iface =
-				cntlr_find_iface(c, rxlinfo->neighbor_macaddr);
 
-			if (neighbor_iface && cntlr_find_bbss(c, rxlinfo->neighbor_macaddr)) {
-				upstream_mac = rxlinfo->neighbor_macaddr;
-				downstream_mac = rxlinfo->local_macaddr;
-			} else {
-				dbg("%s: No bBSS found in link or interface missing\n", __func__);
-				continue;
-			}
-		}
-
-		is_downstream_reporter = !memcmp(rxlinfo->local_macaddr, downstream_mac, 6);
+		upstream_mac = find_backhaul_upstream(c, rxl->aladdr, rxlinfo->local_macaddr,
+						     rxlinfo->neighbor_macaddr, BUF_GET_BE16(rxlinfo->mediatype));
+		if (!upstream_mac)
+			continue;
 
 		/* Only handle downstream (bSTA) reports */
-		if (!is_downstream_reporter) {
+		if (hwaddr_equal(rxlinfo->local_macaddr, upstream_mac)) {
 			dbg("%s: Ignoring upstream (bBSS) RX metrics\n", __func__);
 			continue;
 		}
