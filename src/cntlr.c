@@ -1692,12 +1692,6 @@ static void cntlr_metric_collection(struct controller *c)
 
 	cntlr_get_all_sta_metrics(c);
 
-	/* TODO: */
-	//forall_node_get_usta_metrics(c);
-
-	/* TODO: update only when a node is added or removed */
-	//forall_node_update_neighbors(c);
-
 	/* Call AP metrics query and 1905 link metrics query for data collection */
 	combined_link_metric_periodic_collection(c);
 
