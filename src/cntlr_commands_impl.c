@@ -3496,7 +3496,7 @@ int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 			void *a;
 
 			dbg("%s: Failed to parse %s\n", __func__, DPP_URI_FILE);
-			a = blobmsg_open_array(bb, "uris");
+			a = blobmsg_open_array(bb, "enrollees");
 			blobmsg_close_array(bb, a);
 		}
 		return 0;
