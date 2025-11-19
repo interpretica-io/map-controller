@@ -747,78 +747,57 @@ improvement in the map-controller `status` UBUS API.
 
 ## DPP Easy Connect
 
-### Wi-Fi QR Code based Onboarding
 
-NOTE: The enrollee and the controller/configurator device must be operating at
-the same channel, as off channeling listening for DPP Chirp messages is
-currently not supported.
+DPP onboarding is implemented using [libdpp](https://dev.iopsys.eu/multi-ap/libdpp).
 
+No additional configuration sections are needed, but map-controller must be
+compiled with the CLFAGS including `USE_LIBDPP`.
+
+### Wi-Fi
 To perform DPP Easy Connect, the enrollees bootstrap information must provided
 to the map-controller via its UBUS API:
 
 ```
-ubus call map.controller dpp_enrollee_uri '{"uri":"DPP:C:128/44;M:44d43771bb2f;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgADa1Eoz/Lz0u0XO+Y+786MMst2kqGFJmCb8iOQWcekwS8=;;"}'
-```
-
-All provided URIs are stored in reboot persistent memory in
-`/etc/multiap/dpp_uris.json`:
+ubus call map.controller dpp_enrollee_uri '{"uri":"DPP:C:81\/1,115\/36;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgADpRfiMElpJSXxrX7qleYOYQZWMnyIQ6R9sSrWWFADLqQ=;;"}'
 
 ```
-root@eagle-44d43771bf50:~# cat /etc/multiap/dpp_uris.json
-{"uris":[{"uri":"DPP:C:81\/1;M:44d43771bb2e;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgACQiHpcmOs5LhdwCBylPoDRdVS21swh6nrM+XQxGnGpG0=;;","type":"qr"}]}
-```
 
-If map-controller is compiled with the ubus debug method (default) it can
-additionally be observed from its debug object:
+An `alias` is optionally passed as argument, which is the unique identifier for
+an enrollee entry. If not provided, one will be generated.
+
+All provided URIs are stored in persistent memory in `/etc/multiap/dpp_uris.json`.
+(If provided, the zero-touch device passphrase is also included in the same
+file).
 
 ```
-root@eagle-44d43771bf50:~# ubus call map.controller.dbg list_uris
+root@Aura-E750-943f0cd8c540:~# cat /etc/multiap/dpp_uris.json
 {
-	"uris": [
-		{
-			"macadr": "44:d4:37:71:bb:2e",
-			"type": "qrcode",
-			"uri": "DPP:C:81/1;M:44d43771bb2e;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgACQiHpcmOs5LhdwCBylPoDRdVS21swh6nrM+XQxGnGpG0=;;",
-			"hashlen": 32,
-			"frames": [
-
-			]
-		}
-	]
+  "enrollees":[
+    {
+      "alias":"cpe-1",
+      "uri":"DPP:C:81\/1,115\/36;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgADpRfiMElpJSXxrX7qleYOYQZWMnyIQ6R9sSrWWFADLqQ=;;"
+    }
+  ]
 }
 ```
-
-For map-controller to accept the URI, some optional fields are mandated:
-* Opclass/Channel list must be provided. In the case of multiple, each
-Opclass/Channel must be provided separately, i.e. C:128/44,128/36;
-* The enrolle mac address must be included and match the backhaul station mac address
-of the enrollee.
-
 
 Once the map-controller has received the enrollee URI, it will listen and parse
 its chirps and proceed to onboard the enrollee onto the network.
 
-NOTE: Legacy AKMs are strongly recommended, as backhaul configuration Request/Response/Result
+NOTE: Only legacy AKMs are supported. As backhaul configuration Request/Response/Result
 are not yet implemented, fronthaul configurations relies on AP-Autoconfiguration,
-which does not support passing DPP AKMs. With this said, it is possible to onboard
-via DPP only AKMs and establish a connection.
+which does not support passing DPP AKMs.
 
-### Ethernet QR Code based Onboarding
-
-DPP Ethernet onboarding is implemented leveraging
-[libdpp](https://dev.iopsys.eu/multi-ap/libdpp).
-
-For DPP Ethernet onboarding, no additional configuration sections needs to be
-present, but map-controller must be compiled with the CLFAGS including `USE_LIBDPP`.
+### Ethernet
 
 The credentials that are provisioned are picked up based on the backhaul `ap`
 sections in the map-controller configuration file.
 
-To perform DPP Ethernet onboarding, the enrollees bootstrap information must
-provided to the map-controller via its UBUS API `dpp_enrollee_uri_eth`:
+Same as the Wi-Fi DPP onboarding, the enrollees bootstrap information must
+provided to the map-controller via its UBUS API `dpp_enrollee_uri`:
 
 ```
-ubus call map.controller dpp_enrollee_uri_eth '{"uri":"DPP:C:81/1,115/36;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgACcwPoTjXxtZ2IJAjyZeH1kECGHXGhxhEEyPzcnpFo2ms=;;"}'
+ubus call map.controller dpp_enrollee_uri '{"uri":"DPP:C:81\/1,115\/36;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgADpRfiMElpJSXxrX7qleYOYQZWMnyIQ6R9sSrWWFADLqQ=;;"}'
 ```
 
 Once provided, map-controller will be able to perform DPP Ethernet onboarding,
