@@ -1619,21 +1619,38 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		struct netif_radio *r = NULL;
 		int num_bss = 0, num_radio = 0;
 		uint8_t hwaddr[6];
+		struct node_policy *np;
 
 		num_radio = 0;
 		num_bss = 0;
 		memcpy(hwaddr, n->almacaddr, 6);
-		/* For each radio */
+
+		np = cntlr_get_node_policy(&c->cfg, n->almacaddr);
+		if (np && np->report_metric_periodic > 0) {
+			dbg("%s: Skip AP metrics query for node " MACFMT " - reporting interval configured\n",
+			    __func__, MAC2STR(n->almacaddr));
+			continue; /* next node */
+		}
+
 		list_for_each_entry(r, &n->radiolist, list) {
 			struct netif_iface *bss = NULL;
 			int radio_index;
+			struct radio_policy *rp;
+
+			rp = cntlr_get_radio_policy(&c->cfg, r->radio_el->macaddr);
+			if (rp && rp->report_util_threshold > 0) {
+				dbg("%s: Skip AP metrics query for radio "
+					MACFMT " - utilization threshold configured\n",
+				    __func__, MAC2STR(r->radio_el->macaddr));
+				continue;
+			}
 
 			/* Building a radiolist of all radios */
 			new_radiolist = (uint8_t *)realloc(radiolist,
 							6 * (num_radio + 1) * sizeof(uint8_t));
 
 			if (!new_radiolist) {
-				err("realloc of radiolist failed\n");
+				err("%s: realloc of radiolist failed\n", __func__);
 				goto error;
 			}
 
@@ -1656,7 +1673,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 							6 * (num_bss + 1) * sizeof(uint8_t));
 
 				if (!new_bsslist) {
-					err("realloc of bsslist failed\n");
+					err("%s: realloc of bsslist failed\n", __func__);
 					goto error;
 				}
 
@@ -1670,18 +1687,18 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 		if (num_bss > 0) {
 			cmdu = cntlr_gen_ap_metrics_query(c, hwaddr, num_bss, bsslist, num_radio, radiolist);
 			if (!cmdu) {
-				warn("cmdu cntlr_gen_ap_metrics_query failed!\n");
+				warn("%s: cmdu cntlr_gen_ap_metrics_query failed!\n", __func__);
 				goto error;
 			}
 			send_cmdu(c, cmdu);
 			cmdu_free(cmdu);
 		} else {
-			dbg("Skip sending AP metrics query, no BSS to query\n");
+			dbg("%s: Skip sending AP metrics query, no BSS to query\n", __func__);
 		}
 
 		cmdu = cntlr_gen_1905_link_metric_query(c, n->almacaddr);
 		if (!cmdu) {
-			warn("cmdu cntlr_gen_1905_link_metric_query failed!\n");
+			warn("%s: cmdu cntlr_gen_1905_link_metric_query failed!\n", __func__);
 			goto error;
 		}
 
