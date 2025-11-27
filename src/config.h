@@ -189,9 +189,9 @@ enum qos_rule_type {
 /* Main QoS rule container */
 struct qos_rule {
 	struct list_head list;  /**< List head */
-	uint32_t rule_num;  /**< Rule number, which is often used as a
-	                         priority */
 	bool enabled;       /**< Is rule enabled or not? */
+	uint32_t id; /**< Rule Identifier. */
+	uint8_t precedence; /**< Rule Precedence. */
 	uint8_t output;     /**< The value of, or method used to select, the
 	                         802.1Q C-TAG PCP output value.
 	                         See WiFi Mesh specification 17.2.70. */

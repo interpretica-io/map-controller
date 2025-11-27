@@ -30,7 +30,6 @@
 
 #if (EASYMESH_VERSION > 2)
 
-
 const char *cntlr_qos_type2str(enum qos_rule_type type)
 {
 	if (type == QOS_RULE_TYPE_DSCP_PCP)
@@ -43,6 +42,18 @@ const char *cntlr_qos_type2str(enum qos_rule_type type)
 		return "mgmt";
 
 	return "Unknown";
+}
+
+struct qos_rule *cntlr_qos_get_rule(struct controller_config *cc, uint32_t id)
+{
+	struct qos_rule *r = NULL;
+
+	list_for_each_entry(r, &cc->qos.rule, list) {
+		if (r->id == id)
+			return r;
+	}
+
+	return NULL;
 }
 
 /* Send Service Prioritization Request to specific hardware address */
@@ -66,23 +77,20 @@ static int cntlr_qos_send_sp_req(struct controller *c,
 	buf = cmdu_alloc_simple(CMDU_SERVICE_PRIORITIZATION_REQUEST,
 	                        &mid);
 	if (!buf) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
-	/*
-	 * FIXME: Basing priority on rule number is not a proper way.
-	 */
 	ret = cntlr_gen_spr_tlv(c,
 	                        buf,
-	                        rule->rule_num,
+	                        rule->id,
 	                        add,
-	                        255 - rule->rule_num,
+	                        rule->precedence,
 	                        rule->output,
 	                        rule->always_match);
 	if (ret != 0) {
 		cmdu_free(buf);
-		fprintf(stderr, "Failed to build SPR TLV\n");
+		dbg("Failed to build SPR TLV\n");
 		return -1;
 	}
 

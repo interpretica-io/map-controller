@@ -415,6 +415,16 @@ int cntlr_notify_plugins(struct controller *c, struct cmdu_buff *cmdu);
 const char *cntlr_qos_type2str(enum qos_rule_type type);
 
 /**
+ * Return a pointer to QoS rule with the given ID.
+ *
+ * @param      cc      Controller configuration
+ * @param      id      QoS rule ID to search for
+ *
+ * @return     Pointer to the matching qos_rule, or NULL if not found
+ */
+struct qos_rule *cntlr_qos_get_rule(struct controller_config *cc, uint32_t id);
+
+/**
  * Synchronize QoS-related options to a node with given @p origin.
  *
  * @param      c       Controller data

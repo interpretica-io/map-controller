@@ -2998,6 +2998,8 @@ static int cntlr_config_get_qos_rule(struct controller_config *cc,
 	enum {
 		QOS_RULE_ENABLED,
 		QOS_RULE_TYPE,
+		QOS_RULE_ID,
+		QOS_RULE_PRECEDENCE,
 		QOS_RULE_OUTPUT,
 		QOS_RULE_ALWAYS_MATCH,
 		NUM_QOS_RULE_ATTRS
@@ -3005,19 +3007,45 @@ static int cntlr_config_get_qos_rule(struct controller_config *cc,
 	const struct uci_parse_option opts[] = {
 		[QOS_RULE_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING },
 		[QOS_RULE_TYPE] = { .name = "type", .type = UCI_TYPE_STRING },
+		[QOS_RULE_ID] = { .name = "id", .type = UCI_TYPE_STRING },
+		[QOS_RULE_PRECEDENCE] = { .name = "precedence", .type = UCI_TYPE_STRING },
 		[QOS_RULE_OUTPUT] = { .name = "output", .type = UCI_TYPE_STRING },
-		[QOS_RULE_ALWAYS_MATCH] = { .name = "always_match",
-		                            .type = UCI_TYPE_STRING },
+		[QOS_RULE_ALWAYS_MATCH] = { .name = "always_match", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_QOS_RULE_ATTRS];
 	struct qos_rule *rule;
 	char *endptr = NULL;
+	uint32_t id = 0;
+
+	uci_parse_section(s, opts, NUM_QOS_RULE_ATTRS, tb);
+
+	if (tb[QOS_RULE_ID]) {
+		const char *val = tb[QOS_RULE_ID]->v.string;
+
+		errno = 0;
+		id = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			warn("%s: Error parsing qos rule id value: %s\n",
+			    __func__, tb[QOS_RULE_ID]->v.string);
+			return -1;
+		}
+
+		if (cntlr_qos_get_rule(cc, id)) {
+			warn("%s: Duplicate QoS rule ID %u – skipping rule\n",
+				__func__, id);
+			return 0;
+		}
+	} else {
+		warn("%s: QoS rule ID is not defined – skipping rule\n",
+			__func__);
+		return 0;
+	}
 
 	rule = calloc(1, sizeof(struct qos_rule));
 	if (rule == NULL)
 		return -1;
 
-	uci_parse_section(s, opts, NUM_QOS_RULE_ATTRS, tb);
+	rule->id = id;
 
 	if (tb[QOS_RULE_ENABLED]) {
 		const char *val = tb[QOS_RULE_ENABLED]->v.string;
@@ -3026,6 +3054,8 @@ static int cntlr_config_get_qos_rule(struct controller_config *cc,
 		errno = 0;
 		enbl = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
+			warn("%s: Error parsing qos rule enabled value: %s\n",
+			    __func__, tb[QOS_RULE_ENABLED]->v.string);
 			ret = -1;
 			goto out;
 		}
@@ -3045,12 +3075,29 @@ static int cntlr_config_get_qos_rule(struct controller_config *cc,
 			rule->type = QOS_RULE_TYPE_MGMT;
 	}
 
+	if (tb[QOS_RULE_PRECEDENCE]) {
+		const char *val = tb[QOS_RULE_PRECEDENCE]->v.string;
+
+		errno = 0;
+		rule->precedence = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			warn("%s: Error parsing qos rule precedence value: %s\n",
+			    __func__, tb[QOS_RULE_PRECEDENCE]->v.string);
+			ret = -1;
+			goto out;
+		}
+	} else {
+		rule->precedence = 254;
+	}
+
 	if (tb[QOS_RULE_OUTPUT]) {
 		const char *val = tb[QOS_RULE_OUTPUT]->v.string;
 
 		errno = 0;
 		rule->output = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
+			warn("%s: Error parsing qos rule output value: %s\n",
+			    __func__, tb[QOS_RULE_OUTPUT]->v.string);
 			ret = -1;
 			goto out;
 		}
@@ -3062,6 +3109,8 @@ static int cntlr_config_get_qos_rule(struct controller_config *cc,
 		errno = 0;
 		rule->always_match = strtol(val, &endptr, 10);
 		if (errno || *endptr != '\0') {
+			warn("%s: Error parsing qos rule always_match value: %s\n",
+			    __func__, tb[QOS_RULE_ALWAYS_MATCH]->v.string);
 			ret = -1;
 			goto out;
 		}
