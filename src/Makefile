@@ -1,7 +1,6 @@
 EXECS = mapcontroller
 CFLAGS+=-I. -Iutils -D_GNU_SOURCE
-#CFLAGS+= -g -Wall -Werror
-CFLAGS+= -g -Wall
+CFLAGS+= -g -Wall -Werror
 
 ifeq (,$(findstring EASYMESH_VERSION,$(CFLAGS)))
 $(info EASYMESH_VERSION is not set. Build for 6)
