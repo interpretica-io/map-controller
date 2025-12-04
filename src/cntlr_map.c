@@ -247,6 +247,10 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 					/* associated to a new node - remove from the old one */
 					struct node *old_n = NULL;
 
+					cntlr_dbg(LOG_STA, "%s: STA " MACFMT " moved to new node (old="
+						  MACFMT " new=" MACFMT ")\n", __func__, MAC2STR(s->macaddr),
+						  MAC2STR(s->agent_almacaddr), MAC2STR(n->almacaddr));
+
 					old_n = cntlr_find_node(c, s->agent_almacaddr);
 					if (old_n)
 						node_del_sta(old_n, s);
@@ -609,9 +613,15 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 			bss_iface = cntlr_find_bss(c, bssid);
 			if (!bss_iface) {
+#if (EASYMESH_VERSION >= 6)
+				cntlr_dbg(LOG_STA, "%s: BSSID " MACFMT " not found as BSS" \
+					  "interface (likely AP MLD MAC, %u clients)\n",
+					  __func__, MAC2STR(bssid), num_client);
+#else
 				/* num_client * (macaddr + conntime) */
 				offset += (num_client * 8);
 				continue;
+#endif
 			}
 
 			if (!num_client)
@@ -644,15 +654,25 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					s->state = STA_CONNECTED;
 					memcpy(s->bssid, bssid, 6);
 					memset(s->ssid, 0, sizeof(s->ssid));
-					memcpy(s->ssid, bss_iface->bss->ssid, bss_iface->bss->ssidlen);
-					s->ssidlen = bss_iface->bss->ssidlen;
+					/* TODO: WORKAROUND: For MLO clients, the reported BSSID may be the
+					 * AP MLD MAC address which won't match any BSS interface.
+					 * Track the STA without SSID info until full MLO support
+					 * with proper affiliated AP handling is implemented.
+					 */
+					if (bss_iface) {
+						memcpy(s->ssid, bss_iface->bss->ssid, bss_iface->bss->ssidlen);
+						s->ssidlen = bss_iface->bss->ssidlen;
+					} else {
+						s->ssidlen = 0;
+					}
 					s->de_sta->conn_time = conntime;
 					s->assoc_time = time(NULL) - conntime;
 
 					memcpy(s->de_sta->bssid, bssid, 6);
 					node_add_sta(n, s);
+
 					cntlr_info(LOG_STA, "%s: STA " MACFMT " connected to Node " MACFMT "\n",
-						  __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
+						   __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
 
 					txcmdu = cntlr_gen_client_caps_query(c,
 										 c->almacaddr,
@@ -3364,7 +3384,7 @@ int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu,
 	p = (struct tlv_sta_mac *)tv[STA_DISASSOC_STATS_STA_MAC_ADDR_IDX][0]->data;
 	s = cntlr_find_sta(c->sta_table, p->macaddr);
 	if (!s) {
-		dbg("%s: Unaccounted STA " MACFMT "!\n", __func__, MAC2STR(p->macaddr));
+		cntlr_dbg(LOG_STA, "%s: Unaccounted STA " MACFMT "!\n", __func__, MAC2STR(p->macaddr));
 		return -1;
 	}
 
@@ -3376,7 +3396,7 @@ int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu,
 	stats = (struct tlv_assoc_sta_traffic_stats *)
 		tv[STA_DISASSOC_STATS_ASSOCIATED_STA_TRAFFIC_STATS_IDX][0]->data;
 	if (!hwaddr_equal(p->macaddr, stats->macaddr)) {
-		dbg("%s: MAC mismatch in STA Traffic Stats TLV\n", __func__);
+		cntlr_warn(LOG_STA, "%s: MAC mismatch in STA Traffic Stats TLV\n", __func__);
 		return -1;
 	}
 

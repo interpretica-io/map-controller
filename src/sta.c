@@ -422,6 +422,10 @@ int sta_dec_ref(struct sta *s)
 			/* For timeouts <= 24 days, use configured timeout directly */
 			timeout_ms = c->cfg.stale_sta_timeout * 1000;
 		}
+
+		cntlr_dbg(LOG_STA, "%s: STA " MACFMT " nref=0, starting ageout timer (%d seconds)\n",
+			  __func__, MAC2STR(s->macaddr), timeout_ms / 1000);
+
 		timer_set(&s->ageout_timer, timeout_ms);
 	}
 
