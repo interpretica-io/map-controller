@@ -46,6 +46,9 @@ header-files=cntlr_commands.h cntlr_commands_impl.h \
 	cntlr_apis.h wifi_opclass.h steer_module.h \
 	utils/debug.h
 
+lib-files=libcntlr-apis.so	#TODO: plugins
+bin-files=mapcontroller
+
 ifneq (,$(findstring EASYMESH_VENDOR_EXT,$(CFLAGS)))
 OBJS += cntlr_extension.o
 endif
