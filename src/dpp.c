@@ -44,12 +44,12 @@ char *dppfile_gen_alias(char *alias_buf, size_t buf_len)
 	if (!json_object_is_type(uris, json_type_object)) {
 		cntlr_dbg(LOG_DPP, "%s: %s is not a JSON object (type:%d)\n", __func__,
 		    DPP_URI_FILE, json_object_get_type(uris));
-		return alias_buf;
+		goto out;
 	}
 
 	ret = json_object_object_get_ex(uris, "enrollees", &arr);
 	if (!ret || !arr || !json_object_is_type(arr, json_type_array))
-		return alias_buf;
+		goto out;
 
 	for (i = 1; i <= MAX_ALIAS_LEN; i++) {
 		int used = 0;
@@ -77,12 +77,18 @@ char *dppfile_gen_alias(char *alias_buf, size_t buf_len)
 
 		if (!used) {
 			cntlr_dbg(LOG_DPP, "%s: alias '%s' is available\n", __func__, alias_buf);
-			return alias_buf;
+			goto out;
 		}
 	}
 
 	cntlr_info(LOG_DPP, "%s: no available alias found (max %d)\n", __func__, MAX_ALIAS_LEN);
 	return NULL;
+
+out:
+	if (uris)
+		json_object_put(uris);
+
+	return alias_buf;
 }
 
 const char *dpp_frame_type2str(uint8_t type)
