@@ -2006,12 +2006,6 @@ static void cntlr_periodic_run(atimer_t *t)
 	cntlr_trace(LOG_TIMER, "%s: periodic time (elapsed:%"PRIu64")\n",
 		  __func__, c->uptime);
 
-
-	if (!c->subscribed) {
-		dbg("%s: not subscribed for 1905 CMDUs, attempting to resubscribe\n", __func__);
-		cntlr_subscribe_for_cmdus(c);
-	}
-
 	if ((c->uptime % METRIC_REP_INTERVAL) == 0)
 		cntlr_metric_collection(c);
 
