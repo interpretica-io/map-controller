@@ -377,7 +377,15 @@
             "description": "Represents QoS rules",
             "multi": true,
             "required": "no",
-            "options": [{
+            "options": [
+                {
+                    "name": "id",
+                    "type": "integer",
+                    "required": "yes",
+                    "default": "",
+                    "description": "Rule Identifier value"
+                },
+                {
                     "name": "enabled",
                     "type": "boolean",
                     "required": "no",
@@ -390,6 +398,13 @@
                     "required": "yes",
                     "default": "dscp_pcp",
                     "description": "Rule type: dscp_pcp, mscs, scs or mgmt"
+                },
+                {
+                    "name": "precedence",
+                    "type": "integer",
+                    "required": "no",
+                    "default": "254",
+                    "description": "Rule Precedence value, higher number means higher priority"
                 },
                 {
                     "name": "output",

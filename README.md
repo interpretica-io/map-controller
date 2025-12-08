@@ -608,14 +608,19 @@ config qos 'qos'
 	option enabled '1'
 
 config qos_rule 'qos_rule1'
+	option id '0'
 	option enabled '1'
+	option precedence '200'
 	option type 'dscp_pcp'
 	option output '8'
 	option always_match '1'
 	list dscp_pcp '58,1'
-	list dscp_pcp '58,2'
 	list dscp_pcp '10-21,5'
 ```
+
+The `precedence` is used to specify the priority of the rule. If it is not
+defined, it is set to 254, which represents the highest priority, since
+255 is reserved.
 
 The `output` value determines the target PCP. If the rule has `output`
 less than `8`, a PCP value of that range (`[0, 7]`) would be used as a target

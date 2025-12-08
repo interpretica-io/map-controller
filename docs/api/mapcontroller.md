@@ -1108,6 +1108,23 @@
                   </tr>
                   <tr>
                     <td class="td_row_even">
+                      <div class="td_row_even">id</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">integer</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">yes</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even"></div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">Rule Identifier value</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_even">
                       <div class="td_row_even">enabled</div>
                     </td>
                     <td class="td_row_even">
@@ -1138,6 +1155,23 @@
                     </td>
                     <td class="td_row_odd">
                       <div class="td_row_odd">Rule type: dscp_pcp, mscs, scs or mgmt</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_even">
+                      <div class="td_row_even">precedence</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">integer</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">no</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">254</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">Rule Precedence value, higher number means higher priority</div>
                     </td>
                   </tr>
                   <tr>
