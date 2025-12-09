@@ -1836,7 +1836,10 @@ int cntlr_map_del_cb(void *bus, void *priv, void *data)
 	uint32_t *obj = (uint32_t *)data;
 
 	c->subscribed = false;
-	fprintf(stdout, "Object 0x%x no longer present\n", *obj);
+	map_unsubscribe(bus, c->subscriber);
+	c->subscriber = NULL;
+
+	dbg("%s: Object 0x%x no longer present\n", __func__, *obj);
 
 	return 0;
 }
@@ -2192,7 +2195,8 @@ out_exit:
 #endif
 	cntlr_unload_steer_modules(c);
 	cntlr_son_exit(c);
-	map_unsubscribe(ctx, c->subscriber);
+	if (c->subscribed)
+		map_unsubscribe(c->ubus_ctx, c->subscriber);
 	cntlr_clean_mac_hashtable(c);
 	cntlr_clean_bcnreqlist(c);
 	cntlr_clean_nodelist(c);
