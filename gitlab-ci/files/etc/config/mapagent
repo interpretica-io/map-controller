@@ -1,0 +1,14 @@
+config agent 'agent'
+	option enabled '1'
+	option profile '3'
+	option al_bridge 'br-map'
+	option ifprefix 'test%_%'
+
+config radio
+	option device 'test5'
+	option band '5'
+
+config radio
+	option device 'test2'
+	option band '2'
+

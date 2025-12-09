@@ -4,57 +4,129 @@ include:
     ref: '1.2'
 
 stages:
-    - static_code_analysis
-    - compile_test
-#    - checkpatch
-#    - functional_test
+  - static_code_analysis
+  - compile_features
+  - build
+  - test
 
 variables:
-  COMMON_IMAGE: "dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis:1.2"
+  DEBUG: 'TRUE'
   SOURCE_FOLDER: "src"
   CPD_OPTIONS: " --minimum-tokens 500"
   CPPCHECK_OPTIONS: " --enable=all --inline-suppr --suppress=unusedFunction --suppress=unusedStructMember --suppress=variableScope --suppress=missingInclude --suppress=unknownMacro --suppress=cert-EXP05-C --suppress=cert-API01-C"
-  DEBUG: 'TRUE'
 
-run_compile_test:
-    stage: compile_test
-    image: ${COMMON_IMAGE}
-    allow_failure: false
-    script:
-        - "./gitlab-ci/install-dependencies.sh"
-        - "./gitlab-ci/compile-warns.sh"
-    artifacts:
-        when: always
-        paths:
-            - functional-test-coverage.xml
-            - timestamp
-            - coverage.tar.gz
+run_compile_features:
+  stage: compile_features
+  image: dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis:1.2
+  allow_failure: false
+  script:
+    - "./gitlab-ci/install-dependencies.sh"
+    - "./gitlab-ci/compile.sh"
 
-#run_functional_test:
-#    stage: functional_test
-#    image: dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis:0.27
-#    allow_failure: false
-#    script:
-#        - "./gitlab-ci/install-dependencies.sh"
-#        - "./gitlab-ci/setup.sh"
-#        - "./gitlab-ci/functional-test.sh"
-#
-#    artifacts:
-#        when: always
-#        paths:
-#            - functional-test-coverage.xml
-#            - timestamp
-#            - coverage.tar.gz
 
-#run_checkpatch:
-#    stage: checkpatch
-#    image: dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis:0.27
-#    allow_failure: false
-#    script:
-#        - "./gitlab-ci/coding-style.sh"
-#
-#    artifacts:
-#        when: always
-#        paths:
-#            - functional-test-coverage.xml
-#            - timestamp
+build_map_device:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  variables:
+    DOCKER_CONFIG: /kaniko/.docker
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+  script:
+    - mkdir -p /kaniko/.docker
+    - |
+      cat <<EOF > /kaniko/.docker/config.json
+      {
+        "auths": {
+          "$CI_REGISTRY": {
+            "username": "$CI_REGISTRY_USER",
+            "password": "$CI_REGISTRY_PASSWORD"
+          }
+        }
+      }
+      EOF
+
+    - /kaniko/executor
+        --context $CI_PROJECT_DIR/gitlab-ci
+        --dockerfile $CI_PROJECT_DIR/gitlab-ci/Dockerfile
+        --destination $CI_REGISTRY_IMAGE/map-device:$CI_COMMIT_SHA
+        --cache=false
+
+
+build_map_test_runner:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  variables:
+    DOCKER_CONFIG: /kaniko/.docker
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+  script:
+    - mkdir -p /kaniko/.docker
+    - |
+      cat <<EOF > /kaniko/.docker/config.json
+      {
+        "auths": {
+          "$CI_REGISTRY": {
+            "username": "$CI_REGISTRY_USER",
+            "password": "$CI_REGISTRY_PASSWORD"
+          }
+        }
+      }
+      EOF
+
+    - /kaniko/executor
+        --context $CI_PROJECT_DIR/gitlab-ci
+        --dockerfile $CI_PROJECT_DIR/gitlab-ci/Dockerfile.tests
+        --destination $CI_REGISTRY_IMAGE/map-test-runner:$CI_COMMIT_SHA
+        --cache=false
+
+
+run_system_tests:
+  stage: test
+  image: $CI_REGISTRY_IMAGE/map-test-runner:$CI_COMMIT_SHA
+  services:
+    - name: $CI_REGISTRY_IMAGE/map-device:$CI_COMMIT_SHA
+      alias: map-gw
+      command: ["--multiap_mode", "full", "--alid", "06:42:ac:11:00:01"]
+      variables:
+        OUI: a0:a0:a0
+        BANDS: 2,5,6
+    - name: $CI_REGISTRY_IMAGE/map-device:$CI_COMMIT_SHA
+      alias: map-ext1
+      command: ["--multiap_mode", "agent", "--alid", "06:42:ac:11:00:02"]
+      variables:
+        OUI: b0:b0:b0
+        BANDS: 2,5
+    - name: $CI_REGISTRY_IMAGE/map-device:$CI_COMMIT_SHA
+      alias: map-ext2
+      command: ["--multiap_mode", "agent", "--alid", "06:42:ac:11:00:03"]
+      variables:
+        OUI: c0:c0:c0
+        BANDS: 2,5
+  rules:
+    - if: '$NIGHTLY == "true"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+
+  needs:
+    - job: build_map_device
+      artifacts: false
+    - job: build_map_test_runner
+      artifacts: false
+
+  script:
+    - echo "Waiting for map containers to be ready..."
+    - sleep 30
+    - ping -c 3 map-gw
+    - ping -c 3 map-ext1
+    - ping -c 3 map-ext2
+    - which socat || true
+    - ls /usr/bin/socat || true
+    - echo "ubus call ieee1905 id" | socat - TCP:map-gw:6969
+    - echo "ubus call ieee1905 id" | socat - TCP:map-ext1:6969
+    - echo "ubus call ieee1905 id" | socat - TCP:map-ext2:6969
+    - pytest /tests --maxfail=1 --disable-warnings -q

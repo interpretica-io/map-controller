@@ -1,0 +1,52 @@
+config controller 'controller'
+	option enabled '1'
+	option profile '3'
+	option registrar '5 2 6'
+
+config ap
+	option band '6'
+	option ssid 'MAP-Test-AP'
+	option encryption 'sae'
+	option key 'password'
+	option vid '1'
+	option type 'fronthaul'
+
+config ap
+	option band '5'
+	option ssid 'MAP-Test-AP'
+	option encryption 'sae-mixed'
+	option key 'password'
+	option vid '1'
+	option type 'fronthaul'
+
+config ap
+	option band '2'
+	option ssid 'MAP-Test-AP'
+	option encryption 'sae-mixed'
+	option key 'password'
+	option vid '1'
+	option type 'fronthaul'
+
+config ap
+	option band '6'
+	option ssid 'MAP-Test-BH'
+	option encryption 'sae'
+	option type 'backhaul'
+	option vid '1'
+	option key '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde'
+
+config ap
+	option band '5'
+	option ssid 'MAP-Test-BH'
+	option encryption 'sae'
+	option type 'backhaul'
+	option vid '1'
+	option key '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde'
+
+config ap
+	option band '2'
+	option ssid 'MAP-Test-BH'
+	option encryption 'sae'
+	option type 'backhaul'
+	option vid '1'
+	option key '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde'

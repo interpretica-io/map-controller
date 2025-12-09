@@ -1,0 +1,78 @@
+services:
+  map-gw:
+    environment:
+      - OUI=a0:a0:a0
+      - BANDS=2,5,6
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: map-gw
+    image: dev.iopsys.eu:5050/multi-ap/map-controller/map-gw:1.1
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    mac_address: "02:42:ac:11:00:01"
+    networks:
+      mynet:
+        ipv4_address: 172.26.0.11
+    command: ["--multiap_mode", "full", "--alid", "06:42:ac:11:00:01"]
+
+  map-ext1:
+    environment:
+      - OUI=b0:b0:b0
+      - BANDS=2,5
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: map-ext1
+    image: dev.iopsys.eu:5050/multi-ap/map-controller/map-ext1:1.1
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    mac_address: "02:42:ac:11:00:02"
+    networks:
+      mynet:
+        ipv4_address: 172.26.0.12
+    command: ["--multiap_mode", "agent", "--alid", "06:42:ac:11:00:02"]
+
+  map-ext2:
+    environment:
+      - OUI=c0:c0:c0
+      - BANDS=2,5
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: map-ext2
+    image: dev.iopsys.eu:5050/multi-ap/map-controller/map-ext2:1.1
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    mac_address: "02:42:ac:11:00:03"
+    networks:
+      mynet:
+        ipv4_address: 172.26.0.13
+    command: ["--multiap_mode", "agent", "--alid", "06:42:ac:11:00:03"]
+
+  test-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.tests
+    container_name: test-runner
+    image: dev.iopsys.eu:5050/multi-ap/map-controller/test-runner:1.2
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - map-gw
+      - map-ext1
+      - map-ext2
+    networks:
+      mynet:
+        ipv4_address: 172.26.0.101
+
+networks:
+  mynet:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.26.0.0/24
+

@@ -1,7 +1,8 @@
 /*
  * main.c - controller main
  *
- * Copyright (C) 2019 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2019-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis Sweden AB.
  *
  * Author: anjan.chanda@iopsys.eu
  *

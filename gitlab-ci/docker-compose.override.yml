@@ -1,0 +1,19 @@
+services:
+  map-gw:
+    image: dev.iopsys.eu:5050/multi-ap/map-controller:map-gw
+    container_name: map-gw
+
+  map-ext1:
+    image: dev.iopsys.eu:5050/multi-ap/map-controller:map-ext1
+    container_name: map-ext1
+
+  map-ext2:
+    image: dev.iopsys.eu:5050/multi-ap/map-controller:map-ext2
+    container_name: map-ext2
+
+  test-runner:
+    image: dev.iopsys.eu:5050/multi-ap/map-controller:test-runner
+    container_name: test-runner
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
