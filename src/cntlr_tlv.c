@@ -1608,10 +1608,10 @@ int cntlr_gen_spr_tlv(struct controller *c,
 
 	tlv_data = (struct tlv_spr *)t->data;
 	BUF_PUT_BE32(tlv_data->rule_id, rule_id);
-	tlv_data->add_remove = add;
+	tlv_data->rule_flags = add ? SPR_FLAG_ADD_REMOVE : 0;
 	tlv_data->precedence = precedence;
 	tlv_data->output = output;
-	tlv_data->always_match = always_match;
+	tlv_data->match_flags = always_match ? SPR_FLAG_ALWAYS_MATCH : 0;
 
 	if (cmdu_put_tlv(frm, t)) {
 		warn("%s: error: cmdu_put_tlv()\n", __func__);
