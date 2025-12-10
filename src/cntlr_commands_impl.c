@@ -3555,6 +3555,22 @@ int COMMAND(timers)(void *priv, void *args, void *out)
 	return 0;
 }
 
+int COMMAND(reconf)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	bool changed;
+
+	changed = cntlr_resync_config(c, true);
+
+	blobmsg_add_u32(bb, "status", 0);
+	blobmsg_add_string(bb, "message", changed ?
+			"Configuration reloaded and changes applied" :
+			"Configuration reloaded, no changes detected");
+
+	return 0;
+}
+
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)

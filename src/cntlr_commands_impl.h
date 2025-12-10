@@ -64,6 +64,7 @@ DECLARE_COMMAND(status);
 DECLARE_COMMAND(status_full);
 DECLARE_COMMAND(metrics);
 DECLARE_COMMAND(timers);
+DECLARE_COMMAND(reconf);
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 DECLARE_COMMAND(dpp_enrollee_uri);

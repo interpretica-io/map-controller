@@ -960,6 +960,9 @@ DEFINE_ATTR(metrics) = {
 DEFINE_ATTR(timers) = {
 };
 
+DEFINE_ATTR(reconf) = {
+};
+
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 DEFINE_ATTR(dpp_enrollee_uri) = {
@@ -1109,6 +1112,7 @@ DEFINE_ATTR(dump_topology) = {
  * @status: Show controller status information.
  * @status_full: Show verbose controller status information.
  * @timers: Show status of timers in controller (for debug).
+ * @reconf: Reload configuration and apply changes.
  * @dpp_enrollee_uri: Provide a DPP URI to be used for onboarding,
  * @dpp_advertise_cce: Inform an agent to start or stop advertising CCE,
  * @zerotouch_set_key: Pass Wi-Fi key of extender for DPP bootstrapping,
@@ -1153,6 +1157,7 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(status_full, "Show verbose status"),
 	CNTLR_CMD(metrics, "Show collected link metrics"),
 	CNTLR_CMD(timers, "Show timers (for debugging)"),
+	CNTLR_CMD(reconf, "Reload configuration and apply changes"),
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 	CNTLR_CMD(dpp_enrollee_uri, "Provide a DPP URI to be used for onboarding"),

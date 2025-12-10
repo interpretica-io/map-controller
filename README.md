@@ -321,9 +321,10 @@ config node 'node_ee6c9a52b027'
 ```
 *Example-6: A 'node' config section corresponding to the EasyMesh Agent EE:6C:9A:52:B0:27*
 
-If user changes the value for any of the options, a signal (`SIGHUP`) should be
-given to the running mapcontroller process, so that it can re-read the config file
-and take appropriate actions.
+If user changes the value for any of the options, the configuration can be reloaded
+by either sending a signal (`SIGHUP`) to the running mapcontroller process or by
+calling the UBUS API `ubus call map.controller reconf`. This causes mapcontroller
+to re-read the config file and take appropriate actions.
 
 #### EasyMesh Agents' Radio Specific Policy Configuration
 
@@ -358,8 +359,8 @@ config radio 'radio_ec6c9a52acb9'
 *Example-7: A 'radio' section for the Wi-Fi Radio interface in the EasyMesh Agent EE:6C:9A:52:B0:27*
 
 Just like above, if user changes any of the option values in the section, then
-a signal (`SIGHUP`) should be provided to the running mapcontroller process
-for the changed configuration to take effect.
+the configuration should be reloaded either by sending a signal (`SIGHUP`) or
+by calling `ubus call map.controller reconf` for the changes to take effect.
 
 ### Wi-Fi 7 and MLO configutaion
 
@@ -412,8 +413,8 @@ alongwith the corresponding MLD configuration.
 ## AP Configuration change in the Multi-AP network
 
 If user wants to change the Multi-AP network configuration, he/she updates the
-mapcontroller config file appropriately and sends a signal (SIGHUP) to mapcontroller
-to notify about the configuration changes.
+mapcontroller config file appropriately and triggers a configuration reload either
+by sending a signal (SIGHUP) or by calling `ubus call map.controller reconf`.
 
 The Controller re-reads the config, compare the changes with the current configuration
 and sends '1905 AP-Autoconfiguration Renew' messages to all EasyMesh Agents in
@@ -583,9 +584,9 @@ config ap
 	option type 'fronthaul'
 ```
 
-After changing as above, issue a `SIGHUP` to map-controller in order to reload
-the new configuration and propagate them to the map-agents in the Multi-AP
-network.
+After changing as above, reload the configuration by either issuing a `SIGHUP` signal
+or calling `ubus call map.controller reconf` in order to reload the new configuration
+and propagate the changes to the map-agents in the Multi-AP network.
 
 
 ### QoS (Service Prioritization)
@@ -846,6 +847,7 @@ Map-controller offers a variety of UBUS APIs which can be categorized as:
 
 **Utility APIs**:
 * `help` and `log` - Debugging and assistance commands
+* `reconf` - Reload configuration and apply changes
 * `reset_agent` and `disassociate_sta` - Administrative operations
 
 The Multi-AP Controller object along with the supported APIs is given below -
@@ -856,6 +858,7 @@ The Multi-AP Controller object along with the supported APIs is given below -
         "log":{"feature":"String","level":"Integer"}
         "status":{}
         "status_full":{}
+        "reconf":{}
         "timers":{}
         "query_ap_caps":{"agent":"String"}
         "query_sta_caps":{"agent":"String","sta":"String","bssid":"String"}
