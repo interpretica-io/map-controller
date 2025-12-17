@@ -8,6 +8,7 @@
 #include <easy/if_utils.h>
 #include <libubox/list.h>
 #include <wifidefs.h>
+#include <wifiutils.h>
 
 #include "utils/debug.h"
 #include "wifi_dataelements.h"
@@ -1543,4 +1544,40 @@ uint32_t wifi_opclass_highest_bandwidth(struct wifi_radio_opclass *opclass, bool
 	}
 
 	return bandwidth;
+}
+
+void wifi_get_widest_opclass_and_channel(struct wifi_radio_element *radio, uint8_t *opclass, uint8_t *channel)
+{
+	struct wifi_radio_opclass_entry *cur_opclass;
+	enum wifi_bw bw;
+	uint32_t bw_MHz, max_bw = 0;
+	uint8_t best_opclass = 0;
+	int best_idx = -1;
+	int i, ret;
+
+	*opclass = 0;
+	*channel = 0;
+
+	for (i = 0; i < radio->cur_opclass.num_opclass; i++) {
+		cur_opclass = &radio->cur_opclass.opclass[i];
+
+		ret = wifi_opclass_bandwidth(cur_opclass->id, &bw);
+		if (ret || bw == BW_UNKNOWN)
+			continue;
+
+		bw_MHz = wifi_bw_enum2MHz(bw);
+		if (bw_MHz > max_bw) {
+			max_bw = bw_MHz;
+			best_opclass = cur_opclass->id;
+			best_idx = i;
+		}
+	}
+
+	if (best_idx < 0)
+		return;
+
+	*opclass = best_opclass;
+	cur_opclass = &radio->cur_opclass.opclass[best_idx];
+	if (cur_opclass->num_channel > 0)
+		*channel = cur_opclass->channel[0].channel;
 }

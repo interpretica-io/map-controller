@@ -265,6 +265,8 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 					cmdu_free(txcmdu);
 				}
 			} else {
+				node_del_sta(n, s);
+
 				if (!memcmp(s->agent_almacaddr, n->almacaddr, 6)) {
 					/* disassociated from current node */
 					time(&s->disassoc_time);
@@ -272,7 +274,6 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 					s->state = STA_DISCONNECTED;
 				}
 
-				node_del_sta(n, s);
 			}
 		} else { /* unknown sta */
 			if (associated) {
@@ -738,7 +739,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	/* When all topology responses collected, build topology tree. */
 	if (!is_topology_valid(&c->topology) && c->num_nodes == topology_num_devs(&c->topology)) {
 
-		topology_build_tree(&c->topology, c->almacaddr);
+		topology_build_tree(c, &c->topology, c->almacaddr);
 
 		/* Send BH policy only when max_node_bh_hops is configured. */
 		if (c->cfg.max_node_bh_hops != 0) {
@@ -1418,8 +1419,11 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 	struct tlv_ap_radio_basic_cap *ap_caps;
 	struct node_policy *np;
 	struct cmdu_buff *cmdu;
+	struct netif_radio *r;
 	uint8_t wsc_mtype = 0;
+	char ev_data[256] = {0};
 	struct tlv *wsc_tlv;
+	uint8_t band = 0;
 
 	/* Peek at WSC TLV to check message type before parsing */
 	wsc_tlv = cmdu_peek_tlv(rx_cmdu, TLV_TYPE_WSC);
@@ -1453,6 +1457,14 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 	send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
 
+	r = cntlr_find_radio(c, ap_caps->radio);
+	if (r)
+		band = wifi_band_to_freqband(r->radio_el->band);
+	snprintf(ev_data, sizeof(ev_data), "{ \"agent\": \"" MACFMT "\", "
+			"\"radio\":\"" MACFMT "\", " "\"band\": %u}",
+			MAC2STR(n->almacaddr), MAC2STR(ap_caps->radio), band);
+	cntlr_notify_event(c, CNTLR_EVENT_AUTOCONFIGURED, ev_data);
+
 	n->last_config = c->cfg.last_change;
 
 	np = cntlr_get_node_policy(&c->cfg, rx_cmdu->origin);
@@ -1471,6 +1483,7 @@ int handle_ap_autoconfig_wsc(void *cntlr, struct cmdu_buff *rx_cmdu,
 
 	send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
+
 	return 0;
 }
 
@@ -2026,6 +2039,11 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		uint8_t txpower;
 		int num_opclass;
 		int ret;
+		char ev_data[256] = {0};
+		uint8_t prev_opclass = 0;
+		uint8_t prev_channel = 0;
+		uint8_t new_opclass = 0;
+		uint8_t new_channel = 0;
 
 		memcpy(mac, &p[offset], 6);
 		offset += 6;
@@ -2036,6 +2054,8 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 			if (!r)
 				continue;
 		}
+
+		wifi_get_widest_opclass_and_channel(r->radio_el, &prev_opclass, &prev_channel);
 
 		/* Reset current settings */
 		cntlr_radio_cur_opclass_reset(r->radio_el);
@@ -2065,6 +2085,18 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 
 		/* kick acs code */
 		cntlr_acs_oper_channel_report(r);
+
+		wifi_get_widest_opclass_and_channel(r->radio_el, &new_opclass, &new_channel);
+
+		if (new_opclass && new_channel &&
+				(new_opclass != prev_opclass || new_channel != prev_channel)) {
+			snprintf(ev_data, sizeof(ev_data), "{ \"agent\":\"" MACFMT "\", \"radio\":\""
+					MACFMT "\", \"band\":%u, \"channel\":%u, \"opclass\":%u }",
+					MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr),
+					wifi_band_to_freqband(r->radio_el->band),
+					new_channel, new_opclass);
+			cntlr_notify_event(c, CNTLR_EVENT_CHANNEL_CHANGE, ev_data);
+		}
 	}
 
 	return 0;
@@ -3105,8 +3137,8 @@ int handle_sta_steer_complete(void *cntlr, struct cmdu_buff *cmdu,
 	return 0;
 }
 
-static int cntlr_hld_event(struct controller *c, uint8_t proto, uint8_t *data,
-			int data_len)
+static int cntlr_data_event(struct controller *c, const char *event_name,
+		uint8_t proto, uint8_t *data, int data_len)
 {
 	const int len = data_len*2 + 128;
 	char *str;
@@ -3121,11 +3153,17 @@ static int cntlr_hld_event(struct controller *c, uint8_t proto, uint8_t *data,
 	idx += data_len*2;
 	snprintf(str + idx, len - idx, "\"}");
 
-	cntlr_notify_event(c, CNTLR_EVENT_HLD, str);
+	cntlr_notify_event(c, (void *)event_name, str);
 
 	free(str);
 
 	return 0;
+}
+
+static inline int cntlr_hld_event(struct controller *c, uint8_t proto,
+		uint8_t *data, int data_len)
+{
+	return cntlr_data_event(c, (void *)CNTLR_EVENT_HLD, proto, data, data_len);
 }
 
 int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu, struct node *n)
@@ -3465,9 +3503,43 @@ int handle_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu,
 	return 0;
 }
 
+static inline int cntlr_tunneled_msg_event(struct controller *c,
+		uint8_t msg_type, uint8_t *data, int data_len)
+{
+	return cntlr_data_event(c, (void *)CNTLR_EVENT_TUNNELED_MSG, msg_type, data, data_len);
+}
+
 int handle_tunneled_message(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
+	struct tlv *tv[TUNNELED_MESSAGE_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
+	struct tlv_tunnel_msg_type *tuntype;
+	struct tlv_tunneled *tunframe;
+	int num = 0;
+	struct controller *c = (struct controller *) cntlr;
+
+	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
+		err("%s: map_cmdu_validate_parse( ..,EMP=%d) failed,  err = (%d) '%s'\n", __func__,
+		     n->map_profile, map_error, map_strerror(map_error));
+		return -1;
+	}
+
+	tuntype = (struct tlv_tunnel_msg_type *)tv[TUNNELED_MESSAGE_TUNNELED_MSG_TYPE_IDX][0];
+	while (num < TLV_MAXNUM && tv[TUNNELED_MESSAGE_TUNNELED_MSG_IDX][num]) {
+		struct tlv *tlv;
+		uint8_t *frame = NULL;
+		uint16_t framelen = 0;
+
+		tlv = (struct tlv *)tv[TUNNELED_MESSAGE_TUNNELED_MSG_IDX][num];
+		tunframe = (struct tlv_tunneled *)tlv->data;
+		framelen = BUF_GET_BE16(tv[TUNNELED_MESSAGE_TUNNELED_MSG_IDX][num]->len);
+		frame = tunframe->frame;
+
+		cntlr_tunneled_msg_event(c, tuntype->type, frame, framelen);
+
+		num++;
+	}
+
 	return 0;
 }
 

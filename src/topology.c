@@ -13,11 +13,14 @@
 #include <libubox/list.h>
 #include <easy/easy.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
 
 #include "utils/debug.h"
 #include "utils/utils.h"
+#include "cntlr_ubus.h"
+#include "cntlr_events.h"
 
 static bool is_wifi(uint16_t media_type)
 {
@@ -68,6 +71,9 @@ struct bh_topology_dev *topology_add_device(struct bh_topology_data *topology, c
 
 	memcpy(bh_topo_dev->al_macaddr, al_macaddr, 6);
 	bh_topo_dev->bh.depth = UNKNOWN_TREE_LEVEL;
+
+	memset(bh_topo_dev->prev_parent_aladdr, 0, 6);
+	memset(bh_topo_dev->prev_iface_mac, 0, 6);
 
 	list_add(&bh_topo_dev->list, &topology->dev_list);
 
@@ -404,14 +410,14 @@ static bool set_next_level_neighbors(struct bh_topology_data *topology, int8_t c
 	return new_level_discovered;
 }
 
-void topology_build_tree(struct bh_topology_data *topology, const uint8_t *ctrl_al_macaddr)
+void topology_build_tree(struct controller *c, struct bh_topology_data *topology, const uint8_t *ctrl_al_macaddr)
 {
 	trace("%s: --->\n", __func__);
 
 	struct bh_topology_dev *ctrl_dev = NULL;
+	struct bh_topology_dev *dev = NULL;
 	bool new_level_discovered = false;
 	int8_t current_level;
-
 
 	clear_backhaul_tree_relations(&topology->dev_list);
 
@@ -440,6 +446,49 @@ void topology_build_tree(struct bh_topology_data *topology, const uint8_t *ctrl_
 		__func__,  topology->num_devs, MAC2STR(ctrl_al_macaddr));
 
 	dbg_dump_bh_topo_devs(&topology->dev_list, INDENT_LVL_0);
+
+	list_for_each_entry(dev, &topology->dev_list, list) {
+		const uint8_t *downstream_mac = NULL;
+		const uint8_t *upstream_mac = NULL;
+		const uint8_t *upstream_al = NULL;
+		bool topology_changed = false;
+		bool first_event = false;
+		static const uint8_t zero_mac[6] = {0};
+		char ev_data[512] = {0};
+
+		if (memcmp(dev->al_macaddr, ctrl_al_macaddr, 6) == 0)
+			continue;
+
+		downstream_mac = (dev->bh.own_iface) ? dev->bh.own_iface->macaddr : dev->al_macaddr;
+		upstream_mac = (dev->bh.parent_iface) ? dev->bh.parent_iface->macaddr : ctrl_al_macaddr;
+		upstream_al = (dev->bh.parent) ? dev->bh.parent->al_macaddr : ctrl_al_macaddr;
+
+		if (!memcmp(dev->prev_parent_aladdr, zero_mac, 6) &&
+				!memcmp(dev->prev_iface_mac, zero_mac, 6)) {
+			first_event = true;
+		}
+
+		if (memcmp(dev->prev_parent_aladdr, upstream_al, 6) != 0 ||
+				memcmp(dev->prev_iface_mac, downstream_mac, 6) != 0) {
+			topology_changed = true;
+		}
+
+		if (!topology_changed)
+			continue;
+
+		memcpy(dev->prev_parent_aladdr, upstream_al, 6);
+		memcpy(dev->prev_iface_mac, downstream_mac, 6);
+
+		snprintf(ev_data, sizeof(ev_data), "{ \"agent\": \"" MACFMT "\", "
+				"\"backhaulsta\":\"" MACFMT "\", "
+				"\"backhaulmac\":\"" MACFMT "\", "
+				"\"backhaulalid\":\"" MACFMT "\"}", MAC2STR(dev->al_macaddr),
+				MAC2STR(downstream_mac), MAC2STR(upstream_mac), MAC2STR(upstream_al));
+		if (first_event)
+			cntlr_notify_event(c, CNTLR_EVENT_AGENT_ONBOARDED, ev_data);
+		else
+			cntlr_notify_event(c, CNTLR_EVENT_TOPOLOGY_CHANGE, ev_data);
+	}
 }
 
 #define BH_TOPO_PREFIX "BH:"
@@ -563,6 +612,7 @@ void dbg_dump_bh_topo_devs(const struct list_head *devlist,
 	dbg("%s ============ END %s ==============\n", pref, __func__);
 }
 
+#if 0
 void dbg_dump_bh_topo_link(const struct bh_topology_dev *dev,
 			   enum dbg_bh_topo_indent_lvl indent_lvl)
 {
@@ -594,4 +644,4 @@ void dbg_dump_bh_topo_link(const struct bh_topology_dev *dev,
 		dbg("%s media: %s\n", pref, i1905_media_type_to_str(parent_iface->media_type));
 	}
 }
-
+#endif

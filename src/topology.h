@@ -18,7 +18,7 @@
 
 struct tlv_1905neighbor;
 struct tlv_device_info;
-
+struct controller;
 
 #define IFACE_MAX_NUM 16
 #define NEIGHBORS_MAX_NUM 16
@@ -54,6 +54,8 @@ struct bh_topology_dev {
 	uint8_t num_of_ifaces_with_neighbors;
 	struct local_iface ifaces[IFACE_MAX_NUM];
 	struct backhaul_info bh;
+	uint8_t prev_parent_aladdr[6];
+	uint8_t prev_iface_mac[6];
 };
 
 /** Used to store all discovered EasyMesh devices and model tree topology. */
@@ -144,7 +146,7 @@ void set_bh_toplogy_response_timestamp(struct bh_topology_dev *bh_topo_dev);
  * After calling it, is_bh_topology_valid() will return true, until next
  * input data change (device add/remove, interface or neighbor info change.)
  */
-void topology_build_tree(struct bh_topology_data *topology, const uint8_t *ctrl_al_macaddr);
+void topology_build_tree(struct controller *c, struct bh_topology_data *topology, const uint8_t *ctrl_al_macaddr);
 
 enum dbg_bh_topo_indent_lvl {
 	INDENT_LVL_0 = 0,

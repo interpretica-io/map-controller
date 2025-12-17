@@ -749,6 +749,8 @@ void cntlr_sta_ageout_timer_cb(atimer_t *t)
 
 int node_add_sta(struct node *n, struct sta *s)
 {
+	char ev_data[256] = {0};
+
 	if (WARN_ON(node_find_sta(n, s->macaddr))) {
 		cntlr_dbg(LOG_STA,
 			  "%s: Warn! STA " MACFMT " already in node " MACFMT"\n",
@@ -764,17 +766,26 @@ int node_add_sta(struct node *n, struct sta *s)
 	info("%s: Client " MACFMT " attached to node " MACFMT "\n",
 	     __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
 
+	snprintf(ev_data, sizeof(ev_data), "{\"sta\": \"" MACFMT "\", \"agent\": \"" MACFMT "\", "
+			"\"bssid\":\"" MACFMT "\"}", MAC2STR(s->macaddr), MAC2STR(n->almacaddr), MAC2STR(s->bssid));
+	cntlr_notify_event(n->cntlr, CNTLR_EVENT_CLIENT_CONNECT, ev_data);
 	return 0;
 }
 
 int node_del_sta(struct node *n, struct sta *s)
 {
+	char ev_data[256] = {0};
+
 	if (WARN_ON(!node_find_sta(n, s->macaddr))) {
 		cntlr_dbg(LOG_STA,
 			  "%s: Warn! STA " MACFMT " not in node " MACFMT"\n",
 			  __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
 		return -1;
 	}
+
+	snprintf(ev_data, sizeof(ev_data), "{\"sta\": \"" MACFMT "\", \"agent\": \"" MACFMT "\", "
+			"\"bssid\":\"" MACFMT "\"}", MAC2STR(s->macaddr), MAC2STR(n->almacaddr), MAC2STR(s->bssid));
+	cntlr_notify_event(n->cntlr, CNTLR_EVENT_CLIENT_DISCONNECT, ev_data);
 
 	list_del(&s->list);
 	n->sta_count--;
@@ -1009,6 +1020,7 @@ int cntlr_radio_get_beacon_channel(struct wifi_radio_element *radio,
 struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 {
 	struct node *n;
+	char ev_data[256] = {0};
 
 	n = calloc(1, sizeof(struct node));
 	if (!n) {
@@ -1032,6 +1044,9 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 	mactable_add_entry(c->mac_table, almacaddr, MAC_ENTRY_ALID, (void *)n);
 
 	info("%s: New node " MACFMT " added\n", __func__, MAC2STR(almacaddr));
+	snprintf(ev_data, sizeof(ev_data), "{ \"agent\": \"" MACFMT "\"}",
+			MAC2STR(almacaddr));
+	cntlr_notify_event(c, CNTLR_EVENT_AGENT_JOINED, ev_data);
 
 	return n;
 }
@@ -1527,6 +1542,7 @@ static void cntlr_ageout_nodes(struct controller *c)
 	struct node *n = NULL, *tmp;
 	struct netif_radio *r = NULL, *temp;
 	bool son = false;
+	char ev_data[256] = {0};
 
 	/* Here we need to see that all nodes in nodelist */
 	/* and check there timestamp */
@@ -1545,6 +1561,9 @@ static void cntlr_ageout_nodes(struct controller *c)
 
 			info("%s: Node " MACFMT " removed due to ageout\n",
 			     __func__, MAC2STR(n->almacaddr));
+			snprintf(ev_data, sizeof(ev_data), "{ \"agent\": \"" MACFMT "\"}",
+					MAC2STR(n->almacaddr));
+			cntlr_notify_event(c, CNTLR_EVENT_AGENT_AGEOUT, ev_data);
 
 			list_del(&n->list);
 			free(n);
@@ -1564,6 +1583,7 @@ static void cntlr_renew_nodes_configuration(struct controller *c)
 	trace("%s: --->\n", __func__);
 
 	struct node *node = NULL;
+	char ev_data[256] = {0};
 
 	/* When at least one running node was configured with older config, */
 	/* send autoconfig renew */
@@ -1583,6 +1603,9 @@ static void cntlr_renew_nodes_configuration(struct controller *c)
 				    __func__, MAC2STR(multicast_addr));
 				send_cmdu(c, cmdu);
 				cmdu_free(cmdu);
+				snprintf(ev_data, sizeof(ev_data), "{ \"agent\": \"" MACFMT "\"}",
+						MAC2STR(node->almacaddr));
+				cntlr_notify_event(c, CNTLR_EVENT_AUTOCFG_RENEW, ev_data);
 			}
 
 			break;

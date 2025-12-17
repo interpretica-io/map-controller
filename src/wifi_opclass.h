@@ -79,6 +79,7 @@ int wifi_opclass_get_attr(struct wifi_radio_opclass *opclass,
 			  uint8_t *id,
 			  uint8_t *channel);
 uint32_t wifi_opclass_highest_bandwidth(struct wifi_radio_opclass *opclass, bool available_only);
+void wifi_get_widest_opclass_and_channel(struct wifi_radio_element *radio, uint8_t *opclass, uint8_t *channel);
 
 #ifdef __cplusplus
 }
