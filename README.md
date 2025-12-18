@@ -901,6 +901,15 @@ Map-controller generates following events over UBUS -
 
 Event | Event Data
 ------|-----------
+map.controller | {"event":"agent_joined","data":{"agent":"aa:bb:cc:dd:ee:ff"}} |
+map.controller | {"event":"autoconfigured","data":{"agent":"aa:bb:cc:dd:ee:ff","radio":"22:33:44:55:66:77", "band":2}} |
+map.controller | {"event":"autoconfiguration_renew","data":{"agent":"aa:bb:cc:dd:ee:ff"}} |
+map.controller | {"event":"agent_ageout","data":{"agent":"aa:bb:cc:dd:ee:ff"}} |
+map.controller | {"event":"agent_onboarded","data":{"agent":"aa:bb:cc:dd:ee:ff","backhaulsta":"11:22:33:44:55:66","backhaulmac":"aa:bb:cc:11:22:xx","backhaulalid":"aa:bb:cc:11:22:33"}} |
+map.controller | {"event":"backhaul_changed","data":{"agent":"aa:bb:cc:dd:ee:ff","backhaulsta":"11:22:33:44:55:66","backhaulmac":"aa:bb:cc:11:22:xx","backhaulalid":"aa:bb:cc:11:22:33"}} |
+map.controller | {"event":"channel_changed","data":{"agent":"aa:bb:cc:dd:ee:ff","radio":"22:33:44:55:66:77","band":5,"channel":42,"opclass":128}} |
+map.controller | {"event":"connected","data":{"sta":"11:22:33:44:55:66","agent":"aa:bb:cc:dd:ee:ff","bssid":"77:88:99:aa:bb:cc"}} |
+map.controller | {"event":"disconnected","data":{"sta":"11:22:33:44:55:66","agent":"aa:bb:cc:dd:ee:ff","bssid":"77:88:99:aa:bb:cc"}} |
 map.controller | {"event":"client_steer_request","data":{"bssid":"aa:bb:cc:dd:ee:ff","sta_mac":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc"}} |
 map.controller | {"event":"client_steer_report","data":{"bssid":"aa:bb:cc:dd:ee:ff","sta_mac":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc","status":1}} |
 map.controller | {"event":"client_steer_result","data":{"sta_mac":"aa:bb:cc:dd:ee:ff","status":1}} |
@@ -909,5 +918,6 @@ map.controller | {"event":"backhaul_steer_result","data":{"agent":"aa:bb:cc:dd:e
 map.controller | {"event":"probe-req","data":{"macaddr":"aa:bb:cc:dd:ee:ff","almacaddr":"11:22:33:44:55:66","bssid":"77:88:99:aa:bb:cc","rcpi":42}} |
 map.controller | {"event":"multiple_controllers","data":{"remote_almac":"aa:bb:cc:dd:ee:ff"}} |
 map.controller | {"event":"higher_layer_data", "data":{"protocol":5,"data":"12ab34"}} |
+map.controller | {"event":"tunneled_message", "data":{"protocol":10,"data":"12ab3456"}} |
 ||
 ---------------
