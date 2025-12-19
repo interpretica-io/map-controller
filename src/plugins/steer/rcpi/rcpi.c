@@ -478,31 +478,33 @@ static int is_meas_old(time_t now, time_t t, uint32_t age)
 static int is_bcnreport_usable(struct rcpi_steer_sta_data *st,
 			       struct wifi_sta_meas_report *meas)
 {
-	int start = 0, end = 0;
+	int latest, idx;
 	int dtsum = 0;
 	int dt_rpt;
-	int tend;
+	int num, i;
+
+	if (st->t == 0) {
+		/* report's timestamp is withn 3s of start; treat as valid */
+		dt_rpt = (int)difftime(time(NULL), meas->rpt_time);
+
+		return dt_rpt >= 0 && dt_rpt <= 3 ? 1 : 0;
+	}
 
 	dt_rpt = (int)difftime(st->tprev, meas->rpt_time);
 	if (dt_rpt < 0)
 		return 0;
 
-	end = st->t < NUM_RCPI_SAMPLES ? st->t : st->t % NUM_RCPI_SAMPLES;
-	if (st->t >= NUM_RCPI_SAMPLES)
-		start = st->t % NUM_RCPI_SAMPLES;
+	num = st->t < NUM_RCPI_SAMPLES ? st->t : NUM_RCPI_SAMPLES;
+	latest = (st->t - 1) % NUM_RCPI_SAMPLES;
+	idx = latest;
 
-	tend = end;
-	do {
-		end -= 1;
-		if (end < 0)
-			end += NUM_RCPI_SAMPLES;
-
-		end %= NUM_RCPI_SAMPLES;
-
-		dtsum += st->rcpi[end].dt;
+	for (i = 0; i < num; i++) {
+		dtsum += st->rcpi[idx].dt;
 		if (dtsum >= dt_rpt)
 			break;
-	} while (start != end);
+
+		idx = (idx - 1 + NUM_RCPI_SAMPLES) % NUM_RCPI_SAMPLES;
+	}
 
 	if (dtsum < dt_rpt)
 		return 0;	/* meas too old */
@@ -511,13 +513,13 @@ static int is_bcnreport_usable(struct rcpi_steer_sta_data *st,
 	 * it is fair to assume that dl-RCPI measured then will be still valid
 	 * and usable.
 	 */
-	if (abs(st->rcpi[end].sample - st->rcpi[tend].sample) <= 4) {
+	if (abs(st->rcpi[idx].sample - st->rcpi[latest].sample) <= 6) {
 		cntlr_dbg(LOG_STEER,
 			  "%s: STA " MACFMT " BCN-Rpt of %us old is usable (ul-rcpi[%d] = %u, ul-rcpi[%d] = %u)\n",
 			  __func__, MAC2STR(st->macaddr),
 			  dt_rpt,
-			  end, st->rcpi[end].sample,
-			  tend, st->rcpi[tend].sample);
+			  idx, st->rcpi[idx].sample,
+			  latest, st->rcpi[latest].sample);
 		return 1;
 	}
 
