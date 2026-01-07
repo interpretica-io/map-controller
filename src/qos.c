@@ -214,9 +214,10 @@ static int cntlr_qos_send_sp_req(struct controller *c,
 }
 
 void cntlr_qos_sync_node(struct controller *c,
-                         uint8_t *origin)
+                         struct qos_control_config *qos_config,
+                         uint8_t *origin,
+                         bool add)
 {
-	struct controller_config *cc = &c->cfg;
 	struct qos_rule *rule = NULL;
 
 	dbg("%s: syncing QoS in nodes\n", __func__);
@@ -226,10 +227,9 @@ void cntlr_qos_sync_node(struct controller *c,
 	 * Request message with a Service Prioritization Rule TLV
 	 * (see section 17.1.47).
 	 */
-	list_for_each_entry(rule, &cc->qos.rule, list) {
+	list_for_each_entry(rule, &qos_config->rule, list) {
 		dbg("%s: syncing QoS in node, sending SPR\n", __func__);
-		cntlr_qos_send_sp_req(c, false, origin, rule);
-		cntlr_qos_send_sp_req(c, true, origin, rule);
+		cntlr_qos_send_sp_req(c, add, origin, rule);
 	}
 }
 

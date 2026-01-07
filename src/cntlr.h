@@ -427,11 +427,15 @@ struct qos_rule *cntlr_qos_get_rule(struct controller_config *cc, uint32_t id);
 /**
  * Synchronize QoS-related options to a node with given @p origin.
  *
- * @param      c       Controller data
- * @param      origin  The node hardware address
+ * @param      c           Controller data
+ * @param      qos_config  QoS configuration containing the rules to sync
+ * @param      origin      The node hardware address
+ * @param      add         true to apply rules, false to remove them
  */
 void cntlr_qos_sync_node(struct controller *c,
-                         uint8_t *origin);
+                         struct qos_control_config *qos_config,
+                         uint8_t *origin,
+                         bool add);
 #endif /* EASYMESH_VERSION > 2 */
 
 uint32_t cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_almacaddr);

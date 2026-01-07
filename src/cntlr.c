@@ -576,7 +576,7 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 
 #if (EASYMESH_VERSION > 2)
 	if (c->cfg.qos.enabled)
-		cntlr_qos_sync_node(c, n->almacaddr);
+		cntlr_qos_sync_node(c, &c->cfg.qos, n->almacaddr, true);
 #endif
 
 	cmdu = cntlr_gen_bk_caps_query(c, n->almacaddr);
@@ -1415,12 +1415,11 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 	if ((diff & CONFIG_DIFF_QOS) && c->cfg.qos.enabled) {
 		struct node *n = NULL;
 
-		cntlr_dbg(LOG_QOS, "%s: qos config changed\n", __func__);
+		cntlr_dbg(LOG_QOS, "%s: qos config changed, sending new rules\n", __func__);
 
 		/* send the policy config cmdu to the marked agent */
-		list_for_each_entry(n, &c->nodelist, list) {
-			cntlr_qos_sync_node(c, n->almacaddr);
-		}
+		list_for_each_entry(n, &c->nodelist, list)
+			cntlr_qos_sync_node(c, &c->cfg.qos, n->almacaddr, true);
 	}
 #endif
 #if (EASYMESH_VERSION >= 6)

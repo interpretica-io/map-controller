@@ -188,7 +188,6 @@ enum qos_rule_type {
 
 /* Main QoS rule container */
 struct qos_rule {
-	struct list_head list;  /**< List head */
 	bool enabled;       /**< Is rule enabled or not? */
 	uint32_t id; /**< Rule Identifier. */
 	uint8_t precedence; /**< Rule Precedence. */
@@ -212,6 +211,8 @@ struct qos_rule {
 			};
 		} mgmt;
 	};
+
+	struct list_head list;  /**< List head (must be last so list_memcmp() compares all fields) */
 };
 
 struct qos_mgmt_policy_elem {

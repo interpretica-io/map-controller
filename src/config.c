@@ -3181,9 +3181,6 @@ static int cntlr_config_get_qos_policy(
 
 	uci_parse_section(s, opts, NUM_QOS_POLICY_ATTRS, tb);
 
-	INIT_LIST_HEAD(&cc->qos.policy.mscs_disallowed);
-	INIT_LIST_HEAD(&cc->qos.policy.scs_disallowed);
-
 	if (tb[QOS_POLICY_MSCS_DISALLOWED]) {
 		struct uci_element *x;
 
@@ -3253,8 +3250,6 @@ int cntlr_config_get_qos(struct controller_config *cc,
 		}
 		cc->qos.enabled = (enbl == 1) ? true : false;
 	}
-
-	INIT_LIST_HEAD(&cc->qos.rule);
 
 	uci_foreach_element(&s->package->sections, e) {
 		struct uci_section *sect1 = uci_to_section(e);
@@ -3457,6 +3452,7 @@ void config_copy_cntlr_config(struct controller_config *curr,
 	list_copy(&curr->nodelist, &old->nodelist, struct node_policy);
 	list_copy(&curr->aplist, &old->aplist, struct iface_credential);
 #if (EASYMESH_VERSION > 2)
+	old->qos.enabled = curr->qos.enabled;
 	list_copy(&curr->qos.rule,
 			  &old->qos.rule,
 			  struct qos_rule);
@@ -3496,6 +3492,12 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 
 	/* reset counters */
 	cfg->num_bss = cfg->num_apolicy = 0;
+#if (EASYMESH_VERSION > 2)
+	cfg->qos.enabled = false;
+	INIT_LIST_HEAD(&cfg->qos.rule);
+	INIT_LIST_HEAD(&cfg->qos.policy.mscs_disallowed);
+	INIT_LIST_HEAD(&cfg->qos.policy.scs_disallowed);
+#endif
 #if (EASYMESH_VERSION >= 6)
 	cfg->num_mlds = 0;
 #endif
@@ -3555,7 +3557,6 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 	/* get bitmap of what sections changed */
 	diff = cntlr_config_diff(cfg, &old);
 
-
 #if (EASYMESH_VERSION >= 6)
 	if (diff & CONFIG_DIFF_AP_MLD) {
 		bool nonwifi7_node = false;
@@ -3593,6 +3594,16 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 	clean_radio_list(&old.radiolist);
 	clean_btm_exclude_list(&old);
 #if (EASYMESH_VERSION > 2)
+	if ((diff & CONFIG_DIFF_QOS) && old.qos.enabled) {
+		struct node *n = NULL;
+
+		cntlr_dbg(LOG_QOS, "%s: qos config changed, removing old rules\n", __func__);
+
+		/* send the policy config cmdu to the marked agent */
+		list_for_each_entry(n, &c->nodelist, list)
+			cntlr_qos_sync_node(c, &old.qos, n->almacaddr, false);
+	}
+
 	list_flush(&old.qos.rule, struct qos_rule, list);
 	list_flush(&old.qos.policy.mscs_disallowed, struct qos_mgmt_policy_elem, list);
 	list_flush(&old.qos.policy.scs_disallowed, struct qos_mgmt_policy_elem, list);
