@@ -220,13 +220,9 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 		fh = cntlr_find_fbss(c, ev->bssid);
 		bh = cntlr_find_bbss(c, ev->bssid);
-		cntlr_dbg(LOG_STA, "%s: STA " MACFMT" is connected to bssid "MACFMT" (fh = %d, bh = %d)\n",
-			  __func__, MAC2STR(ev->macaddr), MAC2STR(ev->bssid),
-			  fh ? 1 : 0, bh ? 1 : 0);
-
 		if (!fh && !bh) {
 			cntlr_warn(LOG_STA,
-				  "%s: Ignore unknown STA " MACFMT " %sassociation event on bssid " MACFMT "\n",
+				  "%s: Ignore unknown STA " MACFMT " %sassociation event on BSSID " MACFMT "\n",
 				  __func__,
 				  MAC2STR(ev->macaddr),
 				  associated ? "" : "dis",
@@ -309,10 +305,10 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 		bsta_iface = cntlr_find_iface_type(c, ev->macaddr, MAC_ENTRY_BSTA);
 		s->is_bsta = bsta_iface || bh ? true : false;
 
-		cntlr_info(LOG_STA, "%s: %sSTA " MACFMT " %s Node " MACFMT"\n",
+		cntlr_info(LOG_STA, "%s: %sSTA " MACFMT " %s BSSID " MACFMT" on Node "MACFMT"\n",
 			   __func__, s->is_bsta ? "b" : "", MAC2STR(s->macaddr),
 			   s->state == STA_CONNECTED ? "connected to" : "disconnected from",
-			   MAC2STR(s->agent_almacaddr));
+			    MAC2STR(ev->bssid), MAC2STR(s->agent_almacaddr));
 
 		cntlr_update_sta_steer_data(c, s);
 	}
@@ -671,14 +667,15 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 					memcpy(s->de_sta->bssid, bssid, 6);
 					node_add_sta(n, s);
-
-					cntlr_info(LOG_STA, "%s: STA " MACFMT " connected to Node " MACFMT "\n",
-						   __func__, MAC2STR(s->macaddr), MAC2STR(n->almacaddr));
+					cntlr_info(LOG_STA, "%s: STA " MACFMT " connected to BSSID "
+						   MACFMT " on Node " MACFMT "\n", __func__,
+						   MAC2STR(s->macaddr), MAC2STR(bssid),
+						   MAC2STR(n->almacaddr));
 
 					txcmdu = cntlr_gen_client_caps_query(c,
-										 c->almacaddr,
-										 s->macaddr,
-										 s->bssid);
+								c->almacaddr,
+								s->macaddr,
+								s->bssid);
 					if (txcmdu) {
 						send_cmdu(c, txcmdu);
 						cmdu_free(txcmdu);
