@@ -303,12 +303,12 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 		}
 
 		bsta_iface = cntlr_find_iface_type(c, ev->macaddr, MAC_ENTRY_BSTA);
-		s->is_bsta = bsta_iface || bh ? true : false;
+		s->is_bsta = (bsta_iface || (bh ? true : false));
 
 		cntlr_info(LOG_STA, "%s: %sSTA " MACFMT " %s BSSID " MACFMT" on Node "MACFMT"\n",
 			   __func__, s->is_bsta ? "b" : "", MAC2STR(s->macaddr),
-			   s->state == STA_CONNECTED ? "connected to" : "disconnected from",
-			    MAC2STR(ev->bssid), MAC2STR(s->agent_almacaddr));
+			   associated ? "connected to" : "disconnected from",
+			   MAC2STR(ev->bssid), MAC2STR(n->almacaddr));
 
 		cntlr_update_sta_steer_data(c, s);
 	}
