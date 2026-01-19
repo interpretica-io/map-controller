@@ -1112,6 +1112,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 
 		if (st->usta_query_sent) {
 			struct unassoc_sta_metrics *u = NULL;
+			uint8_t diffsnr = st->diffsnr;
 
 			list_for_each_entry(u, s->unassoc_metriclist, list) {
 				time_t meas_time;
@@ -1128,8 +1129,9 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 				if (!memcmp(u->bssid, s->bss.bssid, 6))
 					continue;
 
-				if (u->ul_rcpi >= best_rcpi + st->diffsnr) {
+				if (u->ul_rcpi >= best_rcpi + diffsnr) {
 					best_found = true;
+					diffsnr = 0;
 					best_rcpi = u->ul_rcpi;
 					best_agent = u->agent_macaddr;
 					best_bssid = u->bssid;
@@ -1156,6 +1158,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 		if (st->bcn_query_sent) {
 			struct wifi_sta_meas_report *own_report = NULL;
 			struct wifi_sta_meas_report *b = NULL;
+			uint8_t diffsnr = st->diffsnr;
 
 			/* 1. find bcn-report for STA's current BSS */
 			list_for_each_entry(b, s->meas_reportlist, list) {
@@ -1208,8 +1211,9 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 					continue;
 				}
 
-				if (b->rcpi >= best_rcpi + st->diffsnr) {
+				if (b->rcpi >= best_rcpi + diffsnr) {
 					best_found = true;
+					diffsnr = 0;
 					best_rcpi = b->rcpi;
 					best_bssid = b->bssid;
 					best_channel = b->channel;
