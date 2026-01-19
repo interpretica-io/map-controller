@@ -1115,7 +1115,7 @@ int rcpi_steer(void *priv, struct steer_sta *s, uint16_t rxcmdu_type)
 
 				st->usta_metrics_processed = 1;
 
-				meas_time = u->rpt_time - u->time_delta;
+				meas_time = u->rpt_time - (u->time_delta / 1000);
 				if (is_meas_old(now, meas_time, USTA_METRICS_AGEOUT))
 					continue;
 
