@@ -494,6 +494,9 @@ static int is_bcnreport_usable(struct rcpi_steer_sta_data *st,
 	if (dt_rpt < 0)
 		return 0;
 
+	if (dt_rpt >= 0 && dt_rpt <= 3)
+		return 1;
+
 	num = st->t < NUM_RCPI_SAMPLES ? st->t : NUM_RCPI_SAMPLES;
 	latest = (st->t - 1) % NUM_RCPI_SAMPLES;
 	idx = latest;
