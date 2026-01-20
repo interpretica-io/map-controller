@@ -2992,7 +2992,7 @@ int COMMAND(dump_policy)(void *priv, void *args, void *out)
 			np->report_sta_assocfails ? 1 : 0);
 		blobmsg_add_u32(bb, "report_sta_assocfails_rate",
 			np->report_sta_assocfails_rate);
-		blobmsg_add_u8(bb, "report_metric_periodic",
+		blobmsg_add_u32(bb, "report_metric_periodic",
 			np->report_metric_periodic);
 		blobmsg_add_u8(bb, "steer_disallow", np->steer_disallow ? 1 : 0);
 		blobmsg_add_u8(bb, "coordinated_cac", np->coordinated_cac ? 1 : 0);

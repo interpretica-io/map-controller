@@ -1967,7 +1967,7 @@ static int cntlr_config_get_agent_node(struct controller_config *c,
 		a->report_metric_periodic =
 			strtol(tb[NODE_RPT_METRIC_PERIODIC]->v.string, &endptr, 10);
 		if (errno || *endptr != '\0')
-			a->report_metric_periodic = 1;
+			a->report_metric_periodic = 5;
 	} else
 		a->report_metric_periodic = 5;
 

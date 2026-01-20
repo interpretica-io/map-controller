@@ -1426,7 +1426,7 @@
                       <div class="td_row_odd">no</div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">0</div>
+                      <div class="td_row_odd">5</div>
                     </td>
                     <td class="td_row_odd">
                       <div class="td_row_odd">The interval at which AP Metrics shall be reported.</div>
