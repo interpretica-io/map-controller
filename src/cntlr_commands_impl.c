@@ -2905,7 +2905,6 @@ static int dump_qosrule_list(struct blob_buf *bb, struct list_head *qoslist)
 		void *t;
 
 		t = blobmsg_open_table(bb, "");
-		blobmsg_add_u8(bb, "enabled", rule->enabled);
 
 		blobmsg_add_string(bb, "type", cntlr_qos_type2str(rule->type));
 		blobmsg_add_u32(bb, "output", rule->output);

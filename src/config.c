@@ -2996,7 +2996,6 @@ static int cntlr_config_get_qos_rule(struct controller_config *cc,
 {
 	int ret = 0;
 	enum {
-		QOS_RULE_ENABLED,
 		QOS_RULE_TYPE,
 		QOS_RULE_ID,
 		QOS_RULE_PRECEDENCE,
@@ -3005,7 +3004,6 @@ static int cntlr_config_get_qos_rule(struct controller_config *cc,
 		NUM_QOS_RULE_ATTRS
 	};
 	const struct uci_parse_option opts[] = {
-		[QOS_RULE_ENABLED] = { .name = "enabled", .type = UCI_TYPE_STRING },
 		[QOS_RULE_TYPE] = { .name = "type", .type = UCI_TYPE_STRING },
 		[QOS_RULE_ID] = { .name = "id", .type = UCI_TYPE_STRING },
 		[QOS_RULE_PRECEDENCE] = { .name = "precedence", .type = UCI_TYPE_STRING },
@@ -3046,21 +3044,6 @@ static int cntlr_config_get_qos_rule(struct controller_config *cc,
 		return -1;
 
 	rule->id = id;
-
-	if (tb[QOS_RULE_ENABLED]) {
-		const char *val = tb[QOS_RULE_ENABLED]->v.string;
-		int enbl;
-
-		errno = 0;
-		enbl = strtol(val, &endptr, 10);
-		if (errno || *endptr != '\0') {
-			warn("%s: Error parsing qos rule enabled value: %s\n",
-			    __func__, tb[QOS_RULE_ENABLED]->v.string);
-			ret = -1;
-			goto out;
-		}
-		rule->enabled = (enbl == 1) ? true : false;
-	}
 
 	if (tb[QOS_RULE_TYPE]) {
 		const char *val = tb[QOS_RULE_TYPE]->v.string;

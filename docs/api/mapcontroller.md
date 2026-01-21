@@ -1124,23 +1124,6 @@
                     </td>
                   </tr>
                   <tr>
-                    <td class="td_row_even">
-                      <div class="td_row_even">enabled</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">boolean</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">no</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">false</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">Enable rule or not</div>
-                    </td>
-                  </tr>
-                  <tr>
                     <td class="td_row_odd">
                       <div class="td_row_odd">type</div>
                     </td>

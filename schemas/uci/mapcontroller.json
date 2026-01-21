@@ -386,13 +386,6 @@
                     "description": "Rule Identifier value"
                 },
                 {
-                    "name": "enabled",
-                    "type": "boolean",
-                    "required": "no",
-                    "default": false,
-                    "description": "Enable rule or not"
-                },
-                {
                     "name": "type",
                     "type": "string",
                     "required": "yes",

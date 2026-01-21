@@ -610,7 +610,6 @@ config qos 'qos'
 
 config qos_rule 'qos_rule1'
 	option id '0'
-	option enabled '1'
 	option precedence '200'
 	option type 'dscp_pcp'
 	option output '8'

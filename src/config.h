@@ -188,7 +188,6 @@ enum qos_rule_type {
 
 /* Main QoS rule container */
 struct qos_rule {
-	bool enabled;       /**< Is rule enabled or not? */
 	uint32_t id; /**< Rule Identifier. */
 	uint8_t precedence; /**< Rule Precedence. */
 	uint8_t output;     /**< The value of, or method used to select, the
