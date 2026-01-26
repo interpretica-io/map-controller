@@ -10,24 +10,28 @@
 		}                                                       \
 	})
 
-
-
-#define list_memcmp(a, b, type, offset)                                      \
-	({                                                                   \
-		int z = 0;                                                   \
-		typeof(type *) ____ptr = NULL, ____p;                        \
-		____p = list_first_entry(a, type, list);                     \
-		list_for_each_entry(____ptr, b, list) {                      \
-			if (!____p || memcmp(____p, ____ptr, offset)) {	     \
-				z = 1;                                       \
-				break;                                       \
-			}                                                    \
-			____p = list_entry(____p->list.next, type, list);    \
-		}                                                            \
-		z;                                                           \
-	})
-
-
+#define list_memcmp(a, b, type, offset)                                  \
+	({                                                                       \
+		int ____diff = 0;                                                  \
+		typeof(type *) ____pa, ____pb;                                       \
+		____pa = list_empty(a) ? NULL : list_first_entry(a, type, list);  \
+		____pb = list_empty(b) ? NULL : list_first_entry(b, type, list);  \
+		while (____pa && ____pb) {                                           \
+			if (memcmp(____pa, ____pb, offset)) {                       \
+				____diff = 1;                                      \
+				break;                                           \
+			}                                                        \
+			____pa = (____pa->list.next == (a))                          \
+						? NULL                                           \
+						: list_entry(____pa->list.next, type, list);      \
+			____pb = (____pb->list.next == (b))                          \
+						? NULL                                           \
+						: list_entry(____pb->list.next, type, list);      \
+		}                                                                \
+		if (!____diff && (____pa || ____pb))                                   \
+			____diff = 1;                                              \
+        ____diff;                                                          \
+})
 
 #define list_policy_memcmp(c, d, t, o)                                       \
 	({                                                                   \

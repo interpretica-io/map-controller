@@ -2512,13 +2512,8 @@ uint32_t cntlr_policy_lists_diff(struct list_head *prev_policylist,
 		struct radio_policy *prev_rp, *curr_rp;
 #endif
 
-		if ((prev->num_steer_stas != curr->num_steer_stas) ||
-				(prev->num_btmsteer_stas != curr->num_btmsteer_stas)) {
-			trace("num of exclude stas differ\n");
-			curr->is_policy_diff = 1;
-			diff |= CONFIG_DIFF_AGENT_POLICY;
-		} else if (list_memcmp(&prev->steer_exlist, &curr->steer_exlist,
-					struct stax, offsetof(struct stax, list))) {
+		if (list_memcmp(&prev->steer_exlist, &curr->steer_exlist,
+				struct stax, offsetof(struct stax, list))) {
 			trace("steer_exlist differ\n");
 			curr->is_policy_diff = 1;
 			diff |= CONFIG_DIFF_AGENT_POLICY;
@@ -2612,10 +2607,7 @@ uint32_t cntlr_creds_diff(struct controller_config *cfg,
 		diff |= CONFIG_DIFF_CREDENTIALS;
 	}
 #if (EASYMESH_VERSION >= 6)
-	else if (prev->num_mlds != cfg->num_mlds) {
-		dbg("|%s:%d| number of MLD credentials differed\n", __func__, __LINE__);
-		diff |= CONFIG_DIFF_CREDENTIALS;
-	} else if (list_memcmp(&prev->mldlist, &cfg->mldlist,
+	else if (list_memcmp(&prev->mldlist, &cfg->mldlist,
 		   struct mld_credential,
 		   offsetof(struct mld_credential, list))) {
 		dbg("|%s:%d| MLD credentials have changed\n", __func__, __LINE__);
@@ -3331,8 +3323,7 @@ static uint32_t cntlr_btm_exclude_diff(struct controller_config *cfg,
 	uint32_t diff = 0;
 
 	/* Check if controller BTM exclusion list changed */
-	if (prev->num_btmsteer_excl_stas != cfg->num_btmsteer_excl_stas ||
-	    list_memcmp(&prev->btmsteer_exlist, &cfg->btmsteer_exlist,
+	if (list_memcmp(&prev->btmsteer_exlist, &cfg->btmsteer_exlist,
 			struct stax, offsetof(struct stax, list))) {
 		struct node_policy *np = NULL;
 		int agents_changed = 0;
