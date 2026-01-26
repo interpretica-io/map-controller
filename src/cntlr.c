@@ -1053,37 +1053,47 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 
 uint32_t cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_almacaddr)
 {
+#define INVALID_THPUT	UINT32_MAX
 	const struct backhaul_info *b = NULL;
 	const struct bh_topology_dev *dev;
-	uint32_t est_thput = 0xffffffff;
+	uint32_t est_thput = INVALID_THPUT;
 
 	dev = topology_find_device(&c->topology, node_almacaddr);
 	if (!dev)
-		return est_thput;
+		return INVALID_THPUT;
+
+	if (dev->bh.depth == 0 || !dev->bh.parent) {
+		struct node *n = cntlr_find_node(c, node_almacaddr);
+
+		return !n ? INVALID_THPUT : n->tx_metrics.phyrate;
+	}
 
 	while (dev->bh.parent) {
 		b = &dev->bh;
 		if (b->own_iface) {
 			bool is_wifi = !!(b->own_iface->media_type & 0x0100);
-			struct sta *s = NULL;
+			struct node *n;
+
+			n = cntlr_find_node(c, (uint8_t *)dev->al_macaddr);
+			if (!n)
+				return INVALID_THPUT;
 
 			if (!is_wifi) {
-				dev = b->parent;
-				continue;
-			}
+				if (n->tx_metrics.phyrate < est_thput)
+					est_thput = n->tx_metrics.phyrate;
+			} else {
+				struct sta *s = cntlr_find_sta(c->sta_table, (uint8_t *)b->own_iface->macaddr);
 
-			s = cntlr_find_sta(c->sta_table, (uint8_t *)b->own_iface->macaddr);
-			if (s && s->is_bsta && s->de_sta) {
-				if (s->de_sta->dl_est_thput < est_thput)
-					est_thput = s->de_sta->dl_est_thput;
+				if (!s || !s->is_bsta || !s->de_sta)
+					return INVALID_THPUT;
+
+				if (s->de_sta->dl_est_thput / 2 < est_thput)
+					est_thput = s->de_sta->dl_est_thput / 2;
 			}
 		}
 
 		dev = b->parent;
 	}
-
-	if (est_thput != 0xffffffff)
-		est_thput /= 2;		/* TODO: MLO link */
 
 	return est_thput;
 }
