@@ -334,7 +334,7 @@ char *cntlr_get_topology(struct controller *c)
 			json_object_object_add(jlink, "v_iface", json_object_new_string(macbuf_if));
 
 			if (!!(n->bh.own_iface->media_type & 0x0100)) {
-				uint32_t max_thput;
+				int max_thput;
 				int w = 0;
 
 				json_object_object_add(jlink, "f", json_object_new_int(0));
@@ -1051,21 +1051,20 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 	return n;
 }
 
-uint32_t cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_almacaddr)
+int cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_almacaddr)
 {
-#define INVALID_THPUT	UINT32_MAX
 	const struct backhaul_info *b = NULL;
 	const struct bh_topology_dev *dev;
-	uint32_t est_thput = INVALID_THPUT;
+	uint32_t est_thput = UINT32_MAX;
 
 	dev = topology_find_device(&c->topology, node_almacaddr);
 	if (!dev)
-		return INVALID_THPUT;
+		return -1;
 
 	if (dev->bh.depth == 0 || !dev->bh.parent) {
 		struct node *n = cntlr_find_node(c, node_almacaddr);
 
-		return !n ? INVALID_THPUT : n->tx_metrics.phyrate;
+		return !n ? -1 : n->tx_metrics.phyrate;
 	}
 
 	while (dev->bh.parent) {
@@ -1076,7 +1075,7 @@ uint32_t cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *n
 
 			n = cntlr_find_node(c, (uint8_t *)dev->al_macaddr);
 			if (!n)
-				return INVALID_THPUT;
+				return -1;
 
 			if (!is_wifi) {
 				if (n->tx_metrics.phyrate < est_thput)
@@ -1085,7 +1084,7 @@ uint32_t cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *n
 				struct sta *s = cntlr_find_sta(c->sta_table, (uint8_t *)b->own_iface->macaddr);
 
 				if (!s || !s->is_bsta || !s->de_sta)
-					return INVALID_THPUT;
+					return -1;
 
 				if (s->de_sta->dl_est_thput / 2 < est_thput)
 					est_thput = s->de_sta->dl_est_thput / 2;
@@ -1095,7 +1094,7 @@ uint32_t cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *n
 		dev = b->parent;
 	}
 
-	return est_thput;
+	return (int)est_thput;
 }
 
 void cntlr_clean_bcnreqlist(struct controller *c)
@@ -2057,7 +2056,7 @@ static void cntlr_periodic_run(atimer_t *t)
 		struct node *n = NULL;
 
 		list_for_each_entry(n, &c->nodelist, list) {
-			uint32_t est_thput = cntlr_estimate_max_throughput_for_node(c, n->almacaddr);
+			int est_thput = cntlr_estimate_max_throughput_for_node(c, n->almacaddr);
 
 			dbg("** Node = " MACFMT ": est-throughput = %d\n",
 			    MAC2STR(n->almacaddr), est_thput);

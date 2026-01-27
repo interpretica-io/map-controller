@@ -46,8 +46,8 @@ bool cntlr_is_sta_bsta(void *cntlr, uint8_t *macaddr);
 int cntlr_get_agent_id(void *cntlr, uint8_t *if_macaddr, uint8_t *agent_almacaddr);
 
 /* Estimate max-throughput achievable for an EasyMesh device */
-uint32_t cntlr_estimate_max_thput_for_node(void *cntlr, uint8_t *node_almacaddr);
-uint32_t cntlr_get_max_thput_estimate_for_node(void *cntlr, uint8_t *node_almacaddr);
+int cntlr_estimate_max_thput_for_node(void *cntlr, uint8_t *node_almacaddr);
+int cntlr_get_max_thput_estimate_for_node(void *cntlr, uint8_t *node_almacaddr);
 
 char *cntlr_get_topology_json_string(void *cntlr);
 

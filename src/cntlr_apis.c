@@ -207,23 +207,25 @@ bool cntlr_is_sta_bsta(void *cntlr, uint8_t *macaddr)
 	return s->is_bsta ? true : false;
 }
 
-uint32_t cntlr_estimate_max_thput_for_node(void *cntlr, uint8_t *node_almacaddr)
+int cntlr_estimate_max_thput_for_node(void *cntlr, uint8_t *node_almacaddr)
 {
 	struct controller *c = (struct controller *)cntlr;
+	int ret;
 
-	return cntlr_estimate_max_throughput_for_node(c, node_almacaddr);
+	ret = cntlr_estimate_max_throughput_for_node(c, node_almacaddr);
+	return ret;
 }
 
-uint32_t cntlr_get_max_thput_estimate_for_node(void *cntlr, uint8_t *node_almacaddr)
+int cntlr_get_max_thput_estimate_for_node(void *cntlr, uint8_t *node_almacaddr)
 {
 	struct controller *c = (struct controller *)cntlr;
 	struct node *n;
 
 	n = cntlr_find_node(c, node_almacaddr);
 	if (!n)
-		return 0;
+		return -1;
 
-	return n->est_thput_dl;
+	return n->est_thput_dl > 0 && n->est_thput_dl < UINT32_MAX ? n->est_thput_dl : -1;
 }
 
 char *cntlr_get_topology_json_string(void *cntlr)
