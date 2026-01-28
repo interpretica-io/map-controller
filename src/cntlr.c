@@ -1063,8 +1063,15 @@ int cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_a
 
 	if (dev->bh.depth == 0 || !dev->bh.parent) {
 		struct node *n = cntlr_find_node(c, node_almacaddr);
+		if (!n)
+			return -1;
 
-		return !n ? -1 : n->tx_metrics.phyrate;
+		/* Assume an arbitrarily large 'phyrate' for the root-node's uplink.
+		 * The root node's uplink is not managed by 1905. Therefore, Tx-Link
+		 * metrics is not available for the uplink.
+		 */
+		return n->tx_metrics.phyrate != 0 && n->tx_metrics.phyrate < UINT16_MAX ?
+				n->tx_metrics.phyrate : 64000;
 	}
 
 	while (dev->bh.parent) {
