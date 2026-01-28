@@ -2566,7 +2566,6 @@ static int cntlr_request_bcn_metrics_sta(struct controller *c, struct sta *s, bo
 }
 #endif // #if 0
 
-/* selfdevice link metrics */
 int handle_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 				 struct node *n)
 {
@@ -2596,13 +2595,15 @@ int handle_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		struct tlv_tx_linkmetric *txl = (struct tlv_tx_linkmetric *)
 			tv[LINK_METRICS_RESP_TRANSMITTER_LINK_METRICS_IDX][num]->data;
 
+		uint16_t tlv_tx_len = BUF_GET_BE16(tv[LINK_METRICS_RESP_TRANSMITTER_LINK_METRICS_IDX][num]->len);
+
 		if (hwaddr_is_zero(txl->aladdr) ||
 			hwaddr_is_zero(txl->neighbor_aladdr)) {
 			dbg("%s: Discard Tx-link response\n", __func__);
 			return -1;
 		}
 		/* Storing tx 1905 Link Metric data */
-		ret = cntlr_update_txlink_metric_data(c, txl, BUF_GET_BE16(tv[0][num]->len));
+		ret = cntlr_update_txlink_metric_data(c, txl, tlv_tx_len);
 		if (ret) {
 			dbg("|cntlr_update_txlink_metric_data| Link not found!\n");
 			return -1;
@@ -2615,13 +2616,15 @@ int handle_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		struct tlv_rx_linkmetric *rxl = (struct tlv_rx_linkmetric *)
 			tv[LINK_METRICS_RESP_RECEIVER_LINK_METRICS_IDX][num]->data;
 
+		uint16_t tlv_rx_len = BUF_GET_BE16(tv[LINK_METRICS_RESP_RECEIVER_LINK_METRICS_IDX][num]->len);
+
 		if (hwaddr_is_zero(rxl->aladdr) ||
 			hwaddr_is_zero(rxl->neighbor_aladdr)) {
 			dbg("%s: Discard Tx-link response\n", __func__);
 			return -1;
 		}
 		/* Storing rx 1905 Link Metric data */
-		ret = cntlr_update_rxlink_metric_data(c, rxl, BUF_GET_BE16(tv[0][num]->len));
+		ret = cntlr_update_rxlink_metric_data(c, rxl, tlv_rx_len);
 		if (ret) {
 			dbg("|cntlr_update_rxlink_metric_data| Link not found!\n");
 			return -1;
