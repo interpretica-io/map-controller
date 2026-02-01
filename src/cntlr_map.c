@@ -261,15 +261,18 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 					cmdu_free(txcmdu);
 				}
 			} else {
-				node_del_sta(n, s);
+				/* handle disconnect *iff* it is for current AP */
+				if (!memcmp(s->bssid, ev->bssid, 6)) {
+					node_del_sta(n, s);
 
-				if (!memcmp(s->agent_almacaddr, n->almacaddr, 6)) {
-					/* disassociated from current node */
-					time(&s->disassoc_time);
-					memset(s->bssid, 0, sizeof(s->bssid));
-					s->state = STA_DISCONNECTED;
+					if (!memcmp(s->agent_almacaddr, n->almacaddr, 6)) {
+						/* disassociated from current node */
+						time(&s->disassoc_time);
+						memset(s->bssid, 0, sizeof(s->bssid));
+						memset(s->agent_almacaddr, 0, sizeof(s->agent_almacaddr));
+						s->state = STA_DISCONNECTED;
+					}
 				}
-
 			}
 		} else { /* unknown sta */
 			if (associated) {
