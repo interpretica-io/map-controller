@@ -211,7 +211,6 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 
 	if (tv[1][0]) {
 		struct tlv_client_assoc_event *ev;
-		struct netif_iface *bsta_iface;
 		struct netif_iface *fh, *bh;
 		bool associated;
 
@@ -305,8 +304,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 			}
 		}
 
-		bsta_iface = cntlr_find_iface_type(c, ev->macaddr, MAC_ENTRY_BSTA);
-		s->is_bsta = (bsta_iface || (bh ? true : false));
+		s->is_bsta = bh ? true : false;
 
 		cntlr_info(LOG_STA, "%s: %sSTA " MACFMT " %s BSSID " MACFMT" on Node "MACFMT"\n",
 			   __func__, s->is_bsta ? "b" : "", MAC2STR(s->macaddr),
