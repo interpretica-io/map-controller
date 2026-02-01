@@ -109,13 +109,12 @@ struct bcnreq {
 };
 
 
-/* represents fBSS, bBSS or bSTA interface */
+/* represents fBSS or bBSS interface */
 struct netif_iface {
 	char ifname[16];
 	enum wifi_band band;
 	struct node *agent;
 	struct netif_radio *radio;
-	uint8_t upstream_bssid[6]; /* valid for bSTA interface - MAC of parent bBSS */
 	struct wifi_bss_element *bss;
 	struct list_head list;
 };

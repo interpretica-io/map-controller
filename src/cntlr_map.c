@@ -626,7 +626,6 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 				continue;
 
 			for (j = 0; j < num_client; j++) {
-				struct netif_iface *bsta_iface = NULL;
 				uint8_t macaddr[6] = {0};
 				uint16_t conntime;
 				struct sta *s;
@@ -691,17 +690,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 					s->de_sta->conn_time = conntime;
 				}
 
-				bsta_iface = cntlr_find_iface_type(c, macaddr, MAC_ENTRY_BSTA);
-				if (bsta_iface) {
-					memcpy(bsta_iface->upstream_bssid, bssid, 6);
-
-					/* Since bsta interface, unset bbss & fbss */
-					bsta_iface->bss->is_bbss = false;
-					bsta_iface->bss->is_fbss = false;
-					bsta_iface->bss->enabled = true;
-
-					s->is_bsta = true;
-				} else if (bss_iface && bss_iface->bss && bss_iface->bss->is_bbss)
+				if (bss_iface && bss_iface->bss && bss_iface->bss->is_bbss)
 					s->is_bsta = true;
 				else
 					s->is_bsta = false;

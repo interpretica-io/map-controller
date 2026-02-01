@@ -3376,16 +3376,21 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 					blobmsg_add_string(bb, "bssid", bssidstr);
 					strcpy(type, "backhaul");
 					blobmsg_add_string(bb, "ssid", fh->bss->ssid);
-				} else {
+				}
+				/* TODO: bSTA in node
+				else {
 					blobmsg_add_string(bb, "macaddr", bssidstr);
 					strcpy(type, "station");
 				}
+				*/
 				blobmsg_add_string(bb, "type", type);
+
+				/* TODO: s->is_bsta ? s->bssid
 				if (!hwaddr_is_zero(fh->upstream_bssid)) {
 					hwaddr_ntoa(fh->upstream_bssid, bssidstr);
 					blobmsg_add_string(bb, "bssid", bssidstr);
 				}
-
+				*/
 				blobmsg_close_table(bb, ttttt);
 			}
 
