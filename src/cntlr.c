@@ -924,7 +924,7 @@ struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 			if (!ret)
 				cntlr_resync_config(c, true);
 		} else
-			warn("%s: iface %s has unknown band %d\n", __func__, n->ifname, n->band);
+			warn("%s: iface " MACFMT" has unknown band %d\n", __func__, macaddr, n->band);
 	}
 	n->bss->is_fbss = true;
 	n->bss->is_bbss = false;

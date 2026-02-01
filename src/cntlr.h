@@ -108,14 +108,12 @@ struct bcnreq {
 	struct list_head list;
 };
 
-
 /* represents fBSS or bBSS interface */
 struct netif_iface {
-	char ifname[16];
-	enum wifi_band band;
 	struct node *agent;
 	struct netif_radio *radio;
 	struct wifi_bss_element *bss;
+	enum wifi_band band;
 	struct list_head list;
 };
 
