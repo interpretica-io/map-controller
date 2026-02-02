@@ -44,6 +44,7 @@ void *cntlr_get_sta_steer_data(void *cntlr, uint8_t *macaddr);
 bool cntlr_is_sta_bsta(void *cntlr, uint8_t *macaddr);
 
 int cntlr_get_agent_id(void *cntlr, uint8_t *if_macaddr, uint8_t *agent_almacaddr);
+int cntlr_get_bsta_agent_id(void *cntlr, uint8_t *bsta_macaddr, uint8_t *agent_almacaddr);
 
 /* Estimate max-throughput achievable for an EasyMesh device */
 int cntlr_estimate_max_thput_for_node(void *cntlr, uint8_t *node_almacaddr);

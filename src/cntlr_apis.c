@@ -198,6 +198,21 @@ int cntlr_get_agent_id(void *cntlr, uint8_t *if_macaddr, uint8_t *agent_almacadd
 	return ret;
 }
 
+int cntlr_get_bsta_agent_id(void *cntlr, uint8_t *bsta_macaddr, uint8_t *bsta_agent_almacaddr)
+{
+	struct controller *c = (struct controller *)cntlr;
+	struct sta *s= NULL;
+	int ret = -1;
+
+	s = cntlr_find_sta(c->sta_table, bsta_macaddr);
+	if (s && s->is_bsta && bsta_agent_almacaddr) {
+		memcpy(bsta_agent_almacaddr, s->bsta_agent_almacaddr, 6);
+		ret = 0;
+	}
+
+	return ret;
+}
+
 bool cntlr_is_sta_bsta(void *cntlr, uint8_t *macaddr)
 {
 	struct controller *c = (struct controller *)cntlr;
