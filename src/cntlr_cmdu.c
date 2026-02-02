@@ -673,10 +673,10 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	r->radio_el->band = e_band;
 
 #if (EASYMESH_VERSION >= 6)
-	if (cntlr_radio_support_ap_wifi7(&r->wifi7_caps))
+	if (cntlr_radio_support_ap_wifi7(&r->wifi7_caps) && c->cfg.num_mlds)
 		cntlr_gen_ap_mld_config(c, resp, n, &r->wifi7_caps);
 
-	if (cntlr_radio_support_bsta_wifi7(&r->wifi7_caps))
+	if (cntlr_radio_support_bsta_wifi7(&r->wifi7_caps) && c->cfg.num_mlds)
 		cntlr_gen_bsta_mld_config(c, resp, n, &r->wifi7_caps);
 #endif
 

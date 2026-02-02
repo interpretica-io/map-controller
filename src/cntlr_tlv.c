@@ -2675,6 +2675,9 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 		if (caps->bsta.emlmr_support)
 			caps_flag |= BSTA_MLD_CONFIG_EMLMR;
 		tlv_data->flag2 = caps_flag; /* TODO: base on pair rather than radio */
+	} else {
+		/* no bSTA MLD(s) to configure */
+		return -1;
 	}
 
 	t->len = len;
