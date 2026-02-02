@@ -673,11 +673,11 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	r->radio_el->band = e_band;
 
 #if (EASYMESH_VERSION >= 6)
-	if (cntlr_radio_support_ap_wifi7(&r->wifi7_caps) && c->cfg.num_mlds)
-		cntlr_gen_ap_mld_config(c, resp, n, &r->wifi7_caps);
+	if (cntlr_radio_support_wifi7(&r->radio_el->wifi7caps_ap) && c->cfg.num_mlds)
+		cntlr_gen_ap_mld_config(c, resp, n, &r->radio_el->wifi7caps_ap);
 
-	if (cntlr_radio_support_bsta_wifi7(&r->wifi7_caps) && c->cfg.num_mlds)
-		cntlr_gen_bsta_mld_config(c, resp, n, &r->wifi7_caps);
+	if (cntlr_radio_support_wifi7(&r->radio_el->wifi7caps_bsta) && c->cfg.num_mlds)
+		cntlr_gen_bsta_mld_config(c, resp, n, &r->radio_el->wifi7caps_bsta);
 #endif
 
 	ret = 1;
@@ -694,8 +694,8 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		 * the iface credentials
 		 */
 		if (ap->mld_id) {
-			if ((ap->multi_ap == 0x02 && cntlr_radio_support_ap_wifi7(&r->wifi7_caps)) ||
-			    (ap->multi_ap == 0x01 && cntlr_radio_support_bsta_wifi7(&r->wifi7_caps))) {
+			if ((ap->multi_ap == 0x02 && cntlr_radio_support_wifi7(&r->radio_el->wifi7caps_ap)) ||
+			    (ap->multi_ap == 0x01 && cntlr_radio_support_wifi7(&r->radio_el->wifi7caps_bsta))) {
 				struct mld_credential *mld;
 
 				mld = cntlr_config_get_mld_by_id(&c->cfg, ap->mld_id);
@@ -739,7 +739,8 @@ out:
 
 #if (EASYMESH_VERSION >= 6)
 struct cmdu_buff *cntlr_gen_bsta_mld_configuration_request(struct controller *c,
-		uint8_t *agent_mac, struct wifi7_radio_capabilities *caps)
+							   uint8_t *agent_mac,
+							   struct wifi_wifi7_capabilities *caps)
 {
 	struct cmdu_buff *resp;
 	struct node *n = NULL;
@@ -749,7 +750,7 @@ struct cmdu_buff *cntlr_gen_bsta_mld_configuration_request(struct controller *c,
 	if (!n)
 		return NULL;
 
-	if (!cntlr_radio_support_ap_wifi7(caps))
+	if (!cntlr_radio_support_wifi7(caps))
 		return NULL;
 
 	resp = cmdu_alloc_frame(6400);
@@ -775,7 +776,8 @@ out:
 
 
 struct cmdu_buff *cntlr_gen_ap_mld_configuration_request(struct controller *c,
-		uint8_t *agent_mac, struct wifi7_radio_capabilities *caps)
+							 uint8_t *agent_mac,
+							 struct wifi_wifi7_capabilities *caps)
 {
 	struct cmdu_buff *resp;
 	struct node *n = NULL;
@@ -785,7 +787,7 @@ struct cmdu_buff *cntlr_gen_ap_mld_configuration_request(struct controller *c,
 	if (!n)
 		return NULL;
 
-	if (!cntlr_radio_support_ap_wifi7(caps))
+	if (!cntlr_radio_support_wifi7(caps))
 		return NULL;
 
 	resp = cmdu_alloc_frame(6400);

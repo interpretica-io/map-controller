@@ -123,44 +123,11 @@ struct netif_iface {
 #define MAX_NUM_RADIO	8	/* maximum number of radios per node */
 #define MAX_NUM_BSSID	16	/* maximum number of BSSs per radio */
 
-#if (EASYMESH_VERSION >= 6)
-struct wifi7_radio_capabilities {
-	struct {
-		bool str_support;
-		bool nstr_support;
-		bool emlsr_support;
-		bool emlmr_support;
-
-		int str_freqsep;
-		int emlsr_freqsep;
-		int emlmr_freqsep;
-
-	} ap;
-
-	struct {
-		bool str_support;
-		bool nstr_support;
-		bool emlsr_support;
-		bool emlmr_support;
-
-
-		int str_freqsep;
-		int emlsr_freqsep;
-		int emlmr_freqsep;
-	} bsta;
-
-};
-#endif
-
 struct netif_radio {
 	struct node *agent;
 	struct list_head iflist; /** list of netif_iface */
 
-#if (EASYMESH_VERSION >= 6)
-	struct wifi7_radio_capabilities wifi7_caps;
-#endif
 	struct wifi_radio_element *radio_el;
-
 	struct list_head list;
 };
 
@@ -362,8 +329,7 @@ int cntlr_get_iface_type(struct controller *c, uint8_t *macaddr, uint32_t *type)
 
 
 #if (EASYMESH_VERSION >= 6)
-bool cntlr_radio_support_ap_wifi7(struct wifi7_radio_capabilities *wifi7_caps);
-bool cntlr_radio_support_bsta_wifi7(struct wifi7_radio_capabilities *wifi7_caps);
+bool cntlr_radio_support_wifi7(struct wifi_wifi7_capabilities *caps);
 bool cntlr_node_support_ap_wifi7(struct node *n);
 #endif
 

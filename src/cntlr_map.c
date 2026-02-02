@@ -3984,7 +3984,7 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		for (i = 0; i < agnt_caps->num_radio; i++) {
 			struct wifi7_agent_radio_caps *agnt_rad_caps = (struct wifi7_agent_radio_caps *)
 				&tv[EARLY_AP_CAP_REPORT_WIFI7_AGENT_CAPS_IDX][0]->data[offset];
-			struct wifi7_radio_capabilities *rad_caps;
+			struct wifi_wifi7_capabilities *ap7_caps, *bsta7_caps;
 			struct wifi7_radio_cap *cap;
 			struct netif_radio *r;
 			uint8_t *mlo_freqsep = NULL;
@@ -3998,17 +3998,18 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 				return -1;
 			}
 
-			rad_caps = &r->wifi7_caps;
+			ap7_caps = &r->radio_el->wifi7caps_ap;
+			bsta7_caps = &r->radio_el->wifi7caps_bsta;
 
-			rad_caps->ap.str_support = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_STR_SUPPORTED;
-			rad_caps->ap.nstr_support = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_NSTR_SUPPORTED;
-			rad_caps->ap.emlsr_support = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_EMLSR_SUPPORTED;
-			rad_caps->ap.emlmr_support = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_EMLMR_SUPPORTED;
+			ap7_caps->str = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_STR_SUPPORTED;
+			ap7_caps->nstr = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_NSTR_SUPPORTED;
+			ap7_caps->emlsr = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_EMLSR_SUPPORTED;
+			ap7_caps->emlmr = agnt_rad_caps->ap_mlo & WIFI7_AP_MLO_EMLMR_SUPPORTED;
 
-			rad_caps->bsta.str_support = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_STR_SUPPORTED;
-			rad_caps->bsta.nstr_support = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_NSTR_SUPPORTED;
-			rad_caps->bsta.emlsr_support = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_EMLSR_SUPPORTED;
-			rad_caps->bsta.emlmr_support = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_EMLMR_SUPPORTED;
+			bsta7_caps->str = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_STR_SUPPORTED;
+			bsta7_caps->nstr = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_NSTR_SUPPORTED;
+			bsta7_caps->emlsr = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_EMLSR_SUPPORTED;
+			bsta7_caps->emlmr = agnt_rad_caps->bsta_mlo & WIFI7_BSTA_MLO_EMLMR_SUPPORTED;
 			offset += 32;
 
 #define NUM_MLO_MODES 6
@@ -4031,17 +4032,17 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 					}
 
 					if (cap_iter == 0)
-						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.ap.str_freqsep;
+						mlo_freqsep = (uint8_t *)&subr->radio_el->wifi7caps_ap.str_freqsep;
 					else if (cap_iter == 1)
-						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.ap.emlsr_freqsep;
+						mlo_freqsep = (uint8_t *)&subr->radio_el->wifi7caps_ap.emlsr_freqsep;
 					else if (cap_iter == 2)
-						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.ap.emlmr_freqsep;
+						mlo_freqsep = (uint8_t *)&subr->radio_el->wifi7caps_ap.emlmr_freqsep;
 					else if (cap_iter == 3)
-						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.bsta.str_freqsep;
+						mlo_freqsep = (uint8_t *)&subr->radio_el->wifi7caps_bsta.str_freqsep;
 					else if (cap_iter == 4)
-						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.bsta.emlsr_freqsep;
+						mlo_freqsep = (uint8_t *)&subr->radio_el->wifi7caps_bsta.emlsr_freqsep;
 					else if (cap_iter == 5)
-						mlo_freqsep = (uint8_t *)&subr->wifi7_caps.bsta.emlmr_freqsep;
+						mlo_freqsep = (uint8_t *)&subr->radio_el->wifi7caps_bsta.emlmr_freqsep;
 					else {
 						err("|%s:%d| cap_iter:%d out of bounds!!\n", __func__, __LINE__, cap_iter);
 						return -1;
@@ -4067,7 +4068,7 @@ int cntlr_send_ap_mld_configuration_request(struct controller *c, struct node *n
 		return -1;
 
 	list_for_each_entry(r, &n->radiolist, list) {
-		if (cntlr_radio_support_ap_wifi7(&r->wifi7_caps)) {
+		if (cntlr_radio_support_wifi7(&r->radio_el->wifi7caps_ap)) {
 			has_wifi7 = true;
 			break;
 		}
@@ -4076,7 +4077,7 @@ int cntlr_send_ap_mld_configuration_request(struct controller *c, struct node *n
 	if (!has_wifi7)
 		return -1;
 
-	cmdu = cntlr_gen_ap_mld_configuration_request(c, n->almacaddr, &r->wifi7_caps);
+	cmdu = cntlr_gen_ap_mld_configuration_request(c, n->almacaddr, &r->radio_el->wifi7caps_ap);
 	if (!cmdu)
 		return -1;
 
@@ -4096,7 +4097,7 @@ int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node 
 		return -1;
 
 	list_for_each_entry(r, &n->radiolist, list) {
-		if (cntlr_radio_support_bsta_wifi7(&r->wifi7_caps)) {
+		if (cntlr_radio_support_wifi7(&r->radio_el->wifi7caps_bsta)) {
 			has_wifi7 = true;
 			break;
 		}
@@ -4105,7 +4106,7 @@ int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node 
 	if (!has_wifi7)
 		return -1;
 
-	cmdu = cntlr_gen_bsta_mld_configuration_request(c, n->almacaddr, &r->wifi7_caps);
+	cmdu = cntlr_gen_bsta_mld_configuration_request(c, n->almacaddr, &r->radio_el->wifi7caps_bsta);
 	if (!cmdu)
 		return -1;
 

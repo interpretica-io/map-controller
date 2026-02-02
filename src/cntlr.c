@@ -361,19 +361,9 @@ char *cntlr_get_topology(struct controller *c)
 }
 
 #if (EASYMESH_VERSION >= 6)
-bool cntlr_radio_support_ap_wifi7(struct wifi7_radio_capabilities *wifi7_caps)
+bool cntlr_radio_support_wifi7(struct wifi_wifi7_capabilities *caps)
 {
-	if (wifi7_caps->ap.str_support || wifi7_caps->ap.nstr_support ||
-	    wifi7_caps->ap.emlsr_support || wifi7_caps->ap.emlmr_support)
-		return true;
-
-	return false;
-}
-
-bool cntlr_radio_support_bsta_wifi7(struct wifi7_radio_capabilities *wifi7_caps)
-{
-	if (wifi7_caps->bsta.str_support || wifi7_caps->bsta.nstr_support ||
-	    wifi7_caps->bsta.emlsr_support || wifi7_caps->bsta.emlmr_support)
+	if (caps->str || caps->nstr || caps->emlsr || caps->emlmr)
 		return true;
 
 	return false;
@@ -384,7 +374,7 @@ bool cntlr_node_support_ap_wifi7(struct node *n)
 	struct netif_radio *r = NULL;
 
 	list_for_each_entry(r, &n->radiolist, list) {
-		if (cntlr_radio_support_ap_wifi7(&r->wifi7_caps))
+		if (cntlr_radio_support_wifi7(&r->radio_el->wifi7caps_ap))
 			return true;
 	}
 	return false;

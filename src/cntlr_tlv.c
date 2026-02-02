@@ -2515,7 +2515,7 @@ int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_
 
 #if (EASYMESH_VERSION >= 6)
 int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
-			    struct node *n, struct wifi7_radio_capabilities *caps)
+			    struct node *n, struct wifi_wifi7_capabilities *caps)
 {
 	trace("%s: --->\n", __func__);
 
@@ -2551,13 +2551,13 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 		len += ssidlen;
 		len += 6; /* skip AP_MLD_MAC_Addr */
 
-		if (caps->ap.str_support)
+		if (caps->str)
 			caps_flag |= AP_MLD_CONFIG_STR;
-		if (caps->ap.nstr_support)
+		if (caps->nstr)
 			caps_flag |= AP_MLD_CONFIG_NSTR;
-		if (caps->ap.emlsr_support)
+		if (caps->emlsr)
 			caps_flag |= AP_MLD_CONFIG_EMLSR;
-		if (caps->ap.emlmr_support)
+		if (caps->emlmr)
 			caps_flag |= AP_MLD_CONFIG_EMLMR;
 		t->data[len++] = caps_flag;
 
@@ -2601,7 +2601,7 @@ int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
 
 int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 			      struct node *n,
-			      struct wifi7_radio_capabilities *caps)
+			      struct wifi_wifi7_capabilities *caps)
 {
 	trace("%s: --->\n", __func__);
 
@@ -2666,13 +2666,13 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 	}
 
 	if ((*affiliated_bstas) > 0) {
-		if (caps->bsta.str_support)
+		if (caps->str)
 			caps_flag |= BSTA_MLD_CONFIG_STR;
-		if (caps->bsta.nstr_support)
+		if (caps->nstr)
 			caps_flag |= BSTA_MLD_CONFIG_NSTR;
-		if (caps->bsta.emlsr_support)
+		if (caps->emlsr)
 			caps_flag |= BSTA_MLD_CONFIG_EMLSR;
-		if (caps->bsta.emlmr_support)
+		if (caps->emlmr)
 			caps_flag |= BSTA_MLD_CONFIG_EMLMR;
 		tlv_data->flag2 = caps_flag; /* TODO: base on pair rather than radio */
 	} else {

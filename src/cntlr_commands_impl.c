@@ -3780,22 +3780,22 @@ int COMMAND(dump_mlo_caps)(void *priv, void *args, void *out)
 			blobmsg_add_string(bb, "ruid", macaddrstr);
 
 			tttt = blobmsg_open_table(bb, "ap_caps");
-			blobmsg_add_u32(bb, "str_support", r->wifi7_caps.ap.str_support);
-			blobmsg_add_u32(bb, "nstr_support", r->wifi7_caps.ap.nstr_support);
-			blobmsg_add_u32(bb, "emlsr_support", r->wifi7_caps.ap.emlsr_support);
-			blobmsg_add_u32(bb, "emlmr_support", r->wifi7_caps.ap.emlmr_support);
-			blobmsg_add_u32(bb, "str_freqsep", r->wifi7_caps.ap.str_freqsep);
-			blobmsg_add_u32(bb, "emlsr_freqsep", r->wifi7_caps.ap.emlsr_freqsep);
-			blobmsg_add_u32(bb, "emlmr_freqsep", r->wifi7_caps.ap.emlmr_freqsep);
+			blobmsg_add_u32(bb, "str_support", r->radio_el->wifi7caps_ap.str);
+			blobmsg_add_u32(bb, "nstr_support", r->radio_el->wifi7caps_ap.nstr);
+			blobmsg_add_u32(bb, "emlsr_support", r->radio_el->wifi7caps_ap.emlsr);
+			blobmsg_add_u32(bb, "emlmr_support", r->radio_el->wifi7caps_ap.emlmr);
+			blobmsg_add_u32(bb, "str_freqsep", r->radio_el->wifi7caps_ap.str_freqsep[0].sep);
+			blobmsg_add_u32(bb, "emlsr_freqsep", r->radio_el->wifi7caps_ap.emlsr_freqsep[0].sep);
+			blobmsg_add_u32(bb, "emlmr_freqsep", r->radio_el->wifi7caps_ap.emlmr_freqsep[0].sep);
 			blobmsg_close_table(bb, tttt);
 			tttt = blobmsg_open_table(bb, "bsta_caps");
-			blobmsg_add_u32(bb, "str_support", r->wifi7_caps.bsta.str_support);
-			blobmsg_add_u32(bb, "nstr_support", r->wifi7_caps.bsta.nstr_support);
-			blobmsg_add_u32(bb, "emlsr_support", r->wifi7_caps.bsta.emlsr_support);
-			blobmsg_add_u32(bb, "emlmr_support", r->wifi7_caps.bsta.emlmr_support);
-			blobmsg_add_u32(bb, "str_freqsep", r->wifi7_caps.bsta.str_freqsep);
-			blobmsg_add_u32(bb, "emlsr_freqsep", r->wifi7_caps.bsta.emlsr_freqsep);
-			blobmsg_add_u32(bb, "emlmr_freqsep", r->wifi7_caps.bsta.emlmr_freqsep);
+			blobmsg_add_u32(bb, "str_support", r->radio_el->wifi7caps_bsta.str);
+			blobmsg_add_u32(bb, "nstr_support", r->radio_el->wifi7caps_bsta.nstr);
+			blobmsg_add_u32(bb, "emlsr_support", r->radio_el->wifi7caps_bsta.emlsr);
+			blobmsg_add_u32(bb, "emlmr_support", r->radio_el->wifi7caps_bsta.emlmr);
+			blobmsg_add_u32(bb, "str_freqsep", r->radio_el->wifi7caps_bsta.str_freqsep[0].sep);
+			blobmsg_add_u32(bb, "emlsr_freqsep", r->radio_el->wifi7caps_bsta.emlsr_freqsep[0].sep);
+			blobmsg_add_u32(bb, "emlmr_freqsep", r->radio_el->wifi7caps_bsta.emlmr_freqsep[0].sep);
 			blobmsg_close_table(bb, tttt);
 			blobmsg_close_table(bb, ttt);
 		}

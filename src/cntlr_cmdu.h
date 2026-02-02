@@ -23,7 +23,7 @@ struct sta_channel_report;
 struct sta_error_response;
 struct tlv;
 struct unassoc_sta_metric;
-struct wifi7_radio_capabilities;
+struct wifi_wifi7_capabilities;
 struct wifi_radio_opclass;
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_renew(struct controller *c,
@@ -69,10 +69,10 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		struct tlv *wsc, uint16_t mid);
 #if (EASYMESH_VERSION >= 6)
 struct cmdu_buff *cntlr_gen_bsta_mld_configuration_request(struct controller *c,
-		uint8_t *agent_mac, struct wifi7_radio_capabilities *caps);
+		uint8_t *agent_mac, struct wifi_wifi7_capabilities *caps);
 int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node *n);
 struct cmdu_buff *cntlr_gen_ap_mld_configuration_request(struct controller *c,
-		uint8_t *agent_mac, struct wifi7_radio_capabilities *caps);
+		uint8_t *agent_mac, struct wifi_wifi7_capabilities *caps);
 int cntlr_send_ap_mld_configuration_request(struct controller *c, struct node *n);
 #endif
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,

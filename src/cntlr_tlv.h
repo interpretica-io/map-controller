@@ -26,7 +26,7 @@ struct scan_req_data;
 struct scs_desc_usr;
 struct sta_channel_report;
 struct unassoc_sta_metric;
-struct wifi7_radio_capabilities;
+struct wifi_wifi7_capabilities;
 struct wifi_radio_opclass;
 struct wps_credential;
 
@@ -195,9 +195,9 @@ uint8_t *cntlr_gen_qos_mgmt_elem_desc(struct controller *c,
 
 #if (EASYMESH_VERSION >= 6)
 int cntlr_gen_ap_mld_config(struct controller *c, struct cmdu_buff *frm,
-			    struct node *n, struct wifi7_radio_capabilities *caps);
+			    struct node *n, struct wifi_wifi7_capabilities *caps);
 int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
-			    struct node *n, struct wifi7_radio_capabilities *caps);
+			    struct node *n, struct wifi_wifi7_capabilities *caps);
 int cntlr_gen_eht_operations(struct controller *c, struct cmdu_buff *frm,
 			     struct node *n);
 #endif
