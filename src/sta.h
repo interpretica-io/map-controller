@@ -59,7 +59,8 @@ struct sta {
 
 	struct wifi_sta_element *de_sta;
 
-	uint8_t agent_almacaddr[6];
+	uint8_t agent_almacaddr[6];       /* Agent to which this sta is connected to */
+	uint8_t bsta_agent_almacaddr[6];  /* Agent hosting this sta when it is bSTA */
 
 	bool bcn_response_tmo;
 	atimer_t bcn_metrics_timer;

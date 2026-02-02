@@ -439,9 +439,6 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 			/* disable all prior stored fh/bh interfaces */
 			list_for_each_entry(p, &r->iflist, list) {
-				if (!p->bss->is_fbss && !p->bss->is_bbss)
-					/* it is a bsta */
-					continue;
 				p->bss->enabled = false;
 				p->bss->is_fbss = true;
 				p->bss->is_bbss = false;
@@ -517,9 +514,6 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 
 			/* disable all prior stored fh/bh interfaces */
 			list_for_each_entry(p, &r->iflist, list) {
-				if (!p->bss->is_fbss && !p->bss->is_bbss)
-					/* it is a bsta */
-					continue;
 				p->bss->is_fbss = false;
 				p->bss->is_bbss = false;
 			}
@@ -3536,10 +3530,10 @@ int handle_tunneled_message(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu,
 				    struct node *n)
 {
-	uint8_t *tv_data;
 	struct tlv *tv[BH_STA_CAPS_REPORT_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
-	int num = 0;
 	struct controller *c = (struct controller *) cntlr;
+	uint8_t *tv_data;
+	int num = 0;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
 		warn("%s: map_cmdu_validate_parse( ..,EMP=%d) failed,  err = (%d) '%s'\n", __func__,
@@ -3547,24 +3541,11 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu,
 		return -1;
 	}
 
-	if (!tv[BH_STA_CAPS_REPORT_BACKHAUL_STA_RADIO_CAPABILITY_IDX][num]) {
-		dbg("No TLV_BACKHAUL_STA_RADIO_CAPABILITY received!\n");
-		return -1;
-	}
-
-	while (num < TLV_MAXNUM
-			&& tv[BH_STA_CAPS_REPORT_BACKHAUL_STA_RADIO_CAPABILITY_IDX][num]) {
-		struct netif_radio *r;
+	while (num < TLV_MAXNUM && tv[BH_STA_CAPS_REPORT_BACKHAUL_STA_RADIO_CAPABILITY_IDX][num]) {
 		struct tlv_bsta_radio_cap *p;
+		struct netif_radio *r;
 
-		if (tv[BH_STA_CAPS_REPORT_BACKHAUL_STA_RADIO_CAPABILITY_IDX][num]->type
-				!= MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY) {
-			dbg("Wrong received TLV type!\n");
-			return -1;
-		}
-
-		tv_data =
-			(uint8_t *)tv[BH_STA_CAPS_REPORT_BACKHAUL_STA_RADIO_CAPABILITY_IDX][num]->data;
+		tv_data = (uint8_t *)tv[BH_STA_CAPS_REPORT_BACKHAUL_STA_RADIO_CAPABILITY_IDX][num]->data;
 		p = (struct tlv_bsta_radio_cap *)tv_data;
 
 		r = cntlr_find_radio(c, p->radio);
@@ -3575,16 +3556,20 @@ int handle_backhaul_sta_caps_report(void *cntlr, struct cmdu_buff *cmdu,
 		}
 
 		if (p->macaddr_included) {
-			struct netif_iface *iface;
+			struct sta *s = cntlr_find_sta(c->sta_table, (uint8_t *)p->macaddr);
 
-			iface = cntlr_radio_add_iface(c, r, (uint8_t *)p->macaddr);
-			if (!iface)
-				continue;
+			if (!s) {
+				s = cntlr_add_sta(c, c->sta_table, (uint8_t *)p->macaddr);
+				if (!s) {
+					cntlr_warn(LOG_STA, "%s: failed to add bSTA " MACFMT "\n",
+						   __func__, MAC2STR((uint8_t *)p->macaddr));
+					return -1;
+				}
+			}
 
-			/* bsta - unmark bbss & fbss */
-			iface->bss->is_bbss = false;
-			iface->bss->is_fbss = false;
-			//cntlr_set_iface_type(c, (uint8_t *)p->macaddr, MAC_ENTRY_BSTA);
+			s->is_bsta = true;
+			memcpy(s->bsta_agent_almacaddr, n->almacaddr, 6);
+			cntlr_radio_add_bsta(c, r, (uint8_t *)p->macaddr);
 		}
 
 		num++;

@@ -754,10 +754,6 @@ static bool cntlr_acs_radio_is_bsta_connected(struct controller *cntlr, struct n
 	list_for_each_entry(iface, &radio->iflist, list) {
 		struct node *n = NULL;
 
-		/* Check if sta iface */
-		if (iface->bss->is_bbss || iface->bss->is_fbss)
-			continue;
-
 		/* Check all nodes */
 		list_for_each_entry(n, &cntlr->nodelist, list) {
 			struct sta *s = NULL;

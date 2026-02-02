@@ -122,9 +122,8 @@ struct netif_iface {
 
 struct netif_radio {
 	struct node *agent;
-	struct list_head iflist; /** list of netif_iface */
-
 	struct wifi_radio_element *radio_el;
+	struct list_head iflist;	/** list of struct netif_iface */
 	struct list_head list;
 };
 
@@ -319,7 +318,8 @@ struct netif_iface *cntlr_find_iface_type(struct controller *c, uint8_t *macaddr
 struct netif_iface *cntlr_find_fbss(struct controller *c, uint8_t *macaddr);
 struct netif_iface *cntlr_find_bbss(struct controller *c, uint8_t *macaddr);
 struct netif_iface *cntlr_find_bss(struct controller *c, uint8_t *macaddr);
-struct netif_iface *cntlr_find_bsta(struct controller *c, uint8_t *macaddr);
+
+int cntlr_radio_add_bsta(struct controller *c, struct netif_radio *r, uint8_t *macaddr);
 
 int cntlr_set_iface_type(struct controller *c, uint8_t *macaddr, uint32_t type);
 int cntlr_get_iface_type(struct controller *c, uint8_t *macaddr, uint32_t *type);

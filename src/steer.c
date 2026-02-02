@@ -303,8 +303,6 @@ int cntlr_steer_sta(struct controller *c, struct sta *s, uint8_t *target_bssid,
 void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 {
 	struct steer_sta *ss = s->steer_data;
-	struct netif_iface *bsta_iface = NULL;
-	uint8_t *bsta_agent_id = NULL;
 	struct node *n = NULL;
 	struct netif_radio *r;
 
@@ -315,18 +313,6 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 	if (s->state == STA_DISCONNECTED) {
 		ss->bss.connected = 0;
 		return;
-	}
-
-	if (s->is_bsta) {
-		bsta_iface = cntlr_find_bsta(c, s->macaddr);
-
-		if (!bsta_iface) {
-			cntlr_dbg(LOG_BSTEER, "%s: skip unknown bSTA " MACFMT" interface\n",
-				  __func__, MAC2STR(s->macaddr));
-			return;
-		}
-
-		bsta_agent_id = bsta_iface->agent->almacaddr;
 	}
 
 	ss->bss.connected = 1;
@@ -360,8 +346,12 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 
 	list_for_each_entry(n, &c->nodelist, list) {
 		/* for bSTA, do not include self-node in nbrlist */
-		if (s->is_bsta && !memcmp(n->almacaddr, bsta_agent_id, 6))
-			continue;
+		if (s->is_bsta) {
+			if (hwaddr_is_zero(s->bsta_agent_almacaddr) ||
+			    !memcmp(n->almacaddr, s->bsta_agent_almacaddr, 6)) {
+				continue;
+			}
+		}
 
 		list_for_each_entry(r, &n->radiolist, list) {
 			struct netif_iface *p = NULL;
@@ -430,17 +420,15 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 int cntlr_steer_bsta(struct controller *c, uint8_t *bsta,
 		     uint8_t *tbssid, uint8_t opclass, uint8_t channel)
 {
-	struct netif_iface *bsta_iface = cntlr_find_bsta(c, bsta);
-	uint8_t *bsta_agent_id = NULL;
+	struct sta *s = cntlr_find_sta(c->sta_table, bsta);
 
-	if (!bsta_iface) {
-		cntlr_dbg(LOG_BSTEER, "%s: skip unknown bSTA " MACFMT" interface\n",
+	if (!s || !s->is_bsta) {
+		cntlr_dbg(LOG_BSTEER, "%s: skip unknown bSTA " MACFMT"\n",
 			  __func__, MAC2STR(bsta));
 		return -1;
 	}
 
-	bsta_agent_id = bsta_iface->agent->almacaddr;
-	return cntlr_send_backhaul_steer_request(c, bsta_agent_id, bsta, tbssid,
+	return cntlr_send_backhaul_steer_request(c, s->bsta_agent_almacaddr, bsta, tbssid,
 						 opclass, channel);
 }
 

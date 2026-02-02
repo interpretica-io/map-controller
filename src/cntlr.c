@@ -118,17 +118,6 @@ struct netif_iface *cntlr_find_bbss(struct controller *c, uint8_t *macaddr)
 	return NULL;
 }
 
-struct netif_iface *cntlr_find_bsta(struct controller *c, uint8_t *macaddr)
-{
-	struct netif_iface *iface;
-
-	iface = cntlr_find_bss(c, macaddr);
-	if (iface && iface->bss->is_bbss == false && iface->bss->is_fbss == false)
-		return iface;
-
-	return NULL;
-}
-
 int cntlr_set_iface_type(struct controller *c, uint8_t *macaddr, uint32_t type)
 {
 	return mactable_set_entry_type(c->mac_table, macaddr, type);
@@ -923,8 +912,10 @@ struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 					r->radio_el->macaddr, n->band);
 			if (!ret)
 				cntlr_resync_config(c, true);
-		} else
-			warn("%s: iface " MACFMT" has unknown band %d\n", __func__, macaddr, n->band);
+		} else {
+			warn("%s: iface " MACFMT" has unknown band %d\n",
+			     __func__, MAC2STR(macaddr), n->band);
+		}
 	}
 	n->bss->is_fbss = true;
 	n->bss->is_bbss = false;
@@ -940,6 +931,12 @@ struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 	mactable_add_entry(c->mac_table, macaddr, MAC_ENTRY_FBSS, (void *)n);
 
 	return n;
+}
+
+int cntlr_radio_add_bsta(struct controller *c, struct netif_radio *r, uint8_t *macaddr)
+{
+	memcpy(r->radio_el->bsta.macaddr, macaddr, 6);
+	return 0;
 }
 
 static struct wifi_radio_element *cntlr_alloc_wifi_radio(struct controller *c, struct node *n,
@@ -1149,7 +1146,6 @@ static void radio_clean_iflist(struct controller *c, struct netif_radio *r)
 		free(ni);
 	}
 }
-
 
 static void radio_clean_radio_el(struct netif_radio *r)
 {
@@ -1709,10 +1705,6 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 			list_for_each_entry(bss, &r->iflist, list) {
 				int bss_index;
 				uint8_t *new_bsslist;
-
-				if (!bss->bss->is_fbss && !bss->bss->is_bbss)
-					/* if bss is a bsta */
-					continue;
 
 				/* Building a bsslist of all BSS */
 				new_bsslist = (uint8_t *)realloc(bsslist,

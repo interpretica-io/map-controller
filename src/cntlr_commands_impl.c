@@ -1972,12 +1972,14 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 		if (!r)
 			return -EINVAL;
 
+		/* TODO: bSTA in node 'n' band 'band'
 		list_for_each_entry(tbss, &r->iflist, list) {
 			if (!tbss->bss->is_bbss && !tbss->bss->is_fbss) {
 				memcpy(bsta, tbss->bss->bssid, 6);
 				break;
 			}
 		}
+		*/
 	} else {
 		dbg("%s: Error must provide either bSTA or band\n", __func__);
 		return -EINVAL;
@@ -2217,9 +2219,6 @@ int COMMAND(query_ap_metrics)(void *priv, void *args, void *out)
 		/* include all BSSs of node in request */
 		list_for_each_entry(r, &n->radiolist, list) {
 			list_for_each_entry(iface, &r->iflist, list) {
-				if (!iface->bss->is_fbss && !iface->bss->is_bbss)
-					continue;
-
 				memcpy(&bsslist[num_bss * 6], iface->bss->bssid, 6);
 				num_bss++;
 			}
@@ -3333,7 +3332,6 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 		b = blobmsg_open_array(bb, "radios");
 		list_for_each_entry(p, &n->radiolist, list) {
 			char macaddrstr[18] = {0};
-			char bssidstr[18] = {0};
 			void *tttt, *ttttt;
 			struct netif_iface *fh = NULL;
 
@@ -3360,38 +3358,34 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 
 			tttt = blobmsg_open_array(bb, "interfaces");
 			list_for_each_entry(fh, &p->iflist, list) {
-				char type[32] = {0};
-
 				if (!fh->bss->enabled)
 					continue;
 
-				memset(bssidstr, 0, sizeof(bssidstr));
-				hwaddr_ntoa(fh->bss->bssid, bssidstr);
 				ttttt = blobmsg_open_table(bb, "");
 				if (fh->bss->is_fbss) {
-					blobmsg_add_string(bb, "bssid", bssidstr);
-					strcpy(type, "fronthaul");
+					blobmsg_add_macaddr(bb, "bssid", fh->bss->bssid);
+					blobmsg_add_string(bb, "type", "fronthaul");
 					blobmsg_add_string(bb, "ssid", fh->bss->ssid);
 				} else if (fh->bss->is_bbss) {
-					blobmsg_add_string(bb, "bssid", bssidstr);
-					strcpy(type, "backhaul");
+					blobmsg_add_macaddr(bb, "bssid", fh->bss->bssid);
+					blobmsg_add_string(bb, "type", "backhaul");
 					blobmsg_add_string(bb, "ssid", fh->bss->ssid);
 				}
-				/* TODO: bSTA in node
-				else {
-					blobmsg_add_string(bb, "macaddr", bssidstr);
-					strcpy(type, "station");
-				}
-				*/
-				blobmsg_add_string(bb, "type", type);
-
-				/* TODO: s->is_bsta ? s->bssid
-				if (!hwaddr_is_zero(fh->upstream_bssid)) {
-					hwaddr_ntoa(fh->upstream_bssid, bssidstr);
-					blobmsg_add_string(bb, "bssid", bssidstr);
-				}
-				*/
 				blobmsg_close_table(bb, ttttt);
+			}
+
+			if (!hwaddr_is_zero(p->radio_el->bsta.macaddr)) {
+				struct sta *s = cntlr_find_sta(c->sta_table, p->radio_el->bsta.macaddr);
+
+				if (s && s->is_bsta) {
+					ttttt = blobmsg_open_table(bb, "");
+					blobmsg_add_macaddr(bb, "macaddr", s->macaddr);
+					blobmsg_add_string(bb, "type", "station");
+					if (!hwaddr_is_zero(s->bssid))
+						blobmsg_add_macaddr(bb, "bssid", s->bssid);
+
+					blobmsg_close_table(bb, ttttt);
+				}
 			}
 
 			blobmsg_close_array(bb, tttt);
