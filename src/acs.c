@@ -288,6 +288,9 @@ struct acs_cac_data {
 struct acs_radio_metrics_entry {
 	struct timespec time;
 
+	uint8_t channel;
+	uint16_t bandwidth;
+
 	uint8_t anpi;			/* Noise level */
 	uint8_t obss;			/* Other BSS busy factor */
 	uint8_t tx;			/* tx self */
@@ -297,10 +300,16 @@ struct acs_radio_metrics_entry {
 struct acs_radio_metrics {
 	struct timespec time;
 
+	uint8_t channel;
+	uint16_t bandwidth;
+
 	uint8_t anpi;	/* EWMA value */
 	uint8_t obss;	/* EWMA value */
 	uint8_t tx;	/* EWMA value */
 	uint8_t rx;	/* EWMA value */
+
+	uint8_t last_tx;
+	uint8_t last_rx;
 
 	/* Ring buffer for more data */
 	uint8_t idx;
@@ -1110,12 +1119,13 @@ static void cntlr_radio_acs_timer(atimer_t *t)
 		struct acs_radio_metrics *m;
 		bool fast = false;
 
-		cntlr_dbg(LOG_CHANNEL, "acs timer recalc node (scan) " MACFMT " " MACFMT "\n",
-			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
-
 		m = cntlr_radio_get_metrics(r);
-		if (m && (m->tx || m->rx))
+		/* Check traffic ongoing */
+		if (m && (m->tx || m->rx || m->last_tx || m->last_rx))
 			fast = true;
+
+		cntlr_dbg(LOG_CHANNEL, "acs timer recalc node (scan) " MACFMT " " MACFMT " fast %d\n",
+			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr), fast);
 
 		/* Send scan request */
 		last_acs->recalc = true;
@@ -1587,30 +1597,55 @@ static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t
 {
 	struct acs_radio_metrics *m;
 	struct acs_radio_metrics_entry *last, *next;
+	uint8_t channel;
+	uint16_t bandwidth;
 
 	m = cntlr_radio_get_metrics(r);
 	if (!m)
 		return false;
 
+	last = &m->entry[m->idx];
+
+	channel = ctrl_radio_cur_opclass_ctrl_chan(r->radio_el);
+	bandwidth = ctrl_radio_cur_opclass_max_bw(r->radio_el);
+
+	if (m->channel != channel || m->bandwidth != bandwidth) {
+		cntlr_dbg(LOG_CHANNEL, "radio " MACFMT " %s CSA %u/%u -> %u/%u reset metrics\n",
+			  MAC2STR(r->radio_el->macaddr), __func__,
+			  m->channel, m->bandwidth,
+			  channel, bandwidth);
+
+		timestamp_update(&last->time);
+		last->channel = 0;
+		last->bandwidth = 0;
+
+		m->anpi = 0;
+		m->obss = 0;
+		m->tx = 0;
+		m->rx = 0;
+
+		m->last_tx = 0;
+		m->last_rx = 0;
+	}
+ 
 	timestamp_update(&m->time);
 	m->anpi = ewma(anpi, m->anpi, 60);
 	m->obss = ewma(obss, m->obss, 60);
 	m->tx = ewma(tx, m->tx, 60);
 	m->rx = ewma(rx, m->rx, 60);
 
-	last = &m->entry[m->idx];
+	m->last_tx = tx;
+	m->last_rx = rx;
 
-	cntlr_trace(LOG_CHANNEL, "radio ewma metrics " MACFMT " anpi %u obss %u tx %u rx %u\n",
-		    MAC2STR(r->radio_el->macaddr), m->anpi, m->obss, m->tx, m->rx);
+	m->channel = channel;
+	m->bandwidth = bandwidth;
+
+	cntlr_trace(LOG_CHANNEL, "radio (%u/%u) ewma metrics " MACFMT " anpi %u obss %u tx %u rx %u\n",
+		    m->channel, m->bandwidth, MAC2STR(r->radio_el->macaddr), m->anpi, m->obss, m->tx, m->rx);
 
 	/* Update ring buffer */
-	if (timestamp_invalid(&last->time)) {
+	if (timestamp_invalid(&last->time))
 		timestamp_update(&last->time);
-		last->anpi = m->anpi;
-		last->obss = m->obss;
-		last->tx = m->tx;
-		last->rx = m->rx;
-	}
 
 	/* Save/check data to ring buffer each 300 seconds */
 	if (timestamp_elapsed_sec(&last->time) >= 300) {
@@ -1619,17 +1654,28 @@ static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t
 
 		next = &m->entry[m->idx];
 
+		/* Save current data */
 		timestamp_update(&next->time);
+		next->channel = m->channel;
+		next->bandwidth = m->bandwidth;
+
 		next->anpi = m->anpi;
 		next->obss = m->obss;
 		next->tx = m->tx;
 		next->rx = m->rx;
 
-		cntlr_dbg(LOG_CHANNEL, "metrics[%u] radio " MACFMT " anpi %u (%d) obss %u (%d) tx %u (%d) rx %u (%d)\n",
-			  m->idx, MAC2STR(r->radio_el->macaddr), next->anpi,
+		cntlr_dbg(LOG_CHANNEL, "metrics[%u] radio (%u/%u vs %u/%u) " MACFMT " anpi %u (%d) obss %u (%d) tx %u (%d) rx %u (%d)\n",
+			  m->idx, next->channel, next->bandwidth, last->channel, last->bandwidth, MAC2STR(r->radio_el->macaddr), next->anpi,
 			  next->anpi - last->anpi, next->obss, next->obss - last->obss,
 			  next->tx, next->tx - last->tx,
 			  next->rx, next->rx - last->rx);
+
+		/* Don't compare metrics for different channel/bandwidth */
+		if (last->channel != next->channel)
+			return false;
+
+		if (last->bandwidth != next->bandwidth)
+			return false;
 
 		/* If other BSS busy increase - worth to check it (100% == 255) */
 		if (next->obss - last->obss > 30)
