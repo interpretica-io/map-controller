@@ -1604,7 +1604,7 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 	}
 
 	if (tb[STEER_ATTR_BTM_ABRIDGED])
-		btm_abridged = blobmsg_get_bool(tb[STEER_ATTR_BTM_ABRIDGED]);
+		btm_abridged = !!blobmsg_get_u32(tb[STEER_ATTR_BTM_ABRIDGED]);
 
 	if (tb[STEER_ATTR_DISASSOC_TIMEOUT]) {
 		btm_disassoc_tmo = (int)blobmsg_get_u32(tb[STEER_ATTR_DISASSOC_TIMEOUT]);
@@ -1714,7 +1714,7 @@ int COMMAND(steer_op)(void *priv, void *args, void *out)
 	}
 
 	if (tb[STEER_OP_ATTR_BTM_ABRIDGED])
-		btm_abridged = blobmsg_get_bool(tb[STEER_OP_ATTR_BTM_ABRIDGED]);
+		btm_abridged = !!blobmsg_get_u32(tb[STEER_OP_ATTR_BTM_ABRIDGED]);
 
 	if (tb[STEER_OP_ATTR_DISASSOC_TIMEOUT]) {
 		btm_disassoc_tmo = (int)blobmsg_get_u32(tb[STEER_OP_ATTR_DISASSOC_TIMEOUT]);
