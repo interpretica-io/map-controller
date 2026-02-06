@@ -218,6 +218,34 @@ bool cntlr_node_pref_opclass_expired(struct node *node, int age)
 	return expired;
 }
 
+static bool cntrl_radio_acs_enabled(struct netif_radio *r)
+{
+	struct wifi_radio_opclass_channel *chan;
+	struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass *opclass;
+	uint8_t pref;
+	int num = 0;
+	int i, j;
+
+	opclass = &r->radio_el->pref_opclass;
+
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
+		for (j = 0; j < entry->num_channel; j++) {
+			chan = &entry->channel[j];
+			pref = (chan->preference & CHANNEL_PREF_MASK) >> 4;
+
+			if (pref > 1)
+				num++;
+
+			if (num > 1)
+				return true;
+		}
+	}
+
+	return false;
+}
+
 enum acs_cleanup_status {
 	ACS_CLEANUP_STATUS_SKIPPED,
 	ACS_CLEANUP_STATUS_SELECTED,
@@ -249,6 +277,7 @@ enum acs_recalc_status {
 	ACS_RECALC_STATUS_BEST_SET_TIMEOUT,
 	ACS_RECALC_STATUS_BEST_CAC,
 	ACS_RECALC_STATUS_BEST_CAC_RADAR,
+	ACS_RECALC_STATUS_BACKOFF,
 };
 
 struct acs_params {
@@ -442,6 +471,8 @@ static char *cntlr_acs_radio_status(enum acs_recalc_status status)
 		return "best_set CAC ongoing";
 	case ACS_RECALC_STATUS_BEST_CAC_RADAR:
 		return "best_set CAC RADAR hit";
+	case ACS_RECALC_STATUS_BACKOFF:
+		return "backoff";
 	default:
 		break;
 	}
@@ -990,6 +1021,12 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 		if (!last_acs)
 			continue;
 
+		if (last_acs->status == ACS_RECALC_STATUS_BACKOFF) {
+			cntlr_dbg(LOG_CHANNEL, "acs node radio channel recalc " MACFMT " - backoff - skip recalc\n",
+				  MAC2STR(r->radio_el->macaddr));
+			continue;
+		}
+
 		memset(&acs_params, 0, sizeof(acs_params));
 		acs_params.skip_dfs = skip_dfs;
 		acs_params.skip_dfs_not_available = prevent_cac;
@@ -1091,6 +1128,13 @@ static void cntlr_radio_acs_timer(atimer_t *t)
 	last_acs = cntlr_radio_get_last_acs(r);
 	if (!last_acs)
 		return;
+
+	if (last_acs->status == ACS_RECALC_STATUS_BACKOFF) {
+		cntlr_dbg(LOG_CHANNEL, "acs timer recalc (backoff) " MACFMT " " MACFMT "\n",
+			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
+		timestamp_update(&last_acs->entry_time);
+		return;
+	}
 
 	if (cntlr_acs_radio_is_bsta_connected(c, r)) {
 		cntlr_dbg(LOG_CHANNEL, "acs timer recalc (bsta connected) " MACFMT " " MACFMT "\n",
@@ -1385,10 +1429,17 @@ void cntlr_acs_channel_sel_response(struct netif_radio *r, uint16_t mid, uint8_t
 	if (acs->mid != mid)
 		return;
 
-	if (status == 0)
+	switch (status) {
+	case 0:
 		acs->status = ACS_RECALC_STATUS_BEST_ACCEPTED;
-	else
+		break;
+	case 0x2:
+		acs->status = ACS_RECALC_STATUS_BACKOFF;
+		break;
+	default:
 		acs->status = ACS_RECALC_STATUS_BEST_REJECTED;
+		break;
+	}
 
 	timestamp_update(&acs->entry_time);
 }
@@ -1565,6 +1616,17 @@ void cntlr_acs_channel_pref_report(struct node *n, struct netif_radio *r)
 			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
 
 		cntlr_dfs_radio_cleanup(n, r);
+	}
+
+	if (!cntrl_radio_acs_enabled(r)) {
+		cntlr_dbg(LOG_CHANNEL, "new pref report node " MACFMT " radio " MACFMT " - ACS disabled\n",
+			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
+		acs->status = ACS_RECALC_STATUS_BACKOFF;
+	} else {
+		cntlr_dbg(LOG_CHANNEL, "new pref report node " MACFMT " radio " MACFMT " - ACS enabled\n",
+			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
+		if (acs->status == ACS_RECALC_STATUS_BACKOFF)
+			acs->status = ACS_RECALC_STATUS_SKIPPED;
 	}
 
 	/* Kick ACS recalc code */
