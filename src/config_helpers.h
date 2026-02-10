@@ -56,10 +56,11 @@
 	})
 
 #define list_for_multiple_entry(pos, pos1, head, head1, field, field1)					\
-	for (pos = list_first_entry(head, __typeof__(*pos), field),					\
-			pos1 = list_first_entry(head1, __typeof__(*pos1), field1);			\
-			(&pos->field != (head)) && (&pos1->field1 != (head1));				\
-			pos = list_entry(pos->field.next, __typeof__(*pos), field),			\
-			pos1 = list_entry(pos1->field1.next, __typeof__(*pos1), field1))
+	for (pos  = list_empty(head)  ? NULL : list_first_entry(head,  __typeof__(*pos),  field),	\
+	     pos1 = list_empty(head1) ? NULL : list_first_entry(head1, __typeof__(*pos1), field1);	\
+	     (pos && &pos->field  != (head)) &&								\
+	     (pos1 && &pos1->field1 != (head1));							\
+	     pos  = list_entry(pos->field.next,  __typeof__(*pos),  field),				\
+	     pos1 = list_entry(pos1->field1.next, __typeof__(*pos1), field1))
 
 #endif
