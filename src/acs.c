@@ -749,32 +749,13 @@ uint8_t cntrl_acs_radio_ctrl_channel(struct wifi_radio_element *radio, uint8_t o
 
 static bool cntlr_acs_radio_is_bsta_connected(struct controller *cntlr, struct netif_radio *radio)
 {
-	struct netif_iface *iface = NULL;
+	struct sta *sta;
 
-	list_for_each_entry(iface, &radio->iflist, list) {
-		struct node *n = NULL;
+	sta = cntlr_find_sta(cntlr->sta_table, radio->radio_el->bsta.macaddr);
+	if (!sta || !sta->is_bsta || sta->state != STA_CONNECTED)
+		return false;
 
-		/* Check all nodes */
-		list_for_each_entry(n, &cntlr->nodelist, list) {
-			struct sta *s = NULL;
-
-			if (!n->sta_count)
-				continue;
-
-			list_for_each_entry(s, &n->stalist, list) {
-				if (!s->de_sta)
-					continue;
-				/* skip other band */
-				if (memcmp(iface->bss->bssid, s->de_sta->macaddr, sizeof(iface->bss->bssid)))
-					continue;
-
-				if (s->is_bsta && s->state == STA_CONNECTED)
-					return true;
-			}
-		}
-	}
-
-	return false;
+	return true;
 }
 
 static void cntrl_acs_radio_common_opclass(struct controller *cntlr, struct netif_radio *rd,
