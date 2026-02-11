@@ -532,6 +532,11 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 	struct node *n;
 	int ret;
 
+	if (hwaddr_is_zero(almacaddr)) {
+		warn("%s: almacaddr = zero is not valid\n", __func__);
+		return NULL;
+	}
+
 	if (!hwaddr_ntoa(almacaddr, mac_str))
 		return NULL;
 
@@ -886,6 +891,11 @@ struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 {
 	struct netif_iface *n;
 
+	if (hwaddr_is_zero(macaddr)) {
+		warn("%s: macaddr = zero is not valid\n", __func__);
+		return NULL;
+	}
+
 	n = cntlr_find_iface(c, macaddr);
 	if (n) {
 		n->bss->enabled = true;
@@ -952,6 +962,12 @@ struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 {
 	struct netif_radio *r;
 	struct radio_policy *p;
+
+	if (hwaddr_is_zero(macaddr)) {
+		warn("%s: macaddr = zero is not valid radio (node="MACFMT")\n",
+		     __func__, MAC2STR(macaddr));
+		return NULL;
+	}
 
 	r = cntlr_find_radio(c, macaddr);
 	if (r)
