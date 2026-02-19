@@ -1077,7 +1077,7 @@ int cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_a
 				n->tx_metrics.phyrate : 64000;
 	}
 
-	while (dev->bh.parent) {
+	while (dev && dev->bh.parent) {
 		b = &dev->bh;
 		if (b->own_iface) {
 			bool is_wifi = !!(b->own_iface->media_type & 0x0100);
