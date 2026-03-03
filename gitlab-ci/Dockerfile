@@ -19,7 +19,7 @@ RUN \
 
 # libubox
 RUN \
-      git clone  git://git.openwrt.org/project/libubox.git && \
+      git clone  https://git.openwrt.org/project/libubox.git && \
       cd libubox && mkdir build && cd build && \
       cmake -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE:String="Release" -DBUILD_LUA=OFF -DBUILD_EXAMPLES=OFF .. && \
       make -j2 && \
@@ -27,7 +27,7 @@ RUN \
 
 # uci
 RUN \
-	git clone git://git.openwrt.org/project/uci.git && \
+	git clone https://git.openwrt.org/project/uci.git && \
 	cd uci && \
 	cmake -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE:String="Release" -DBUILD_LUA=OFF . && \
 	make -j2 && \
