@@ -50,7 +50,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 	"dump_mlo_caps":{"agent":"String"}
 	"dpp_enrollee_uri":{"uri":"String","type":"String"}
 	"dpp_advertise_cce":{"agent":"String","enable":"Integer"}
-	"zerotouch_set_key":{"key":"String"}
+	"zerotouch_add_key":{"key":"String"}
 	"disassociate_sta":{"agent":"String","sta":"String","reason":"Integer"}
 	"reset_agent":{"agent":"String"}
 	"dump_topology":{}
@@ -94,9 +94,11 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 |dump_beacon_metrics | Beacon Metrics Response | Show information passively gathered from beacon metrics responses |
 |dump_policy | N/A | Display applied controller policy per agent |
 |dump_mlo_caps | Wi-Fi 7 Agent Capabilities | Display Multi-Link Operation capability information from agents |
-|dpp_enrollee_uri | N/A | Provide DPP Enrollee QR Code |
+|dpp_add_uri | N/A | Add DPP Enrollee URI |
+|dpp_del_uri | N/A | Remove DPP Enrollee URI |
 |dpp_advertise_cce | DPP CCE Indication | Inform agent to enable/disable CCE advertisement in beacons and probe responses |
-|zerotouch_set_key | N/A | Configure Wi-Fi key used in zero-touch DPP onboarding |
+|zerotouch_add_key | N/A | Configure Wi-Fi key used in zero-touch DPP onboarding |
+|zerotouch_del_key | N/A | Remove Wi-Fi key used in zero-touch DPP onboarding |
 |disassociate_sta | Vendor Specific | Command an agent to forcibly disconnect a client STA |
 |reset_agent | Vendor Specific | Reboot or reset the Multi-AP stack on a target agent |
 |dump_topology | 1905 Topology Response | Display hierarchical Multi-AP network structure |

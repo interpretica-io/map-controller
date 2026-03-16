@@ -965,8 +965,8 @@ DEFINE_ATTR(reconf) = {
 
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
-DEFINE_ATTR(dpp_enrollee_uri) = {
-	[DPP_ENROLLEE_URI_ATTR_URI] = {
+DEFINE_ATTR(dpp_add_uri) = {
+	[DPP_ADD_URI_ATTR_URI] = {
 		.optional = 1,
 		.pol = {
 			.name = "uri",
@@ -974,21 +974,32 @@ DEFINE_ATTR(dpp_enrollee_uri) = {
 		},
 		.help = "DPP enrollee bootstrapping URI",
 	},
-	[DPP_ENROLLEE_URI_ATTR_ALIAS] = {
+	[DPP_ADD_URI_ATTR_ALIAS] = {
 		.optional = 1,
 		.pol = {
 			.name = "alias",
 			.type = BLOBMSG_TYPE_STRING,
 		},
 		.help = "Label used for identification. If a label is not provided, one will be automatically generated as 'cpe-N'",
-	},
-	[DPP_ENROLLEE_URI_ATTR_TYPE] = {
+	}
+};
+
+DEFINE_ATTR(dpp_del_uri) = {
+	[DPP_DEL_URI_ATTR_URI] = {
 		.optional = 1,
 		.pol = {
-			.name = "type",
+			.name = "uri",
 			.type = BLOBMSG_TYPE_STRING,
 		},
-		.help = "DPP enrollee bootstrapping URI format type. One of {qrcode (default), nfc, ble}",
+		.help = "DPP enrollee bootstrapping URI",
+	},
+	[DPP_DEL_URI_ATTR_ALIAS] = {
+		.optional = 1,
+		.pol = {
+			.name = "alias",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "Label used for identification.",
 	}
 };
 
@@ -1011,8 +1022,8 @@ DEFINE_ATTR(dpp_advertise_cce) = {
 	}
 };
 #ifdef ZEROTOUCH_DPP
-DEFINE_ATTR(zerotouch_set_key) = {
-	[ZEROTOUCH_SET_KEY_ATTR_KEY] = {
+DEFINE_ATTR(zerotouch_add_key) = {
+	[ZEROTOUCH_ADD_KEY_ATTR_KEY] = {
 		.optional = 0,
 		.pol = {
 			.name = "key",
@@ -1020,7 +1031,26 @@ DEFINE_ATTR(zerotouch_set_key) = {
 		},
 		.help = "Extender Wi-Fi key",
 	},
-	[ZEROTOUCH_SET_KEY_ATTR_ALIAS] = {
+	[ZEROTOUCH_ADD_KEY_ATTR_ALIAS] = {
+		.optional = 1,
+		.pol = {
+			.name = "alias",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "Label used for identification. If a label is not provided, one will be automatically generated as 'cpe-N'",
+	}
+};
+
+DEFINE_ATTR(zerotouch_del_key) = {
+	[ZEROTOUCH_DEL_KEY_ATTR_KEY] = {
+		.optional = 1,
+		.pol = {
+			.name = "key",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "Extender Wi-Fi key",
+	},
+	[ZEROTOUCH_DEL_KEY_ATTR_ALIAS] = {
 		.optional = 1,
 		.pol = {
 			.name = "alias",
@@ -1113,9 +1143,11 @@ DEFINE_ATTR(dump_topology) = {
  * @status_full: Show verbose controller status information.
  * @timers: Show status of timers in controller (for debug).
  * @reconf: Reload configuration and apply changes.
- * @dpp_enrollee_uri: Provide a DPP URI to be used for onboarding,
+ * @dpp_add_uri: Add a DPP URI to be used for onboarding",
+ * @dpp_del_uri: Remove DPP URI,
  * @dpp_advertise_cce: Inform an agent to start or stop advertising CCE,
- * @zerotouch_set_key: Pass Wi-Fi key of extender for DPP bootstrapping,
+ * @zerotouch_add_key: Add Wi-Fi key of extender for DPP bootstrapping,
+ * @zerotouch_del_key: Del Wi-Fi key of extender for DPP bootstrapping,
  * @dump_topology: Show topology tree of the Multi-AP network.
  */
 static struct controller_command cntlr_commandlist[] = {
@@ -1160,16 +1192,18 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(reconf, "Reload configuration and apply changes"),
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
-	CNTLR_CMD(dpp_enrollee_uri, "Provide a DPP URI to be used for onboarding"),
+	CNTLR_CMD(dpp_add_uri, "Add a DPP URI to be used for onboarding"),
+	CNTLR_CMD(dpp_del_uri, "Remove DPP URI"),
 	CNTLR_CMD(dpp_advertise_cce, "Inform an agent to start or stop advertising CCE"),
 #ifdef ZEROTOUCH_DPP
-	CNTLR_CMD(zerotouch_set_key, "Pass Wi-Fi key of extender for DPP bootstrapping."),
+	CNTLR_CMD(zerotouch_add_key, "Add Wi-Fi key of extender for DPP bootstrapping"),
+	CNTLR_CMD(zerotouch_del_key, "Delete Wi-Fi key of extender for DPP bootstrapping"),
 #endif
 #endif
 #endif
 #ifdef EASYMESH_VENDOR_EXT
-	CNTLR_CMD(disassociate_sta, "Tell an agent to disassociate a STA."),
-	CNTLR_CMD(reset_agent, "Reset the multiap stack of an agent."),
+	CNTLR_CMD(disassociate_sta, "Tell an agent to disassociate a STA"),
+	CNTLR_CMD(reset_agent, "Reset the multiap stack of an agent"),
 #endif
 	CNTLR_CMD(dump_topology, "Show tree topology of the Multi-AP network"),
 	CNTLR_CMD(null_command, ""),

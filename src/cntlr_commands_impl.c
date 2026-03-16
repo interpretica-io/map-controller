@@ -3571,23 +3571,23 @@ int COMMAND(reconf)(void *priv, void *args, void *out)
 
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
-int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
+int COMMAND(dpp_add_uri)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
-	struct blob_attr *tb[NUM_ATTRS_DPP_ENROLLEE_URI];
+	struct blob_attr *tb[NUM_ATTRS_DPP_ADD_URI];
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct dpp_bootstrap_info *enrollee_bi;
 	char alias[64];
 	char *uri;
 	int ret;
 
-	ret = controller_command_parse("dpp_enrollee_uri", args, tb);
+	ret = controller_command_parse("dpp_add_uri", args, tb);
 	if (ret) {
 		err("%s: Error (ret = %d)\n", __func__, ret);
 		return -EINVAL;
 	}
 
-	if (!tb[DPP_ENROLLEE_URI_ATTR_URI] && !tb[DPP_ENROLLEE_URI_ATTR_TYPE]) {
+	if (!tb[DPP_ADD_URI_ATTR_URI]) {
 		if (!blobmsg_add_json_from_file(bb, DPP_URI_FILE)) {
 			void *a;
 
@@ -3598,12 +3598,12 @@ int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 		return 0;
 	}
 
-	uri = blobmsg_data(tb[DPP_ENROLLEE_URI_ATTR_URI]);
+	uri = blobmsg_data(tb[DPP_ADD_URI_ATTR_URI]);
 	if (!uri)
 		return UBUS_STATUS_UNKNOWN_ERROR;
 
-	if (tb[DPP_ENROLLEE_URI_ATTR_ALIAS])
-		strncpy(alias, blobmsg_get_string(tb[DPP_ENROLLEE_URI_ATTR_ALIAS]), sizeof(alias) - 1);
+	if (tb[DPP_ADD_URI_ATTR_ALIAS])
+		strncpy(alias, blobmsg_get_string(tb[DPP_ADD_URI_ATTR_ALIAS]), sizeof(alias) - 1);
 	else
 		dppfile_gen_alias(alias, sizeof(alias));
 
@@ -3635,6 +3635,43 @@ int COMMAND(dpp_enrollee_uri)(void *priv, void *args, void *out)
 	}
 
 	blobmsg_add_string(bb, "status", "ok");
+	return 0;
+}
+
+int COMMAND(dpp_del_uri)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_attr *tb[NUM_ATTRS_DPP_DEL_URI];
+	struct blob_buf *bb = (struct blob_buf *)out;
+	char *uri = NULL, *alias = NULL;
+	int ret;
+
+	ret = controller_command_parse("dpp_del_uri", args, tb);
+	if (ret) {
+		warn("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	if (!tb[DPP_DEL_URI_ATTR_URI] && !tb[DPP_DEL_URI_ATTR_ALIAS]) {
+		warn("%s: URI or alias must be provided\n", __func__);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (tb[DPP_DEL_URI_ATTR_URI]) {
+		uri = blobmsg_data(tb[DPP_DEL_URI_ATTR_URI]);
+		if (!uri)
+			return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	if (tb[DPP_DEL_URI_ATTR_ALIAS]) {
+		alias = blobmsg_data(tb[DPP_DEL_URI_ATTR_ALIAS]);
+		if (!alias)
+			return UBUS_STATUS_UNKNOWN_ERROR;
+	}
+
+	ret = dpp_mod_enrollee(c, NULL, alias, uri, false);
+	blobmsg_add_string(bb, "status", (ret ? "fail" : "ok"));
+
 	return 0;
 }
 
@@ -3678,51 +3715,78 @@ int COMMAND(dpp_advertise_cce)(void *priv, void *args, void *out)
 	return mid != 0xffff ? 0 : -1;
 }
 #ifdef ZEROTOUCH_DPP
-int COMMAND(zerotouch_set_key)(void *priv, void *args, void *out)
+int COMMAND(zerotouch_add_key)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
 	struct blob_buf *bb = (struct blob_buf *)out;
-	struct blob_attr *tb[NUM_ATTRS_ZEROTOUCH_SET_KEY];
-	struct cntlr_plugin *plugin;
+	struct blob_attr *tb[NUM_ATTRS_ZEROTOUCH_ADD_KEY];
+	const char *key = NULL;
+	char alias[64] = {0};
 	int ret;
-	struct {
-		char alias[64];
-		char key[64];
-	} zt_priv = {0};
-	UNUSED(c);
 
-	ret = controller_command_parse("zerotouch_set_key", args, tb);
+	ret = controller_command_parse("zerotouch_add_key", args, tb);
 	if (ret) {
 		warn("%s: Error (ret = %d)\n", __func__, ret);
 		return -EINVAL;
 	}
 
-	strncpy(zt_priv.key, blobmsg_get_string(tb[ZEROTOUCH_SET_KEY_ATTR_KEY]), sizeof(zt_priv.key) - 1);
-	if (!strlen(zt_priv.key)) {
-		warn("%s: failed to get key\n", __func__);
-		return UBUS_STATUS_INVALID_ARGUMENT;
-	}
-
-	if (tb[ZEROTOUCH_SET_KEY_ATTR_ALIAS])
-		strncpy(zt_priv.alias, blobmsg_get_string(tb[ZEROTOUCH_SET_KEY_ATTR_ALIAS]), sizeof(zt_priv.alias) - 1);
+	key = blobmsg_get_string(tb[ZEROTOUCH_ADD_KEY_ATTR_KEY]);
+	if (tb[ZEROTOUCH_ADD_KEY_ATTR_ALIAS])
+		strncpy(alias, blobmsg_get_string(tb[ZEROTOUCH_ADD_KEY_ATTR_ALIAS]), sizeof(alias) - 1);
 	else
-		dppfile_gen_alias(zt_priv.alias, sizeof(zt_priv.alias));
+		dppfile_gen_alias(alias, sizeof(alias));
 
-	ret = zerotouch_append_enrollee_key(c, zt_priv.key, zt_priv.alias);
-	if (ret == ZT_PASSPHRASE_ADD_ERROR) {
+	ret = zerotouch_add_enrollee_key(c, key, alias);
+	if (ret == ZT_PASSPHRASE_MOD_ERROR) {
 		warn("%s: Failed to append key, Error\n", __func__);
 		return -EINVAL;
-	} else if (ret == ZT_PASSPHRASE_ADD_EXISTS) {
+	} else if (ret == ZT_PASSPHRASE_MOD_EXISTS) {
 		blobmsg_add_string(bb, "status", "fail");
 		blobmsg_add_string(bb, "reason", "key exists");
 		ret = 0;
 		goto out;
 	}
 
-	plugin = cntlr_lookup_plugin(c, "zerotouch");
-	if (plugin)
-		plugin->process(plugin->priv, &zt_priv, 0);
-	blobmsg_add_string(bb, "status", !!plugin ? "ok" : "fail");
+	blobmsg_add_string(bb, "status", !ret ? "ok" : "fail");
+out:
+	return ret;
+}
+
+int COMMAND(zerotouch_del_key)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_ZEROTOUCH_DEL_KEY];
+	const char *key = NULL, *alias = NULL;
+	int ret;
+
+	ret = controller_command_parse("zerotouch_del_key", args, tb);
+	if (ret) {
+		warn("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	if (tb[ZEROTOUCH_DEL_KEY_ATTR_ALIAS]) {
+		alias = blobmsg_get_string(tb[ZEROTOUCH_DEL_KEY_ATTR_ALIAS]);
+	} else if (tb[ZEROTOUCH_DEL_KEY_ATTR_KEY]) {
+		key = blobmsg_get_string(tb[ZEROTOUCH_DEL_KEY_ATTR_KEY]);
+	} else {
+		warn("%s: Must provide either key or alias\n", __func__);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	ret = zerotouch_del_enrollee_key(c, key, alias);
+	if (ret == ZT_PASSPHRASE_MOD_ERROR) {
+		warn("%s: Failed to append key, Error\n", __func__);
+		return -EINVAL;
+	} else if (ret == ZT_PASSPHRASE_MOD_EXISTS) {
+		blobmsg_add_string(bb, "status", "fail");
+		blobmsg_add_string(bb, "reason", "key exists");
+		ret = 0;
+		goto out;
+	}
+
+	blobmsg_add_string(bb, "status", !ret ? "ok" : "fail");
 out:
 	return ret;
 }

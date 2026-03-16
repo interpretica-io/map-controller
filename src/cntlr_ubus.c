@@ -985,7 +985,7 @@ out:
 
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
-int cntlr_ubus_dpp_enrollee_uri(struct ubus_context *ctx,
+int cntlr_ubus_dpp_add_uri(struct ubus_context *ctx,
 				     struct ubus_object *obj,
 				     struct ubus_request_data *req,
 				     const char *method,
@@ -999,7 +999,7 @@ int cntlr_ubus_dpp_enrollee_uri(struct ubus_context *ctx,
 	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
 
-	ret = COMMAND(dpp_enrollee_uri)(c, msg, &bb);
+	ret = COMMAND(dpp_add_uri)(c, msg, &bb);
 	if (ret) {
 		if (ret == -EINVAL)
 			ret = UBUS_STATUS_INVALID_ARGUMENT;
@@ -1012,6 +1012,35 @@ out:
 	blob_buf_free(&bb);
 	return ret;
 }
+
+int cntlr_ubus_dpp_del_uri(struct ubus_context *ctx,
+				     struct ubus_object *obj,
+				     struct ubus_request_data *req,
+				     const char *method,
+				     struct blob_attr *msg)
+{
+	//TRACE_ENTER();
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb;
+	int ret;
+
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	ret = COMMAND(dpp_del_uri)(c, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
+
+		goto out;
+	}
+
+	ubus_send_reply(ctx, req, bb.head);
+out:
+	blob_buf_free(&bb);
+	return ret;
+}
+
 
 int cntlr_ubus_dpp_advertise_cce(struct ubus_context *ctx,
 				     struct ubus_object *obj,
@@ -1042,7 +1071,7 @@ out:
 }
 
 #ifdef ZEROTOUCH_DPP
-int cntlr_ubus_zerotouch_set_key(struct ubus_context *ctx,
+int cntlr_ubus_zerotouch_add_key(struct ubus_context *ctx,
 				     struct ubus_object *obj,
 				     struct ubus_request_data *req,
 				     const char *method,
@@ -1056,7 +1085,35 @@ int cntlr_ubus_zerotouch_set_key(struct ubus_context *ctx,
 	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
 
-	ret = COMMAND(zerotouch_set_key)(c, msg, &bb);
+	ret = COMMAND(zerotouch_add_key)(c, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
+
+		goto out;
+	}
+
+	ubus_send_reply(ctx, req, bb.head);
+out:
+	blob_buf_free(&bb);
+	return ret;
+}
+
+int cntlr_ubus_zerotouch_del_key(struct ubus_context *ctx,
+				     struct ubus_object *obj,
+				     struct ubus_request_data *req,
+				     const char *method,
+				     struct blob_attr *msg)
+{
+	//TRACE_ENTER();
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb;
+	int ret;
+
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	ret = COMMAND(zerotouch_del_key)(c, msg, &bb);
 	if (ret) {
 		if (ret == -EINVAL)
 			ret = UBUS_STATUS_INVALID_ARGUMENT;
@@ -1190,7 +1247,8 @@ static int attach_ubus_method(const char *cmdname, struct ubus_method *out)
 		{ "dump_steer_history", cntlr_ubus_dump_steer_history },
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
-		{ "dpp_enrollee_uri", cntlr_ubus_dpp_enrollee_uri },
+		{ "dpp_add_uri", cntlr_ubus_dpp_add_uri },
+		{ "dpp_del_uri", cntlr_ubus_dpp_del_uri },
 #endif
 #endif
 	};
@@ -1283,10 +1341,12 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 #endif
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
-		{ "dpp_enrollee_uri", cntlr_ubus_dpp_enrollee_uri },
+		{ "dpp_add_uri", cntlr_ubus_dpp_add_uri },
+		{ "dpp_del_uri", cntlr_ubus_dpp_del_uri },
 		{ "dpp_advertise_cce", cntlr_ubus_dpp_advertise_cce },
 #ifdef ZEROTOUCH_DPP
-		{ "zerotouch_set_key", cntlr_ubus_zerotouch_set_key },
+		{ "zerotouch_add_key", cntlr_ubus_zerotouch_add_key },
+		{ "zerotouch_del_key", cntlr_ubus_zerotouch_del_key },
 #endif
 #endif
 #ifdef EASYMESH_VENDOR_EXT

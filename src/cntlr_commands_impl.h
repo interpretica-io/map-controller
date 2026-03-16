@@ -67,10 +67,12 @@ DECLARE_COMMAND(timers);
 DECLARE_COMMAND(reconf);
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
-DECLARE_COMMAND(dpp_enrollee_uri);
+DECLARE_COMMAND(dpp_add_uri);
+DECLARE_COMMAND(dpp_del_uri);
 DECLARE_COMMAND(dpp_advertise_cce);
 #ifdef ZEROTOUCH_DPP
-DECLARE_COMMAND(zerotouch_set_key);
+DECLARE_COMMAND(zerotouch_add_key);
+DECLARE_COMMAND(zerotouch_del_key);
 #endif
 #endif
 #endif

@@ -763,7 +763,7 @@ To perform DPP Easy Connect, the enrollees bootstrap information must provided
 to the map-controller via its UBUS API:
 
 ```
-ubus call map.controller dpp_enrollee_uri '{"uri":"DPP:C:81\/1,115\/36;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgADpRfiMElpJSXxrX7qleYOYQZWMnyIQ6R9sSrWWFADLqQ=;;"}'
+ubus call map.controller dpp_add_uri '{"uri":"DPP:C:81\/1,115\/36;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgADpRfiMElpJSXxrX7qleYOYQZWMnyIQ6R9sSrWWFADLqQ=;;"}'
 
 ```
 
@@ -799,10 +799,10 @@ The credentials that are provisioned are picked up based on the backhaul `ap`
 sections in the map-controller configuration file.
 
 Same as the Wi-Fi DPP onboarding, the enrollees bootstrap information must
-provided to the map-controller via its UBUS API `dpp_enrollee_uri`:
+provided to the map-controller via its UBUS API `dpp_add_uri`:
 
 ```
-ubus call map.controller dpp_enrollee_uri '{"uri":"DPP:C:81\/1,115\/36;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgADpRfiMElpJSXxrX7qleYOYQZWMnyIQ6R9sSrWWFADLqQ=;;"}'
+ubus call map.controller dpp_add_uri '{"uri":"DPP:C:81\/1,115\/36;V:2;K:MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgADpRfiMElpJSXxrX7qleYOYQZWMnyIQ6R9sSrWWFADLqQ=;;"}'
 ```
 
 Once provided, map-controller will be able to perform DPP Ethernet onboarding,
@@ -852,46 +852,52 @@ Map-controller offers a variety of UBUS APIs which can be categorized as:
 The Multi-AP Controller object along with the supported APIs is given below -
 
 ````bash
-'map.controller' @7a5eee22
-        "help":{"command":"String"}
-        "log":{"feature":"String","level":"Integer"}
-        "status":{}
-        "status_full":{}
-        "reconf":{}
-        "timers":{}
-        "query_ap_caps":{"agent":"String"}
-        "query_sta_caps":{"agent":"String","sta":"String","bssid":"String"}
-        "query_bsta_caps":{"agent":"String"}
-        "query_ap_metrics":{"agent":"String","bsslist":"Array","radiolist":"Array"}
-        "query_sta_metrics":{"agent":"String","sta":"String"}
-        "query_unassoc_sta_metrics":{"agent":"String","opclass":"Integer","channel":"Integer","stalist":"Array"}
-        "query_channel_pref":{"agent":"String"}
-        "query_beacon_metrics":{"agent":"String","sta":"String","opclass":"Integer","channel":"Integer","bssid":"String","reporting_detail":"Integer","ssid":"String","channel_report":"Array","request_element":"Array"}
-        "send_channel_sel":{"agent":"String","radioid":"String","channel":"Integer","bandwidth":"Integer"}
-        "trigger_channel_clearing":{"agent":"String"}
-        "trigger_acs":{"agent":"String","band":"Integer","skip_dfs":"Integer","opclass":"Integer","bandwidth":"Integer","prevent_cac":"Integer"}
-        "steer":{"agent":"String","sta":"String","src_bssid":"String","target_agent":"String","target_bssid":"String","abridged":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
-        "steer_op":{"agent":"String","sta":"String","src_bssid":"String","abridged":"Integer","window":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
-        "assoc_control":{"agent":"String","bssid":"String","mode":"Integer","validity_int":"Integer","stalist":"Array"}
-        "steer_backhaul":{"agent":"String","target_agent":"String","target_band":"Integer","target_bssid":"String","bsta":"String","timeout":"Integer"}
-        "scan":{"agent":"String","band":"Integer","radio":"String","opclass":"Array","channel":"Array","fresh_scan":"Boolean"}
-        "scanresults":{"agent":"String","band":"Integer","radio":"String"}
-        "cac_start":{"agent":"String","radio":"String","opclass":"Integer","channel":"Integer","method":"Integer","action":"Integer"}
-        "cac_stop":{"agent":"String","radio":"String","opclass":"Integer","channel":"Integer"}
-        "send_topology_query":{"agent":"String"}
-        "send_hld":{"agent":"String","protocol":"Integer","data":"String"}
-        "send_combined_metrics":{"agent":"String","bssid":"String"}
-        "dump_unassoc_sta_metrics":{"sta":"String"}
-        "dump_beacon_metrics":{"sta":"String"}
-        "dump_policy":{"agent":"String"}
-        "dump_steer_summary":{"sta":"String"}
-        "dump_steer_history":{"sta":"String"}
-        "dump_mlo_caps":{"agent":"String"}
-        "dpp_enrollee_uri":{"uri":"String","type":"String"}
-        "dpp_advertise_cce":{"agent":"String","enable":"Integer"}
-        "disassociate_sta":{"agent":"String","sta":"String","reason":"Integer"}
-        "reset_agent":{"agent":"String"}
-        "dump_topology":{}
+'map.controller' @d3db8f6c
+	"help":{"command":"String"}
+	"log":{"feature":"String","level":"Integer"}
+	"status":{}
+	"status_full":{}
+	"reconf":{}
+	"metrics":{}
+	"timers":{}
+	"query_ap_caps":{"agent":"String"}
+	"query_sta_caps":{"agent":"String","sta":"String","bssid":"String"}
+	"query_bsta_caps":{"agent":"String"}
+	"query_ap_metrics":{"agent":"String","bsslist":"Array","radiolist":"Array"}
+	"query_sta_metrics":{"agent":"String","sta":"String"}
+	"query_unassoc_sta_metrics":{"agent":"String","opclass":"Integer","channel":"Integer","stalist":"Array"}
+	"query_channel_pref":{"agent":"String"}
+	"query_beacon_metrics":{"agent":"String","sta":"String","opclass":"Integer","channel":"Integer","bssid":"String","reporting_detail":"Integer","ssid":"String","channel_report":"Array","request_element":"Array"}
+	"send_channel_sel":{"agent":"String","radioid":"String","channel":"Integer","bandwidth":"Integer"}
+	"send_channel_pref":{"agent":"String","radioid":"String","band":"Integer","opclass":"Array","channel":"Array","pref":"Array"}
+	"trigger_channel_clearing":{"agent":"String"}
+	"trigger_acs":{"agent":"String","band":"Integer","skip_dfs":"Integer","opclass":"Integer","bandwidth":"Integer","prevent_cac":"Integer"}
+	"steer":{"agent":"String","sta":"String","target_agent":"String","target_band":"Integer","target_bssid":"String","src_bssid":"String","abridged":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
+	"steer_op":{"agent":"String","sta":"String","src_bssid":"String","abridged":"Integer","window":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
+	"assoc_control":{"agent":"String","bssid":"String","mode":"Integer","validity_int":"Integer","stalist":"Array"}
+	"steer_backhaul":{"agent":"String","target_agent":"String","target_band":"Integer","target_bssid":"String","bsta":"String","timeout":"Integer"}
+	"scan":{"agent":"String","band":"Integer","radio":"String","opclass":"Array","channel":"Array","fresh_scan":"Boolean"}
+	"scanresults":{"agent":"String","band":"Integer","radio":"String"}
+	"cac_start":{"agent":"String","radio":"String","opclass":"Integer","channel":"Integer","method":"Integer","action":"Integer"}
+	"cac_stop":{"agent":"String","radio":"String","opclass":"Integer","channel":"Integer"}
+	"send_topology_query":{"agent":"String"}
+	"send_hld":{"agent":"String","protocol":"Integer","data":"String"}
+	"send_combined_metrics":{"agent":"String","bssid":"String"}
+	"dump_unassoc_sta_metrics":{"sta":"String"}
+	"dump_beacon_metrics":{"sta":"String"}
+	"dump_policy":{"agent":"String"}
+	"dump_steer_summary":{"sta":"String"}
+	"dump_steer_history":{"sta":"String"}
+	"dump_mlo_caps":{"agent":"String"}
+	"dpp_add_uri":{"uri":"String","alias":"String"}
+	"dpp_del_uri":{"uri":"String","alias":"String"}
+	"dpp_advertise_cce":{"agent":"String","enable":"Integer"}
+	"zerotouch_add_key":{"key":"String","alias":"String"}
+	"zerotouch_del_key":{"key":"String","alias":"String"}
+	"disassociate_sta":{"agent":"String","sta":"String","reason":"Integer"}
+	"reset_agent":{"agent":"String"}
+	"dump_topology":{}
+
 ````
 
 ## UBUS events

@@ -570,21 +570,33 @@ enum dump_mlo_caps_attrs {
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
 /**
- * @enum dpp_enrollee_uri_attrs
+ * @enum dpp_add_uri_attrs
  * @brief Provide a DPP enrollee bootstrapping information URI for Ethernet onboarding
  *
  * @ingroup cmdattrs
- * @DPP_ENROLLEE_URI_ATTR_URI: DPP enrollee bootstrapping information URI.
- * @DPP_ENROLLEE_URI_ATTR_ALIAS: Label this instance for future reference.
- * @DPP_ENROLLEE_URI_ATTR_TYPE: DPP bootstrapping information URI type.
- * @NUM_ATTRS_DPP_ENROLLEE_URI: Number of dpp enrollee uri attributes.
-
+ * @DPP_ADD_URI_ATTR_URI: DPP enrollee bootstrapping information URI.
+ * @DPP_ADD_URI_ATTR_ALIAS: Label this instance for future reference.
+ * @NUM_ATTRS_DPP_ADD_URI: Number of dpp enrollee uri attributes.
  */
-enum dpp_enrollee_uri_attrs {
-	DPP_ENROLLEE_URI_ATTR_URI,
-	DPP_ENROLLEE_URI_ATTR_ALIAS,
-	DPP_ENROLLEE_URI_ATTR_TYPE,
-	NUM_ATTRS_DPP_ENROLLEE_URI,
+enum dpp_add_uri_attrs {
+	DPP_ADD_URI_ATTR_URI,
+	DPP_ADD_URI_ATTR_ALIAS,
+	NUM_ATTRS_DPP_ADD_URI,
+};
+
+/**
+ * @enum dpp_del_uri_attrs
+ * @brief Provide a DPP enrollee bootstrapping information URI for Ethernet onboarding
+ *
+ * @ingroup cmdattrs
+ * @DPP_DEL_URI_ATTR_URI: DPP enrollee bootstrapping information URI.
+ * @DPP_DEL_URI_ATTR_ALIAS: Label this instance for future reference.
+ * @NUM_ATTRS_DPP_DEL_URI: Number of dpp enrollee uri attributes.
+ */
+enum dpp_del_uri_attrs {
+	DPP_DEL_URI_ATTR_URI,
+	DPP_DEL_URI_ATTR_ALIAS,
+	NUM_ATTRS_DPP_DEL_URI,
 };
 
 /**
@@ -595,7 +607,6 @@ enum dpp_enrollee_uri_attrs {
  * @DPP_ADVERTISE_CCE_ATTR_AGENT: Agent's AL-address.
  * @DPP_ADVERTISE_CCE_ATTR_ENABLE: Enable (1) or disable (0) CCE
  * @NUM_ATTRS_DPP_ADVERTISE_CCE: Number of dpp advertise cce attributes.
-
  */
 enum dpp_advertise_cce_attrs {
 	DPP_ADVERTISE_CCE_ATTR_AGENT,
@@ -605,18 +616,33 @@ enum dpp_advertise_cce_attrs {
 
 #ifdef ZEROTOUCH_DPP
 /**
- * @enum zerotouch_set_key_attrs
+ * @enum zerotouch_add_key_attrs
  * @brief DPP Zero-touch Bootstrapping Attributes
  *
  * @ingroup cmdattrs
  * @DPP_ZT_ATTR_KEY: Wi-Fi key of extender
  * @DPP_ZT_ATTR_ALIAS: Unique label for the entry
- * @NUM_ATTRS_DPP_ZT: Number of zerotouch_set_key_attrs attributes.
+ * @NUM_ATTRS_DPP_ZT: Number of zerotouch_add_key_attrs attributes.
  */
-enum zerotouch_set_key_attrs {
-	ZEROTOUCH_SET_KEY_ATTR_KEY,
-	ZEROTOUCH_SET_KEY_ATTR_ALIAS,
-	NUM_ATTRS_ZEROTOUCH_SET_KEY,
+enum zerotouch_add_key_attrs {
+	ZEROTOUCH_ADD_KEY_ATTR_KEY,
+	ZEROTOUCH_ADD_KEY_ATTR_ALIAS,
+	NUM_ATTRS_ZEROTOUCH_ADD_KEY,
+};
+
+/**
+ * @enum zerotouch_del_key_attrs
+ * @brief DPP Zero-touch Bootstrapping Attributes
+ *
+ * @ingroup cmdattrs
+ * @DPP_ZT_ATTR_KEY: Wi-Fi key of extender
+ * @DPP_ZT_ATTR_ALIAS: Unique label for the entry
+ * @NUM_ATTRS_DPP_ZT: Number of zerotouch_del_key_attrs attributes.
+ */
+enum zerotouch_del_key_attrs {
+	ZEROTOUCH_DEL_KEY_ATTR_KEY,
+	ZEROTOUCH_DEL_KEY_ATTR_ALIAS,
+	NUM_ATTRS_ZEROTOUCH_DEL_KEY,
 };
 #endif
 #endif

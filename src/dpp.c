@@ -140,18 +140,70 @@ const char *dpp_frame_type2str(uint8_t type)
 	return "Unknown";
 }
 
+
 #ifdef ZEROTOUCH_DPP
-int zerotouch_append_enrollee_key(struct controller *c, const char *key, const char *alias)
+static void dpp_notify_zerotouch_plugin(struct controller *c,
+			     const char *alias, const char *key,
+			     bool add)
+{
+	struct cntlr_plugin *plugin;
+	struct {
+		struct enrollee {
+			char alias[64];
+			char key[64];
+		} e;
+		bool add;
+	} zt_priv = {
+		.add = add
+	};
+
+	if (alias)
+		strncpy(zt_priv.e.alias, alias, sizeof(zt_priv.e.alias) - 1);
+	if (key)
+		strncpy(zt_priv.e.key, key, sizeof(zt_priv.e.key) - 1);
+
+	plugin = cntlr_lookup_plugin(c, "zerotouch");
+	if (plugin)
+		plugin->process(plugin->priv, &zt_priv, 0);
+}
+#endif
+
+static bool dpp_entry_match(const char *alias, const char *key, const char *uri,
+			const char *p_alias, const char *p_key, const char *p_uri)
+{
+	if (alias && p_alias &&
+	    !strncmp(p_alias, alias, MAX_ALIAS_LEN - 1))
+		return true;
+
+	if (key && p_key &&
+	    !strncmp(p_key, key, MAX_PASSPHRASE_LEN - 1))
+		return true;
+
+	if (uri && p_uri &&
+	    !strncmp(p_uri, uri, strlen(p_uri) + 1))
+		return true;
+
+	return false;
+}
+
+int dpp_mod_enrollee(struct controller *c, const char *key,
+		     const char *alias, const char *uri,
+		     bool add)
 {
 	struct json_object *root = NULL, *arr = NULL, *entry = NULL;
-	int rc = ZT_PASSPHRASE_ADD_ERROR;
+	int rc = ZT_PASSPHRASE_MOD_ERROR;
 	int rv, len, i;
+	bool del = !add;
 
-	if (!alias || !strlen(alias))
+	/* addition requires alias as unique identifier */
+	if (add && (!alias || !strlen(alias)))
 		goto out;
 
 	root = json_object_from_file(DPP_URI_FILE);
 	if (!root) {
+		if (del)
+			goto out;
+
 		cntlr_dbg(LOG_DPP, "%s: failed to read json:%s error:%s. Generating new JSON\n",
 			__func__, DPP_URI_FILE, json_util_get_last_err());
 
@@ -168,21 +220,19 @@ int zerotouch_append_enrollee_key(struct controller *c, const char *key, const c
 		}
 
 		json_object_object_add(root, "enrollees", arr);
-	}
-
-
-	rv = json_object_object_get_ex(root, "enrollees", &arr);
-	if (!rv || !arr || !json_object_is_type(arr, json_type_array)) {
-		cntlr_warn(LOG_DPP, "%s: malformed or missing 'enrollees' array in %s\n",
-			__func__, DPP_URI_FILE);
-		goto out_put_json;
+	} else {
+		rv = json_object_object_get_ex(root, "enrollees", &arr);
+		if (!rv || !arr || !json_object_is_type(arr, json_type_array)) {
+			cntlr_err(LOG_DPP, "%s: malformed or missing 'enrollees' array in %s\n",
+				__func__, DPP_URI_FILE);
+			goto out_put_json;
+		}
 	}
 
 	len = json_object_array_length(arr);
-
 	for (i = 0; i < len; i++) {
-		struct json_object *j_alias = NULL, *j_key = NULL, *t = NULL;
-		const char *p_alias = NULL, *p_key = NULL;
+		struct json_object *j_alias = NULL, *j_key = NULL, *j_uri = NULL, *t = NULL;
+		const char *p_alias = NULL, *p_key = NULL, *p_uri = NULL;
 
 		t = json_object_array_get_idx(arr, i);
 		if (!t || !json_object_is_type(t, json_type_object))
@@ -190,33 +240,64 @@ int zerotouch_append_enrollee_key(struct controller *c, const char *key, const c
 
 		json_object_object_get_ex(t, "alias", &j_alias);
 		json_object_object_get_ex(t, "key", &j_key);
+		json_object_object_get_ex(t, "uri", &j_uri);
 
 		if (j_alias)
 			p_alias = json_object_get_string(j_alias);
 		if (j_key)
 			p_key = json_object_get_string(j_key);
+		if (j_uri)
+			p_uri = json_object_get_string(j_uri);
 
-		if (key && p_key && !strncmp(p_key, key, MAX_PASSPHRASE_LEN - 1)) {
-			cntlr_dbg(LOG_DPP, "%s: key '%s' already exists (alias '%s'), rejecting\n",
-			    __func__, key, p_alias ? p_alias : "unknown");
-			rc = ZT_PASSPHRASE_ADD_EXISTS;
-			goto out_put_json;
-		}
+		if (del) {
+			struct dpp_bootstrap_info *bi;
 
-		if (p_alias && !strncmp(p_alias, alias, MAX_ALIAS_LEN - 1)) {
-			cntlr_dbg(LOG_DPP, "%s: found existing alias '%s', updating\n", __func__, alias);
-			if (key)
-				json_object_object_del(t, "key");
-			entry = t;
+			if (!dpp_entry_match(alias, key, uri,
+					    p_alias, p_key, p_uri))
+				continue;
+
+			bi = dpp_get_bootstrap_info_from_uri(c->dpp, (char *)p_uri);
+			if (bi) {
+				dpp_bootstrap_free(bi);
+				list_del(&bi->list);
+			}
+
+#ifdef ZEROTOUCH_DPP
+			if (p_alias || p_key)
+				dpp_notify_zerotouch_plugin(c, p_alias, p_key, false);
+#endif
+			json_object_array_del_idx(arr, i, 1);
+
+			rc = ZT_PASSPHRASE_MOD_SUCCESS;
+			goto write_and_exit;
+		} else if (add) {
+			if (key && p_key && !strncmp(p_key, key, MAX_PASSPHRASE_LEN - 1)) {
+				cntlr_err(LOG_DPP,
+					  "%s: key '%s' already exists\n",
+					  __func__, key);
+				rc = ZT_PASSPHRASE_MOD_EXISTS;
+				goto out;
+			}
+
+			if (p_alias && !strncmp(p_alias, alias, MAX_ALIAS_LEN - 1)) {
+				entry = t;
+				if (key)
+					json_object_object_del(t, "key");
+			}
 		}
 	}
 
-	if (!entry) {
+	/* entry not found, nothing to remove */
+	if (del) {
+		rc = ZT_PASSPHRASE_MOD_SUCCESS;
+		goto write_and_exit;
+	} else if (!entry) {
 		entry = json_object_new_object();
 		if (!entry) {
 			cntlr_warn(LOG_DPP, "%s: failed to create entry object\n", __func__);
 			goto out_put_json;
 		}
+
 		json_object_array_add(arr, entry);
 		json_object_object_add(entry, "alias", json_object_new_string(alias));
 	}
@@ -224,12 +305,16 @@ int zerotouch_append_enrollee_key(struct controller *c, const char *key, const c
 	if (key)
 		json_object_object_add(entry, "key", json_object_new_string(key));
 
+	cntlr_info(LOG_DPP, "%s: added new alias '%s'\n", __func__, alias);
+	rc = ZT_PASSPHRASE_MOD_SUCCESS;
+
+#ifdef ZEROTOUCH_DPP
+	dpp_notify_zerotouch_plugin(c, alias, key, add);
+#endif
+
+write_and_exit:
 	if (json_object_to_file_ext(DPP_URI_FILE, root, JSON_C_TO_STRING_PRETTY) != 0)
 		cntlr_dbg(LOG_DPP, "%s: failed to write file %s\n", __func__, DPP_URI_FILE);
-	else
-		cntlr_info(LOG_DPP, "%s: added new alias '%s'\n", __func__, alias);
-
-	rc = ZT_PASSPHRASE_ADD_SUCCESS;
 
 out_put_json:
 	if (root)
@@ -237,12 +322,24 @@ out_put_json:
 out:
 	return rc;
 }
+
+
+#ifdef ZEROTOUCH_DPP
+int zerotouch_add_enrollee_key(struct controller *c, const char *key, const char *alias)
+{
+	return dpp_mod_enrollee(c, key, alias, NULL, true);
+}
+
+int zerotouch_del_enrollee_key(struct controller *c, const char *key, const char *alias)
+{
+	return dpp_mod_enrollee(c, key, alias, NULL, false);
+}
 #endif
 
 int dpp_append_enrollee_uri(struct controller *c, const char *uri, const char *alias)
 {
 	struct json_object *root = NULL, *arr = NULL, *entry = NULL;
-	int rc = ZT_PASSPHRASE_ADD_ERROR;
+	int rc = ZT_PASSPHRASE_MOD_ERROR;
 	int rv, len, i;
 
 	if (!alias || !strlen(alias))
@@ -297,7 +394,7 @@ int dpp_append_enrollee_uri(struct controller *c, const char *uri, const char *a
 		if (uri && p_uri && !strcmp(p_uri, uri)) {
 			cntlr_dbg(LOG_DPP, "%s: uri already exists (alias '%s'), rejecting\n",
 			    __func__, p_alias ? p_alias : "unknown");
-			rc = ZT_PASSPHRASE_ADD_EXISTS;
+			rc = ZT_PASSPHRASE_MOD_EXISTS;
 			goto out_put_json;
 		}
 
@@ -326,7 +423,7 @@ int dpp_append_enrollee_uri(struct controller *c, const char *uri, const char *a
 	if (json_object_to_file_ext(DPP_URI_FILE, root, JSON_C_TO_STRING_PRETTY) != 0)
 		cntlr_dbg(LOG_DPP, "%s: failed to write file %s\n", __func__, DPP_URI_FILE);
 
-	rc = ZT_PASSPHRASE_ADD_SUCCESS;
+	rc = ZT_PASSPHRASE_MOD_SUCCESS;
 out_put_json:
 	if (root)
 		json_object_put(root);
@@ -393,17 +490,8 @@ int dpp_cntlr_read_enrollees(struct controller *c)
 
 			key = blobmsg_get_string(tb2[2]);
 			if (key && strlen(key)) {
-				struct {
-					char alias[MAX_ALIAS_LEN];
-					char key[MAX_PASSPHRASE_LEN];
-				} zt_priv = {0};
-
 				cntlr_dbg(LOG_DPP, "%s: found key: %s\n", __func__, key);
-
-				strncpy(zt_priv.alias, alias, sizeof(zt_priv.alias) - 1);
-				strncpy(zt_priv.key, key, sizeof(zt_priv.key) - 1);
-
-				plugin->process(plugin->priv, &zt_priv, 0);
+				dpp_notify_zerotouch_plugin(c, alias, key, true);
 			}
 		}
 #endif
