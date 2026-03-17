@@ -175,9 +175,11 @@ static bool dpp_entry_match(const char *alias, const char *key, const char *uri,
 	    !strncmp(p_alias, alias, MAX_ALIAS_LEN - 1))
 		return true;
 
+#if ZEROTOUCH_DPP
 	if (key && p_key &&
 	    !strncmp(p_key, key, MAX_PASSPHRASE_LEN - 1))
 		return true;
+#endif
 
 	if (uri && p_uri &&
 	    !strncmp(p_uri, uri, strlen(p_uri) + 1))
@@ -271,6 +273,7 @@ int dpp_mod_enrollee(struct controller *c, const char *key,
 			rc = ZT_PASSPHRASE_MOD_SUCCESS;
 			goto write_and_exit;
 		} else if (add) {
+#if ZEROTOUCH_DPP
 			if (key && p_key && !strncmp(p_key, key, MAX_PASSPHRASE_LEN - 1)) {
 				cntlr_err(LOG_DPP,
 					  "%s: key '%s' already exists\n",
@@ -278,6 +281,7 @@ int dpp_mod_enrollee(struct controller *c, const char *key,
 				rc = ZT_PASSPHRASE_MOD_EXISTS;
 				goto out;
 			}
+#endif
 
 			if (p_alias && !strncmp(p_alias, alias, MAX_ALIAS_LEN - 1)) {
 				entry = t;
