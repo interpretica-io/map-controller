@@ -2766,4 +2766,61 @@ int cntlr_gen_eht_operations(struct controller *c, struct cmdu_buff *frm,
 
 	return ret;
 }
+
+int cntlr_gen_bss_advanced_config_tlv(struct controller *c, struct cmdu_buff *frm,
+				       struct node *n)
+{
+	struct iface_credential *ap = NULL;
+	struct netif_radio *r = NULL;
+	uint8_t *ptr, *num_radio_ptr;
+	struct tlv *t;
+	int ret;
+
+	t = cmdu_reserve_tlv(frm, 1024);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_BSS_ADVANCED_CONFIG;
+	ptr = t->data;
+
+	num_radio_ptr = ptr++;
+	*num_radio_ptr = 0;
+
+	list_for_each_entry(r, &n->radiolist, list) {
+		uint8_t *num_bss_ptr;
+		uint8_t idx = 0;
+
+		memcpy(ptr, r->radio_el->macaddr, 6);
+		ptr += 6;
+
+		num_bss_ptr = ptr++;
+		*num_bss_ptr = 0;
+
+		list_for_each_entry(ap, &c->cfg.aplist, list) {
+			struct bss_adv_config_bss *entry;
+
+			if (ap->band != r->radio_el->band)
+				continue;
+
+			entry = (struct bss_adv_config_bss *)ptr;
+			memset(entry, 0, sizeof(*entry));
+			entry->bss_index = idx++;
+			entry->flags = ap->hidden ? 0 : BSS_ADV_CONFIG_SSID_ADVERTISEMENT;
+			(*num_bss_ptr)++;
+			ptr += sizeof(*entry);
+		}
+
+		(*num_radio_ptr)++;
+	}
+
+	t->len = ptr - t->data;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		err("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
 #endif

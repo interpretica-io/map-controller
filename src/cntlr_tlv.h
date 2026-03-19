@@ -200,6 +200,8 @@ int cntlr_gen_bsta_mld_config(struct controller *c, struct cmdu_buff *frm,
 			    struct node *n, struct wifi_wifi7_capabilities *caps);
 int cntlr_gen_eht_operations(struct controller *c, struct cmdu_buff *frm,
 			     struct node *n);
+int cntlr_gen_bss_advanced_config_tlv(struct controller *c, struct cmdu_buff *frm,
+				       struct node *n);
 #endif
 struct cmdu_buff *cntlr_gen_channel_sel_request(struct controller *c,
 						uint8_t *agent,

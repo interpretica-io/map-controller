@@ -65,6 +65,9 @@ struct iface_credential {
 	uint8_t multi_ap;
 	uint8_t disallow_bsta;
 	bool enabled;
+#if (EASYMESH_VERSION >= 6)
+	bool hidden;
+#endif
 	struct list_head list;
 #define VEN_IES_MAX 16
 	uint8_t num_ven_ies;

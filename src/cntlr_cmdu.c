@@ -678,6 +678,8 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 
 	if (cntlr_radio_support_wifi7(&r->radio_el->wifi7caps_bsta) && c->cfg.num_mlds)
 		cntlr_gen_bsta_mld_config(c, resp, n, &r->radio_el->wifi7caps_bsta);
+
+	cntlr_gen_bss_advanced_config_tlv(c, resp, n);
 #endif
 
 	ret = 1;
@@ -805,6 +807,10 @@ struct cmdu_buff *cntlr_gen_ap_mld_configuration_request(struct controller *c,
 
 	/* EHT Operations TLV */
 	ret = cntlr_gen_eht_operations(c, resp, n);
+	if (ret)
+		goto out;
+
+	ret = cntlr_gen_bss_advanced_config_tlv(c, resp, n);
 	if (ret)
 		goto out;
 

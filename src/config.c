@@ -1438,6 +1438,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 #endif
 #if (EASYMESH_VERSION >= 6)
 		CRED_MLD_ID,
+		CRED_HIDDEN,
 #endif
 
 		NUM_CREDS,
@@ -1459,6 +1460,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 #endif
 #if (EASYMESH_VERSION >= 6)
 		[CRED_MLD_ID] = { .name = "mld_id", .type = UCI_TYPE_STRING },
+		[CRED_HIDDEN] = { .name = "hidden", .type = UCI_TYPE_STRING },
 #endif
 	};
 	struct uci_option *tb[NUM_CREDS];
@@ -1803,6 +1805,15 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		if (errno || *endptr != '\0') {
 			err("%s: Error parsing mld_id value: %s\n",
 			    __func__, tb[CRED_MLD_ID]->v.string);
+			return -1;
+		}
+	}
+	if (tb[CRED_HIDDEN]) {
+		errno = 0;
+		ap->hidden = !!strtol(tb[CRED_HIDDEN]->v.string, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			err("%s: Error parsing hidden value: %s\n",
+			    __func__, tb[CRED_HIDDEN]->v.string);
 			return -1;
 		}
 	}
