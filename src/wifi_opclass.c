@@ -826,7 +826,7 @@ bool wifi_opclass_id_same_preference(struct wifi_radio_opclass *opclass, uint8_t
 {
 	struct wifi_radio_opclass_entry *entry;
 	struct wifi_radio_opclass_channel *channel;
-	uint8_t pref;
+	uint8_t pref, reason;
 	int i;
 
 	entry = wifi_opclass_find_entry(opclass, id);
@@ -838,10 +838,12 @@ bool wifi_opclass_id_same_preference(struct wifi_radio_opclass *opclass, uint8_t
 
 	channel = &entry->channel[0];
 	pref = (channel->preference & CHANNEL_PREF_MASK) >> 4;
+	reason = channel->preference & CHANNEL_PREF_REASON;
 
 	for (i = 0; i < entry->num_channel; i++) {
 		channel = &entry->channel[i];
-		if (pref != ((channel->preference & CHANNEL_PREF_MASK) >> 4))
+		if (pref != ((channel->preference & CHANNEL_PREF_MASK) >> 4) ||
+				reason != (channel->preference & CHANNEL_PREF_REASON))
 			return false;
 	}
 
@@ -1580,4 +1582,25 @@ void wifi_get_widest_opclass_and_channel(struct wifi_radio_element *radio, uint8
 	cur_opclass = &radio->cur_opclass.opclass[best_idx];
 	if (cur_opclass->num_channel > 0)
 		*channel = cur_opclass->channel[0].channel;
+}
+
+void wifi_apply_disallow_opclass(struct wifi_radio_opclass *opclass, struct wifi_radio_opclass *dis_opclass)
+{
+	struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass_channel *chan;
+	int i, j;
+
+	for (i = 0; i < dis_opclass->num_opclass; i++) {
+		entry = &dis_opclass->opclass[i];
+
+		if (!entry->num_channel) {
+			wifi_opclass_id_set_preferences(opclass, entry->id, 0x01);
+			continue;
+		}
+
+		for (j = 0; j < entry->num_channel; j++) {
+			chan = &entry->channel[j];
+			wifi_opclass_id_set_channel_preferences(opclass, entry->id, chan->channel, 0x01);
+		}
+	}
 }

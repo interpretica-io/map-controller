@@ -1775,6 +1775,23 @@
                       <div class="td_row_even">WiFi 7 preamble puncturing bitmap. 4-character hex string where each bit represents a 20MHz subchannel: bit 0 = punctured (disabled), bit 1 = active. LSB maps to lowest frequency subchannel. Examples for 80MHz: 'FFFF' = no puncturing, 'FFFE' = lowest 20MHz punctured, 'FFF7' = highest 20MHz punctured</div>
                     </td>
                   </tr>
+                  <tr>
+                    <td class="td_row_even">
+                      <div class="td_row_even">disallow_opclass</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">list</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">no</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even"></div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">List of disallowed operating classes for the radio. Each list entry may specify an operating class alone or an operating class with a comma-separated list of disallowed channels. Format: '<opclass>' or '<opclass>:<channel1>,<channel2>,...'. If only the operating class is specified, all channels within that operating class are disallowed. If channels are specified, only those channels are disallowed for the given operating class. Examples: '83' (disallow entire operating class 83), '128:36,40,44' (disallow channels 36, 40, and 44 in operating class 128).</div>
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </td>

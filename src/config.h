@@ -20,6 +20,8 @@
 #include <wifidefs.h>
 #include <i1905_wsc.h>
 
+#include "wifi_dataelements.h"
+
 struct controller;
 
 #define CONFIG_DEFAULT_RCPI_TH_6G               86
@@ -37,13 +39,14 @@ enum cred_diff {
 	CONFIG_DIFF_VLAN             = 1 << 3,
 	CONFIG_DIFF_AGENT_POLICY_CNT = 1 << 4,
 	CONFIG_DIFF_BTM_EXCLUDE      = 1 << 5,
+	CONFIG_DIFF_DISALLOWED_OPC   = 1 << 6,
 #if (EASYMESH_VERSION >= 3)
-	CONFIG_DIFF_QOS              = 1 << 6,
+	CONFIG_DIFF_QOS              = 1 << 7,
 #endif
 #if (EASYMESH_VERSION >= 6)
-	CONFIG_DIFF_AP_MLD           = 1 << 7,
-	CONFIG_DIFF_BSTA_MLD         = 1 << 8,
-	CONFIG_DIFF_PUNCT_BITMAP     = 1 << 9,
+	CONFIG_DIFF_AP_MLD           = 1 << 8,
+	CONFIG_DIFF_BSTA_MLD         = 1 << 9,
+	CONFIG_DIFF_PUNCT_BITMAP     = 1 << 10,
 #endif
 };
 
@@ -145,6 +148,7 @@ struct radio_policy {
 #if (EASYMESH_VERSION > 2)
 	bool include_wifi6_sta_status;        /* wifi6 sta status report in AP metric responce */
 #endif
+	struct wifi_radio_opclass dis_opclass;/* disallow opclass */
 	struct list_head list;                /* link to next policy */
 
 	/** variables placed after list are excluded from policy config comparison **/

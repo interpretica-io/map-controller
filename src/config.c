@@ -36,7 +36,9 @@
 #include "utils/utils.h"
 #include "cntlr_extension.h"
 #include "cntlr_plugin.h"
-
+#include "cntlr_cmdu.h"
+#include "acs.h"
+#include "wifi_opclass.h"
 
 static int clean_agentlist(struct node_policy *p)
 {
@@ -2032,6 +2034,7 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		RADIO_AGENT,
 		RADIO_MAC,
 		RADIO_BAND,
+		RADIO_DIS_OPCLASS,
 		RADIO_STEER_POLICY,
 		RADIO_UTIL_TH,
 		RADIO_RCPI_TH,
@@ -2052,6 +2055,7 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		[RADIO_AGENT] = { .name = "agent_id", .type = UCI_TYPE_STRING },
 		[RADIO_MAC] = { .name = "macaddr", .type = UCI_TYPE_STRING },
 		[RADIO_BAND] = { .name = "band", .type = UCI_TYPE_STRING },
+		[RADIO_DIS_OPCLASS] = { .name = "disallow_opclass", .type = UCI_TYPE_LIST },
 		[RADIO_STEER_POLICY] = { .name = "steer_policy", .type = UCI_TYPE_STRING },
 		[RADIO_UTIL_TH] = { .name = "util_threshold", .type = UCI_TYPE_STRING },
 		[RADIO_RCPI_TH] = { .name = "rcpi_threshold", .type = UCI_TYPE_STRING },
@@ -2120,8 +2124,76 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 
 	rp->include_sta_stats = true;
 	rp->include_sta_metric = true;
+	rp->dis_opclass.num_opclass = 0;
 
 	list_add(&rp->list, &cc->radiolist);
+
+	if (tb[RADIO_DIS_OPCLASS]) {
+		struct uci_element *x;
+
+		uci_foreach_element(&tb[RADIO_DIS_OPCLASS]->v.list, x) {
+			struct wifi_radio_opclass_entry *entry;
+			const char *ptr = x->name;
+			char *endptr = NULL;
+			long val;
+
+			if (rp->dis_opclass.num_opclass >= 64) {
+				warn("Too many disallow opclasses (max 64)");
+				break;
+			}
+
+			entry = &rp->dis_opclass.opclass[rp->dis_opclass.num_opclass];
+
+			memset(entry, 0, sizeof(*entry));
+
+			errno = 0;
+			val = strtol(ptr, &endptr, 10);
+			if (errno || endptr == ptr || val <= 0 || val > 255) {
+				warn("Invalid opclass value: %s", x->name);
+				continue;
+			}
+
+			entry->id = (uint8_t)val;
+			ptr = endptr;
+
+			if (*ptr == '\0') {
+				entry->num_channel = 0;
+				rp->dis_opclass.num_opclass++;
+				continue;
+			}
+
+			if (*ptr != ':') {
+				warn("Invalid disallow_opclass format: %s", x->name);
+				continue;
+			}
+
+			ptr++; /* skip ':' */
+
+			while (*ptr != '\0') {
+				if (entry->num_channel >= 64) {
+					warn("Too many channels for opclass %u", entry->id);
+					break;
+				}
+
+				errno = 0;
+				val = strtol(ptr, &endptr, 10);
+				if (errno || endptr == ptr || val <= 0 || val > 255) {
+					warn("Invalid channel in: %s", x->name);
+					break;
+				}
+
+				entry->channel[entry->num_channel].channel = (uint8_t)val;
+				entry->num_channel++;
+
+				ptr = endptr;
+
+				if (*ptr == ',')
+					ptr++;      /* next channel */
+			}
+
+			rp->dis_opclass.num_opclass++;
+		}
+	}
 
 	if (tb[RADIO_STEER_POLICY]) {
 		errno = 0;
@@ -3358,6 +3430,24 @@ static uint32_t cntlr_btm_exclude_diff(struct controller_config *cfg,
 	return diff;
 }
 
+static uint32_t cntlr_disallowed_opc_diff(struct controller_config *cfg,
+		struct controller_config *prev)
+{
+	struct node_policy *prev_n, *curr_n;
+	struct radio_policy *prev_rp, *curr_rp;
+	uint32_t diff = 0;
+
+	list_for_multiple_entry(prev_n, curr_n, &prev->nodelist, &cfg->nodelist, list, list) {
+		list_for_multiple_entry(prev_rp, curr_rp, &prev_n->radiolist, &curr_n->radiolist, list, list) {
+			if (memcmp(&prev_rp->dis_opclass, &curr_rp->dis_opclass,
+				   sizeof(struct wifi_radio_opclass)))
+				diff |= CONFIG_DIFF_DISALLOWED_OPC;
+		}
+	}
+
+	return diff;
+}
+
 uint32_t cntlr_config_diff(struct controller_config *cfg,
 		struct controller_config *prev)
 {
@@ -3397,6 +3487,9 @@ uint32_t cntlr_config_diff(struct controller_config *cfg,
 
 	/* controller BTM exclusion list diff */
 	diff |= cntlr_btm_exclude_diff(cfg, prev);
+
+	/* disallow opclass diff */
+	diff |= cntlr_disallowed_opc_diff(cfg, prev);
 
 #if (EASYMESH_VERSION > 2)
 	/* qos diff */
@@ -3453,6 +3546,50 @@ void config_copy_cntlr_config(struct controller_config *curr,
 #endif
 	list_copy(&curr->btmsteer_exlist, &old->btmsteer_exlist, struct stax);
 	old->num_btmsteer_excl_stas = curr->num_btmsteer_excl_stas;
+}
+
+void cntlr_check_disallow_opclass(struct controller *c, struct controller_config *cfg,
+		struct controller_config *prev)
+{
+	struct node_policy *n = NULL;
+
+	list_for_each_entry(n, &cfg->nodelist, list) {
+		struct wifi_radio_opclass opclass = {0};
+		struct netif_radio *r;
+		struct radio_policy *p = NULL;
+		uint32_t band, channel, bandwidth;
+
+		list_for_each_entry(p, &n->radiolist, list) {
+			struct radio_policy *rp;
+
+			rp = cntlr_get_radio_policy(prev, p->macaddr);
+			if (!rp)
+				continue;
+
+			if (!memcmp(&p->dis_opclass, &rp->dis_opclass, sizeof(struct wifi_radio_opclass)))
+				continue;
+
+
+			r = cntlr_find_radio(c, p->macaddr);
+			if (!r || !r->radio_el)
+				continue;
+
+			memcpy(&opclass, &r->radio_el->supp_opclass, sizeof(opclass));
+			wifi_opclass_set_preferences(&opclass, 0x0);
+
+			band = wifi_band_to_freqband(r->radio_el->band);
+			if (!band)
+				continue;
+
+			channel = ctrl_radio_cur_opclass_ctrl_chan(r->radio_el);
+			bandwidth = ctrl_radio_cur_opclass_max_bw(r->radio_el);
+
+			if (wifi_radio_opclass_update_channel(&opclass, band, channel, bandwidth, 15))
+				continue;
+
+			cntlr_send_channel_selection(c, n->agent_id, p->macaddr, &opclass);
+		}
+	}
 }
 
 uint32_t cntlr_config_reload(struct controller_config *cfg)
@@ -3541,6 +3678,9 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 
 	/* get bitmap of what sections changed */
 	diff = cntlr_config_diff(cfg, &old);
+
+	if (diff & CONFIG_DIFF_DISALLOWED_OPC)
+		cntlr_check_disallow_opclass(c, cfg, &old);
 
 #if (EASYMESH_VERSION >= 6)
 	if (diff & CONFIG_DIFF_AP_MLD) {

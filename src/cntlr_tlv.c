@@ -1385,6 +1385,7 @@ struct cmdu_buff *cntlr_gen_channel_sel_request(struct controller *c,
 	int opclass_num_offset, channel_num_offset;
 	int opclass_num, channel_num;
 	struct netif_radio *radio;
+	struct radio_policy *rp;
 	struct cmdu_buff *cmdu;
 	int ch_idx, i, j, k;
 	int ret, offset = 0;
@@ -1418,6 +1419,10 @@ struct cmdu_buff *cntlr_gen_channel_sel_request(struct controller *c,
 		wifi_opclass_set_preferences(&empty, 0x0);
 		opclass = &empty;
 	}
+
+	rp = cntlr_get_radio_policy(&c->cfg, radio_id);
+	if (rp)
+		wifi_apply_disallow_opclass(opclass, &rp->dis_opclass);
 
 	opclass_num = 0;
 	opclass_num_offset = offset;
