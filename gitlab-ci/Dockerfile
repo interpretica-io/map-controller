@@ -1,4 +1,5 @@
 FROM ubuntu:22.04 AS builder
+ARG EASYMESH_VERSION=6
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
 		apt-utils build-essential git cmake pkg-config \
 		openssl libssl-dev libnl-3-dev libnl-genl-3-dev libnl-route-3-dev \
@@ -65,22 +66,22 @@ RUN \
 RUN \
 	git clone https://dev.iopsys.eu/multi-ap/ieee1905.git && \
 	cd ieee1905/src && \
-	CFLAGS="-DHAS_WIFI -DHAS_UBUS -DEXTENSION_ALLOWED -DEASYMESH_VERSION=6" make && \
-	CFLAGS="-DHAS_WIFI -DHAS_UBUS -DEXTENSION_ALLOWED -DEASYMESH_VERSION=6" make install
+	CFLAGS="-DHAS_WIFI -DHAS_UBUS -DEXTENSION_ALLOWED -DEASYMESH_VERSION=${EASYMESH_VERSION}" make && \
+	CFLAGS="-DHAS_WIFI -DHAS_UBUS -DEXTENSION_ALLOWED -DEASYMESH_VERSION=${EASYMESH_VERSION}" make install
 
 # map-agent
 RUN \
 	git clone https://dev.iopsys.eu/multi-ap/map-agent.git && \
 	cd map-agent/src && \
-	CFLAGS="-DEASYMESH_VERSION=6" make && \
-	CFLAGS="-DEASYMESH_VERSION=6" make install
+	CFLAGS="-DEASYMESH_VERSION=${EASYMESH_VERSION}" make && \
+	CFLAGS="-DEASYMESH_VERSION=${EASYMESH_VERSION}" make install
 
 # map-controller
 RUN \
 	git clone https://dev.iopsys.eu/multi-ap/map-controller.git && \
 	cd map-controller/src && ls && \
-	CFLAGS="-DEASYMESH_VERSION=6" make && \
-	CFLAGS="-DEASYMESH_VERSION=6" make install
+	CFLAGS="-DEASYMESH_VERSION=${EASYMESH_VERSION}" make && \
+	CFLAGS="-DEASYMESH_VERSION=${EASYMESH_VERSION}" make install
 
 
 RUN echo "Done building packages. Now copying files..."

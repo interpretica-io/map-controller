@@ -86,6 +86,70 @@ build_map_test_runner:
         --cache=false
 
 
+build_map_device_v2:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  variables:
+    DOCKER_CONFIG: /kaniko/.docker
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+  script:
+    - mkdir -p /kaniko/.docker
+    - |
+      cat <<EOF > /kaniko/.docker/config.json
+      {
+        "auths": {
+          "$CI_REGISTRY": {
+            "username": "$CI_REGISTRY_USER",
+            "password": "$CI_REGISTRY_PASSWORD"
+          }
+        }
+      }
+      EOF
+
+    - /kaniko/executor
+        --context $CI_PROJECT_DIR/gitlab-ci
+        --dockerfile $CI_PROJECT_DIR/gitlab-ci/Dockerfile
+        --build-arg EASYMESH_VERSION=2
+        --destination $CI_REGISTRY_IMAGE/map-device-v2:$CI_COMMIT_SHA
+        --cache=false
+
+
+build_map_device_v4:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  variables:
+    DOCKER_CONFIG: /kaniko/.docker
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+  script:
+    - mkdir -p /kaniko/.docker
+    - |
+      cat <<EOF > /kaniko/.docker/config.json
+      {
+        "auths": {
+          "$CI_REGISTRY": {
+            "username": "$CI_REGISTRY_USER",
+            "password": "$CI_REGISTRY_PASSWORD"
+          }
+        }
+      }
+      EOF
+
+    - /kaniko/executor
+        --context $CI_PROJECT_DIR/gitlab-ci
+        --dockerfile $CI_PROJECT_DIR/gitlab-ci/Dockerfile
+        --build-arg EASYMESH_VERSION=4
+        --destination $CI_REGISTRY_IMAGE/map-device-v4:$CI_COMMIT_SHA
+        --cache=false
+
+
 run_system_tests:
   stage: test
   image: $CI_REGISTRY_IMAGE/map-test-runner:$CI_COMMIT_SHA
@@ -114,6 +178,56 @@ run_system_tests:
 
   needs:
     - job: build_map_device
+      artifacts: false
+    - job: build_map_test_runner
+      artifacts: false
+
+  script:
+    - echo "Waiting for map containers to be ready..."
+    - sleep 30
+    - ping -c 3 map-gw
+    - ping -c 3 map-ext1
+    - ping -c 3 map-ext2
+    - which socat || true
+    - ls /usr/bin/socat || true
+    - echo "ubus call ieee1905 id" | socat - TCP:map-gw:6969
+    - echo "ubus call ieee1905 id" | socat - TCP:map-ext1:6969
+    - echo "ubus call ieee1905 id" | socat - TCP:map-ext2:6969
+    - pytest /tests --maxfail=1 --disable-warnings -q
+
+
+run_interop_tests_v2_v4_v6:
+  stage: test
+  image: $CI_REGISTRY_IMAGE/map-test-runner:$CI_COMMIT_SHA
+  services:
+    - name: $CI_REGISTRY_IMAGE/map-device:$CI_COMMIT_SHA
+      alias: map-gw
+      command: ["--multiap_mode", "full", "--alid", "06:42:ac:11:00:01"]
+      variables:
+        OUI: a0:a0:a0
+        BANDS: 2,5,6
+    - name: $CI_REGISTRY_IMAGE/map-device-v2:$CI_COMMIT_SHA
+      alias: map-ext1
+      command: ["--multiap_mode", "agent", "--alid", "06:42:ac:11:00:02"]
+      variables:
+        OUI: b0:b0:b0
+        BANDS: 2,5
+    - name: $CI_REGISTRY_IMAGE/map-device-v4:$CI_COMMIT_SHA
+      alias: map-ext2
+      command: ["--multiap_mode", "agent", "--alid", "06:42:ac:11:00:03"]
+      variables:
+        OUI: c0:c0:c0
+        BANDS: 2,5
+  rules:
+    - if: '$NIGHTLY == "true"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+
+  needs:
+    - job: build_map_device
+      artifacts: false
+    - job: build_map_device_v2
+      artifacts: false
+    - job: build_map_device_v4
       artifacts: false
     - job: build_map_test_runner
       artifacts: false
