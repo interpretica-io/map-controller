@@ -13,9 +13,9 @@ fi
 
 : > "$OUTFILE"
 
-IFS=','
+bands_list=$(printf '%s' "$BANDS" | tr -d ',' | sed 's/\(.\)/\1 /g')
 
-for BAND in $BANDS; do
+for BAND in $bands_list; do
     BAND_HEX=$(printf "%02x" "$BAND")
     NEWMAC="${OUI}:00:00:${BAND_HEX}"
 
