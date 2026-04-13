@@ -1,3 +1,4 @@
+import base64
 import subprocess
 from helpers.container import exec_in_container
 
@@ -8,10 +9,20 @@ def read_file(container_name, path):
         raise RuntimeError(f"Cannot read {path} in {container_name}: {result.stderr}")
     return result.stdout
 
+
 def write_file(container_name, path, content):
-    """Write content to a file."""
-    cmd = ["sh", "-c", f"echo '{content}' | tee {path}"]
-    result = exec_in_container(container_name, cmd)
+    """Write content to a file inside a container.
+
+    content is base64-encoded before transmission so that arbitrary file
+    data (including newlines and special characters) can be transferred
+    safely over the single-line text protocol.
+    """
+    if isinstance(content, str):
+        raw = content.encode()
+    else:
+        raw = bytes(content)
+    b64 = base64.b64encode(raw).decode()
+    result = exec_in_container(container_name, ["writefile", path, b64])
     if result.returncode != 0:
         raise RuntimeError(f"Cannot write {path} in {container_name}: {result.stderr}")
 
@@ -48,6 +59,7 @@ def config_set(container, configfile, section, option, value):
     if result.returncode != 0:
         raise RuntimeError(f"Failed to set {option}={value} in {section} of {configfile}: {result.stderr}")
 
+
 def config_get(container, configfile, section, option):
     """Get a UCI option value."""
     cmd = ["uci", "get", f"{configfile}.{section}.{option}"]
@@ -77,4 +89,3 @@ def config_delete(container, configfile, section, option=None):
     result = exec_in_container(container, cmd)
     if result.returncode != 0:
         raise RuntimeError(f"Failed to delete {option if option else section} in {configfile}: {result.stderr}")
-

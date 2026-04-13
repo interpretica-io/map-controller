@@ -19,7 +19,12 @@ while [ "$1" != "" ]; do
 		--alid )
 			shift
 			alid=$1
-			sed -i "s/option.*macaddress.*$/option macaddress '$alid'/" /etc/config/ieee1905
+			case "$alid" in
+				*[!0-9a-fA-F:]*)
+					echo "ERROR: invalid MAC address for --alid: $alid" >&2
+					exit 1 ;;
+			esac
+			sed -i "s|option.*macaddress.*$|option macaddress '$alid'|" /etc/config/ieee1905
 			;;
 		* )
 			;;
