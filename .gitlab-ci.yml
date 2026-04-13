@@ -188,11 +188,6 @@ run_system_tests:
     - ping -c 3 map-gw
     - ping -c 3 map-ext1
     - ping -c 3 map-ext2
-    - which socat || true
-    - ls /usr/bin/socat || true
-    - echo "ubus call ieee1905 id" | socat - TCP:map-gw:6969
-    - echo "ubus call ieee1905 id" | socat - TCP:map-ext1:6969
-    - echo "ubus call ieee1905 id" | socat - TCP:map-ext2:6969
     - pytest /tests --maxfail=1 --disable-warnings -q
 
 
@@ -238,9 +233,4 @@ run_interop_tests_v2_v4_v6:
     - ping -c 3 map-gw
     - ping -c 3 map-ext1
     - ping -c 3 map-ext2
-    - which socat || true
-    - ls /usr/bin/socat || true
-    - echo "ubus call ieee1905 id" | socat - TCP:map-gw:6969
-    - echo "ubus call ieee1905 id" | socat - TCP:map-ext1:6969
-    - echo "ubus call ieee1905 id" | socat - TCP:map-ext2:6969
     - pytest /tests --maxfail=1 --disable-warnings -q
