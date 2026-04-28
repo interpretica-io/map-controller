@@ -2828,4 +2828,115 @@ int cntlr_gen_bss_advanced_config_tlv(struct controller *c, struct cmdu_buff *fr
 
 	return 0;
 }
+
+int cntlr_gen_rsn_parameters_config_tlv(struct controller *c,
+					 struct cmdu_buff *frm,
+					 struct node *n)
+{
+	const uint8_t owe_rsn_ie[] = {
+				0x30, 0x1A,
+				0x01, 0x00,
+				0x00, 0x0F, 0xAC, 0x04,	/* group cipher */
+				0x01, 0x00,
+				0x00, 0x0F, 0xAC, 0x04,	/* pairwise cipher */
+				0x01, 0x00,
+				0x00, 0x0F, 0xAC, 0x12,	/* akm */
+				0xE8, 0x00,
+				0x00, 0x00,
+				0x00, 0x0F, 0xAC, 0x06	/* group mgmt cipher */
+	};
+	struct iface_credential *ap = NULL;
+	struct netif_radio *r = NULL;
+	uint8_t *num_radio_ptr;
+	bool has_owe = false;
+	struct tlv *t;
+	uint8_t *ptr;
+	int ret;
+
+	list_for_each_entry(ap, &c->cfg.aplist, list) {
+		if (ap->sec == BIT(WIFI_SECURITY_OWE)) {
+			has_owe = true;
+			break;
+		}
+	}
+
+	if (!has_owe)
+		return 0;
+
+	if (!(n->ap_cap & RSN_OVERRIDING))
+		return 0;
+
+	t = cmdu_reserve_tlv(frm, 512);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_RSN_PARAMETERS_CONFIG;
+	ptr = t->data;
+
+	num_radio_ptr = ptr++;
+	*num_radio_ptr = 0;
+
+	list_for_each_entry(r, &n->radiolist, list) {
+		uint8_t *num_bss_ptr;
+		uint8_t idx = 0;
+		bool radio_has_owe = false;
+
+		list_for_each_entry(ap, &c->cfg.aplist, list) {
+			if (ap->band == r->radio_el->band &&
+			    ap->sec == BIT(WIFI_SECURITY_OWE)) {
+				radio_has_owe = true;
+				break;
+			}
+		}
+
+		if (!radio_has_owe)
+			continue;
+
+		memcpy(ptr, r->radio_el->macaddr, 6);
+		ptr += 6;
+
+		num_bss_ptr = ptr++;
+		*num_bss_ptr = 0;
+
+		list_for_each_entry(ap, &c->cfg.aplist, list) {
+			if (ap->band != r->radio_el->band)
+				continue;
+
+			if (ap->sec != BIT(WIFI_SECURITY_OWE)) {
+				idx++;
+				continue;
+			}
+
+			/* bssid not known. Set zero */
+			memset(ptr, 0, 6);
+			ptr += 6;
+
+			*ptr++ = idx++;
+
+			BUF_PUT_BE16(*(uint16_t *)ptr, sizeof(owe_rsn_ie));
+			ptr += 2;
+
+			memcpy(ptr, owe_rsn_ie, sizeof(owe_rsn_ie));
+			ptr += sizeof(owe_rsn_ie);
+
+			/* rsvd1[16] */
+			memset(ptr, 0, 16);
+			ptr += 16;
+
+			(*num_bss_ptr)++;
+		}
+
+		(*num_radio_ptr)++;
+	}
+
+	t->len = ptr - t->data;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		err("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
 #endif

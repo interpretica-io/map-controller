@@ -3944,6 +3944,13 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		return -1;
 	}
 
+	if (tv[EARLY_AP_CAP_REPORT_AP_CAPABILITY_IDX][0]) {
+		struct tlv *t = tv[EARLY_AP_CAP_REPORT_AP_CAPABILITY_IDX][0];
+		struct tlv_ap_cap *p = (struct tlv_ap_cap *)t->data;
+
+		n->ap_cap = p->cap;
+	}
+
 	if (tv[EARLY_AP_CAP_REPORT_WIFI7_AGENT_CAPS_IDX][0]) {
 		struct tlv_wifi7_agent_caps *agnt_caps =
 			(struct tlv_wifi7_agent_caps *)tv[EARLY_AP_CAP_REPORT_WIFI7_AGENT_CAPS_IDX][0]->data;

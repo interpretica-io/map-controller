@@ -1559,7 +1559,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 
 		if (ap->band == BAND_6 &&
 		    strcmp(sec, "sae") && strcmp(sec, "dpp") &&
-		    strcmp(sec, "dpp+sae") && strcmp(sec, "sae+dpp")) {
+		    strcmp(sec, "dpp+sae") && strcmp(sec, "sae+dpp") &&
+		    strcmp(sec, "owe")) {
 			err("%s: cred:%s sec:%s is not valid\n",
 			    __func__, ap->cred.ssid, sec);
 			free(ap);
@@ -1595,6 +1596,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			ap->sec |= BIT(WIFI_SECURITY_NONE);
 		} else if (!strncmp(sec, "open", 4)) {
 			ap->sec |= BIT(WIFI_SECURITY_NONE);
+		} else if (!strncmp(sec, "owe", 3)) {
+			ap->sec |= BIT(WIFI_SECURITY_OWE);
 		} else {
 			free(ap);
 			return -1;

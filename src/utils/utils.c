@@ -573,6 +573,8 @@ uint16_t wifi_sec_to_auth_types(enum wifi_security sec)
 			auth_type |= WPS_AUTH_WPAPSK;
 			auth_type |= WPS_AUTH_WPA2PSK;
 		}
+	} else if (sec == BIT(WIFI_SECURITY_OWE)) {
+		auth_type = WPS_AUTH_0x0200;
 	} else if (sec == BIT(WIFI_SECURITY_NONE))
 		auth_type = WPS_AUTH_OPEN;
 	//TODO: ciphers (if any)
