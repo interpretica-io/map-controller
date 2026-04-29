@@ -2863,9 +2863,6 @@ int cntlr_gen_rsn_parameters_config_tlv(struct controller *c,
 	if (!has_owe)
 		return 0;
 
-	if (!(n->ap_cap & RSN_OVERRIDING))
-		return 0;
-
 	t = cmdu_reserve_tlv(frm, 512);
 	if (!t)
 		return -1;

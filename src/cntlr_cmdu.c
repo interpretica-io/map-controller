@@ -680,7 +680,8 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		cntlr_gen_bsta_mld_config(c, resp, n, &r->radio_el->wifi7caps_bsta);
 
 	cntlr_gen_bss_advanced_config_tlv(c, resp, n);
-	cntlr_gen_rsn_parameters_config_tlv(c, resp, n);
+	if (n->ap_cap & RSN_OVERRIDING)
+		cntlr_gen_rsn_parameters_config_tlv(c, resp, n);
 #endif
 
 	ret = 1;
