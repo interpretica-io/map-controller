@@ -561,6 +561,26 @@ out:
 	return ret;
 }
 
+static int cntlr_ubus_dump_assoc_control(struct ubus_context *ctx,
+					 struct ubus_object *obj,
+					 struct ubus_request_data *req,
+					 const char *method,
+					 struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb = {0};
+	int ret;
+
+	blob_buf_init(&bb, 0);
+
+	ret = COMMAND(dump_assoc_control)(c, msg, &bb);
+
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return ret == 0 ? UBUS_STATUS_OK : UBUS_STATUS_UNKNOWN_ERROR;
+}
+
 int cntlr_ubus_assoc_control(struct ubus_context *ctx,
 			     struct ubus_object *obj,
 			     struct ubus_request_data *req,
@@ -985,6 +1005,26 @@ out:
 
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
+static int cntlr_ubus_dump_dpp_uri(struct ubus_context *ctx,
+				   struct ubus_object *obj,
+				   struct ubus_request_data *req,
+				   const char *method,
+				   struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb = {0};
+	int ret;
+
+	blob_buf_init(&bb, 0);
+
+	ret = COMMAND(dump_dpp_uri)(c, msg, &bb);
+
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return ret == 0 ? UBUS_STATUS_OK : UBUS_STATUS_UNKNOWN_ERROR;
+}
+
 int cntlr_ubus_dpp_add_uri(struct ubus_context *ctx,
 				     struct ubus_object *obj,
 				     struct ubus_request_data *req,
@@ -1321,6 +1361,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		{ "trigger_acs", cntlr_ubus_trigger_acs },
 		{ "steer", cntlr_ubus_steer },
 		{ "steer_op", cntlr_ubus_steer_op },
+		{ "dump_assoc_control", cntlr_ubus_dump_assoc_control },
 		{ "assoc_control", cntlr_ubus_assoc_control },
 		{ "steer_backhaul", cntlr_ubus_steer_backhaul },
 		//{ "set_policy", cntlr_ubus_set_policy },
@@ -1341,6 +1382,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 #endif
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
+		{ "dump_dpp_uri", cntlr_ubus_dump_dpp_uri },
 		{ "dpp_add_uri", cntlr_ubus_dpp_add_uri },
 		{ "dpp_del_uri", cntlr_ubus_dpp_del_uri },
 		{ "dpp_advertise_cce", cntlr_ubus_dpp_advertise_cce },

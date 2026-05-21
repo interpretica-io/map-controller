@@ -616,6 +616,9 @@ DEFINE_ATTR(steer_backhaul) = {
 	},
 };
 
+DEFINE_ATTR(dump_assoc_control) = {
+};
+
 DEFINE_ATTR(assoc_control) = {
 	[ASSOC_CONTROL_ATTR_AGENT] = {
 		.optional = 0,
@@ -965,6 +968,9 @@ DEFINE_ATTR(reconf) = {
 
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
+DEFINE_ATTR(dump_dpp_uri) = {
+};
+
 DEFINE_ATTR(dpp_add_uri) = {
 	[DPP_ADD_URI_ATTR_URI] = {
 		.optional = 1,
@@ -1167,6 +1173,7 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(trigger_acs, "Trigger ACS"),
 	CNTLR_CMD(steer, "Send STA steering request to Agent"),
 	CNTLR_CMD(steer_op, "Send STA steering opportunity request to Agent"),
+	CNTLR_CMD(dump_assoc_control, "Dump configured STA/bSTA association control entries"),
 	CNTLR_CMD(assoc_control, "Send STA/bSTA association control request to Agent"),
 	CNTLR_CMD(steer_backhaul, "Send bSTA Steering Request to Agent"),
 	//CNTLR_CMD(set_policy, "Set Controller Policy in Agent(s)"),
@@ -1192,6 +1199,7 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(reconf, "Reload configuration and apply changes"),
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
+	CNTLR_CMD(dump_dpp_uri, "Dump configured DPP enrollee URIs"),
 	CNTLR_CMD(dpp_add_uri, "Add a DPP URI to be used for onboarding"),
 	CNTLR_CMD(dpp_del_uri, "Remove DPP URI"),
 	CNTLR_CMD(dpp_advertise_cce, "Inform an agent to start or stop advertising CCE"),

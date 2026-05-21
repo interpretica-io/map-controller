@@ -14,7 +14,7 @@ struct controller;
 		((type == DPP_PA_AUTHENTICATION_REQ) || \
 		 (type == DPP_PA_AUTHENTICATION_CONF))
 
-#define DPP_URI_FILE "/etc/multiap/dpp_uris.json"
+#define CONFIG_DEFAULT_DPP_URI_FILE "/etc/multiap/dpp_uris.json"
 
 
 #define ZT_PASSPHRASE_MOD_SUCCESS       0
@@ -24,7 +24,7 @@ struct controller;
 enum dpp_event;
 
 const char *dpp_frame_type2str(uint8_t type);
-char *dppfile_gen_alias(char *alias_buf, size_t buf_len);
+char *dppfile_gen_alias(struct controller *c, char *alias_buf, size_t buf_len);
 int dpp_mod_enrollee(struct controller *c, const char *key,
 			       const char *alias, const char *uri,
 			       bool add);

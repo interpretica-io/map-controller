@@ -13,6 +13,7 @@
 #ifdef USE_LIBDPP
 #include <dpp_api.h>
 #include <dpputils.h>
+#include "dpp.h"
 #endif
 #endif
 #include <libubox/list.h>
@@ -39,6 +40,7 @@
 #include "cntlr_cmdu.h"
 #include "acs.h"
 #include "wifi_opclass.h"
+#include "assoc_ctrl.h"
 
 static int clean_agentlist(struct node_policy *p)
 {
@@ -796,6 +798,15 @@ int cntlr_config_defaults(struct controller *cntlr, struct controller_config *cf
 	cfg->debug_level = LOGLEVEL_UNSET;
 	cfg->log_features = 0;
 
+#if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
+	strncpy(cfg->dpp_uri_file, CONFIG_DEFAULT_DPP_URI_FILE,
+		sizeof(cfg->dpp_uri_file) - 1);
+#endif
+#endif
+	strncpy(cfg->assoc_ctrl_file, CONFIG_DEFAULT_ASSOC_CTRL_FILE,
+		sizeof(cfg->assoc_ctrl_file) - 1);
+
 	INIT_LIST_HEAD(&cfg->steerplugins);
 	INIT_LIST_HEAD(&cfg->plugins);
 #if (EASYMESH_VERSION > 2)
@@ -830,6 +841,8 @@ static int cntlr_config_get_base(struct controller *cntlr,
 		CNTLR_PROFILE,
 		CNTLR_MAX_NODE_BH_HOPS,
 		CNTLR_PLUGIN,
+		CNTLR_DPP_URI_FILE,
+		CNTLR_ASSOC_CTRL_FILE,
 
 		NUM_CNTLR_ATTRS
 	};
@@ -849,6 +862,8 @@ static int cntlr_config_get_base(struct controller *cntlr,
 		[CNTLR_PROFILE] = { .name = "profile", .type = UCI_TYPE_STRING },
 		[CNTLR_MAX_NODE_BH_HOPS] = { .name = "max_node_bh_hops", .type = UCI_TYPE_STRING },
 		[CNTLR_PLUGIN] = { .name = "plugin", .type = UCI_TYPE_LIST },
+		[CNTLR_DPP_URI_FILE] = { .name = "dpp_uri_file", .type = UCI_TYPE_STRING },
+		[CNTLR_ASSOC_CTRL_FILE] = { .name = "assoc_ctrl_file", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_ATTRS];
 	char uuidstr[37] = {0};
@@ -1043,6 +1058,24 @@ static int cntlr_config_get_base(struct controller *cntlr,
 	}
 
 	cntlr_load_plugins(cntlr);
+
+#if (EASYMESH_VERSION > 2)
+#ifdef USE_LIBDPP
+	if (tb[CNTLR_DPP_URI_FILE]) {
+		const char *val = tb[CNTLR_DPP_URI_FILE]->v.string;
+
+		if (val && *val)
+			strncpy(c->dpp_uri_file, val, sizeof(c->dpp_uri_file) - 1);
+	}
+#endif
+#endif
+
+	if (tb[CNTLR_ASSOC_CTRL_FILE]) {
+		const char *val = tb[CNTLR_ASSOC_CTRL_FILE]->v.string;
+
+		if (val && *val)
+			strncpy(c->assoc_ctrl_file, val, sizeof(c->assoc_ctrl_file) - 1);
+	}
 
 	return 0;
 }

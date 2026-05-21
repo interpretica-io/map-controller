@@ -101,6 +101,20 @@
                     "required": "no",
                     "default": "",
                     "description": "List of controller plugins to load"
+                },
+                {
+                    "name": "dpp_uri_file",
+                    "type": "string",
+                    "required": "no",
+                    "default": "/etc/multiap/dpp_uris.json",
+                    "description": "Path to the JSON file holding provisioned DPP enrollee URIs."
+                },
+                {
+                    "name": "assoc_ctrl_file",
+                    "type": "string",
+                    "required": "no",
+                    "default": "/etc/multiap/cntrl_assoc_ctrl.json",
+                    "description": "Path to the JSON file where the controller persists Client Association Control requests it sends."
                 }
             ]
         },

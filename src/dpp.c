@@ -29,21 +29,22 @@
 #endif
 #define MAX_NUM_SHKEYS		16
 
-char *dppfile_gen_alias(char *alias_buf, size_t buf_len)
+char *dppfile_gen_alias(struct controller *c, char *alias_buf, size_t buf_len)
 {
+	const char *dpp_file = c->cfg.dpp_uri_file;
 	struct json_object *uris = NULL;
 	struct json_object *arr = NULL;
 	int ret, i;
 
 	strncpy(alias_buf, "cpe-1", buf_len - 1);
 
-	uris = json_object_from_file(DPP_URI_FILE);
+	uris = json_object_from_file(dpp_file);
 	if (!uris)
 		return alias_buf;
 
 	if (!json_object_is_type(uris, json_type_object)) {
 		cntlr_dbg(LOG_DPP, "%s: %s is not a JSON object (type:%d)\n", __func__,
-		    DPP_URI_FILE, json_object_get_type(uris));
+		    dpp_file, json_object_get_type(uris));
 		goto out;
 	}
 
@@ -192,6 +193,7 @@ int dpp_mod_enrollee(struct controller *c, const char *key,
 		     const char *alias, const char *uri,
 		     bool add)
 {
+	const char *dpp_file = c->cfg.dpp_uri_file;
 	struct json_object *root = NULL, *arr = NULL, *entry = NULL;
 	int rc = ZT_PASSPHRASE_MOD_ERROR;
 	int rv, len, i;
@@ -201,13 +203,13 @@ int dpp_mod_enrollee(struct controller *c, const char *key,
 	if (add && (!alias || !strlen(alias)))
 		goto out;
 
-	root = json_object_from_file(DPP_URI_FILE);
+	root = json_object_from_file(dpp_file);
 	if (!root) {
 		if (del)
 			goto out;
 
 		cntlr_dbg(LOG_DPP, "%s: failed to read json:%s error:%s. Generating new JSON\n",
-			__func__, DPP_URI_FILE, json_util_get_last_err());
+			__func__, dpp_file, json_util_get_last_err());
 
 		root = json_object_new_object();
 		if (!root) {
@@ -226,7 +228,7 @@ int dpp_mod_enrollee(struct controller *c, const char *key,
 		rv = json_object_object_get_ex(root, "enrollees", &arr);
 		if (!rv || !arr || !json_object_is_type(arr, json_type_array)) {
 			cntlr_err(LOG_DPP, "%s: malformed or missing 'enrollees' array in %s\n",
-				__func__, DPP_URI_FILE);
+				__func__, dpp_file);
 			goto out_put_json;
 		}
 	}
@@ -317,8 +319,8 @@ int dpp_mod_enrollee(struct controller *c, const char *key,
 #endif
 
 write_and_exit:
-	if (json_object_to_file_ext(DPP_URI_FILE, root, JSON_C_TO_STRING_PRETTY) != 0)
-		cntlr_dbg(LOG_DPP, "%s: failed to write file %s\n", __func__, DPP_URI_FILE);
+	if (json_object_to_file_ext(dpp_file, root, JSON_C_TO_STRING_PRETTY) != 0)
+		cntlr_dbg(LOG_DPP, "%s: failed to write file %s\n", __func__, dpp_file);
 
 out_put_json:
 	if (root)
@@ -342,6 +344,7 @@ int zerotouch_del_enrollee_key(struct controller *c, const char *key, const char
 
 int dpp_append_enrollee_uri(struct controller *c, const char *uri, const char *alias)
 {
+	const char *dpp_file = c->cfg.dpp_uri_file;
 	struct json_object *root = NULL, *arr = NULL, *entry = NULL;
 	int rc = ZT_PASSPHRASE_MOD_ERROR;
 	int rv, len, i;
@@ -350,10 +353,10 @@ int dpp_append_enrollee_uri(struct controller *c, const char *uri, const char *a
 		goto out;
 
 	/* Load JSON file or create new */
-	root = json_object_from_file(DPP_URI_FILE);
+	root = json_object_from_file(dpp_file);
 	if (!root) {
 		cntlr_dbg(LOG_DPP, "%s: failed to read json:%s error:%s. Generating new JSON\n",
-			__func__, DPP_URI_FILE, json_util_get_last_err());
+			__func__, dpp_file, json_util_get_last_err());
 
 		root = json_object_new_object();
 		if (!root) {
@@ -374,7 +377,7 @@ int dpp_append_enrollee_uri(struct controller *c, const char *uri, const char *a
 	rv = json_object_object_get_ex(root, "enrollees", &arr);
 	if (!rv || !arr || !json_object_is_type(arr, json_type_array)) {
 		cntlr_warn(LOG_DPP, "%s: malformed or missing 'enrollees' array in %s\n",
-			__func__, DPP_URI_FILE);
+			__func__, dpp_file);
 		goto out_put_json;
 	}
 
@@ -424,8 +427,8 @@ int dpp_append_enrollee_uri(struct controller *c, const char *uri, const char *a
 	if (uri)
 		json_object_object_add(entry, "uri", json_object_new_string(uri));
 
-	if (json_object_to_file_ext(DPP_URI_FILE, root, JSON_C_TO_STRING_PRETTY) != 0)
-		cntlr_dbg(LOG_DPP, "%s: failed to write file %s\n", __func__, DPP_URI_FILE);
+	if (json_object_to_file_ext(dpp_file, root, JSON_C_TO_STRING_PRETTY) != 0)
+		cntlr_dbg(LOG_DPP, "%s: failed to write file %s\n", __func__, dpp_file);
 
 	rc = ZT_PASSPHRASE_MOD_SUCCESS;
 out_put_json:
@@ -443,6 +446,7 @@ int dpp_cntlr_read_enrollees(struct controller *c)
 #if ZEROTOUCH_DPP
 	struct cntlr_plugin *plugin = cntlr_lookup_plugin(c, "zerotouch");
 #endif
+	const char *dpp_file = c->cfg.dpp_uri_file;
 	struct blob_attr *tb[ARRAY_SIZE(top_attr)];
 	struct blob_buf uris = { 0 };
 	struct blob_attr *cur;
@@ -451,15 +455,15 @@ int dpp_cntlr_read_enrollees(struct controller *c)
 
 	blob_buf_init(&uris, 0);
 
-	if (!blobmsg_add_json_from_file(&uris, DPP_URI_FILE)) {
-		cntlr_dbg(LOG_DPP, "%s: failed to parse %s\n", __func__, DPP_URI_FILE);
+	if (!blobmsg_add_json_from_file(&uris, dpp_file)) {
+		cntlr_dbg(LOG_DPP, "%s: failed to parse %s\n", __func__, dpp_file);
 		rc = -1;
 		goto out;
 	}
 
 	blobmsg_parse(top_attr, ARRAY_SIZE(top_attr), tb, blob_data(uris.head), blob_len(uris.head));
 	if (!tb[0]) {
-		cntlr_dbg(LOG_DPP, "%s: no 'enrollees' array found in %s\n", __func__, DPP_URI_FILE);
+		cntlr_dbg(LOG_DPP, "%s: no 'enrollees' array found in %s\n", __func__, dpp_file);
 		rc = -1;
 		goto out;
 	}

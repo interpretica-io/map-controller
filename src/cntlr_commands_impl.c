@@ -23,6 +23,7 @@
 #include "cntlr.h"
 #include "cntlr_apis.h"
 #include "acs.h"
+#include "assoc_ctrl.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_commands.h"
 #include "cntlr_map.h"
@@ -1773,6 +1774,22 @@ int COMMAND(steer_op)(void *priv, void *args, void *out)
 	return mid != 0xffff ? 0 : -1;
 }
 
+int COMMAND(dump_assoc_control)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+
+	if (!blobmsg_add_json_from_file(bb, c->cfg.assoc_ctrl_file)) {
+		void *a;
+
+		dbg("%s: Failed to parse %s\n", __func__, c->cfg.assoc_ctrl_file);
+		a = blobmsg_open_array(bb, "bssids");
+		blobmsg_close_array(bb, a);
+	}
+
+	return 0;
+}
+
 int COMMAND(assoc_control)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
@@ -1852,6 +1869,10 @@ int COMMAND(assoc_control)(void *priv, void *args, void *out)
 			ret = -EINVAL;
 			goto error;
 		}
+
+		cntlr_update_assoc_ctrl_file(c, bssid, (uint8_t)mode,
+					     (uint16_t)validity_period,
+					     (uint8_t)num_sta, stalist);
 	} else {
 		/* apply stalist for all BSSs in Agent */
 		//TODO
@@ -3571,6 +3592,22 @@ int COMMAND(reconf)(void *priv, void *args, void *out)
 
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
+int COMMAND(dump_dpp_uri)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+
+	if (!blobmsg_add_json_from_file(bb, c->cfg.dpp_uri_file)) {
+		void *a;
+
+		dbg("%s: Failed to parse %s\n", __func__, c->cfg.dpp_uri_file);
+		a = blobmsg_open_array(bb, "enrollees");
+		blobmsg_close_array(bb, a);
+	}
+
+	return 0;
+}
+
 int COMMAND(dpp_add_uri)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
@@ -3588,10 +3625,10 @@ int COMMAND(dpp_add_uri)(void *priv, void *args, void *out)
 	}
 
 	if (!tb[DPP_ADD_URI_ATTR_URI]) {
-		if (!blobmsg_add_json_from_file(bb, DPP_URI_FILE)) {
+		if (!blobmsg_add_json_from_file(bb, c->cfg.dpp_uri_file)) {
 			void *a;
 
-			dbg("%s: Failed to parse %s\n", __func__, DPP_URI_FILE);
+			dbg("%s: Failed to parse %s\n", __func__, c->cfg.dpp_uri_file);
 			a = blobmsg_open_array(bb, "enrollees");
 			blobmsg_close_array(bb, a);
 		}
@@ -3605,12 +3642,15 @@ int COMMAND(dpp_add_uri)(void *priv, void *args, void *out)
 	if (tb[DPP_ADD_URI_ATTR_ALIAS])
 		strncpy(alias, blobmsg_get_string(tb[DPP_ADD_URI_ATTR_ALIAS]), sizeof(alias) - 1);
 	else
-		dppfile_gen_alias(alias, sizeof(alias));
+		dppfile_gen_alias(c, alias, sizeof(alias));
 
 	ret = dpp_append_enrollee_uri(c, uri, alias);
 	if (ret) {
+		char reason[CONFIG_FILE_PATH_MAX + 32];
+
 		blobmsg_add_string(bb, "status", "fail");
-		blobmsg_add_string(bb, "reason", "error adding to /etc/multiap/dpp_uris.json");
+		snprintf(reason, sizeof(reason), "error adding to %s", c->cfg.dpp_uri_file);
+		blobmsg_add_string(bb, "reason", reason);
 		return UBUS_STATUS_UNKNOWN_ERROR;
 	}
 
@@ -3734,7 +3774,7 @@ int COMMAND(zerotouch_add_key)(void *priv, void *args, void *out)
 	if (tb[ZEROTOUCH_ADD_KEY_ATTR_ALIAS])
 		strncpy(alias, blobmsg_get_string(tb[ZEROTOUCH_ADD_KEY_ATTR_ALIAS]), sizeof(alias) - 1);
 	else
-		dppfile_gen_alias(alias, sizeof(alias));
+		dppfile_gen_alias(c, alias, sizeof(alias));
 
 	ret = zerotouch_add_enrollee_key(c, key, alias);
 	if (ret == ZT_PASSPHRASE_MOD_ERROR) {

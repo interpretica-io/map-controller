@@ -292,6 +292,40 @@
                       <div class="td_row_odd">List of controller plugins to load</div>
                     </td>
                   </tr>
+                  <tr>
+                    <td class="td_row_even">
+                      <div class="td_row_even">dpp_uri_file</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">string</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">no</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">/etc/multiap/dpp_uris.json</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">Path to the JSON file holding provisioned DPP enrollee URIs. When unset the historic default path is used.</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">assoc_ctrl_file</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">string</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">no</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">/etc/multiap/cntrl_assoc_ctrl.json</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">Path to the JSON file where the controller persists Client Association Control requests it sends. The default is intentionally distinct from the agent's /etc/multiap/assoc_ctrl.json so a colocated controller+agent does not pollute the agent's local view.</div>
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </td>

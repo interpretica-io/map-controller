@@ -402,7 +402,7 @@ int unset_sighandler(int sig)
 /* json helpers copied from uproxyd.c */
 const char *json_get_string(struct json_object *object, const char *key)
 {
-	json_bool ret;
+	int ret;
 	struct json_object *value;
 
 	if (!object || !json_object_is_type(object, json_type_object))
@@ -417,7 +417,7 @@ const char *json_get_string(struct json_object *object, const char *key)
 
 int json_get_int(struct json_object *object, const char *key)
 {
-	json_bool ret;
+	int ret;
 	struct json_object *value;
 
 	if (!object || !json_object_is_type(object, json_type_object))
@@ -433,7 +433,7 @@ int json_get_int(struct json_object *object, const char *key)
 
 int json_get_bool(struct json_object *object, const char *key)
 {
-	json_bool ret;
+	int ret;
 	struct json_object *value;
 
 	if (!object || !json_object_is_type(object, json_type_object))

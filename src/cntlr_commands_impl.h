@@ -42,6 +42,7 @@ DECLARE_COMMAND(trigger_channel_clearing);
 DECLARE_COMMAND(trigger_acs);
 DECLARE_COMMAND(steer);
 DECLARE_COMMAND(steer_op);
+DECLARE_COMMAND(dump_assoc_control);
 DECLARE_COMMAND(assoc_control);
 DECLARE_COMMAND(steer_backhaul);
 //DECLARE_COMMAND(set_policy);
@@ -67,6 +68,7 @@ DECLARE_COMMAND(timers);
 DECLARE_COMMAND(reconf);
 #if (EASYMESH_VERSION > 2)
 #ifdef USE_LIBDPP
+DECLARE_COMMAND(dump_dpp_uri);
 DECLARE_COMMAND(dpp_add_uri);
 DECLARE_COMMAND(dpp_del_uri);
 DECLARE_COMMAND(dpp_advertise_cce);

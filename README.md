@@ -770,7 +770,8 @@ ubus call map.controller dpp_add_uri '{"uri":"DPP:C:81\/1,115\/36;V:2;K:MDkwEwYH
 An `alias` is optionally passed as argument, which is the unique identifier for
 an enrollee entry. If not provided, one will be generated.
 
-All provided URIs are stored in persistent memory in `/etc/multiap/dpp_uris.json`.
+All provided URIs are stored in persistent memory in the file pointed to by
+the controller-section option `dpp_uri_file` (default `/etc/multiap/dpp_uris.json`).
 (If provided, the zero-touch device passphrase is also included in the same
 file).
 
@@ -874,6 +875,7 @@ The Multi-AP Controller object along with the supported APIs is given below -
 	"trigger_acs":{"agent":"String","band":"Integer","skip_dfs":"Integer","opclass":"Integer","bandwidth":"Integer","prevent_cac":"Integer"}
 	"steer":{"agent":"String","sta":"String","target_agent":"String","target_band":"Integer","target_bssid":"String","src_bssid":"String","abridged":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
 	"steer_op":{"agent":"String","sta":"String","src_bssid":"String","abridged":"Integer","window":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
+	"dump_assoc_control":{}
 	"assoc_control":{"agent":"String","bssid":"String","mode":"Integer","validity_int":"Integer","stalist":"Array"}
 	"steer_backhaul":{"agent":"String","target_agent":"String","target_band":"Integer","target_bssid":"String","bsta":"String","timeout":"Integer"}
 	"scan":{"agent":"String","band":"Integer","radio":"String","opclass":"Array","channel":"Array","fresh_scan":"Boolean"}
@@ -889,6 +891,7 @@ The Multi-AP Controller object along with the supported APIs is given below -
 	"dump_steer_summary":{"sta":"String"}
 	"dump_steer_history":{"sta":"String"}
 	"dump_mlo_caps":{"agent":"String"}
+	"dump_dpp_uri":{}
 	"dpp_add_uri":{"uri":"String","alias":"String"}
 	"dpp_del_uri":{"uri":"String","alias":"String"}
 	"dpp_advertise_cce":{"agent":"String","enable":"Integer"}

@@ -33,6 +33,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 	"trigger_acs":{"agent":"String","band":"Integer","skip_dfs":"Integer","opclass":"Integer","bandwidth":"Integer","prevent_cac":"Integer"}
 	"steer":{"agent":"String","sta":"String","src_bssid":"String","target_agent":"String","target_bssid":"String","abridged":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
 	"steer_op":{"agent":"String","sta":"String","src_bssid":"String","abridged":"Integer","window":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
+	"dump_assoc_control":{}
 	"assoc_control":{"agent":"String","bssid":"String","mode":"Integer","validity_int":"Integer","stalist":"Array"}
 	"steer_backhaul":{"agent":"String","target_agent":"String","target_band":"Integer","target_bssid":"String","bsta":"String","timeout":"Integer"}
 	"scan":{"agent":"String","band":"Integer","radio":"String","opclass":"Array","channel":"Array","fresh_scan":"Boolean"}
@@ -48,6 +49,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 	"dump_steer_summary":{"sta":"String"}
 	"dump_steer_history":{"sta":"String"}
 	"dump_mlo_caps":{"agent":"String"}
+	"dump_dpp_uri":{}
 	"dpp_enrollee_uri":{"uri":"String","type":"String"}
 	"dpp_advertise_cce":{"agent":"String","enable":"Integer"}
 	"zerotouch_add_key":{"key":"String"}
@@ -79,6 +81,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 |trigger_acs | N/A | Trigger automatic channel selection (ACS) with optional DFS control |
 |steer | Client Steering Request | Request to steer client to a different BSSID |
 |steer_op | Steering Opportunity Request | Notify agents of a time window to perform STA steering |
+|dump_assoc_control | N/A | Dump configured STA/bSTA association control entries |
 |assoc_control | Client Association Control Request | Allow, block, or time-limit client (STA/bSTA) associations |
 |steer_backhaul | Backhaul Steering Request | Steer a backhaul STA to a different backhaul BSSID |
 |scan | Channel Scan Request | Trigger fresh scan or request cached data for a set of radio(s)/opclass/channel(s) of an agent |
@@ -94,6 +97,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 |dump_beacon_metrics | Beacon Metrics Response | Show information passively gathered from beacon metrics responses |
 |dump_policy | N/A | Display applied controller policy per agent |
 |dump_mlo_caps | Wi-Fi 7 Agent Capabilities | Display Multi-Link Operation capability information from agents |
+|dump_dpp_uri | N/A | Dump configured DPP enrollee URIs |
 |dpp_add_uri | N/A | Add DPP Enrollee URI |
 |dpp_del_uri | N/A | Remove DPP Enrollee URI |
 |dpp_advertise_cce | DPP CCE Indication | Inform agent to enable/disable CCE advertisement in beacons and probe responses |

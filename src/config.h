@@ -290,9 +290,13 @@ struct controller_config {
 	int map_profile;
 	bool enable_ts;
 	unsigned int max_node_bh_hops;
+#define CONFIG_FILE_PATH_MAX 256
 #if (EASYMESH_VERSION > 2)
-	char *dpp_uri_file;
+#ifdef USE_LIBDPP
+	char dpp_uri_file[CONFIG_FILE_PATH_MAX];
 #endif
+#endif
+	char assoc_ctrl_file[CONFIG_FILE_PATH_MAX];
 #if (EASYMESH_VERSION >= 6)
 	int num_mlds;
 #endif

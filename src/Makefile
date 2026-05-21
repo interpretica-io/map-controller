@@ -18,6 +18,7 @@ OBJS = \
 	utils/liblist.o \
 	utils/utils.o \
 	wifi_opclass.o \
+	assoc_ctrl.o \
 	sta.o \
 	mactable.o \
 	topology.o \
