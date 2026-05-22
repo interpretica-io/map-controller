@@ -81,6 +81,7 @@ DECLARE_COMMAND(zerotouch_del_key);
 #ifdef EASYMESH_VENDOR_EXT
 DECLARE_COMMAND(disassociate_sta);
 DECLARE_COMMAND(reset_agent);
+DECLARE_COMMAND(reload_wifi);
 #endif
 DECLARE_COMMAND(dump_topology);
 #endif /* CONTROLLER_COMMAND_IMPL_H */

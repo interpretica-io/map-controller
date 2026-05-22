@@ -1107,6 +1107,17 @@ DEFINE_ATTR(reset_agent) = {
 		.help = "AL-address of Agent to which the reset_agent CMDU is to be sent",
 	}
 };
+
+DEFINE_ATTR(reload_wifi) = {
+	[RELOAD_WIFI_ATTR_AGENT] = {
+		.optional = 0,
+		.pol = {
+			.name = "agent",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "AL-address of Agent to which the Wi-Fi reload CMDU is to be sent",
+	}
+};
 #endif
 
 DEFINE_ATTR(dump_topology) = {
@@ -1212,6 +1223,7 @@ static struct controller_command cntlr_commandlist[] = {
 #ifdef EASYMESH_VENDOR_EXT
 	CNTLR_CMD(disassociate_sta, "Tell an agent to disassociate a STA"),
 	CNTLR_CMD(reset_agent, "Reset the multiap stack of an agent"),
+	CNTLR_CMD(reload_wifi, "Reload the Wi-Fi subsystem on an agent"),
 #endif
 	CNTLR_CMD(dump_topology, "Show tree topology of the Multi-AP network"),
 	CNTLR_CMD(null_command, ""),

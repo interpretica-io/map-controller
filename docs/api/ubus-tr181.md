@@ -55,6 +55,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 	"zerotouch_add_key":{"key":"String"}
 	"disassociate_sta":{"agent":"String","sta":"String","reason":"Integer"}
 	"reset_agent":{"agent":"String"}
+	"reload_wifi":{"agent":"String"}
 	"dump_topology":{}
 ```
 
@@ -105,6 +106,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 |zerotouch_del_key | N/A | Remove Wi-Fi key used in zero-touch DPP onboarding |
 |disassociate_sta | Vendor Specific | Command an agent to forcibly disconnect a client STA |
 |reset_agent | Vendor Specific | Reboot or reset the Multi-AP stack on a target agent |
+|reload_wifi | Vendor Specific | Reload the Wi-Fi subsystem on a target agent |
 |dump_topology | 1905 Topology Response | Display hierarchical Multi-AP network structure |
 
 
@@ -133,6 +135,8 @@ Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelSelectionRequest() 
 Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelSelectionRequest() input:Class.{i}.Channel.{i}.Preference
 Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelSelectionRequest() input:Class.{i}.OpClass
 Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelSelectionRequest() output:Status
+Device.WiFi.DataElements.Network.Device.{i}.X_IOWRT_EU_WiFiReload()
+Device.WiFi.DataElements.Network.Device.{i}.X_IOWRT_EU_WiFiReload() output:Status
 Device.WiFi.DataElements.Network.Device.{i}.RefreshAPMetrics()
 Device.WiFi.DataElements.Network.Device.{i}.RefreshAPMetrics() input:RUID
 Device.WiFi.DataElements.Network.Device.{i}.RefreshAPMetrics() output:Status
@@ -168,6 +172,7 @@ Device.WiFi.DataElements.Network.SetTrafficSeparation() output:Status
 |Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.BSS.{i}.STA.{i}.ClientSteer() | UBUS | Client Steering Request | ubus call map.controller steer |
 |Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelScanRequest() | UBUS | Channel Scan Request | ubus call map.controller scan |
 |Device.WiFi.DataElements.Network.Device.{i}.Radio.{i}.ChannelSelectionRequest() | UBUS | Channel Preference Request | ubus call map.controller send_channel_pref |
+|Device.WiFi.DataElements.Network.Device.{i}.X_IOWRT_EU_WiFiReload() | UBUS | Vendor Specific | ubus call map.controller reload_wifi |
 |Device.WiFi.DataElements.Network.Device.{i}.RefreshAPMetrics() | UBUS | AP Metrics Query | ubus call map.controller query_ap_metrics |
 |Device.WiFi.DataElements.Network.Device.{i}.SetSTASteeringState() | UCI | STA Steering State | Set steer_disallow per 'node' section |
 |Device.WiFi.DataElements.Network.SetSSID() | UCI | AP-Autoconfiguration Renew, AP-Autoconfiguration WSC | Set SSID, key etc. per 'ap' section |

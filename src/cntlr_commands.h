@@ -678,6 +678,19 @@ enum reset_agent_attrs {
 	RESET_AGENT_ATTR_AGENT,
 	NUM_ATTRS_RESET_AGENT,
 };
+
+/**
+ * @enum reload_wifi_attrs
+ * @brief Reload Wi-Fi attributes
+ *
+ * @ingroup cmdattrs
+ * @RELOAD_WIFI_ATTR_AGENT: Agent's AL-address.
+ * @NUM_ATTRS_RELOAD_WIFI: Number of reload_wifi attributes.
+ */
+enum reload_wifi_attrs {
+	RELOAD_WIFI_ATTR_AGENT,
+	NUM_ATTRS_RELOAD_WIFI,
+};
 #endif
 
 /**

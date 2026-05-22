@@ -213,4 +213,64 @@ out:
 	cmdu_free(frm);
 	return NULL;
 }
+
+int cntlr_gen_vendor_specific_reload_wifi_tlv(struct controller *c, struct cmdu_buff *frm)
+{
+	struct tlv *t;
+	struct tlv_vendor_reload_wifi *data;
+	int ret;
+	const uint8_t vendor_oui[4] = {0};
+	uint32_t oui = 0;
+
+	BUF_PUT_BE24(vendor_oui, EASYMESH_VENDOR_EXT_OUI_DEFAULT);
+#ifdef EASYMESH_VENDOR_EXT_OUI
+	oui = EASYMESH_VENDOR_EXT_OUI;
+	BUF_PUT_BE24(vendor_oui, oui);
+#endif
+
+	/* prepare TLVs */
+	t = cmdu_reserve_tlv(frm, 32);
+	if (!t) {
+		err("%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t->type = TLV_TYPE_VENDOR_SPECIFIC;
+	t->len = sizeof(struct tlv_vendor_reload_wifi);
+	data = (struct tlv_vendor_reload_wifi *)t->data;
+
+	memcpy(data->vendor_impl.vendor.oui, vendor_oui, 3);
+	data->vendor_impl.vendor_type = TLV_VENDOR_TYPE_IMPL_RELOAD_WIFI;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		err("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
+
+struct cmdu_buff *cntlr_gen_vendor_specific_reload_wifi(struct controller *c)
+{
+	struct cmdu_buff *frm;
+	int ret;
+	uint16_t mid = 0;
+
+	frm = cmdu_alloc_simple(CMDU_TYPE_VENDOR_SPECIFIC, &mid);
+	if (!frm) {
+		err("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	ret = cntlr_gen_vendor_specific_reload_wifi_tlv(c, frm);
+	if (ret)
+		goto out;
+
+	cmdu_put_eom(frm);
+	return frm;
+out:
+	cmdu_free(frm);
+	return NULL;
+}
 #endif

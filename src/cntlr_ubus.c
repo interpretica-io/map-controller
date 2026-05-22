@@ -1224,6 +1224,30 @@ out:
 
 }
 
+int cntlr_ubus_reload_wifi(struct ubus_context *ctx, struct ubus_object *obj,
+		struct ubus_request_data *req, const char *method, struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	struct blob_buf bb;
+	int ret;
+
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	ret = COMMAND(reload_wifi)(c, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
+
+		goto out;
+	}
+
+	ubus_send_reply(ctx, req, bb.head);
+out:
+	blob_buf_free(&bb);
+	return ret;
+}
+
 #endif
 
 static int cntlr_ubus_dump_topology(struct ubus_context *ctx,
@@ -1394,6 +1418,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 #ifdef EASYMESH_VENDOR_EXT
 		{ "disassociate_sta", cntlr_ubus_disassociate_sta },
 		{ "reset_agent", cntlr_ubus_reset_agent },
+		{ "reload_wifi", cntlr_ubus_reload_wifi },
 #endif
 #endif
 		{ "dump_topology", cntlr_ubus_dump_topology },
