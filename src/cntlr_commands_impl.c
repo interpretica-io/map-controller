@@ -1946,6 +1946,9 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 		tbss = cntlr_find_iface(c, tbssid);
 		if (!tbss && !hwaddr_is_zero(tbssid) && !hwaddr_is_bcast(tbssid))
 			return -EINVAL;
+
+		if (band == BAND_UNKNOWN && tbss)
+			band = tbss->band;
 	} else if (band != BAND_UNKNOWN && tb[BSTA_STEER_ATTR_TARGET_AGENT]) {
 		struct node *n;
 		struct netif_radio *r;
@@ -1990,17 +1993,16 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 			return -EINVAL;
 
 		r = cntlr_find_radio_in_node_by_band(c, n, band);
-		if (!r)
+		if (!r || !r->radio_el)
 			return -EINVAL;
 
-		/* TODO: bSTA in node 'n' band 'band'
-		list_for_each_entry(tbss, &r->iflist, list) {
-			if (!tbss->bss->is_bbss && !tbss->bss->is_fbss) {
-				memcpy(bsta, tbss->bss->bssid, 6);
-				break;
-			}
+		if (hwaddr_is_zero(r->radio_el->bsta.macaddr)) {
+			dbg("%s: Error no bSTA known on agent's radio for band %d\n",
+			    __func__, band);
+			return -EINVAL;
 		}
-		*/
+
+		memcpy(bsta, r->radio_el->bsta.macaddr, 6);
 	} else {
 		dbg("%s: Error must provide either bSTA or band\n", __func__);
 		return -EINVAL;
