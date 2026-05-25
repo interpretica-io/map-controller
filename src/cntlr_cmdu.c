@@ -680,7 +680,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		cntlr_gen_bsta_mld_config(c, resp, n, &r->radio_el->wifi7caps_bsta);
 
 	cntlr_gen_bss_advanced_config_tlv(c, resp, n);
-	if (n->ap_cap & RSN_OVERRIDING)
+	if (e_auth & WPS_AUTH_0x0200)
 		cntlr_gen_rsn_parameters_config_tlv(c, resp, n);
 #endif
 
@@ -691,8 +691,8 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		if (ap->band != e_band)
 			continue;
 
-		if (ap->sec == BIT(WIFI_SECURITY_OWE) &&
-		    !(n->ap_cap & RSN_OVERRIDING))
+		if (!(e_auth & WPS_AUTH_0x0200) &&
+		    ap->sec == BIT(WIFI_SECURITY_OWE))
 			continue;
 
 		memcpy(&cred, &ap->cred, sizeof(cred));
