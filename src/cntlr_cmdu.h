@@ -74,6 +74,8 @@ int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node 
 struct cmdu_buff *cntlr_gen_ap_mld_configuration_request(struct controller *c,
 		uint8_t *agent_mac, struct wifi_wifi7_capabilities *caps);
 int cntlr_send_ap_mld_configuration_request(struct controller *c, struct node *n);
+struct cmdu_buff *cntlr_gen_bss_config_extended_request(struct controller *c, struct node *n);
+int cntlr_send_bss_config_extended_request(struct controller *c, struct node *n);
 #endif
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 		uint8_t *origin);

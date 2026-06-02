@@ -798,6 +798,10 @@ static inline uint16_t c_cmdu_expect_response(uint16_t req_type)
 		case CMDU_BSS_CONFIG_RESPONSE:
 			return CMDU_BSS_CONFIG_RESULT;
 #endif
+#if (EASYMESH_VERSION >= 6)
+		case CMDU_BSS_CONFIG_EXTENDED_REQUEST:
+			return CMDU_1905_ACK;
+#endif
 		default:
 			break;
 	}
@@ -4098,6 +4102,46 @@ int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node 
 	return 0;
 }
 
+int cntlr_send_bss_config_extended_request(struct controller *c, struct node *n)
+{
+	struct cmdu_buff *cmdu;
+
+	if (!n)
+		return -1;
+
+	cmdu = cntlr_gen_bss_config_extended_request(c, n);
+	if (!cmdu)
+		return -1;
+
+	send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return 0;
+}
+
+int handle_bss_config_extended_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
+{
+	trace("%s:--->\n", __func__);
+
+	struct tlv *tv[BSS_CFG_EXT_RPT_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
+
+	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
+		warn("%s: map_cmdu_validate_parse failed, err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
+		return -1;
+	}
+
+	if (tv[BSS_CFG_EXT_RPT_RSN_PARAMS_CONFIG_IDX][0])
+		dbg("%s: RSN params config confirmed by " MACFMT "\n",
+		    __func__, MAC2STR(n->almacaddr));
+
+	if (tv[BSS_CFG_EXT_RPT_BSS_ADVANCED_CONFIG_IDX][0])
+		dbg("%s: BSS adv config confirmed by " MACFMT "\n",
+		    __func__, MAC2STR(n->almacaddr));
+
+	return 0;
+}
+
 #endif
 
 //#define CMDU_TYPE_1905_START	0x0001
@@ -4106,7 +4150,7 @@ int cntlr_send_bsta_mld_configuration_request(struct controller *c, struct node 
 
 #define CMDU_TYPE_MAP_START	0x8000
 #if (EASYMESH_VERSION >= 6)
-#define CMDU_TYPE_MAP_END	0x8047
+#define CMDU_TYPE_MAP_END	MAP_CMDU_TYPE_MAX
 #elif (EASYMESH_VERSION >= 3)
 #define CMDU_TYPE_MAP_END	0x8037
 #else
@@ -4231,7 +4275,10 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 #if (EASYMESH_VERSION > 5)
 	[0x43] = {
 		.handle = handle_early_ap_cap_report,
-	}
+	},
+	[0x4d] = {
+		.handle = handle_bss_config_extended_report,
+	},
 #endif
 
 };

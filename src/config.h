@@ -47,6 +47,7 @@ enum cred_diff {
 	CONFIG_DIFF_AP_MLD           = 1 << 8,
 	CONFIG_DIFF_BSTA_MLD         = 1 << 9,
 	CONFIG_DIFF_PUNCT_BITMAP     = 1 << 10,
+	CONFIG_DIFF_BSS_ADV          = 1 << 11,
 #endif
 };
 
@@ -68,15 +69,13 @@ struct iface_credential {
 	uint8_t multi_ap;
 	uint8_t disallow_bsta;
 	bool enabled;
-#if (EASYMESH_VERSION >= 6)
-	bool hidden;
-#endif
 	struct list_head list;
 #define VEN_IES_MAX 16
 	uint8_t num_ven_ies;
 	struct wsc_vendor_ie ven_ies[VEN_IES_MAX];
 #if (EASYMESH_VERSION >= 6)
 	uint8_t mld_id; /* set to non-zero if iface belongs to an MLD section */
+	bool hidden;
 #endif
 };
 

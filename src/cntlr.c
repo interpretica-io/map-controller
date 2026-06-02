@@ -1460,6 +1460,16 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 		list_for_each_entry(n, &c->nodelist, list)
 			cntlr_send_bsta_mld_configuration_request(c, n);
 	}
+
+	if (diff & CONFIG_DIFF_BSS_ADV) {
+		struct node *n = NULL;
+
+		dbg("%s: BSS-Advanced config changed\n", __func__);
+
+		/* send bss config extended request cmdu to the agent */
+		list_for_each_entry(n, &c->nodelist, list)
+			cntlr_send_bss_config_extended_request(c, n);
+	}
 #endif
 	if ((diff & CONFIG_DIFF_DEBUG)
 			&& (c->log.level != c->cfg.debug_level ||
@@ -1928,6 +1938,7 @@ static int cntlr_subscribe_for_cmdus(struct controller *c)
 #endif
 #if (EASYMESH_VERSION > 5)
 			CMDU_EARLY_AP_CAPABILITY_REPORT,
+			CMDU_BSS_CONFIG_EXTENDED_REPORT,
 #endif
 			-1);
 	memcpy(c->cmdu_mask, cmdu_mask, sizeof(c->cmdu_mask));

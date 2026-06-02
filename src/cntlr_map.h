@@ -487,6 +487,13 @@ enum early_ap_capability_report_tlvs_order {
 
 	EARLY_AP_CAP_REPORT_NUM_OF_TLV_TYPES
 };
+
+enum cmdu_bss_config_extended_report_tlvs_order {
+	BSS_CFG_EXT_RPT_RSN_PARAMS_CONFIG_IDX = 0,
+	BSS_CFG_EXT_RPT_BSS_ADVANCED_CONFIG_IDX,
+
+	BSS_CFG_EXT_RPT_NUM_OF_TLV_TYPES
+};
 #endif
 
 int send_dpp_cce_indication(struct controller *c, uint8_t *agent,

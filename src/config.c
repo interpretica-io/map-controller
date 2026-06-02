@@ -2738,6 +2738,23 @@ uint32_t cntlr_creds_diff(struct controller_config *cfg,
 		diff |= cntlr_vendor_ies_diff(prev, cfg);
 	}
 
+#if (EASYMESH_VERSION >= 6)
+	if (!(diff & CONFIG_DIFF_CREDENTIALS) &&
+	    prev->num_bss == cfg->num_bss) {
+		struct iface_credential *prev_ap, *curr_ap;
+
+		list_for_multiple_entry(prev_ap, curr_ap, &prev->aplist,
+					&cfg->aplist, list, list) { /* cppcheck-suppress nullPointer */
+			if (prev_ap->hidden != curr_ap->hidden) {
+				dbg("|%s:%d| BSS-Advertisement (hidden) flag changed\n",
+				    __func__, __LINE__);
+				diff |= CONFIG_DIFF_BSS_ADV;
+				break;
+			}
+		}
+	}
+#endif
+
 	return diff;
 }
 

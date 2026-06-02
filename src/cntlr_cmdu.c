@@ -828,6 +828,31 @@ out:
 	return NULL;
 }
 
+struct cmdu_buff *cntlr_gen_bss_config_extended_request(struct controller *c, struct node *n)
+{
+	struct cmdu_buff *frm;
+
+	frm = cmdu_alloc_frame(6400);
+	if (!frm) {
+		err("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	cmdu_set_type(frm, CMDU_BSS_CONFIG_EXTENDED_REQUEST);
+
+	if (cntlr_gen_rsn_parameters_config_tlv(c, frm, n))
+		goto out;
+
+	if (cntlr_gen_bss_advanced_config_tlv(c, frm, n))
+		goto out;
+
+	memcpy(frm->origin, n->almacaddr, 6);
+	cmdu_put_eom(frm);
+	return frm;
+out:
+	cmdu_free(frm);
+	return NULL;
+}
 
 #endif
 
