@@ -263,7 +263,6 @@ int COMMAND(scan)(void *priv, void *args, void *out)
 	int num_opclass = 0;
 	int ret;
 
-
 	ret = controller_command_parse("scan", args, tb);
 	if (ret) {
 		err("%s: Error (ret = %d)\n", __func__, ret);
@@ -361,12 +360,6 @@ int COMMAND(scan)(void *priv, void *args, void *out)
 
 	if (tb[SCAN_ATTR_CHANNEL])
 		num_channel = blobmsg_check_array(tb[SCAN_ATTR_CHANNEL], BLOBMSG_TYPE_INT32);
-
-
-	if (num_opclass > 0 && num_channel > 0) {
-		dbg("%s: Either opclass or channel list is allowed\n", __func__);
-		return -EINVAL;
-	}
 
 	if (num_opclass == 0 && num_channel == 0) {
 		int i;
