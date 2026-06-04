@@ -3006,8 +3006,8 @@ int COMMAND(dump_policy)(void *priv, void *args, void *out)
 		blobmsg_add_macaddr(bb, "agent_id", np->agent_id);
 		blobmsg_add_macaddr(bb, "bk_ul_mac", np->bk_ul_mac);
 		blobmsg_add_macaddr(bb, "bk_dl_mac", np->bk_dl_mac);
-		blobmsg_add_u32(bb, "primary_vid", np->pvid);
-		blobmsg_add_u32(bb, "primary_pcp", np->pcp);
+		blobmsg_add_u32(bb, "primary_vid", c->cfg.primary_vid);
+		blobmsg_add_u32(bb, "primary_pcp", c->cfg.default_pcp);
 		blobmsg_add_u8(bb, "report_independent_scan", np->report_scan ? 1 : 0);
 		blobmsg_add_u8(bb, "report_sta_assocfails",
 			np->report_sta_assocfails ? 1 : 0);
@@ -3018,7 +3018,7 @@ int COMMAND(dump_policy)(void *priv, void *args, void *out)
 		blobmsg_add_u8(bb, "steer_disallow", np->steer_disallow ? 1 : 0);
 		blobmsg_add_u8(bb, "coordinated_cac", np->coordinated_cac ? 1 : 0);
 		blobmsg_add_u8(bb, "traffic_separation",
-			np->traffic_separation ? 1 : 0);
+				c->cfg.enable_ts ? 1 : 0);
 		blobmsg_add_u32(bb, "num_steer_stas", np->num_steer_stas);
 		blobmsg_add_u32(bb, "num_btmsteer_stas", np->num_btmsteer_stas);
 		blobmsg_add_u8(bb, "sta_steer", np->sta_steer ? 1 : 0);
