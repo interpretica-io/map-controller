@@ -3966,7 +3966,7 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		int i;
 
 		n->max_mld_num = agnt_caps->max_mldnum;
-		n->max_aplink_num = agnt_caps->max_linknum & WIFI7_AP_MAX_LINKNUM_MASK;
+		n->max_aplink_num = (agnt_caps->max_linknum & WIFI7_AP_MAX_LINKNUM_MASK) >> 4;
 		n->max_bstalink_num = agnt_caps->max_linknum & WIFI7_BSTA_MAX_LINKNUM_MASK;
 		n->tid_link_caps = agnt_caps->flag;
 		offset += 17;
