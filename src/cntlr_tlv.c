@@ -2923,6 +2923,10 @@ int cntlr_gen_rsn_parameters_config_tlv(struct controller *c,
 			(*num_bss_ptr)++;
 		}
 
+		/* rsvd2[16] */
+		memset(ptr, 0, 16);
+		ptr += 16;
+
 		(*num_radio_ptr)++;
 	}
 
