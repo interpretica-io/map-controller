@@ -344,7 +344,7 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 	memset(ss->nbrlist, 0, ss->num_nbr * sizeof(struct steer_sta_target_bss));
 	ss->num_nbr = 0;
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		/* for bSTA, do not include self-node in nbrlist */
 		if (s->is_bsta) {
 			if (hwaddr_is_zero(s->bsta_agent_almacaddr) ||

@@ -736,7 +736,6 @@ void cntlr_config_dump(struct controller_config *c)
 	}
 
 	dbg("Agents policy: Default\n");
-	//dbg("  Id                    : " MACFMT "\n", MAC2STR(c->apolicy.agent_id));
 	dbg("  Steer-policy          : %d\n", c->apolicy->policy);
 	dbg("  Util-threshold        : %d\n", c->apolicy->util_threshold);
 	dbg("  RCPI-threshold        : %d\n", c->apolicy->rcpi_threshold);
@@ -2056,7 +2055,6 @@ static int cntlr_config_get_agent_node(struct controller_config *c,
 		errno = 0;
 		enbl = strtol(tb[NODE_STA_STEER]->v.string, &endptr, 10);
 		if (!errno && *endptr == '\0')
-			/* 1 = true, 0 = false */
 			a->sta_steer = (enbl == 1) ? true : false;
 	}
 
@@ -3740,7 +3738,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 		bool nonwifi7_node = false;
 		struct node *n = NULL;
 
-		list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(n, &c->agentlist, list) {
 			if (!cntlr_node_support_ap_wifi7(n)) {
 				nonwifi7_node = true;
 				break;
@@ -3778,7 +3776,7 @@ uint32_t cntlr_config_reload(struct controller_config *cfg)
 		cntlr_dbg(LOG_QOS, "%s: qos config changed, removing old rules\n", __func__);
 
 		/* send the policy config cmdu to the marked agent */
-		list_for_each_entry(n, &c->nodelist, list)
+		list_for_each_entry(n, &c->agentlist, list)
 			cntlr_qos_sync_node(c, &old.qos, n->almacaddr, false);
 	}
 

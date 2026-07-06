@@ -1566,7 +1566,7 @@ int send_agent_list_to_all_nodes(struct controller *c)
 	}
 
 	ret = 0;
-	list_for_each_entry(node, &c->nodelist, list) {
+	list_for_each_entry(node, &c->agentlist, list) {
 		memcpy(cmdu->origin, node->almacaddr, 6);
 		if (send_cmdu(c, cmdu) == 0xffff)
 			ret = -1;

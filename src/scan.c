@@ -317,7 +317,7 @@ void cntlr_radio_remove_old_scanres(struct controller *c)
 	struct netif_radio *r = NULL;
 	struct wifi_scanres_element *el = NULL, *tmp;
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		list_for_each_entry(r, &n->radiolist, list) {
 			list_for_each_entry_safe(el, tmp, &r->radio_el->scanlist, list) {
 				struct timespec ts;

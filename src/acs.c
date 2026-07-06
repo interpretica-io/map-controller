@@ -1164,7 +1164,7 @@ void cntlr_acs_recalc(struct controller *c)
 	uint32_t delay = 10;
 
 	/* Handle main timer - prevent scan/switch at same time */
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct netif_radio *r = NULL;
 
 		/* Run fresh scan before preference recalc */
@@ -1383,7 +1383,7 @@ void cntlr_dfs_cleanup(struct controller *c)
 {
 	struct node *n = NULL;
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		cntlr_dfs_node_cleanup(n);
 	}
 }

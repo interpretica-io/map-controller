@@ -608,7 +608,7 @@ int COMMAND(scanresults)(void *priv, void *args, void *out)
 
 	/* dump scanresults */
 	b = blobmsg_open_array(bb, "radios");
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct netif_radio *p = NULL;
 
 		list_for_each_entry(p, &n->radiolist, list) {
@@ -1339,7 +1339,7 @@ int COMMAND(trigger_channel_clearing)(void *priv, void *args, void *out)
 			return -EINVAL;
 	}
 
-	list_for_each_entry(node, &c->nodelist, list) {
+	list_for_each_entry(node, &c->agentlist, list) {
 		struct netif_radio *radio = NULL;
 
 		if (!hwaddr_is_zero(agent_mac) && memcmp(agent_mac, node->almacaddr, 6))
@@ -1417,7 +1417,7 @@ int COMMAND(trigger_acs)(void *priv, void *args, void *out)
 			highest_bandwidth = true;
 	}
 
-	list_for_each_entry(node, &c->nodelist, list) {
+	list_for_each_entry(node, &c->agentlist, list) {
 		if (!hwaddr_is_zero(agent_mac) && memcmp(agent_mac, node->almacaddr, 6))
 			continue;
 
@@ -2520,7 +2520,7 @@ int COMMAND(dump_steer_history)(void *priv, void *args, void *out)
 
 	arr = blobmsg_open_array(bb, "sta");
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct sta *s = NULL;
 
 		list_for_each_entry(s, &n->stalist, list) {
@@ -2590,7 +2590,7 @@ int COMMAND(dump_unassoc_sta_metrics)(void *priv, void *args, void *out)
 
 	arr = blobmsg_open_array(bb, "stations");
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct sta *s = NULL;
 
 		list_for_each_entry(s, &n->stalist, list) {
@@ -2719,7 +2719,7 @@ int COMMAND(query_channel_pref)(void *priv, void *args, void *out)
 	if (hwaddr_is_zero(agent_mac)) {
 		struct node *n = NULL;
 
-		list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(n, &c->agentlist, list) {
 			cmdu = cntlr_gen_channel_preference_query(c, n->almacaddr);
 			if (!cmdu)
 				continue;
@@ -2798,7 +2798,7 @@ int COMMAND(dump_beacon_metrics)(void *priv, void *args, void *out)
 	}
 
 	arr = blobmsg_open_array(bb, "stations");
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct sta *s = NULL;
 
 		list_for_each_entry(s, &n->stalist, list) {
@@ -3331,10 +3331,9 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 	void *a, *b;
 
 
-	blobmsg_add_u32(bb, "num_nodes", c->num_nodes);
-	//blobmsg_add_u32(bb, "num_nodes", list_num_entries(&c->nodelist));
+	blobmsg_add_u32(bb, "num_nodes", c->num_agents);
 	a = blobmsg_open_array(bb, "node");
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		void *t, *tt;
 		char hwaddrstr[18] = {0};
 		struct netif_radio *p = NULL;
@@ -3417,7 +3416,7 @@ static int _cntlr_status(struct controller *c, void *args, void *out, bool full)
 	a = blobmsg_open_array(bb, "stations");
 
 	n = NULL;
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct sta *s = NULL;
 
 		list_for_each_entry(s, &n->stalist, list) {
@@ -3514,7 +3513,7 @@ int COMMAND(metrics)(void *priv, void *args, void *out)
 	void *a;
 
 	a = blobmsg_open_array(bb, "backhaul_metrics");
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		void *node_tbl;
 		void *tx, *rx;
 
@@ -3854,7 +3853,7 @@ int COMMAND(dump_mlo_caps)(void *priv, void *args, void *out)
 
 	a = blobmsg_open_array(bb, "node");
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		char macaddrstr[18] = { 0 };
 		struct netif_radio *r = NULL;
 		void *ttt;

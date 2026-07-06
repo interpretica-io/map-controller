@@ -1101,7 +1101,7 @@ int cntlr_gen_comb_infra_metrics(struct controller *c,
 	}
 
 	/* Add the 1905 Link Metric TLVs (downstream nodes only) */
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct node *neighbor_node;
 
 		if (hwaddr_is_zero(n->upstream_bssid))
@@ -2477,7 +2477,11 @@ int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_
 		return -1;
 
 	tlv_data = (struct tlv_agent_list *)t->data;
-	tlv_data->num_agent = c->num_nodes;
+
+	tlv_data->num_agent = 0;
+	list_for_each_entry(n, &c->agentlist, list) {
+		tlv_data->num_agent++;
+	}
 
 	dbg("num_agent = %d\n", tlv_data->num_agent);
 
@@ -2490,7 +2494,7 @@ int cntlr_gen_agent_list_tlv(struct controller *c, struct cmdu_buff *frm, uint8_
 		return -1;
 
 	i = 0;
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		dbg("\tagent[%d]:\n", i);
 
 		/* node aladdr */

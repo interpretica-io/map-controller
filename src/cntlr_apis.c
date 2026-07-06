@@ -39,7 +39,7 @@ struct wifi_radio_element *cntlr_get_radio_element_by_bssid(void *cntlr, uint8_t
 	struct netif_iface *p = NULL;
 	struct node *n = NULL;
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		list_for_each_entry(r, &n->radiolist, list) {
 			list_for_each_entry(p, &r->iflist, list) {
 				if (!memcmp(p->bss->bssid, bssid, 6))

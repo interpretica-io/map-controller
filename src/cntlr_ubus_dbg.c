@@ -140,7 +140,7 @@ static int cntlr_dbg_clear_steer_summary(struct ubus_context *ctx, struct ubus_o
 		return UBUS_STATUS_OK;
 	}
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		s = NULL;
 		list_for_each_entry(s, &n->stalist, list) {
 			struct wifi_multiap_sta *msta =
@@ -177,7 +177,7 @@ cntlr_dbg_get_cur_opclass_by_bssid(struct controller *c, const unsigned char *bs
 {
 	struct node *node = NULL;
 
-	list_for_each_entry(node, &c->nodelist, list) {
+	list_for_each_entry(node, &c->agentlist, list) {
 		struct netif_radio *radio = NULL;
 
 		list_for_each_entry(radio, &node->radiolist, list) {
@@ -209,7 +209,7 @@ static int cntlr_dbg_csr(struct ubus_context *ctx,
 	struct controller *c = container_of(obj, struct controller, obj_dbg);
 	struct node *node = NULL;
 
-	list_for_each_entry(node, &c->nodelist, list) {
+	list_for_each_entry(node, &c->agentlist, list) {
 		struct netif_radio *r = NULL;
 
 		list_for_each_entry(r, &node->radiolist, list) {
@@ -238,7 +238,7 @@ static int cntlr_dbg_bh_topology_dump(struct ubus_context *ctx,
 	if (is_bh_topology_valid()) {
 		void *devs_arr = blobmsg_open_array(&bb, "bh_topology_devs");
 
-		list_for_each_entry(node, &c->nodelist, list) {
+		list_for_each_entry(node, &c->agentlist, list) {
 			const struct bh_topology_dev *topo_dev = topology_find_device(node->almacaddr);
 			if (topo_dev &&
 			    topo_dev->bh_info.level_in_tree != UNKNOWN_TREE_LEVEL) {

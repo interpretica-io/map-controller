@@ -158,7 +158,7 @@ struct netif_radio *cntlr_find_radio_with_bssid(struct controller *c, uint8_t *b
 	struct netif_radio *r = NULL;
 	struct netif_iface *p = NULL;
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		list_for_each_entry(r, &n->radiolist, list) {
 			list_for_each_entry(p, &r->iflist, list) {
 				if (!memcmp(p->bss->bssid, bssid, 6))
@@ -232,7 +232,7 @@ struct node *cntlr_find_node_with_bssid(struct controller *c, uint8_t *bssid)
 {
 	struct node *n = NULL;
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct netif_radio *r = NULL;
 
 		list_for_each_entry(r, &n->radiolist, list) {
@@ -253,7 +253,7 @@ struct node *cntlr_find_node_with_sta(struct controller *c, uint8_t *stamacaddr)
 {
 	struct node *n = NULL;
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct sta *e = NULL;
 
 		list_for_each_entry(e, &n->stalist, list) {
@@ -517,17 +517,12 @@ int cntlr_update_rxlink_metric_data(struct controller *c, struct tlv_rx_linkmetr
 struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 {
 	struct cmdu_buff *cmdu;
-	char mac_str[18] = {0};
 	struct node *n;
-	int ret;
 
 	if (hwaddr_is_zero(almacaddr)) {
 		warn("%s: almacaddr = zero is not valid\n", __func__);
 		return NULL;
 	}
-
-	if (!hwaddr_ntoa(almacaddr, mac_str))
-		return NULL;
 
 	n = cntlr_find_node(c, almacaddr);
 	if (!n) {
@@ -541,12 +536,6 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 		timer_set(&c->son_timer, 0);
 	} else {
 		return n;
-	}
-
-	ret = cntlr_config_add_node(&c->cfg, mac_str);
-	if (!ret) {
-		dbg("|%s:%d| resync config\n", __func__, __LINE__);
-		cntlr_resync_config(c, true);
 	}
 
 	/* update the timestamp of the node */
@@ -584,7 +573,7 @@ static void cntlr_log_nodes(struct controller *c)
 	struct node *n = NULL;
 	int i = 0;
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		cntlr_dbg(LOG_MISC,
 			  "  %d | agent = %p,  hwaddr = '"MACFMT"')\n",
 			  i++, n, MAC2STR(n->almacaddr));
@@ -601,7 +590,7 @@ void cntlr_send_max_wifi_bh_hops_policy(struct controller *c)
 	trace("%s: max_node_bh_hops %d\n",
 		  __func__, c->cfg.max_node_bh_hops);
 
-	list_for_each_entry(node, &c->nodelist, list) {
+	list_for_each_entry(node, &c->agentlist, list) {
 		enum bh_control {
 			BLOCK = 0x00,
 			UNBLOCK = 0x01
@@ -843,7 +832,7 @@ static void cntlr_get_all_sta_metrics(struct controller *c)
 {
 	struct node *n = NULL;
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct sta *s = NULL;
 
 		list_for_each_entry(s, &n->stalist, list) {
@@ -1023,7 +1012,6 @@ int cntlr_radio_get_beacon_channel(struct wifi_radio_element *radio,
 struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 {
 	struct node *n;
-	char ev_data[256] = {0};
 
 	n = calloc(1, sizeof(struct node));
 	if (!n) {
@@ -1041,17 +1029,35 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 	INIT_LIST_HEAD(&n->stalist);
 	INIT_LIST_HEAD(&n->radiolist);
 	n->sta_count = 0;
-	list_add(&n->list, &c->nodelist);
-	c->num_nodes++;
+	list_add(&n->list, &c->i1905list);
+	c->num_i1905devs++;
 
 	mactable_add_entry(c->mac_table, almacaddr, MAC_ENTRY_ALID, (void *)n);
 
-	info("%s: New node " MACFMT " added\n", __func__, MAC2STR(almacaddr));
-	snprintf(ev_data, sizeof(ev_data), "{ \"agent\": \"" MACFMT "\"}",
-			MAC2STR(almacaddr));
-	cntlr_notify_event(c, CNTLR_EVENT_AGENT_JOINED, ev_data);
+	info("%s: New 1905 device " MACFMT " added\n", __func__, MAC2STR(almacaddr));
 
 	return n;
+}
+
+void cntlr_mark_agent(struct controller *c, struct node *n)
+{
+	char ev_data[256] = {0};
+
+	if (node_is_agent(n))
+		return;
+
+	n->is_agent = true;
+	list_del(&n->list);
+	list_add(&n->list, &c->agentlist);
+	c->num_agents++;
+	if (c->num_i1905devs > 0)
+		c->num_i1905devs--;
+
+	info("%s: 1905 device " MACFMT " marked as agent\n", __func__,
+	     MAC2STR(n->almacaddr));
+	snprintf(ev_data, sizeof(ev_data), "{ \"agent\": \"" MACFMT "\"}",
+			MAC2STR(n->almacaddr));
+	cntlr_notify_event(c, CNTLR_EVENT_AGENT_JOINED, ev_data);
 }
 
 int cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_almacaddr)
@@ -1173,7 +1179,7 @@ static void cntlr_clean_radiolist(struct controller *c, struct node *n)
 	}
 }
 
-static void node_clean_stalist(struct controller *c, struct node *n)
+static void node_clean_stalist(const struct controller *c, struct node *n)
 {
 	struct sta *s = NULL, *tmp;
 
@@ -1221,12 +1227,22 @@ static void cntlr_clean_nodelist(struct controller *c)
 {
 	struct node *n = NULL, *tmp;
 
-	list_for_each_entry_safe(n, tmp, &c->nodelist, list) {
+	list_for_each_entry_safe(n, tmp, &c->agentlist, list) {
 		node_clean_stalist(c, n);
 		cntlr_clean_radiolist(c, n);
 		list_del(&n->list);
 		free(n);
 	}
+
+	list_for_each_entry_safe(n, tmp, &c->i1905list, list) {
+		node_clean_stalist(c, n);
+		cntlr_clean_radiolist(c, n);
+		list_del(&n->list);
+		free(n);
+	}
+
+	c->num_agents = 0;
+	c->num_i1905devs = 0;
 }
 
 static void cntlr_radar_exit(atimer_t *t)
@@ -1329,7 +1345,7 @@ static void cntlr_query_nodes(atimer_t *t)
 	struct controller *c = container_of(t, struct controller, query_nodes);
 	struct node *n = NULL;
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct cmdu_buff *cmdu;
 
 		cmdu = cntlr_gen_bk_caps_query(c, n->almacaddr);
@@ -1385,7 +1401,7 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 			dbg("%s: controller BTM exclusion list changed\n", __func__);
 
 		/* send the policy config cmdu to the marked agent */
-		list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(n, &c->agentlist, list) {
 			struct cmdu_buff *cmdu;
 			int num_bk = 0;
 			uint8_t bk_id[16 * 6] = {0};
@@ -1436,8 +1452,9 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 		cntlr_dbg(LOG_QOS, "%s: qos config changed, sending new rules\n", __func__);
 
 		/* send the policy config cmdu to the marked agent */
-		list_for_each_entry(n, &c->nodelist, list)
+		list_for_each_entry(n, &c->agentlist, list) {
 			cntlr_qos_sync_node(c, &c->cfg.qos, n->almacaddr, true);
+		}
 	}
 #endif
 #if (EASYMESH_VERSION >= 6)
@@ -1447,8 +1464,9 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 		dbg("%s: ap mld config changed\n", __func__);
 
 		/* send the ap mld config cmdu to the agent */
-		list_for_each_entry(n, &c->nodelist, list)
+		list_for_each_entry(n, &c->agentlist, list) {
 			cntlr_send_ap_mld_configuration_request(c, n);
+		}
 	}
 
 	if (diff & CONFIG_DIFF_BSTA_MLD) {
@@ -1456,9 +1474,10 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 
 		trace("%s: bsta mld config changed\n", __func__);
 
-		/* send the ap mld config cmdu to the agent */
-		list_for_each_entry(n, &c->nodelist, list)
+		/* send the bsta mld config cmdu to the agent */
+		list_for_each_entry(n, &c->agentlist, list) {
 			cntlr_send_bsta_mld_configuration_request(c, n);
+		}
 	}
 
 	if (diff & CONFIG_DIFF_BSS_ADV) {
@@ -1467,7 +1486,7 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 		dbg("%s: BSS-Advanced config changed\n", __func__);
 
 		/* send bss config extended request cmdu to the agent */
-		list_for_each_entry(n, &c->nodelist, list)
+		list_for_each_entry(n, &c->agentlist, list)
 			cntlr_send_bss_config_extended_request(c, n);
 	}
 #endif
@@ -1499,7 +1518,7 @@ int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent)
 		send_cmdu(c, cmdu);
 		cmdu_free(cmdu);
 	} else {
-		list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(n, &c->agentlist, list) {
 			if (hwaddr_equal(c->almacaddr, n->almacaddr))
 				continue; /* skip locally running agent */
 
@@ -1527,8 +1546,10 @@ bool cntlr_resync_config(struct controller *c, bool reload)
 		struct node *n;
 
 		n = cntlr_find_node(c, np->agent_id);
-		if (n)
+		if (n) {
 			n->np = np;
+			cntlr_mark_agent(c, n);
+		}
 	}
 
 	if (reload)
@@ -1562,44 +1583,55 @@ static void cntlr_signal_periodic_run(atimer_t *t)
 	timer_set(&c->signal_handler, 1 * 1000);
 }
 
-static void cntlr_ageout_nodes(struct controller *c)
+static bool cntlr_clean_node(struct controller *c, struct node *n)
 {
-	trace("%s: --->\n", __func__);
-
-	struct node *n = NULL, *tmp;
 	struct netif_radio *r = NULL, *temp;
-	bool son = false;
 	char ev_data[256] = {0};
 
-	/* Here we need to see that all nodes in nodelist */
-	/* and check there timestamp */
-	list_for_each_entry_safe(n, tmp, &c->nodelist, list) {
-		if (timestamp_expired(&n->last_tsp_seen, NODE_EXPIRE_TIME * 1000)) {
+	if (!timestamp_expired(&n->last_tsp_seen, NODE_EXPIRE_TIME * 1000))
+		return false;
 
-			list_for_each_entry_safe(r, temp, &n->radiolist, list) {
-				cntlr_config_del_radio(n->almacaddr);
-			}
+	list_for_each_entry_safe(r, temp, &n->radiolist, list)
+		cntlr_config_del_radio(n->almacaddr);
 
-			cntlr_config_del_node(n->almacaddr);
-			topology_remove_device(&c->topology, n->almacaddr);
-			node_clean_stalist(c, n);
-			cntlr_clean_radiolist(c, n);
-			mactable_del_entry(c->mac_table, n->almacaddr, MAC_ENTRY_ALID);
+	cntlr_config_del_node(n->almacaddr);
+	topology_remove_device(&c->topology, n->almacaddr);
+	node_clean_stalist(c, n);
+	cntlr_clean_radiolist(c, n);
+	mactable_del_entry(c->mac_table, n->almacaddr, MAC_ENTRY_ALID);
 
-			info("%s: Node " MACFMT " removed due to ageout\n",
-			     __func__, MAC2STR(n->almacaddr));
-			snprintf(ev_data, sizeof(ev_data), "{ \"agent\": \"" MACFMT "\"}",
-					MAC2STR(n->almacaddr));
-			cntlr_notify_event(c, CNTLR_EVENT_AGENT_AGEOUT, ev_data);
+	info("%s: Node " MACFMT " removed due to ageout\n",
+	     __func__, MAC2STR(n->almacaddr));
 
-			list_del(&n->list);
-			free(n);
-			if (c->num_nodes > 0) {
-				c->num_nodes--;
-				son = true;
-			}
-		}
+	if (node_is_agent(n)) {
+		snprintf(ev_data, sizeof(ev_data), "{ \"agent\": \"" MACFMT "\"}",
+				MAC2STR(n->almacaddr));
+		cntlr_notify_event(c, CNTLR_EVENT_AGENT_AGEOUT, ev_data);
+
+		if (c->num_agents > 0)
+			c->num_agents--;
+	} else if (c->num_i1905devs > 0) {
+		c->num_i1905devs--;
 	}
+
+	list_del(&n->list);
+	free(n);
+
+	return true;
+}
+
+static void cntlr_ageout_nodes(struct controller *c)
+{
+	struct node *n = NULL, *tmp;
+	bool son = false;
+
+	trace("%s: --->\n", __func__);
+
+	list_for_each_entry_safe(n, tmp, &c->agentlist, list)
+		son |= cntlr_clean_node(c, n);
+
+	list_for_each_entry_safe(n, tmp, &c->i1905list, list)
+		son |= cntlr_clean_node(c, n);
 
 	if (son /* && c->son_enabled */)
 		timer_set(&c->son_timer, 0);
@@ -1614,7 +1646,7 @@ static void cntlr_renew_nodes_configuration(struct controller *c)
 
 	/* When at least one running node was configured with older config, */
 	/* send autoconfig renew */
-	list_for_each_entry(node, &c->nodelist, list) {
+	list_for_each_entry(node, &c->agentlist, list) {
 		if (!timestamp_invalid(&node->last_config) &&
 		    timestamp_less_than(&node->last_config, &c->cfg.last_change) &&
 		    timestamp_greater_than(&node->last_cmdu, &c->cfg.last_change)) {
@@ -1666,7 +1698,7 @@ static void combined_link_metric_periodic_collection(struct controller *c)
 
 	/* AP metrics query for each agent */
 	/* For each agent */
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		uint8_t *new_radiolist;
 		struct netif_radio *r = NULL;
 		int num_bss = 0, num_radio = 0;
@@ -2071,7 +2103,7 @@ static void cntlr_periodic_run(atimer_t *t)
 	if (c->uptime % 7 == 0) {
 		struct node *n = NULL;
 
-		list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(n, &c->agentlist, list) {
 			int est_thput = cntlr_estimate_max_throughput_for_node(c, n->almacaddr);
 
 			dbg("** Node = " MACFMT ": est-throughput = %d\n",
@@ -2102,9 +2134,11 @@ void run_controller(void *opts)
 	if (!c)
 		return;
 
-	c->num_nodes = 0;
+	c->num_agents = 0;
+	c->num_i1905devs = 0;
 
-	INIT_LIST_HEAD(&c->nodelist);
+	INIT_LIST_HEAD(&c->agentlist);
+	INIT_LIST_HEAD(&c->i1905list);
 	INIT_LIST_HEAD(&c->bcnreqlist);
 	INIT_LIST_HEAD(&c->sclist);
 	INIT_LIST_HEAD(&c->plugins);
@@ -2195,7 +2229,7 @@ void run_controller(void *opts)
 				goto out_exit;
 
 			n->np = np;
-
+			cntlr_mark_agent(c, n);
 		}
 	}
 

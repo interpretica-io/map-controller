@@ -611,7 +611,7 @@ int dpp_frame_handler(void *dpp, uint8_t *smac, enum dpp_event ev,
 			if (proxy) {
 				struct node *n = NULL;
 
-				list_for_each_entry(n, &c->nodelist, list) {
+				list_for_each_entry(n, &c->agentlist, list) {
 					memcpy(resp->origin, n->almacaddr, 6);
 					cntlr_dbg(LOG_DPP, "|%s:%d| send frame to "MACFMT"\n",
 						  __func__, __LINE__, MAC2STR(n->almacaddr));

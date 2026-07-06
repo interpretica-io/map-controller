@@ -168,6 +168,7 @@ struct node {
 	//struct agent_policy *ap;
 	struct node_policy *np;
 	uint8_t ap_cap;
+	bool is_agent;
 	uint8_t map_profile;		   /** profile info of agent node */
 	uint32_t sta_count;
 
@@ -192,6 +193,11 @@ struct node {
 	struct list_head stalist;          /** list of sta */
 	struct list_head list;
 };
+
+static inline bool node_is_agent(const struct node *n)
+{
+	return n->is_agent;
+}
 
 #define node_for_each_bss(p, r, n)				\
 		list_for_each_entry(r, &n->radiolist, list)	\
@@ -222,10 +228,12 @@ struct controller {
 	struct ubus_event_handler evh;
 	atimer_t heartbeat;
 	atimer_t acs;
-	int num_nodes;
 	int num_tx_links;
 	int num_rx_links;
-	struct list_head nodelist;      /* struct node list */
+	int num_agents;
+	struct list_head agentlist;     /* EasyMesh agents */
+	int num_i1905devs;
+	struct list_head i1905list;     /* unclassified 1905 devices */
 	struct list_head bcnreqlist;    /* struct bcnreq list */
 	atimer_t radar_timer;
 	atimer_t discovery_timer;
@@ -300,6 +308,7 @@ struct sta_error_response {
 
 struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr);
 struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr);
+void cntlr_mark_agent(struct controller *c, struct node *n);
 struct node *cntlr_find_node(struct controller *c, uint8_t *almacaddr);
 struct node *cntlr_find_node_with_bssid(struct controller *c, uint8_t *bssid);
 struct node *cntlr_find_node_with_sta(struct controller *c, uint8_t *stamacaddr);

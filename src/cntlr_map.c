@@ -117,7 +117,7 @@ int send_dpp_cce_indication(struct controller *c, uint8_t *agent,
 	} else {
 		struct node *n = NULL;
 
-		list_for_each_entry(n, &c->nodelist, list) {
+		list_for_each_entry(n, &c->agentlist, list) {
 			struct cmdu_buff *cmdu;
 
 			cmdu = cntlr_gen_dpp_cce_indication(c, n->almacaddr, advertise);
@@ -718,7 +718,8 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	}
 
 	/* When all topology responses collected, build topology tree. */
-	if (!is_topology_valid(&c->topology) && c->num_nodes == topology_num_devs(&c->topology)) {
+	if (!is_topology_valid(&c->topology) &&
+	    c->num_agents == topology_num_devs(&c->topology)) {
 
 		topology_build_tree(c, &c->topology, c->almacaddr);
 
@@ -1036,6 +1037,7 @@ error:
 static int handle_supported_service(struct controller *c, uint8_t *almacaddr, struct tlv *t)
 {
 	struct tlv_supported_service *ss;
+	struct node *n;
 	int i;
 
 	if (!t)
@@ -1046,7 +1048,6 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 	trace("%s: Node " MACFMT " supports %d service(s)\n",
 		  __func__, MAC2STR(almacaddr), ss->num_services);
 
-	/* if supports agent, add to config */
 	for (i = 0; i < ss->num_services; i++) {
 		trace("%s: Supported Service (%d): 0x%02x\n",
 		      __func__, (i+1), ss->services[i]);
@@ -1056,6 +1057,9 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 				    " agent during INIT phase\n", __func__);
 				return -1;
 			}
+			n = cntlr_find_node(c, almacaddr);
+			if (n)
+				cntlr_mark_agent(c, n);
 		} else if (ss->services[i] == SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
 			if (!memcmp(almacaddr, c->almacaddr, 6)) {
 				dbg("%s: Discard ap-autoconfig search from self\n", __func__);
@@ -2480,7 +2484,7 @@ static void cntlr_create_sta_channel_reports(struct controller *c, struct sta *s
 {
 	struct node *n = NULL;
 
-	list_for_each_entry(n, &c->nodelist, list) {
+	list_for_each_entry(n, &c->agentlist, list) {
 		struct netif_radio *r = NULL;
 
 		list_for_each_entry(r, &n->radiolist, list) {
@@ -4402,5 +4406,18 @@ int cntlr_set_link_profile(struct controller *c, struct node *n,
 	}
 
 	n->map_profile = np;
+
+	if (cmdu_peek_tlv(cmdu, MAP_TLV_MULTIAP_PROFILE)) {
+		cntlr_mark_agent(c, n);
+
+		if (!cntlr_config_get_node_by_mac(&c->cfg, n->almacaddr)) {
+			char macstr[18] = {0};
+
+			snprintf(macstr, sizeof(macstr), MACFMT, MAC2STR(n->almacaddr)); /* flawfinder: ignore */
+			cntlr_config_add_node(&c->cfg, macstr);
+			cntlr_resync_config(c, true);
+		}
+	}
+
 	return np;
 }
