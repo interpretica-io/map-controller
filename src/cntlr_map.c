@@ -332,6 +332,42 @@ int handle_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	return 0;
 }
 
+static void cntlr_register_agent(struct controller *c, struct node *n)
+{
+	char macstr[18] = {0};
+
+	cntlr_mark_agent(c, n);
+
+	if (cntlr_config_get_node_by_mac(&c->cfg, n->almacaddr))
+		return;
+
+	snprintf(macstr, sizeof(macstr), MACFMT, MAC2STR(n->almacaddr)); /* flawfinder: ignore */
+	cntlr_config_add_node(&c->cfg, macstr);
+	cntlr_resync_config(c, true);
+}
+
+static void cntlr_mark_agent_if_supported(struct controller *c, uint8_t *almacaddr,
+					  struct tlv *t)
+{
+	struct tlv_supported_service *ss;
+	struct node *n;
+	int i;
+
+	if (!t)
+		return;
+
+	ss = (struct tlv_supported_service *) t->data;
+
+	for (i = 0; i < ss->num_services; i++) {
+		if (ss->services[i] != SUPPORTED_SERVICE_MULTIAP_AGENT)
+			continue;
+
+		n = cntlr_find_node(c, almacaddr);
+		if (n)
+			cntlr_register_agent(c, n);
+		return;
+	}
+}
 
 int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
@@ -351,6 +387,9 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 		     __func__, map_error, map_strerror(map_error));
 		return -1;
 	}
+
+	cntlr_mark_agent_if_supported(c, n->almacaddr,
+				      tv[TOPOLOGY_RESPONSE_SUPPORTED_SERVICE_IDX][0]);
 
 	/* Device Information Type TLV */
 	if (tv[TOPOLOGY_RESPONSE_DEVICE_INFORMATION_TYPE_IDX][0]) {
@@ -1059,11 +1098,11 @@ static int handle_supported_service(struct controller *c, uint8_t *almacaddr, st
 			}
 			n = cntlr_find_node(c, almacaddr);
 			if (n)
-				cntlr_mark_agent(c, n);
+				cntlr_register_agent(c, n);
 		} else if (ss->services[i] == SUPPORTED_SERVICE_MULTIAP_CONTROLLER) {
 			if (!memcmp(almacaddr, c->almacaddr, 6)) {
-				dbg("%s: Discard ap-autoconfig search from self\n", __func__);
-				return -1;
+				dbg("%s: Ignore own controller service\n", __func__);
+				continue;
 			}
 
 			if (c->state == CNTLR_INIT) {
@@ -4406,18 +4445,6 @@ int cntlr_set_link_profile(struct controller *c, struct node *n,
 	}
 
 	n->map_profile = np;
-
-	if (cmdu_peek_tlv(cmdu, MAP_TLV_MULTIAP_PROFILE)) {
-		cntlr_mark_agent(c, n);
-
-		if (!cntlr_config_get_node_by_mac(&c->cfg, n->almacaddr)) {
-			char macstr[18] = {0};
-
-			snprintf(macstr, sizeof(macstr), MACFMT, MAC2STR(n->almacaddr)); /* flawfinder: ignore */
-			cntlr_config_add_node(&c->cfg, macstr);
-			cntlr_resync_config(c, true);
-		}
-	}
 
 	return np;
 }

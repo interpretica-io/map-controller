@@ -232,8 +232,8 @@ struct controller {
 	int num_rx_links;
 	int num_agents;
 	struct list_head agentlist;     /* EasyMesh agents */
-	int num_i1905devs;
-	struct list_head i1905list;     /* unclassified 1905 devices */
+	int num_devs;
+	struct list_head devlist;     /* devices not identified as agents */
 	struct list_head bcnreqlist;    /* struct bcnreq list */
 	atimer_t radar_timer;
 	atimer_t discovery_timer;

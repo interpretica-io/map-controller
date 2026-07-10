@@ -1029,8 +1029,8 @@ struct node *cntlr_alloc_node(struct controller *c, uint8_t *almacaddr)
 	INIT_LIST_HEAD(&n->stalist);
 	INIT_LIST_HEAD(&n->radiolist);
 	n->sta_count = 0;
-	list_add(&n->list, &c->i1905list);
-	c->num_i1905devs++;
+	list_add(&n->list, &c->devlist);
+	c->num_devs++;
 
 	mactable_add_entry(c->mac_table, almacaddr, MAC_ENTRY_ALID, (void *)n);
 
@@ -1050,8 +1050,8 @@ void cntlr_mark_agent(struct controller *c, struct node *n)
 	list_del(&n->list);
 	list_add(&n->list, &c->agentlist);
 	c->num_agents++;
-	if (c->num_i1905devs > 0)
-		c->num_i1905devs--;
+	if (c->num_devs > 0)
+		c->num_devs--;
 
 	info("%s: 1905 device " MACFMT " marked as agent\n", __func__,
 	     MAC2STR(n->almacaddr));
@@ -1234,7 +1234,7 @@ static void cntlr_clean_nodelist(struct controller *c)
 		free(n);
 	}
 
-	list_for_each_entry_safe(n, tmp, &c->i1905list, list) {
+	list_for_each_entry_safe(n, tmp, &c->devlist, list) {
 		node_clean_stalist(c, n);
 		cntlr_clean_radiolist(c, n);
 		list_del(&n->list);
@@ -1242,7 +1242,7 @@ static void cntlr_clean_nodelist(struct controller *c)
 	}
 
 	c->num_agents = 0;
-	c->num_i1905devs = 0;
+	c->num_devs = 0;
 }
 
 static void cntlr_radar_exit(atimer_t *t)
@@ -1610,8 +1610,8 @@ static bool cntlr_clean_node(struct controller *c, struct node *n)
 
 		if (c->num_agents > 0)
 			c->num_agents--;
-	} else if (c->num_i1905devs > 0) {
-		c->num_i1905devs--;
+	} else if (c->num_devs > 0) {
+		c->num_devs--;
 	}
 
 	list_del(&n->list);
@@ -1630,7 +1630,7 @@ static void cntlr_ageout_nodes(struct controller *c)
 	list_for_each_entry_safe(n, tmp, &c->agentlist, list)
 		son |= cntlr_clean_node(c, n);
 
-	list_for_each_entry_safe(n, tmp, &c->i1905list, list)
+	list_for_each_entry_safe(n, tmp, &c->devlist, list)
 		son |= cntlr_clean_node(c, n);
 
 	if (son /* && c->son_enabled */)
@@ -2135,10 +2135,10 @@ void run_controller(void *opts)
 		return;
 
 	c->num_agents = 0;
-	c->num_i1905devs = 0;
+	c->num_devs = 0;
 
 	INIT_LIST_HEAD(&c->agentlist);
-	INIT_LIST_HEAD(&c->i1905list);
+	INIT_LIST_HEAD(&c->devlist);
 	INIT_LIST_HEAD(&c->bcnreqlist);
 	INIT_LIST_HEAD(&c->sclist);
 	INIT_LIST_HEAD(&c->plugins);
