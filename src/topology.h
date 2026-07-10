@@ -148,6 +148,17 @@ void set_bh_toplogy_response_timestamp(struct bh_topology_dev *bh_topo_dev);
  */
 void topology_build_tree(struct controller *c, struct bh_topology_data *topology, const uint8_t *ctrl_al_macaddr);
 
+/**
+ * Synthesize the controller's own root device from the local ieee1905 interface
+ * table (via ubus `ieee1905 info`), for a standalone controller that never sends
+ * a Topology Response for itself. Adds/refreshes the device keyed by
+ * ctrl_al_macaddr in the topology model so topology_build_tree() can root the
+ * tree. Returns the root device, or NULL on failure.
+ */
+struct bh_topology_dev *build_local_controller_root(struct controller *c,
+						    struct bh_topology_data *topology,
+						    const uint8_t *ctrl_al_macaddr);
+
 enum dbg_bh_topo_indent_lvl {
 	INDENT_LVL_0 = 0,
 	INDENT_LVL_1 = 1,

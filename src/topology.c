@@ -273,7 +273,9 @@ void copy_neighbor_info_from_tlvs(struct bh_topology_data *topology,
 				bh_topo_dev->ifaces[j].number_of_neighbors == 0) {
 
 				local_iface = &bh_topo_dev->ifaces[j];
-				break;
+
+				if (bh_topo_dev->ifaces[j].media_type != 0xFFFF)
+					break;
 			}
 		}
 
@@ -410,6 +412,48 @@ static bool set_next_level_neighbors(struct bh_topology_data *topology, int8_t c
 	return new_level_discovered;
 }
 
+struct bh_topology_dev *build_local_controller_root(struct controller *c,
+						    struct bh_topology_data *topology,
+						    const uint8_t *ctrl_al_macaddr)
+{
+	struct local_iface ifaces[IFACE_MAX_NUM];
+	struct bh_topology_dev *root;
+	int num_ifaces;
+	int i;
+
+	num_ifaces = cntlr_get_local_ifaces(c, ifaces, IFACE_MAX_NUM);
+	if (num_ifaces == 0) {
+		warn("%s: no local interfaces from ieee1905 info for " MACFMT "\n",
+		     __func__, MAC2STR(ctrl_al_macaddr));
+		return NULL;
+	}
+
+	root = topology_find_device(topology, ctrl_al_macaddr);
+	if (!root)
+		root = topology_add_device(topology, ctrl_al_macaddr);
+
+	if (!root) {
+		err("%s: failed to add local controller root " MACFMT "\n",
+		    __func__, MAC2STR(ctrl_al_macaddr));
+		return NULL;
+	}
+
+	memset(root->ifaces, 0, sizeof(root->ifaces));
+	root->number_of_interfaces = num_ifaces;
+	root->num_of_ifaces_with_neighbors = 0;
+
+	for (i = 0; i < num_ifaces; i++) {
+		root->ifaces[i] = ifaces[i];
+		if (ifaces[i].number_of_neighbors > 0)
+			root->num_of_ifaces_with_neighbors++;
+	}
+
+	dbg("BH: %s: derived local controller root " MACFMT " with %d interface(s)\n",
+	    __func__, MAC2STR(ctrl_al_macaddr), num_ifaces);
+
+	return root;
+}
+
 void topology_build_tree(struct controller *c, struct bh_topology_data *topology, const uint8_t *ctrl_al_macaddr)
 {
 	trace("%s: --->\n", __func__);
@@ -509,6 +553,11 @@ const char *i1905_media_type_to_str(uint16_t media_type)
 	switch (media_type) {
 	case 0x0000:  return "Ethernet (802_3U_FAST_ETHERNET)";
 	case 0x0001:  return "Ethernet (802_3AB_GIGABIT_ETHERNET)";
+#ifdef IEEE1905_ETH_MEDIA_EXTENSION
+	case 0x0002:  return "Ethernet (802_3BZ_2_5G_ETHERNET)";
+	case 0x0003:  return "Ethernet (802_3BZ_5G_ETHERNET)";
+	case 0x0004:  return "Ethernet (802_3AE_10G_ETHERNET)";
+#endif
 	case 0x0100:  return "Wi-Fi (802_11B_2_4_GHZ)";
 	case 0x0101:  return "Wi-Fi (802_11G_2_4_GHZ)";
 	case 0x0102:  return "Wi-Fi (802_11A_5_GHZ)";

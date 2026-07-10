@@ -332,6 +332,13 @@ int handle_topology_query(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	return 0;
 }
 
+static bool cntlr_is_standalone(struct controller *c)
+{
+	struct node *self = cntlr_find_node(c, c->almacaddr);
+
+	return !self || !node_is_agent(self);
+}
+
 static void cntlr_register_agent(struct controller *c, struct node *n)
 {
 	char macstr[18] = {0};
@@ -757,15 +764,23 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 	}
 
 	/* When all topology responses collected, build topology tree. */
-	if (!is_topology_valid(&c->topology) &&
-	    c->num_agents == topology_num_devs(&c->topology)) {
+	if (!is_topology_valid(&c->topology)) {
+		bool standalone = cntlr_is_standalone(c);
 
-		topology_build_tree(c, &c->topology, c->almacaddr);
+		if (standalone)
+			topology_remove_device(&c->topology, c->almacaddr);
 
-		/* Send BH policy only when max_node_bh_hops is configured. */
-		if (c->cfg.max_node_bh_hops != 0) {
-			/* Requires valid bBSS netif_iface info */
-			cntlr_send_max_wifi_bh_hops_policy(c);
+		if (c->num_agents == topology_num_devs(&c->topology)) {
+			if (standalone)
+				build_local_controller_root(c, &c->topology, c->almacaddr);
+
+			topology_build_tree(c, &c->topology, c->almacaddr);
+
+			/* Send BH policy only when max_node_bh_hops is configured. */
+			if (c->cfg.max_node_bh_hops != 0) {
+				/* Requires valid bBSS netif_iface info */
+				cntlr_send_max_wifi_bh_hops_policy(c);
+			}
 		}
 	}
 

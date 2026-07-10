@@ -19,6 +19,7 @@
 #include <libubox/blobmsg_json.h>
 #include <libubox/utils.h>
 #include <libubus.h>
+#include <json-c/json.h>
 #include <cmdu.h>
 
 #include "utils/utils.h"
@@ -1755,4 +1756,159 @@ int cntlr_get_ieee1905_almac(struct controller *c, uint8_t *almacaddr)
 		ret = ubus_call_object(c, obj, "info", ieee1905_cb_get_almac, almacaddr);
 
 	return ret;
+}
+
+static uint16_t ieee1905_media_str_to_type(const char *media)
+{
+	static const struct {
+		const char *str;
+		uint16_t type;
+	} media_map[] = {
+		{ "IEEE 802_3U_FAST_ETHERNET",     0x0000 },
+		{ "IEEE 802_3AB_GIGABIT_ETHERNET", 0x0001 },
+#ifdef IEEE1905_ETH_MEDIA_EXTENSION
+		{ "IEEE 802_3BZ_2_5G_ETHERNET",    0x0002 },
+		{ "IEEE 802_3BZ_5G_ETHERNET",      0x0003 },
+		{ "IEEE 802_3AE_10G_ETHERNET",     0x0004 },
+#endif
+		{ "IEEE 802_11B_2_4_GHZ",          0x0100 },
+		{ "IEEE 802_11G_2_4_GHZ",          0x0101 },
+		{ "IEEE 802_11A_5_GHZ",            0x0102 },
+		{ "IEEE 802_11N_2_4_GHZ",          0x0103 },
+		{ "IEEE 802_11N_5_GHZ",            0x0104 },
+		{ "IEEE 802_11AC_5_GHZ",           0x0105 },
+		{ "IEEE 802_11AD_60_GHZ",          0x0106 },
+		{ "IEEE 802_11AF_GHZ",             0x0107 },
+		{ "IEEE 802_11AX",                 0x0108 },
+		{ "IEEE 802_11BE",                 0x0109 },
+		{ "IEEE 1901_WAVELET",             0x0200 },
+		{ "IEEE 1901_FFT",                 0x0201 },
+		{ "IEEE MOCA_V1_1",                0x0300 },
+	};
+	size_t i;
+
+	if (!media)
+		return 0xffff;	/* Unknown */
+
+	for (i = 0; i < ARRAY_SIZE(media_map); i++) {
+		if (!strcmp(media, media_map[i].str))
+			return media_map[i].type;
+	}
+
+	return 0xffff;	/* Unknown */
+}
+
+struct local_ifaces_ctx {
+	struct local_iface *ifaces;
+	int max_ifaces;
+	int count;
+};
+
+static void ieee1905_cb_get_local_ifaces(struct ubus_request *req,
+					 int mtype, struct blob_attr *msg)
+{
+	struct local_ifaces_ctx *ctx;
+	struct json_object *jobj = NULL;
+	struct json_object *iface_arr;
+	char *str;
+	int i, n;
+
+	if (!msg || !req->priv)
+		return;
+
+	ctx = (struct local_ifaces_ctx *)req->priv;
+
+	str = (char *)blobmsg_format_json_indent(msg, true, -1);
+	if (str) {
+		jobj = json_tokener_parse(str);
+		free(str);
+	}
+
+	if (jobj == NULL)
+		return;
+
+	if (!json_object_object_get_ex(jobj, "interface", &iface_arr) ||
+	    json_object_get_type(iface_arr) != json_type_array) {
+		json_object_put(jobj);
+		return;
+	}
+
+	n = json_object_array_length(iface_arr);
+
+	for (i = 0; i < n && ctx->count < ctx->max_ifaces; i++) {
+		struct json_object *iface = json_object_array_get_idx(iface_arr, i);
+		struct json_object *jmac, *jmedia, *jlinks;
+		struct local_iface *lif = &ctx->ifaces[ctx->count];
+		const char *media_str = NULL;
+
+		if (!iface)
+			continue;
+
+		memset(lif, 0, sizeof(*lif));
+
+		if (!json_object_object_get_ex(iface, "macaddress", &jmac))
+			continue;
+
+		hwaddr_aton(json_object_get_string(jmac), lif->macaddr);
+
+		if (json_object_object_get_ex(iface, "media", &jmedia))
+			media_str = json_object_get_string(jmedia);
+
+		if (json_object_object_get_ex(iface, "links", &jlinks) &&
+		    json_object_get_type(jlinks) == json_type_array) {
+			int nlinks = json_object_array_length(jlinks);
+			int k;
+
+			for (k = 0; k < nlinks && lif->number_of_neighbors < NEIGHBORS_MAX_NUM; k++) {
+				struct json_object *link = json_object_array_get_idx(jlinks, k);
+				struct json_object *jid, *jlmedia, *jdirect;
+
+				if (!link || !json_object_object_get_ex(link, "ieee1905id", &jid))
+					continue;
+
+				/* Only direct links are physically adjacent BH links. A
+				 * 'direct': false entry is a 1905 neighbor reachable through
+				 * an intermediate node; treating it as a first-hop child
+				 * would attach a second-hop agent to the controller.
+				 */
+				if (json_object_object_get_ex(link, "direct", &jdirect) &&
+				    !json_object_get_boolean(jdirect))
+					continue;
+
+				hwaddr_aton(json_object_get_string(jid),
+					    lif->neighbors_al_macs[lif->number_of_neighbors]);
+
+				if (json_object_object_get_ex(link, "media", &jlmedia))
+					media_str = json_object_get_string(jlmedia);
+
+				lif->number_of_neighbors++;
+			}
+		}
+
+		lif->media_type = ieee1905_media_str_to_type(media_str);
+		ctx->count++;
+	}
+
+	json_object_put(jobj);
+}
+
+int cntlr_get_local_ifaces(struct controller *c, struct local_iface *ifaces,
+			   int max_ifaces)
+{
+	struct local_ifaces_ctx ctx = {
+			.ifaces = ifaces,
+			.max_ifaces = max_ifaces,
+			.count = 0
+	};
+	uint32_t obj;
+
+	if (ubus_lookup_id(c->ubus_ctx, "ieee1905", &obj)) {
+		dbg("%s: ieee1905 not present\n", __func__);
+		return 0;
+	}
+
+	if (ubus_call_object(c, obj, "info", ieee1905_cb_get_local_ifaces, &ctx))
+		return 0;
+
+	return ctx.count;
 }

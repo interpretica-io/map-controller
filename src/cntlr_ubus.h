@@ -15,6 +15,7 @@
 struct blob_attr;
 struct blob_buf;
 struct controller;
+struct local_iface;
 struct ubus_context;
 struct ubus_request;
 struct wifi_radio_opclass;
@@ -42,6 +43,8 @@ struct cmdu_buff *ieee1905_ubus_buildcmdu(struct ubus_context *ubus_ctx,
 					  uint16_t msg_type);
 
 int cntlr_get_ieee1905_almac(struct controller *c, uint8_t *almacaddr);
+int cntlr_get_local_ifaces(struct controller *c, struct local_iface *ifaces,
+			   int max_ifaces);
 void cntlr_status_add_opclass(struct blob_buf *bb, struct wifi_radio_opclass *opclass,
 			      const char *name, int opclass_id);
 
