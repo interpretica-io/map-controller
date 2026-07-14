@@ -341,12 +341,16 @@ static bool cntlr_is_standalone(struct controller *c)
 
 static void cntlr_register_agent(struct controller *c, struct node *n)
 {
+	struct node_policy *np;
 	char macstr[18] = {0};
 
 	cntlr_mark_agent(c, n);
 
-	if (cntlr_config_get_node_by_mac(&c->cfg, n->almacaddr))
+	np = cntlr_config_get_node_by_mac(&c->cfg, n->almacaddr);
+	if (np) {
+		n->np = np;
 		return;
+	}
 
 	snprintf(macstr, sizeof(macstr), MACFMT, MAC2STR(n->almacaddr)); /* flawfinder: ignore */
 	cntlr_config_add_node(&c->cfg, macstr);

@@ -1409,6 +1409,9 @@ bool cntlr_check_config_diff(struct controller *c, uint32_t diff)
 			struct netif_radio *r = NULL;
 			int num_radio = 0;
 
+			if (!n->np)
+				continue;
+
 			if ((diff & CONFIG_DIFF_AGENT_POLICY) && !n->np->is_policy_diff)
 				continue;
 
