@@ -3625,8 +3625,8 @@ void cntlr_check_disallow_opclass(struct controller *c, struct controller_config
 			if (!r || !r->radio_el)
 				continue;
 
-			memcpy(&opclass, &r->radio_el->supp_opclass, sizeof(opclass));
-			wifi_opclass_set_preferences(&opclass, 0x0);
+			cntlr_radio_pref_opclass_base(r->radio_el, &opclass);
+			wifi_opclass_set_pref_least(&opclass);
 
 			band = wifi_band_to_freqband(r->radio_el->band);
 			if (!band)

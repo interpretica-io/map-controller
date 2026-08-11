@@ -13,6 +13,7 @@
 struct controller;
 struct node;
 struct wifi_radio_element;
+struct wifi_radio_opclass;
 struct netif_radio;
 enum wifi_band;
 enum wifi_radio_opclass_dfs;
@@ -64,6 +65,7 @@ void cntlr_radio_cur_opclass_reset(struct wifi_radio_element *radio);
 void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio);
 bool cntlr_node_pref_opclass_expired(struct node *node, int age);
 void cntlr_radio_pref_opclass_set_pref(struct wifi_radio_element *radio, uint8_t id, uint8_t preference);
+void cntlr_radio_pref_opclass_base(struct wifi_radio_element *radio, struct wifi_radio_opclass *out);
 uint8_t ctrl_radio_cur_opclass_id(struct wifi_radio_element *radio);
 uint8_t ctrl_radio_cur_opclass_ctrl_chan(struct wifi_radio_element *radio);
 uint16_t ctrl_radio_cur_opclass_max_bw(struct wifi_radio_element *radio);

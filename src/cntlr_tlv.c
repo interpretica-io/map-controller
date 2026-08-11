@@ -1415,8 +1415,7 @@ struct cmdu_buff *cntlr_gen_channel_sel_request(struct controller *c,
 	offset += 6;
 
 	if (!opclass) {
-		memcpy(&empty, &radio->radio_el->supp_opclass, sizeof(empty));
-		wifi_opclass_set_preferences(&empty, 0x0);
+		cntlr_radio_pref_opclass_base(radio->radio_el, &empty);
 		opclass = &empty;
 	}
 

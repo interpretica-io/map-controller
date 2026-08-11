@@ -687,6 +687,27 @@ void wifi_opclass_set_preferences(struct wifi_radio_opclass *opclass, uint8_t pr
 	}
 }
 
+void wifi_opclass_set_pref_least(struct wifi_radio_opclass *opclass)
+{
+	struct wifi_radio_opclass_entry *entry;
+	struct wifi_radio_opclass_channel *channel;
+	int i, j;
+
+	for (i = 0; i < opclass->num_opclass; i++) {
+		entry = &opclass->opclass[i];
+
+		for (j = 0; j < entry->num_channel; j++) {
+			channel = &entry->channel[j];
+
+			/* keep Non-operable channels Non-operable */
+			if ((channel->preference & CHANNEL_PREF_MASK) == WIFI_RADIO_OPCLASS_NON_OPERABLE)
+				continue;
+
+			channel->preference = WIFI_RADIO_OPCLASS_LEAST_PREFERRED;
+		}
+	}
+}
+
 static struct wifi_radio_opclass_channel *
 _wifi_opclass_get_higest_preference(struct wifi_radio_opclass *opclass,
 				    int req_bandwidth,

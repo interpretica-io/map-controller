@@ -196,6 +196,15 @@ void cntlr_radio_pref_opclass_set_pref(struct wifi_radio_element *radio, uint8_t
 	wifi_opclass_id_set_preferences(&radio->pref_opclass, id, preference);
 }
 
+void cntlr_radio_pref_opclass_base(struct wifi_radio_element *radio,
+				   struct wifi_radio_opclass *out)
+{
+	if (radio->pref_opclass.num_opclass)
+		memcpy(out, &radio->pref_opclass, sizeof(*out));
+	else
+		memcpy(out, &radio->supp_opclass, sizeof(*out));
+}
+
 void cntlr_radio_cur_opclass_dump(struct wifi_radio_element *radio)
 {
 	wifi_opclass_dump(&radio->cur_opclass, "dev_cur_opclass", radio->macaddr);
@@ -1061,9 +1070,11 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 			ctrl_channel = acs_params.best_channel;
 		}
 
-		/* Build opclass we would like to send */
-		memcpy(&req_opclass, &r->radio_el->supp_opclass, sizeof(req_opclass));
-		wifi_opclass_set_preferences(&req_opclass, 0x0);
+		/* Build opclass we would like to send: start from the Agent's
+		 * reported preferences, lowest to highest preferred score.
+		 * Non-selected channels remain valid fallbacks. */
+		cntlr_radio_pref_opclass_base(r->radio_el, &req_opclass);
+		wifi_opclass_set_pref_least(&req_opclass);
 
 		if (wifi_radio_opclass_update_channel(&req_opclass,
 						      wifi_band_to_freqband(r->radio_el->band),

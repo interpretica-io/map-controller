@@ -37,6 +37,7 @@ enum wifi_bsstype {
 };
 
 #define WIFI_RADIO_OPCLASS_MOST_PREFERRED    15 << 4
+#define WIFI_RADIO_OPCLASS_LEAST_PREFERRED   1 << 4   /* lowest *operable* score */
 #define WIFI_RADIO_OPCLASS_NON_OPERABLE      0
 
 enum wifi_radio_opclass_dfs {
