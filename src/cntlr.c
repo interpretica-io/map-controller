@@ -1538,6 +1538,24 @@ int cntlr_sync_dyn_controller_config(struct controller *c, uint8_t *agent)
 }
 #endif
 
+/* acs_time takes precedence: the periodic timer is only used without it */
+static void cntlr_acs_timers_update(struct controller *c)
+{
+	bool periodic = c->cfg.acs && c->cfg.acs_timeout &&
+			!c->cfg.num_acs_time;
+
+	cntlr_acs_time_schedule(c);
+
+	if (!periodic) {
+		timer_del(&c->acs);
+		return;
+	}
+
+	/* resync runs on node events, re-arming would push the interval out */
+	if (!timer_pending(&c->acs))
+		timer_set(&c->acs, c->cfg.acs_timeout * 1000);
+}
+
 bool cntlr_resync_config(struct controller *c, bool reload)
 {
 	uint32_t diff;
@@ -1557,6 +1575,8 @@ bool cntlr_resync_config(struct controller *c, bool reload)
 
 	if (reload)
 		cntlr_check_config_diff(c, diff);
+
+	cntlr_acs_timers_update(c);
 
 #ifdef CONTROLLER_SYNC_DYNAMIC_CNTLR_CONFIG
 	/* in dyn-controller mode, sync controller's config in network */
@@ -1820,7 +1840,7 @@ static void cntlr_acs_run(atimer_t *t)
 	dbg("acs timeout - run recalc\n");
 	cntlr_acs_recalc(c);
 
-	if (c->cfg.acs && c->cfg.acs_timeout)
+	if (c->cfg.acs && c->cfg.acs_timeout && !c->cfg.num_acs_time)
 		timer_set(&c->acs, c->cfg.acs_timeout * 1000);
 }
 
@@ -2167,6 +2187,8 @@ void run_controller(void *opts)
 #endif
 
 	memcpy(&c->log, lopts, sizeof(*lopts));
+	timer_init(&c->acs, cntlr_acs_run);
+	cntlr_acs_time_init(c);
 	cntlr_config_defaults(c, &c->cfg);
 	cntlr_resync_config(c, false);
 
@@ -2243,7 +2265,6 @@ void run_controller(void *opts)
 	timer_init(&c->radar_timer, cntlr_radar_exit);
 	timer_init(&c->signal_handler, cntlr_signal_periodic_run);
 	timer_init(&c->query_nodes, cntlr_query_nodes);
-	timer_init(&c->acs, cntlr_acs_run);
 	timer_init(&c->steer_sched_timer, cntlr_steer_sched_run);
 	timer_init(&c->son_timer, cntlr_son_timer_cb);
 
@@ -2252,9 +2273,6 @@ void run_controller(void *opts)
 	timer_set(&c->discovery_timer, 0);
 	timer_set(&c->signal_handler, 5 * 1000);
 	timer_set(&c->query_nodes, 60 * 1000);
-
-	if (c->cfg.acs && c->cfg.acs_timeout)
-		timer_set(&c->acs, c->cfg.acs_timeout * 1000);
 
 	c->evh.cb = cntlr_event_handler;
 	ubus_register_event_handler(ctx, &c->evh, "ubus.object.*");

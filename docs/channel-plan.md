@@ -121,6 +121,12 @@ The ACS process automatically triggers recalculation under these conditions:
 - **Example**: `'3h'` triggers ACS every 3 hours regardless of metrics
 - **Use case**: Periodic reassessment in stable environments
 
+#### **`acs_time`** (default: unset)
+- **Purpose**: Run ACS at fixed times of day, e.g. overnight
+- **Format**: `HH:MM`, repeatable as a UCI list
+- **When set**: A recalculation starts at each configured time and runs to completion. The metric-driven trigger and `acs_timeout` are suppressed, so ACS runs only on schedule. An explicit `ubus call map.controller trigger_acs` still runs at any time
+- **Note**: Requires a synced clock — if the time is not set, the schedule is retried every 60s
+
 #### **`acs_skip_downstream`** (default: 0)
 - **Purpose**: Keep a radio on its channel while it carries a downstream device
 - **When enabled**: A radio with a repeater associated to one of its backhaul BSSs is excluded from channel selection

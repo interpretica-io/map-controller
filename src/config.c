@@ -1324,6 +1324,32 @@ static int cntlr_config_get_steer_policy(struct controller_config *cc,
 	return 0;
 }
 
+/* "HH:MM" into minutes since midnight */
+static int time_of_day_to_mins(const char *val, int *mins)
+{
+	char *endptr = NULL;
+	long hour, min;
+
+	errno = 0;
+	hour = strtol(val, &endptr, 10);
+	if (errno || endptr == val || *endptr != ':')
+		return -1;
+
+	val = endptr + 1;
+
+	errno = 0;
+	min = strtol(val, &endptr, 10);
+	if (errno || endptr == val || *endptr != '\0')
+		return -1;
+
+	if (hour < 0 || hour > 23 || min < 0 || min > 59)
+		return -1;
+
+	*mins = hour * 60 + min;
+
+	return 0;
+}
+
 static int cntlr_config_get_channel_plan(struct controller_config *c,
 					 struct uci_section *s)
 {
@@ -1335,6 +1361,7 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH,
 		CNTLR_CHANNEL_PLAN_ACS_SCAN_BEFORE_RECALC,
 		CNTLR_CHANNEL_PLAN_ACS_SKIP_DOWNSTREAM,
+		CNTLR_CHANNEL_PLAN_ACS_TIME,
 		CNTLR_CHANNEL_PLAN_BGCAC,
 		NUM_CNTLR_CHANNEL_PLAN_ATTRS
 	};
@@ -1348,6 +1375,9 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		[CNTLR_CHANNEL_PLAN_ACS_SKIP_DOWNSTREAM] = {
 			.name = "acs_skip_downstream",
 			.type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_TIME] = {
+			.name = "acs_time",
+			.type = UCI_TYPE_LIST },
 		[CNTLR_CHANNEL_PLAN_BGCAC] = { .name = "preclear_dfs", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_CHANNEL_PLAN_ATTRS];
@@ -1423,6 +1453,29 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		}
 	} else {
 		c->acs_skip_downstream = false;
+	}
+
+	c->num_acs_time = 0;
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_TIME]) {
+		struct uci_element *e;
+
+		uci_foreach_element(&tb[CNTLR_CHANNEL_PLAN_ACS_TIME]->v.list,
+				    e) {
+			int mins;
+
+			if (c->num_acs_time >= ACS_TIME_MAXNUM) {
+				err("%s: too many acs_time\n", __func__);
+				break;
+			}
+
+			if (time_of_day_to_mins(e->name, &mins)) {
+				err("%s: invalid acs_time '%s', ignored\n",
+				    __func__, e->name);
+				continue;
+			}
+
+			c->acs_time[c->num_acs_time++] = mins;
+		}
 	}
 
 	if (tb[CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH]) {

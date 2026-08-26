@@ -756,6 +756,64 @@ uint8_t cntrl_acs_radio_ctrl_channel(struct wifi_radio_element *radio, uint8_t o
 					  ARRAY_SIZE(chan->ctrl_channels));
 }
 
+static int cntlr_acs_secs_to_next(struct controller *cntlr)
+{
+	time_t now = time(NULL);
+	struct tm tm = {};
+	int best = -1;
+	int secs;
+	int i;
+
+	if (!localtime_r(&now, &tm) || tm.tm_year < (2020 - 1900))
+		return -1;
+
+	secs = tm.tm_hour * 3600 + tm.tm_min * 60 + tm.tm_sec;
+
+	for (i = 0; i < cntlr->cfg.num_acs_time; i++) {
+		int delta = cntlr->cfg.acs_time[i] * 60 - secs;
+
+		if (delta <= 0)
+			delta += 24 * 60 * 60;
+
+		if (best < 0 || delta < best)
+			best = delta;
+	}
+
+	return best;
+}
+
+void cntlr_acs_time_schedule(struct controller *cntlr)
+{
+	int secs;
+
+	if (!cntlr->cfg.acs || !cntlr->cfg.num_acs_time) {
+		timer_del(&cntlr->acs_time);
+		return;
+	}
+
+	secs = cntlr_acs_secs_to_next(cntlr);
+	if (secs < 0)
+		secs = 60;
+
+	cntlr_dbg(LOG_CHANNEL, "%s: next acs run in %d seconds\n",
+		  __func__, secs);
+	timer_set(&cntlr->acs_time, secs * 1000);
+}
+
+static void cntlr_acs_time_run(atimer_t *t)
+{
+	struct controller *c = container_of(t, struct controller, acs_time);
+
+	cntlr_acs_recalc(c);
+	cntlr_acs_time_schedule(c);
+}
+
+void cntlr_acs_time_init(struct controller *cntlr)
+{
+	timer_init(&cntlr->acs_time, cntlr_acs_time_run);
+	cntlr_acs_time_schedule(cntlr);
+}
+
 static bool cntlr_acs_radio_has_bsta_downstream(struct netif_radio *radio)
 {
 	struct netif_iface *bss = NULL;
@@ -774,7 +832,8 @@ static bool cntlr_acs_radio_has_bsta_downstream(struct netif_radio *radio)
 	return false;
 }
 
-static bool cntlr_acs_radio_is_bsta_connected(struct controller *cntlr, struct netif_radio *radio)
+static bool cntlr_acs_radio_has_bsta_link(struct controller *cntlr,
+					  struct netif_radio *radio)
 {
 	struct sta *sta;
 
@@ -838,12 +897,12 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 		goto out;
 	}
 
-	if (cntlr_acs_radio_is_bsta_connected(node->cntlr, rd)) {
+	if (cntlr_acs_radio_has_bsta_link(node->cntlr, rd)) {
 		/*
 		 * Node is leaf with active wifi backhaul. In such leaf should
 		 * simple follow parent node. Skip channel switch request.
 		 */
-		cntlr_dbg(LOG_CHANNEL, "acs radio " MACFMT " - skip switch - bsta connected\n",
+		cntlr_dbg(LOG_CHANNEL, "acs radio " MACFMT " - skip switch - bsta link\n",
 			  MAC2STR(radio->macaddr));
 
 		params->status = ACS_RECALC_STATUS_BSTA_CONNECTED;
@@ -1146,8 +1205,8 @@ static void cntlr_radio_acs_timer(atimer_t *t)
 		return;
 	}
 
-	if (cntlr_acs_radio_is_bsta_connected(c, r)) {
-		cntlr_dbg(LOG_CHANNEL, "acs timer recalc (bsta connected) " MACFMT " " MACFMT "\n",
+	if (cntlr_acs_radio_has_bsta_link(c, r)) {
+		cntlr_dbg(LOG_CHANNEL, "acs timer recalc (bsta link) " MACFMT " " MACFMT "\n",
 			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
 		last_acs->status = ACS_RECALC_STATUS_BSTA_CONNECTED;
 		timestamp_update(&last_acs->entry_time);
@@ -1795,6 +1854,10 @@ void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
 
 	/* Store data for future use/compare */
 	if (!cntlr_acs_radio_add_and_check_metrics(r, anpi, obss, tx, rx))
+		return;
+
+	/* running on a schedule, ignore what the metrics say */
+	if (n->cntlr->cfg.num_acs_time)
 		return;
 
 	/* Smth changed in current channel noise/busy */

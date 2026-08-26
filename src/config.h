@@ -281,6 +281,9 @@ struct controller_config {
 	bool acs_highest_bandwidth;
 	bool acs_scan_before_recalc;
 	bool acs_skip_downstream;
+#define ACS_TIME_MAXNUM 8
+	int acs_time[ACS_TIME_MAXNUM];
+	int num_acs_time;
 	bool dfs_cleanup;
 #define MAX_STALE_STA_TIMEOUT (30 * 86400) /* max timeout can now be 30 days */
 #define ULOOP_MAX_TIMEOUT (24 * 86400) /* uloop max timeout is 24days due to int32 limit */

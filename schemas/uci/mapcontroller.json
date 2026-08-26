@@ -145,6 +145,13 @@
                     "description": "Skip DFS channels when selecting best channel during ACS"
                 },
                 {
+                    "name": "acs_time",
+                    "type": "list",
+                    "required": "no",
+                    "default": "",
+                    "description": "Times of day to run ACS, as HH:MM. May be repeated. When set, ACS runs only at these times"
+                },
+                {
                     "name": "acs_skip_downstream",
                     "type": "boolean",
                     "required": "no",
