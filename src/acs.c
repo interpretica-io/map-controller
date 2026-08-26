@@ -756,9 +756,31 @@ uint8_t cntrl_acs_radio_ctrl_channel(struct wifi_radio_element *radio, uint8_t o
 					  ARRAY_SIZE(chan->ctrl_channels));
 }
 
+static bool cntlr_acs_radio_has_bsta_downstream(struct netif_radio *radio)
+{
+	struct netif_iface *bss = NULL;
+
+	list_for_each_entry(bss, &radio->iflist, list) {
+		if (!bss->bss || !bss->bss->is_bbss || !bss->bss->num_stations)
+			continue;
+
+		cntlr_dbg(LOG_CHANNEL,
+			  "%s: acs radio " MACFMT " bbss has %u sta\n",
+			  __func__, MAC2STR(radio->radio_el->macaddr),
+			  bss->bss->num_stations);
+		return true;
+	}
+
+	return false;
+}
+
 static bool cntlr_acs_radio_is_bsta_connected(struct controller *cntlr, struct netif_radio *radio)
 {
 	struct sta *sta;
+
+	if (cntlr->cfg.acs_skip_downstream &&
+	    cntlr_acs_radio_has_bsta_downstream(radio))
+		return true;
 
 	sta = cntlr_find_sta(cntlr->sta_table, radio->radio_el->bsta.macaddr);
 	if (!sta || !sta->is_bsta || sta->state != STA_CONNECTED)

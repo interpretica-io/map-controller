@@ -1334,6 +1334,7 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		CNTLR_CHANNEL_PLAN_ACS_PREVENT_CAC,
 		CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH,
 		CNTLR_CHANNEL_PLAN_ACS_SCAN_BEFORE_RECALC,
+		CNTLR_CHANNEL_PLAN_ACS_SKIP_DOWNSTREAM,
 		CNTLR_CHANNEL_PLAN_BGCAC,
 		NUM_CNTLR_CHANNEL_PLAN_ATTRS
 	};
@@ -1344,6 +1345,9 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		[CNTLR_CHANNEL_PLAN_ACS_PREVENT_CAC] = { .name = "acs_prevent_cac", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH] = { .name = "acs_highest_bandwidth", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_SCAN_BEFORE_RECALC] = { .name = "acs_scan_before_recalc", .type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_SKIP_DOWNSTREAM] = {
+			.name = "acs_skip_downstream",
+			.type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_BGCAC] = { .name = "preclear_dfs", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_CHANNEL_PLAN_ATTRS];
@@ -1404,6 +1408,21 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		}
 	} else {
 		c->acs_prevent_cac = true;
+	}
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_SKIP_DOWNSTREAM]) {
+		const char *val =
+			tb[CNTLR_CHANNEL_PLAN_ACS_SKIP_DOWNSTREAM]->v.string;
+
+		errno = 0;
+		c->acs_skip_downstream = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0') {
+			err("%s: Error parsing skip_downstream value: %s\n",
+			    __func__, val);
+			return -1;
+		}
+	} else {
+		c->acs_skip_downstream = false;
 	}
 
 	if (tb[CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH]) {

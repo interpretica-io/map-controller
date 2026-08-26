@@ -121,6 +121,11 @@ The ACS process automatically triggers recalculation under these conditions:
 - **Example**: `'3h'` triggers ACS every 3 hours regardless of metrics
 - **Use case**: Periodic reassessment in stable environments
 
+#### **`acs_skip_downstream`** (default: 0)
+- **Purpose**: Keep a radio on its channel while it carries a downstream device
+- **When enabled**: A radio with a repeater associated to one of its backhaul BSSs is excluded from channel selection
+- **Use case**: Favour backhaul stability over interference avoidance
+
 #### **`acs_highest_bandwidth`** (default: 0)
 - **Purpose**: Bandwidth optimization strategy  
 - **When enabled**: Controller selects maximum supported bandwidth when DFS channels are available

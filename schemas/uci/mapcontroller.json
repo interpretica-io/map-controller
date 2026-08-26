@@ -145,6 +145,13 @@
                     "description": "Skip DFS channels when selecting best channel during ACS"
                 },
                 {
+                    "name": "acs_skip_downstream",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": false,
+                    "description": "Skip channel switch on a radio that has a downstream device connected to one of its backhaul BSSs"
+                },
+                {
                     "name": "acs_prevent_cac",
                     "type": "boolean",
                     "required": "no",
