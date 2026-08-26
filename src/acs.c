@@ -793,7 +793,7 @@ void cntlr_acs_time_schedule(struct controller *cntlr)
 
 	secs = cntlr_acs_secs_to_next(cntlr);
 	if (secs < 0)
-		secs = 60;
+		secs = 60;	/* clock not set yet, look again shortly */
 
 	cntlr_dbg(LOG_CHANNEL, "%s: next acs run in %d seconds\n",
 		  __func__, secs);
@@ -837,7 +837,7 @@ static bool cntlr_acs_radio_has_bsta_link(struct controller *cntlr,
 {
 	struct sta *sta;
 
-	if (cntlr->cfg.acs_skip_downstream &&
+	if (cntlr->cfg.acs_prevent_bh_switch &&
 	    cntlr_acs_radio_has_bsta_downstream(radio))
 		return true;
 

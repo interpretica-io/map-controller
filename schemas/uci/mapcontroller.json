@@ -152,7 +152,7 @@
                     "description": "Times of day to run ACS, as HH:MM. May be repeated. When set, ACS runs only at these times"
                 },
                 {
-                    "name": "acs_skip_downstream",
+                    "name": "acs_prevent_bh_switch",
                     "type": "boolean",
                     "required": "no",
                     "default": false,

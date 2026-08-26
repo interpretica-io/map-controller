@@ -280,7 +280,7 @@ struct controller_config {
 	bool acs_prevent_cac;
 	bool acs_highest_bandwidth;
 	bool acs_scan_before_recalc;
-	bool acs_skip_downstream;
+	bool acs_prevent_bh_switch;
 #define ACS_TIME_MAXNUM 8
 	int acs_time[ACS_TIME_MAXNUM];
 	int num_acs_time;
