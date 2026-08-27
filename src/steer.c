@@ -444,6 +444,12 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 	cntlr_trace(LOG_STEER, "%s: for " MACFMT", and cmdu = %s\n", __func__,
 		    MAC2STR(s->macaddr), map_cmdu_type2str(rxcmdu_type));
 
+	if (is_sta_in_controller_btm_exclude(c, s->macaddr)) {
+		cntlr_dbg(LOG_STEER, "%s: " MACFMT " steer excluded\n",
+			  __func__, MAC2STR(s->macaddr));
+		return;
+	}
+
 	list_for_each_entry(sc, &c->sclist, list) {
 		struct steer_sta *ss = s->steer_data;
 		int ret;
