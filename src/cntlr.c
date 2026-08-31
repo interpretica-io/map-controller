@@ -1066,6 +1066,9 @@ int cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_a
 	const struct bh_topology_dev *dev;
 	uint32_t est_thput = UINT32_MAX;
 
+	if (!is_topology_valid(&c->topology))
+		return -1;
+
 	dev = topology_find_device(&c->topology, node_almacaddr);
 	if (!dev)
 		return -1;

@@ -22,6 +22,8 @@
 #include "cntlr_ubus.h"
 #include "cntlr_events.h"
 
+static void clear_backhaul_tree_relations(struct list_head *bh_topo_dev_list);
+
 static bool is_wifi(uint16_t media_type)
 {
 	return (media_type >> 8) == 1;
@@ -94,6 +96,8 @@ void topology_remove_device(struct bh_topology_data *topology, const uint8_t *al
 
 			topology->num_devs--;
 			topology->valid = false;
+
+			clear_backhaul_tree_relations(&topology->dev_list);
 		}
 	}
 }
