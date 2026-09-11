@@ -76,6 +76,37 @@ struct radio_policy *cntlr_get_radio_policy(struct controller_config *cfg, uint8
 	return NULL;
 }
 
+enum acs_wl_band {
+	ACS_WL_2G = 0,
+	ACS_WL_5G,
+	ACS_WL_6G,
+};
+
+bool cntlr_acs_channel_allowed(struct controller_config *cfg,
+			       enum wifi_band band, uint8_t channel)
+{
+	int idx;
+
+	switch (band) {
+	case BAND_2:
+		idx = ACS_WL_2G;
+		break;
+	case BAND_5:
+		idx = ACS_WL_5G;
+		break;
+	case BAND_6:
+		idx = ACS_WL_6G;
+		break;
+	default:
+		return true;
+	}
+
+	if (!cfg->acs_channels_num[idx])
+		return true;
+
+	return cfg->acs_channel_allowed[idx][channel];
+}
+
 #if (EASYMESH_VERSION > 2)
 struct dpp_controller_cfg *get_dpp_controller_by_band(struct controller_config *c,
 		enum wifi_band band)
@@ -1350,6 +1381,49 @@ static int time_of_day_to_mins(const char *val, int *mins)
 	return 0;
 }
 
+/* Parse a "channels" list like "1 6 11" or "36-64" into a white list */
+static int parse_channels_option(const char *chans, bool allowed[256])
+{
+	int count = 0;
+
+	memset(allowed, 0, 256 * sizeof(bool));
+	if (!chans)
+		return 0;
+
+	while (*chans) {
+		int lo, hi, n = 0, i;
+
+		if (*chans == ' ' || *chans == '\t') {
+			chans++;
+			continue;
+		}
+
+		if (sscanf(chans, "%d-%d%n", &lo, &hi, &n) == 2 && n > 0) {
+			/* inclusive range "lo-hi" */
+		} else if (sscanf(chans, "%d%n", &lo, &n) == 1 && n > 0) {
+			hi = lo;
+		} else {
+			/* skip an unparsable character to guarantee progress */
+			chans++;
+			continue;
+		}
+		chans += n;
+
+		if (lo < 0)
+			lo = 0;
+		if (hi > 255)
+			hi = 255;
+		for (i = lo; i <= hi; i++) {
+			if (!allowed[i]) {
+				allowed[i] = true;
+				count++;
+			}
+		}
+	}
+
+	return count;
+}
+
 static int cntlr_config_get_channel_plan(struct controller_config *c,
 					 struct uci_section *s)
 {
@@ -1363,6 +1437,9 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		CNTLR_CHANNEL_PLAN_ACS_PREVENT_BH,
 		CNTLR_CHANNEL_PLAN_ACS_TIME,
 		CNTLR_CHANNEL_PLAN_BGCAC,
+		CNTLR_CHANNEL_PLAN_ACS_CHANNELS_2G,
+		CNTLR_CHANNEL_PLAN_ACS_CHANNELS_5G,
+		CNTLR_CHANNEL_PLAN_ACS_CHANNELS_6G,
 		NUM_CNTLR_CHANNEL_PLAN_ATTRS
 	};
 	const struct uci_parse_option opts[NUM_CNTLR_CHANNEL_PLAN_ATTRS] = {
@@ -1379,6 +1456,15 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 			.name = "acs_time",
 			.type = UCI_TYPE_LIST },
 		[CNTLR_CHANNEL_PLAN_BGCAC] = { .name = "preclear_dfs", .type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_CHANNELS_2G] = {
+			.name = "acs_channels_2g",
+			.type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_CHANNELS_5G] = {
+			.name = "acs_channels_5g",
+			.type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_CHANNELS_6G] = {
+			.name = "acs_channels_6g",
+			.type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_CNTLR_CHANNEL_PLAN_ATTRS];
 	char *endptr = NULL;
@@ -1519,6 +1605,34 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		}
 	} else {
 		c->dfs_cleanup = false;
+	}
+
+	c->acs_channels_num[ACS_WL_2G] = 0;
+	c->acs_channels_num[ACS_WL_5G] = 0;
+	c->acs_channels_num[ACS_WL_6G] = 0;
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_CHANNELS_2G]) {
+		const char *val =
+			tb[CNTLR_CHANNEL_PLAN_ACS_CHANNELS_2G]->v.string;
+		bool *wl = c->acs_channel_allowed[ACS_WL_2G];
+
+		c->acs_channels_num[ACS_WL_2G] = parse_channels_option(val, wl);
+	}
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_CHANNELS_5G]) {
+		const char *val =
+			tb[CNTLR_CHANNEL_PLAN_ACS_CHANNELS_5G]->v.string;
+		bool *wl = c->acs_channel_allowed[ACS_WL_5G];
+
+		c->acs_channels_num[ACS_WL_5G] = parse_channels_option(val, wl);
+	}
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_CHANNELS_6G]) {
+		const char *val =
+			tb[CNTLR_CHANNEL_PLAN_ACS_CHANNELS_6G]->v.string;
+		bool *wl = c->acs_channel_allowed[ACS_WL_6G];
+
+		c->acs_channels_num[ACS_WL_6G] = parse_channels_option(val, wl);
 	}
 
 	return 0;

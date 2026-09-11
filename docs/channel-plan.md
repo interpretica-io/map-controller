@@ -112,6 +112,8 @@ The ACS process automatically triggers recalculation under these conditions:
             option acs_skip_dfs '0'
             option acs_prevent_cac '1'
             option acs_scan_before_recalc '1'
+            option acs_channels_2g '1 6 11'
+            option acs_channels_5g '36-64 100-112'
 ```
 
 ### Advanced ACS Configuration Options
@@ -149,6 +151,13 @@ The ACS process automatically triggers recalculation under these conditions:
 - **When enabled**: Skips channels requiring immediate CAC (only uses pre-cleared channels)
 - **Advantage**: Maintains AP service during channel switches
 - **Implementation**: Filters out `CHANNEL_PREF_REASON_DFS_USABLE` channels
+
+#### **`acs_channels_2g`, `acs_channels_5g`, `acs_channels_6g`** (default: unset)
+- **Purpose**: Restrict ACS to an operator-defined set of channels per band
+- **Value**: A space separated list of single channels and inclusive ranges, e.g. `'1 6 11'` or `'36-64 100-112'`
+- **When set**: ACS only selects a channel from the list for that band; channels outside it are skipped during recalculation
+- **When unset (or empty)**: The band is unrestricted
+- **Note**: The list is a white list of control channels; the band is chosen by the option suffix, so channel numbers are never ambiguous between bands
 
 #### **`acs_scan_before_recalc`** (default: 1)  
 - **Purpose**: Fresh survey data collection before channel decisions

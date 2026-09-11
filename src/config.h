@@ -284,6 +284,9 @@ struct controller_config {
 #define ACS_TIME_MAXNUM 8
 	int acs_time[ACS_TIME_MAXNUM];
 	int num_acs_time;
+#define ACS_WL_NUM_BANDS 3
+	int acs_channels_num[ACS_WL_NUM_BANDS];
+	bool acs_channel_allowed[ACS_WL_NUM_BANDS][256];
 	bool dfs_cleanup;
 #define MAX_STALE_STA_TIMEOUT (30 * 86400) /* max timeout can now be 30 days */
 #define ULOOP_MAX_TIMEOUT (24 * 86400) /* uloop max timeout is 24days due to int32 limit */
@@ -330,6 +333,8 @@ struct controller_config {
 
 struct node_policy *cntlr_get_node_policy(struct controller_config *cfg, uint8_t *agent);
 struct radio_policy *cntlr_get_radio_policy(struct controller_config *cfg, uint8_t *radio_mac);
+bool cntlr_acs_channel_allowed(struct controller_config *cfg,
+			       enum wifi_band band, uint8_t channel);
 
 struct dpp_controller_cfg *get_dpp_controller_by_band(struct controller_config *c,
 		enum wifi_band band);

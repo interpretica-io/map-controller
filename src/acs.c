@@ -864,6 +864,7 @@ static void cntrl_acs_radio_common_opclass(struct controller *cntlr, struct neti
 int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, struct acs_params *params)
 {
 	struct wifi_radio_element *radio = rd->radio_el;
+	struct controller_config *cfg = &node->cntlr->cfg;
 	struct wifi_radio_opclass common_opclass = {};
 	struct acs_params acs_params[64] = {};
 	struct wifi_radio_opclass_entry *entry;
@@ -937,6 +938,10 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 			if (reas == CHANNEL_PREF_REASON_REG_DISALLOWED)
 				continue;
 
+			/* Skip channels outside the ACS white list */
+			if (!cntlr_acs_channel_allowed(cfg, radio->band, chan))
+				continue;
+
 			/* Current channel preference */
 			if (chan == params->best_channel)
 				pref_cur = pref;
@@ -955,7 +960,7 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 			/* If background CAC supported and enabled - wait background CAC complete */
 			if (radio->bgcac_supported &&
 			    reas == CHANNEL_PREF_REASON_DFS_USABLE &&
-			    node->cntlr->cfg.dfs_cleanup)
+			    cfg->dfs_cleanup)
 				continue;
 
 			if (WARN_ON(acs_params_num >= ARRAY_SIZE(acs_params)))
