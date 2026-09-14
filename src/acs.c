@@ -18,6 +18,7 @@
 #include "cntlr.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_map.h"
+#include "topology.h"
 #include "utils/debug.h"
 #include "utils/utils.h"
 #include "wifi_dataelements.h"
@@ -848,17 +849,138 @@ static bool cntlr_acs_radio_has_bsta_link(struct controller *cntlr,
 	return true;
 }
 
+/* Take the per-channel minimum preference of 'out' and 'peer' into 'out'. */
+static void cntlr_acs_opclass_min(struct wifi_radio_opclass *out,
+				  struct wifi_radio_opclass *peer)
+{
+	int i, j;
+
+	for (i = 0; i < out->num_opclass; i++) {
+		struct wifi_radio_opclass_entry *e = &out->opclass[i];
+		struct wifi_radio_opclass_entry *pe;
+
+		pe = wifi_opclass_find_entry(peer, e->id);
+		if (!pe)
+			continue;
+
+		for (j = 0; j < e->num_channel; j++) {
+			struct wifi_radio_opclass_channel *c = &e->channel[j];
+			struct wifi_radio_opclass_channel *pc;
+			uint8_t cur, pp;
+
+			pc = wifi_opclass_find_channel(pe, c->channel);
+			if (!pc)
+				continue;
+
+			cur = (c->preference & CHANNEL_PREF_MASK) >> 4;
+			pp = (pc->preference & CHANNEL_PREF_MASK) >> 4;
+			if (pp < cur) {
+				c->preference &= CHANNEL_PREF_REASON;
+				c->preference |= pp << 4;
+			}
+		}
+	}
+}
+
+/* Band of dev's Wi-Fi hop to its parent, or -1 if unknown. */
+static int cntlr_bh_hop_band(struct controller *cntlr,
+			     const struct bh_topology_dev *dev)
+{
+	const struct local_iface *pi = dev->bh.parent_iface;
+	struct netif_radio *pr;
+
+	if (!pi)
+		return -1;
+
+	pr = cntlr_find_radio_with_bssid(cntlr, (uint8_t *)pi->macaddr);
+
+	return (pr && pr->radio_el) ? (int)pr->radio_el->band : -1;
+}
+
+/* True if n reaches rd's node over an unbroken same-band Wi-Fi chain. */
+static bool cntlr_node_downstream_of_radio(struct controller *cntlr,
+					   struct netif_radio *rd,
+					   struct node *n)
+{
+	const uint8_t *up = rd->agent->almacaddr;
+	const struct bh_topology_dev *dev;
+	int band = rd->radio_el->band;
+	int hop;
+
+	if (!is_topology_valid(&cntlr->topology))
+		return false;
+
+	dev = topology_find_device(&cntlr->topology, n->almacaddr);
+	if (!dev)
+		return false;
+
+	while (dev->bh.parent) {
+		if (!dev->bh.own_iface ||
+		    !topology_media_is_wifi(dev->bh.own_iface->media_type))
+			return false;
+
+		hop = cntlr_bh_hop_band(cntlr, dev);
+		if (hop >= 0 && hop != band)
+			return false;
+
+		if (hwaddr_equal(dev->bh.parent->al_macaddr, up))
+			return true;
+		dev = dev->bh.parent;
+	}
+
+	return false;
+}
+
 static void cntrl_acs_radio_common_opclass(struct controller *cntlr, struct netif_radio *rd,
 					   struct wifi_radio_opclass *opclass)
 {
+	struct node *n = NULL;
+
 	memcpy(opclass, &rd->radio_el->pref_opclass, sizeof(*opclass));
 
 	/*
-	 * For future use just in case nodes using different supported
-	 * channels. Prevent switch to channel/opclass not supported
-	 * by leaf(s).
-	 * We could skip this step when ethernet backhaul used.
+	 * Constrain the pick to what the downstream Wi-Fi chain can share: each
+	 * such peer marks its unsupported channels non-operable, and an
+	 * ACS-active peer also lowers the common preferences toward its own.
 	 */
+	list_for_each_entry(n, &cntlr->agentlist, list) {
+		struct netif_radio *r = NULL;
+
+		/* only nodes that follow this radio's channel on its band */
+		if (!cntlr_node_downstream_of_radio(cntlr, rd, n)) {
+			cntlr_trace(LOG_CHANNEL, "acs common: skip node " MACFMT
+				    " (does not follow this radio)\n",
+				    MAC2STR(n->almacaddr));
+			continue;
+		}
+
+		list_for_each_entry(r, &n->radiolist, list) {
+			struct wifi_radio_opclass *supp, *pref;
+
+			if (!r->radio_el)
+				continue;
+			if (r->radio_el->band != rd->radio_el->band)
+				continue;
+
+			supp = &r->radio_el->supp_opclass;
+			if (supp->num_opclass)
+				wifi_opclass_mark_unsupported(opclass, supp);
+
+			pref = &r->radio_el->pref_opclass;
+			if (cntrl_radio_acs_enabled(r)) {
+				cntlr_acs_opclass_min(opclass, pref);
+				cntlr_dbg(LOG_CHANNEL, "acs common: peer " MACFMT
+					  " merged (capability + preference)\n",
+					  MAC2STR(r->radio_el->macaddr));
+			} else {
+				cntlr_dbg(LOG_CHANNEL, "acs common: peer " MACFMT
+					  " merged (capability only, pinned)\n",
+					  MAC2STR(r->radio_el->macaddr));
+			}
+		}
+	}
+
+	wifi_opclass_dump(opclass, "acs common-opclass", rd->radio_el->macaddr);
 }
 
 int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, struct acs_params *params)

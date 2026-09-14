@@ -29,6 +29,11 @@ static bool is_wifi(uint16_t media_type)
 	return (media_type >> 8) == 1;
 }
 
+bool topology_media_is_wifi(uint16_t media_type)
+{
+	return is_wifi(media_type);
+}
+
 void init_topology(struct bh_topology_data *topology)
 {
 	INIT_LIST_HEAD(&topology->dev_list);

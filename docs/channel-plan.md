@@ -241,6 +241,21 @@ Individual channel information includes:
 - `cac_methods`: Bitmask of supported CAC methods
 - `cac_time`: Required CAC duration in seconds
 
+### Shared channel across the downstream Wi-Fi chain
+
+When recalculating a radio's channel, `cntrl_acs_radio_common_opclass()` does
+not use that radio's preferences alone. It also accounts for the downstream
+radios that end up on this radio's channel: those reachable over an unbroken run
+of Wi-Fi backhaul hops on this radio's band, so the chosen channel suits all of
+them. Radios reached across a non-Wi-Fi hop, over a hop on a different band, or
+not downstream at all, and this radio's own node, are excluded.
+
+Each such peer constrains the pick two ways. Its capability marks the channels
+it cannot operate on as non-operable. Its preference, when the peer still runs
+ACS, lowers the common score of each channel to the peer's own; ACS then picks
+the highest remaining score, the best worst case across the chain. A pinned peer
+(ACS off) contributes only its capability, so it cannot drag the pick down.
+
 ### Logging Configuration
 Enable detailed channel planning logs:
 ```bash
