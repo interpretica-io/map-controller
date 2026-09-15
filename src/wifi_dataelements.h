@@ -671,7 +671,7 @@ struct wifi_radio_element {
 	int ts_combined_fronthaul;
 	int ts_combined_backhaul;
 
-	char vendor[64];			/* chipset vendor */
+	char vendor[65];			/* chipset vendor */
 	struct wifi_radio_scan_capabilities scan_caps;
 	struct wifi_radio_cac_capabilities cac_caps;
 

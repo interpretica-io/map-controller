@@ -1619,6 +1619,67 @@ static uint32_t get_supp_methods(uint8_t method)
 	return 0;
 }
 
+#if (EASYMESH_VERSION >= 3)
+static void cntlr_parse_device_inventory(struct controller *c, struct tlv *t)
+{
+	uint8_t *data = (uint8_t *)t->data;
+	uint16_t len = tlv_length(t);
+	uint16_t offset = 0;
+	uint8_t num_radio;
+	int i;
+
+	/* serial number, software version and execution env are skipped */
+	for (i = 0; i < 3; i++) {
+		if (offset >= len)
+			return;
+
+		offset += 1 + data[offset];
+	}
+
+	if (offset >= len)
+		return;
+
+	num_radio = data[offset++];
+
+	for (i = 0; i < num_radio; i++) {
+		struct device_inventory_radio *ir;
+		struct netif_radio *r;
+		int lcv;
+
+		if (offset + sizeof(*ir) > len)
+			return;
+
+		ir = (struct device_inventory_radio *)&data[offset];
+		offset += sizeof(*ir);
+
+		if (offset + ir->lcv > len)
+			return;
+
+		offset += ir->lcv;
+
+		r = cntlr_find_radio(c, ir->ruid);
+		if (!r)
+			continue;
+
+		lcv = ir->lcv;
+		if (lcv > (int)sizeof(r->radio_el->vendor) - 1)
+			lcv = sizeof(r->radio_el->vendor) - 1;
+
+		memcpy(r->radio_el->vendor, ir->cv, lcv);
+		r->radio_el->vendor[lcv] = '\0';
+
+		cntlr_dbg(LOG_CHANNEL, "radio " MACFMT " chipset vendor '%s'\n",
+			  MAC2STR(ir->ruid), r->radio_el->vendor);
+
+		if (c->cfg.acs && !cntlr_acs_chip_is_allowed(c, r->radio_el->vendor)) {
+			cntlr_info(LOG_CHANNEL, "acs off - radio " MACFMT " chipset '%s' listed in acs_disable_chipset\n",
+				   MAC2STR(ir->ruid), r->radio_el->vendor);
+			cntlr_config_acs_disable(&c->cfg);
+		}
+	}
+}
+#endif
+
 static int cntlr_parse_radio_cac_caps(struct controller *c, struct node *n, struct tlv *t)
 {
 	struct tlv_cac_cap *p = (struct tlv_cac_cap *) t->data;
@@ -1851,6 +1912,12 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	/* CAC capabilities */
 	if (tv[AP_CAPABILITY_REPORT_CAC_CAPABILITY_IDX][0])
 		cntlr_parse_radio_cac_caps(c, n, tv[AP_CAPABILITY_REPORT_CAC_CAPABILITY_IDX][0]);
+
+#if (EASYMESH_VERSION >= 3)
+	if (tv[AP_CAPABILITY_REPORT_DEVICE_INVENTORY_IDX][0])
+		cntlr_parse_device_inventory(c,
+				tv[AP_CAPABILITY_REPORT_DEVICE_INVENTORY_IDX][0]);
+#endif
 
 	return 0;
 }

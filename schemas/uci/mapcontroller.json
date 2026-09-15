@@ -152,6 +152,13 @@
                     "description": "Times of day to run ACS, as HH:MM. May be repeated. When set, ACS runs only at these times"
                 },
                 {
+                    "name": "acs_disable_chipset",
+                    "type": "list",
+                    "required": "no",
+                    "default": "0x14e4 brcm broadcom",
+                    "description": "Chipset vendor strings matched case-insensitively against the vendor each agent reports per radio in the Device Inventory TLV. When an agent matches, automatic channel selection and background CAC are disabled for the whole network, while an explicit trigger_acs or trigger_channel_clearing still runs. Defaults to '0x14e4 brcm broadcom'. A 'none' entry anywhere in the list disables the match regardless of the other entries"
+                },
+                {
                     "name": "acs_prevent_bh_switch",
                     "type": "boolean",
                     "required": "no",

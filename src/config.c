@@ -1424,6 +1424,53 @@ static int parse_channels_option(const char *chans, bool allowed[256])
 	return count;
 }
 
+static const char *acs_disable_chipset_default[] = {
+	"0x14e4", "brcm", "broadcom",
+};
+
+static void cntlr_config_acs_disable_chipset_default(struct controller_config *c)
+{
+	int num = ARRAY_SIZE(acs_disable_chipset_default);
+	int i;
+
+	if (num > ACS_DISABLE_CHIPSET_MAXNUM)
+		num = ACS_DISABLE_CHIPSET_MAXNUM;
+
+	for (i = 0; i < num; i++)
+		snprintf(c->acs_disable_chipset[i], ACS_DISABLE_CHIPSET_LEN,
+			 "%s", acs_disable_chipset_default[i]);
+
+	c->num_acs_disable_chipset = num;
+}
+
+void cntlr_config_acs_disable(struct controller_config *cfg)
+{
+	struct uci_context *ctx;
+	struct uci_ptr ptr = {0};
+
+	ctx = uci_alloc_context();
+	if (!ctx) {
+		cntlr_err(LOG_CHANNEL, "acs off in config failed - no uci context\n");
+		return;
+	}
+
+	ptr.package = "mapcontroller";
+	ptr.section = "channel_plan";
+	ptr.option = "acs";
+	ptr.value = "0";
+	if (uci_lookup_ptr(ctx, &ptr, NULL, true) != UCI_OK || !ptr.s ||
+	    uci_set(ctx, &ptr) != UCI_OK ||
+	    uci_commit(ctx, &ptr.p, false) != UCI_OK) {
+		cntlr_err(LOG_CHANNEL, "acs off in config failed - config left unchanged\n");
+		uci_free_context(ctx);
+		return;
+	}
+	uci_free_context(ctx);
+
+	cfg->acs = false;
+	cntlr_dbg(LOG_CHANNEL, "acs turned off in config\n");
+}
+
 static int cntlr_config_get_channel_plan(struct controller_config *c,
 					 struct uci_section *s)
 {
@@ -1436,6 +1483,7 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		CNTLR_CHANNEL_PLAN_ACS_SCAN_BEFORE_RECALC,
 		CNTLR_CHANNEL_PLAN_ACS_PREVENT_BH,
 		CNTLR_CHANNEL_PLAN_ACS_TIME,
+		CNTLR_CHANNEL_PLAN_ACS_DISABLE_CHIPSET,
 		CNTLR_CHANNEL_PLAN_BGCAC,
 		CNTLR_CHANNEL_PLAN_ACS_CHANNELS_2G,
 		CNTLR_CHANNEL_PLAN_ACS_CHANNELS_5G,
@@ -1454,6 +1502,9 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 			.type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_TIME] = {
 			.name = "acs_time",
+			.type = UCI_TYPE_LIST },
+		[CNTLR_CHANNEL_PLAN_ACS_DISABLE_CHIPSET] = {
+			.name = "acs_disable_chipset",
 			.type = UCI_TYPE_LIST },
 		[CNTLR_CHANNEL_PLAN_BGCAC] = { .name = "preclear_dfs", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_CHANNELS_2G] = {
@@ -1562,6 +1613,29 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 
 			c->acs_time[c->num_acs_time++] = mins;
 		}
+	}
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_DISABLE_CHIPSET]) {
+		struct uci_element *e;
+
+		c->num_acs_disable_chipset = 0;
+		uci_foreach_element(
+			&tb[CNTLR_CHANNEL_PLAN_ACS_DISABLE_CHIPSET]->v.list, e) {
+			if (!strcasecmp(e->name, "none")) {
+				c->num_acs_disable_chipset = 0;
+				break;
+			}
+
+			if (c->num_acs_disable_chipset >= ACS_DISABLE_CHIPSET_MAXNUM) {
+				err("%s: too many acs_disable_chipset\n", __func__);
+				break;
+			}
+
+			snprintf(c->acs_disable_chipset[c->num_acs_disable_chipset++],
+				 ACS_DISABLE_CHIPSET_LEN, "%s", e->name);
+		}
+	} else {
+		cntlr_config_acs_disable_chipset_default(c);
 	}
 
 	if (tb[CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH]) {

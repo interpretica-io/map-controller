@@ -287,6 +287,10 @@ struct controller_config {
 #define ACS_WL_NUM_BANDS 3
 	int acs_channels_num[ACS_WL_NUM_BANDS];
 	bool acs_channel_allowed[ACS_WL_NUM_BANDS][256];
+#define ACS_DISABLE_CHIPSET_MAXNUM 8
+#define ACS_DISABLE_CHIPSET_LEN 64
+	char acs_disable_chipset[ACS_DISABLE_CHIPSET_MAXNUM][ACS_DISABLE_CHIPSET_LEN];
+	int num_acs_disable_chipset;
 	bool dfs_cleanup;
 #define MAX_STALE_STA_TIMEOUT (30 * 86400) /* max timeout can now be 30 days */
 #define ULOOP_MAX_TIMEOUT (24 * 86400) /* uloop max timeout is 24days due to int32 limit */
@@ -351,6 +355,7 @@ bool uci_set_option(char *package_name, char *section_type,
 		char *option, char *value);
 
 uint32_t cntlr_config_reload(struct controller_config *cfg);
+void cntlr_config_acs_disable(struct controller_config *cfg);
 int cntlr_config_defaults(struct controller *c, struct controller_config *cfg);
 void cntlr_config_dump(struct controller_config *cfg);
 int cntlr_config_clean(struct controller_config *cfg);

@@ -114,6 +114,7 @@ The ACS process automatically triggers recalculation under these conditions:
             option acs_scan_before_recalc '1'
             option acs_channels_2g '1 6 11'
             option acs_channels_5g '36-64 100-112'
+            list acs_disable_chipset '0x14e4'
 ```
 
 ### Advanced ACS Configuration Options
@@ -128,6 +129,25 @@ The ACS process automatically triggers recalculation under these conditions:
 - **Format**: `HH:MM`, repeatable as a UCI list
 - **When set**: A recalculation starts at each configured time and runs to completion. The metric-driven trigger and `acs_timeout` are suppressed, so ACS runs only on schedule. An explicit `ubus call map.controller trigger_acs` still runs at any time
 - **Note**: Requires a synced clock — if the time is not set, the schedule is retried every 60s
+
+#### **`acs_disable_chipset`**
+- **Purpose**: Turn controller driven channel selection off for the whole
+  network when an agent whose chipset is listed joins, for cases where the
+  controller should not drive that agent's channel selection
+- **Format**: chipset vendor strings, repeatable as a UCI list, compared
+  case-insensitively against the vendor each agent reports per radio in the
+  Device Inventory TLV of its AP Capability Report
+- **When matched**: automatic ACS recalculation, channel selection requests
+  and background CAC are suppressed for **every** node, not just the matching
+  one
+- **Operator override**: an explicit `ubus call map.controller trigger_acs` or
+  `trigger_channel_clearing` still runs. Only the automatic triggers, the
+  periodic and scheduled recalculation, the metric-driven one and the
+  pref-report follow-up, are held back
+- **Default**: setting the list replaces the default; set it to `none` to match
+  nothing and keep ACS running regardless of who joins
+- **Note**: an agent that sends no Device Inventory TLV, or an empty chipset
+  vendor, cannot be matched and keeps ACS enabled
 
 #### **`acs_prevent_bh_switch`** (default: 0)
 - **Purpose**: Keep a radio on its channel while it carries a downstream device

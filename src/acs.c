@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <easy/easy.h>
 #include <libubox/list.h>
 #include <wifidefs.h>
@@ -436,12 +437,30 @@ static struct acs_radio_metrics *cntlr_radio_get_metrics(struct netif_radio *r)
 	return &acs->radio_metrics;
 }
 
+bool cntlr_acs_chip_is_allowed(struct controller *c, const char *vendor)
+{
+	int i;
+
+	if (vendor[0] == '\0')
+		return true;
+
+	for (i = 0; i < c->cfg.num_acs_disable_chipset; i++) {
+		if (!strcasecmp(vendor, c->cfg.acs_disable_chipset[i]))
+			return false;
+	}
+
+	return true;
+}
+
 static int cntlr_radio_acs_timer_set(struct netif_radio *r, uint32_t tmo_ms)
 {
 	struct acs *acs;
 
 	acs = r->radio_el->acs;
 	if (!acs)
+		return -1;
+
+	if (!acs->cntlr->cfg.acs)
 		return -1;
 
 	return timer_set(&acs->acs_timer, tmo_ms);
@@ -1325,6 +1344,9 @@ static void cntlr_radio_acs_timer(atimer_t *t)
 	if (!last_acs)
 		return;
 
+	if (!c->cfg.acs)
+		return;
+
 	if (last_acs->status == ACS_RECALC_STATUS_BACKOFF) {
 		cntlr_dbg(LOG_CHANNEL, "acs timer recalc (backoff) " MACFMT " " MACFMT "\n",
 			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
@@ -1745,6 +1767,13 @@ void cntlr_acs_channel_pref_report(struct node *n, struct netif_radio *r)
 	if (!acs)
 		return;
 
+	/* A pending recalc must not survive ACS being turned off. */
+	if (acs->recalc && !n->cntlr->cfg.acs) {
+		acs->recalc = false;
+		acs->scan_mid = 0xffff;
+		return;
+	}
+
 	/* ACS status update */
 	if (acs->status == ACS_RECALC_STATUS_BEST_REQUESTED ||
 	    acs->status == ACS_RECALC_STATUS_BEST_ACCEPTED) {
@@ -1807,7 +1836,8 @@ void cntlr_acs_channel_pref_report(struct node *n, struct netif_radio *r)
 	    r->radio_el->band == BAND_5 &&
 	    r->radio_el->bgcac_supported &&
 	    cac->status != ACS_CLEANUP_STATUS_REQUESTED &&
-	    cac->status != ACS_CLEANUP_STATUS_ACCEPTED) {
+	    cac->status != ACS_CLEANUP_STATUS_ACCEPTED &&
+	    n->cntlr->cfg.acs) {
 		cntlr_dbg(LOG_CHANNEL, "kick dfs cleanup " MACFMT " radio " MACFMT "\n",
 			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
 
@@ -1970,7 +2000,8 @@ void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
 	    r->radio_el->band == BAND_5 &&
 	    r->radio_el->bgcac_supported &&
 	    cac->status == ACS_CLEANUP_STATUS_NO_APS &&
-	    timestamp_elapsed_sec(&cac->entry_time) >= 30) {
+	    timestamp_elapsed_sec(&cac->entry_time) >= 30 &&
+	    n->cntlr->cfg.acs) {
 		cntlr_dbg(LOG_CHANNEL, "kick dfs cleanup (NO_APS before) " MACFMT " radio " MACFMT "\n",
 			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
 		cntlr_dfs_radio_cleanup(n, r);
