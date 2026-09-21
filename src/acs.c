@@ -1015,6 +1015,7 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 	int chan, pref, reas;
 	int pref_best = 0;
 	int pref_cur = 0;
+	uint32_t bw_best = 0;
 	uint32_t cac_time = 0;
 	int prefered[64] = {0};
 	int i, j, r;
@@ -1083,8 +1084,9 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 			if (!cntlr_acs_channel_allowed(cfg, radio->band, chan))
 				continue;
 
-			/* Current channel preference */
-			if (chan == params->best_channel)
+			/* Current channel preference, judged at its current width */
+			if (chan == params->best_channel &&
+			    (!params->best_bw || entry->bandwidth == params->best_bw))
 				pref_cur = pref;
 
 			/* Skip DFS channels if requested */
@@ -1129,11 +1131,19 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 		goto out;
 	}
 
-	cntlr_trace(LOG_CHANNEL, "acs radio " MACFMT " best pref %d vs current pref %d\n",
-	    MAC2STR(radio->macaddr), pref_best, pref_cur);
+	/* Widest bandwidth reachable among the best-preference channels */
+	for (i = 0; i < acs_params_num; i++) {
+		if (acs_params[i].best_pref == pref_best &&
+		    acs_params[i].best_bw > bw_best)
+			bw_best = acs_params[i].best_bw;
+	}
 
-	/* If current channel equal to best don't switch */
-	if (pref_cur == pref_best) {
+	cntlr_trace(LOG_CHANNEL, "acs radio " MACFMT " best pref %d bw %u vs current pref %d bw %u\n",
+	    MAC2STR(radio->macaddr), pref_best, bw_best, pref_cur, params->best_bw);
+
+	/* Keep the current channel only if it already carries the best
+	 * preference and nothing wider is available at that preference */
+	if (pref_cur == pref_best && params->best_bw >= bw_best) {
 		cntlr_dbg(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " current channel %d is the best\n",
 			   MAC2STR(node->almacaddr), MAC2STR(radio->macaddr), params->best_channel);
 
@@ -1141,9 +1151,12 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 		goto out;
 	}
 
-	/* Get random channel from best performance */
+	/* Get random channel from best performance, widest bandwidth first */
 	for (i = 0, j = 0; i < acs_params_num; i++) {
 		if (acs_params[i].best_pref != pref_best)
+			continue;
+
+		if (acs_params[i].best_bw != bw_best)
 			continue;
 
 		if (j >= ARRAY_SIZE(prefered) - 1)
@@ -1244,8 +1257,15 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 		acs_params.skip_dfs = skip_dfs;
 		acs_params.skip_dfs_not_available = prevent_cac;
 
-		/* Try best bandwidth */
-		if (highest_bandwidth && !bandwidth && !opclass) {
+		/* On 5 GHz, target the widest already-cleared bandwidth (bgcac
+		 * also counts DFS it clears in the background). */
+		if (!bandwidth && !opclass && r->radio_el->band == BAND_5) {
+			bool available_only = prevent_cac || !r->radio_el->bgcac_supported;
+
+			bw = wifi_opclass_highest_bandwidth(&r->radio_el->pref_opclass, available_only);
+			cntlr_dbg(LOG_CHANNEL, "acs node channel recalc " MACFMT " radio " MACFMT " widest bandwidth %d\n",
+				  MAC2STR(node->almacaddr), MAC2STR(r->radio_el->macaddr), bw);
+		} else if (highest_bandwidth && !bandwidth && !opclass) {
 			bw = wifi_opclass_highest_bandwidth(&r->radio_el->pref_opclass, prevent_cac);
 			cntlr_dbg(LOG_CHANNEL, "acs node channel recalc " MACFMT " radio " MACFMT " highest bandwidth %d\n",
 				  MAC2STR(node->almacaddr), MAC2STR(r->radio_el->macaddr), bw);
@@ -1274,7 +1294,7 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 				continue;
 			}
 
-			acs_params.opclass = cur_acs_params.opclass;
+			/* Leave opclass unpinned so a narrowed radio can widen again. */
 			acs_params.best_channel = cur_acs_params.best_channel;
 			acs_params.best_bw = cur_acs_params.best_bw;
 		}
