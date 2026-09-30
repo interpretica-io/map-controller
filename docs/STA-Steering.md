@@ -30,6 +30,10 @@ On startup, Controller loads the 'steer' plugins from the path `/usr/lib/mapcont
 
 See `src/README-STA-Steering.md` for more details about the steer plugins.
 
+Plugins are consulted in the order of `list plugins`. A plugin returning
+`STEER_VERDICT_EXCLUDE` blocks the steer regardless of `plugins_policy` and
+the plugins after it, so such a plugin should be listed first.
+
 
 ## Configuration
 

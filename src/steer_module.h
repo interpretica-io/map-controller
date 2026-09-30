@@ -29,7 +29,7 @@ enum steer_verdict {
 	STEER_VERDICT_OK,	/* steer STA */
 	STEER_VERDICT_MAYBE,	/* Gray zone.. Use other methods to decide */
 	STEER_VERDICT_NOK,	/* do not steer STA */
-	STEER_VERDICT_EXCLUDE,	/* exclude the STA from subsequent steering */
+	STEER_VERDICT_EXCLUDE,	/* do not steer STA; skip remaining plugins */
 };
 
 /* MBO Transition Reason Code values from Wi-Fi Agile Multiband Specification Table 18 */

@@ -510,6 +510,10 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 				return;
 
 			break;
+		case STEER_VERDICT_EXCLUDE:
+			cntlr_info(LOG_STEER, "steer of " MACFMT " excluded by plugin '%s'\n",
+				   MAC2STR(s->macaddr), sc->name);
+			return;
 		default:
 			break;
 		}
