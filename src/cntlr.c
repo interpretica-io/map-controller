@@ -1563,12 +1563,18 @@ bool cntlr_resync_config(struct controller *c, bool reload)
 {
 	uint32_t diff;
 	struct node_policy *np = NULL;
+	struct node *n = NULL;
+
+	/* reload frees all node policies; drop stale np refs first */
+	list_for_each_entry(n, &c->agentlist, list)
+		n->np = NULL;
+
+	list_for_each_entry(n, &c->devlist, list)
+		n->np = NULL;
 
 	diff = cntlr_config_reload(&c->cfg);
 
 	list_for_each_entry(np, &c->cfg.nodelist, list) {
-		struct node *n;
-
 		n = cntlr_find_node(c, np->agent_id);
 		if (n) {
 			n->np = np;
