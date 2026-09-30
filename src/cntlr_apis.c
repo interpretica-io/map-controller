@@ -219,7 +219,7 @@ bool cntlr_is_sta_bsta(void *cntlr, uint8_t *macaddr)
 	struct sta *s;
 
 	s = cntlr_find_sta(c->sta_table, macaddr);
-	return s->is_bsta ? true : false;
+	return s && s->is_bsta;
 }
 
 int cntlr_estimate_max_thput_for_node(void *cntlr, uint8_t *node_almacaddr)

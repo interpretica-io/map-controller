@@ -63,6 +63,8 @@ static int cntlr_unload_steer_module(struct steer_control *sc)
 {
 	int ret;
 
+	if (sc->exit)
+		sc->exit(sc->priv);
 	ret = plugin_unload(sc->handle);
 	sc->controller = NULL;
 	list_del(&sc->list);
@@ -88,6 +90,7 @@ int cntlr_load_steer_module(struct controller *priv, const char *name,
 	pp = dlsym(handle, name);
 	if (!pp) {
 		err("Symbol '%s' not found\n", name);
+		plugin_unload(handle);
 		return -1;
 	}
 
@@ -233,6 +236,7 @@ int cntlr_register_steer_module(struct controller *c, const char *name)
 
 	ret = cntlr_load_steer_module(c, name, &sc);
 	if (!ret) {
+		sc->enabled = c->cfg.steer.plugin_enabled;
 		list_add_tail(&sc->list, &c->sclist);
 		return 0;
 	}
