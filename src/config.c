@@ -318,6 +318,17 @@ struct mld_credential *cntlr_config_get_mld_by_ssid(struct controller_config *cf
 
 	return NULL;
 }
+
+bool cntlr_is_radio_punct_bitmap_enabled(struct controller_config *cfg, uint8_t *radio_mac)
+{
+	struct radio_policy *rp;
+
+	rp = cntlr_get_radio_policy(cfg, radio_mac);
+	if (!rp)
+		return false;
+
+	return rp->punct_bitmap[0] || rp->punct_bitmap[1];
+}
 #endif
 
 int clean_agent_policies(struct controller_config *cfg)

@@ -337,6 +337,7 @@ struct controller_config {
 
 struct node_policy *cntlr_get_node_policy(struct controller_config *cfg, uint8_t *agent);
 struct radio_policy *cntlr_get_radio_policy(struct controller_config *cfg, uint8_t *radio_mac);
+bool cntlr_is_radio_punct_bitmap_enabled(struct controller_config *cfg, uint8_t *radio_mac);
 bool cntlr_acs_channel_allowed(struct controller_config *cfg,
 			       enum wifi_band band, uint8_t channel);
 

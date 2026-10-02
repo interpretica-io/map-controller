@@ -915,7 +915,8 @@ struct netif_iface *cntlr_radio_add_iface(struct controller *c,
 
 #if (EASYMESH_VERSION >= 6)
 	/* send channel selection request to propagate puncture bitmap */
-	cntlr_send_channel_selection(c, r->agent->almacaddr, r->radio_el->macaddr, NULL);
+	if (cntlr_is_radio_punct_bitmap_enabled(&c->cfg, r->radio_el->macaddr))
+		cntlr_send_channel_selection(c, r->agent->almacaddr, r->radio_el->macaddr, NULL);
 #endif
 	mactable_add_entry(c->mac_table, macaddr, MAC_ENTRY_FBSS, (void *)n);
 
