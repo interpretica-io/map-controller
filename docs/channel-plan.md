@@ -215,7 +215,8 @@ will follow its channel (§7.1).
 A channel is dropped if any of these apply:
 
 - reason **DFS NOP** or **regulatory disallowed**;
-- not in `acs_channels_2g` / `_5g` / `_6g` (when set);
+- not in `acs_channels_2g` / `_5g` / `_6g` (when set). An 80/160 MHz
+  block passes when any of its control channels is listed;
 - `acs_skip_dfs 1` and the channel is DFS;
 - `acs_prevent_cac 1` (default) and the channel is **DFS usable**
   (would need a CAC);
@@ -236,7 +237,8 @@ A channel is dropped if any of these apply:
 ### Step 5: Control channel and request
 
 For bandwidths above 40 MHz, the control channel is the 20 MHz channel
-inside the block with the highest preference. The request carries the
+inside the block with the highest preference, chosen among the channels in
+`acs_channels_*` when that list is set. The request carries the
 agent's own preference table with every channel lowered to "least
 preferred", and the chosen channel set to 15. Other channels therefore
 remain valid fallbacks for the agent.
@@ -407,7 +409,7 @@ config channel_plan
 | `acs_highest_bandwidth` | `0` | Target the highest bandwidth on 2.4/6 GHz. 5 GHz always targets the widest CAC-free bandwidth. |
 | `acs_scan_before_recalc` | `1` | Request a fresh scan before each recalculation. |
 | `acs_prevent_bh_switch` | `0` | Do not switch a radio that has a repeater associated to its backhaul BSS. |
-| `acs_channels_2g/5g/6g` | unset (all) | White list of channels per band: single channels and inclusive ranges, e.g. `'36-64 100-112'`. The band comes from the option suffix, so channel numbers are never ambiguous. For 80/160 MHz opclasses the list is matched against the **centre** channel number (§13). |
+| `acs_channels_2g/5g/6g` | unset (all) | White list of channels per band: single channels and inclusive ranges, e.g. `'36-64 100-112'`. The band comes from the option suffix, so channel numbers are never ambiguous. It restricts the control channel: an 80/160 MHz block is allowed when any of its control channels is listed, and its unlisted channels may still be used as secondary channels. |
 | `acs_disable_chipset` | `0x14e4 brcm broadcom` | Chipset vendors that turn automatic ACS off for the whole network (§9.2). |
 | `preclear_dfs` | `0` | Background CAC of DFS channels (§8.2). |
 
@@ -642,10 +644,11 @@ background CAC, or set `acs_prevent_cac 0` to accept a CAC outage.
 - **Noise has a small effect.** It only subtracts `noise + 95` points.
   Drivers that report a constant noise floor (for example -92 dBm) give it
   almost no weight.
-- **Channel white list and wide channels.** `acs_channels_5g` is matched
-  against the opclass channel number, which is the centre channel for
-  80/160 MHz. A list of control channels such as `36 40 44 48` excludes
-  42/80 and 50/160. Ranges such as `36-64` include the centres.
+- **Channel white list and wide channels.** `acs_channels_5g` restricts the
+  control channel only. With `'36-64 100-112'`, 100/160 is allowed with a
+  control channel in 100-112, and 116-128 are used as secondary channels.
+  The list does not keep a wide channel off DFS: `'36-48'` allows 36/160,
+  which includes DFS 52-64. Use `acs_skip_dfs` for that.
 - **The controller trusts the agent's DFS state** and has no CAC
   bookkeeping of its own.
 - **Background CAC clears one channel at a time** per radio, and only at the

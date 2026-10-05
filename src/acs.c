@@ -763,7 +763,56 @@ static uint16_t cntlr_acs_send_pref_request(struct node *n)
 }
 
 /* ACS recalc code */
-uint8_t cntrl_acs_radio_ctrl_channel(struct wifi_radio_element *radio, uint8_t opclass, uint8_t channel)
+
+/* A centre-numbered entry is allowed when any of its control channels is */
+static bool cntlr_acs_has_allowed_ctrl_channel(struct controller_config *cfg,
+					       enum wifi_band band,
+					       struct wifi_radio_opclass_channel *chan)
+{
+	int k;
+
+	if (!chan->ctrl_channels[0])
+		return cntlr_acs_channel_allowed(cfg, band, chan->channel);
+
+	/* An entry numbered by its control channel is checked as is */
+	for (k = 0; k < ARRAY_SIZE(chan->ctrl_channels) && chan->ctrl_channels[k]; k++) {
+		if (chan->ctrl_channels[k] == chan->channel)
+			return cntlr_acs_channel_allowed(cfg, band, chan->channel);
+	}
+
+	/* A centre-numbered entry is allowed when any control channel is */
+	for (k = 0; k < ARRAY_SIZE(chan->ctrl_channels) && chan->ctrl_channels[k]; k++) {
+		if (cntlr_acs_channel_allowed(cfg, band, chan->ctrl_channels[k]))
+			return true;
+	}
+
+	return false;
+}
+
+static uint8_t cntlr_acs_listed_ctrl_channel(struct controller_config *cfg,
+					     struct wifi_radio_element *radio,
+					     struct wifi_radio_opclass_channel *chan)
+{
+	uint8_t allowed[ARRAY_SIZE(chan->ctrl_channels)] = {0};
+	int num = 0;
+	int k;
+
+	for (k = 0; k < ARRAY_SIZE(chan->ctrl_channels) && chan->ctrl_channels[k]; k++) {
+		if (cntlr_acs_channel_allowed(cfg, radio->band, chan->ctrl_channels[k]))
+			allowed[num++] = chan->ctrl_channels[k];
+	}
+
+	if (!num)
+		return wifi_get_best_ctrl_channel(&radio->pref_opclass,
+						  chan->ctrl_channels,
+						  ARRAY_SIZE(chan->ctrl_channels));
+
+	return wifi_get_best_ctrl_channel(&radio->pref_opclass, allowed, num);
+}
+
+uint8_t cntrl_acs_radio_ctrl_channel(struct controller_config *cfg,
+				     struct wifi_radio_element *radio,
+				     uint8_t opclass, uint8_t channel)
 {
 	struct wifi_radio_opclass_channel *chan;
 
@@ -771,9 +820,7 @@ uint8_t cntrl_acs_radio_ctrl_channel(struct wifi_radio_element *radio, uint8_t o
 	if (!chan)
 		return 0;
 
-	return wifi_get_best_ctrl_channel(&radio->pref_opclass,
-					  chan->ctrl_channels,
-					  ARRAY_SIZE(chan->ctrl_channels));
+	return cntlr_acs_listed_ctrl_channel(cfg, radio, chan);
 }
 
 static int cntlr_acs_secs_to_next(struct controller *cntlr)
@@ -1081,7 +1128,8 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 				continue;
 
 			/* Skip channels outside the ACS white list */
-			if (!cntlr_acs_channel_allowed(cfg, radio->band, chan))
+			if (!cntlr_acs_has_allowed_ctrl_channel(cfg, radio->band,
+								&entry->channel[j]))
 				continue;
 
 			/* Current channel preference, judged at its current width */
@@ -1310,7 +1358,8 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 
 		/* Pick up control channel */
 		if (acs_params.best_bw > 40) {
-			ctrl_channel = cntrl_acs_radio_ctrl_channel(r->radio_el,
+			ctrl_channel = cntrl_acs_radio_ctrl_channel(&node->cntlr->cfg,
+							r->radio_el,
 							acs_params.best_opclass,
 							acs_params.best_channel);
 		} else {
