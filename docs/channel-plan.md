@@ -1,250 +1,497 @@
-# Channel Planning
+# Channel Planning: ACS and Background CAC
 
-The Multi-AP EasyMesh Controller manages channels across all nodes using intelligent Automatic Channel Selection (ACS) and background Channel Availability Check (CAC) for DFS channels.
+map-controller can pick the operating channel and bandwidth of every radio in
+the EasyMesh network (Automatic Channel Selection, ACS), and can clear DFS
+channels in the background so that ACS can move onto them without an outage
+(background CAC, `preclear_dfs`). This document describes how both work, when
+they act, how a channel is chosen, and how to configure, monitor and
+troubleshoot them.
 
-## Overview
+---
 
-The controller makes channel decisions based on operating class (opclass) preferences reported by each node, which include:
-- **Busy factor** - Channel utilization from survey data (OBSS interference)
-- **Noise level** - ANPI (Average Noise Plus Interference) measurements  
-- **BSS number** - Number of nearby access points
-- **Maximum TX power** - Regulatory and hardware limitations
-- **DFS status** - Channel availability state (usable/available/NOP)
+## Contents
 
-The controller proactively pre-clears DFS channels using background CAC and selects optimal channels based on real-time metrics. This eliminates the need for local ACS on individual nodes, allowing fast startup on non-DFS channels while background processes optimize channel usage.
+1. [Concepts](#1-concepts)
+2. [Architecture](#2-architecture)
+3. [When ACS runs](#3-when-acs-runs)
+4. [The ACS cycle](#4-the-acs-cycle)
+5. [How a channel is chosen](#5-how-a-channel-is-chosen)
+6. [How the agent scores channels](#6-how-the-agent-scores-channels)
+7. [Multi-hop networks](#7-multi-hop-networks)
+8. [DFS handling and background CAC](#8-dfs-handling-and-background-cac)
+9. [Configuration](#9-configuration)
+10. [ubus interface](#10-ubus-interface)
+11. [Status values](#11-status-values)
+12. [Logging and troubleshooting](#12-logging-and-troubleshooting)
+13. [Design properties and limitations](#13-design-properties-and-limitations)
 
-## Key Features
+---
 
-### Intelligent Channel Selection
-- **Preference-based scoring** - Channels rated 0-15 with higher scores preferred
-- **Random selection from best candidates** - Prevents all nodes switching to identical channels
-- **Bandwidth optimization** - Supports 20/40/80/160/320 MHz channel widths
-- **DFS awareness** - Integrates CAC status into selection logic
+## 1. Concepts
 
-### Real-time Monitoring
-- **EWMA (Exponentially Weighted Moving Average)** metrics tracking
-- **300-second sampling intervals** for trend detection
-- **Automatic recalculation triggers**:
-  - OBSS busy factor increase > 30 units
-  - ANPI noise level increase > 20 units (≈0.5 dBm)
-  - DFS channel becomes available (CAC completion)
+| Term | Meaning |
+|---|---|
+| **Opclass** | IEEE operating class. It fixes the band and bandwidth: for example 115 = 5 GHz 20 MHz ch36–48, 128 = 5 GHz 80 MHz, 129 = 5 GHz 160 MHz. |
+| **Channel (in an 80/160 MHz opclass)** | The **centre** channel of the block: 42/58/106/… for 80 MHz, 50/114 for 160 MHz. |
+| **Control channel** | The primary 20 MHz channel inside a wider block. |
+| **Preference** | A score from 0 to 15 per opclass/channel. 0 = not operable, 15 = most preferred. Each agent reports its own in the *Channel Preference Report*. |
+| **Reason** | The low nibble that goes with a preference: unspecified (non-DFS), DFS usable (CAC needed), DFS available (CAC passed), DFS NOP (radar, non-occupancy period), regulatory disallowed, … |
+| **CAC** | Channel Availability Check: the radar listen period required before transmitting on a DFS channel. |
+| **Background CAC** | A CAC run while the radio keeps serving on its current channel (MIMO-reduced, dedicated radio or time-sliced), so the channel is cleared without an outage. |
+| **bSTA** | The backhaul station interface a repeater uses to connect to its parent. |
 
-### Backhaul-aware Operation
-- **bSTA detection** - Skips channel switching for nodes with active wireless backhaul
-- **Topology awareness** - Leaf nodes follow parent channel assignments
+---
 
-## Config options (main options):
-    config channel_plan
-            option preclear_dfs '1'
-            option acs '1'
+## 2. Architecture
 
+ACS is split between the agent and the controller:
 
-### Background CAC Support
-**`preclear_dfs`** - Enable background Channel Availability Check cleaning
-
-When a node supports background CAC (reported in radio CAC capability), the controller:
-1. **Scans for usable DFS channels** - Identifies channels requiring CAC 
-2. **Selects CAC method** - Chooses from available methods:
-   - `MIMO_REDUCED` - MIMO dimension reduced CAC
-   - `DEDICATED` - Dedicated radio CAC  
-   - `TIME_SLICED` - Time-sliced CAC
-3. **Monitors CAC progress** - Tracks channel state transitions:
-   - `USABLE` → `CAC` (ongoing) → `AVAILABLE` (cleared) or `NOP` (radar detected)
-4. **Prevents interference** - Ensures no AP interfaces conflict during CAC
-5. **Triggers ACS recalc** - Automatically reconsiders channel selection when new channels become available
-
-**CAC Status States:**
-- `selected` - Channel chosen for background CAC
-- `requested` - CAC request sent to node  
-- `accepted` - Node confirmed CAC start
-- `done` - CAC completed successfully
-- `radar` - Radar detected, channel marked NOP
-- `rejected` - Node cannot perform CAC
-- `timeout` - CAC exceeded expected duration
-- `all clean` - All DFS channels already cleared
-
-
-
-### Automatic Channel Selection  
-**`acs`** - Enable Automatic Channel Selection recalculation
-
-The ACS process automatically triggers recalculation under these conditions:
-- **DFS channel becomes available** - CAC completion provides new channel options
-- **Radio metrics deterioration** - Environmental conditions warrant channel change
-- **Timer-based intervals** - Periodic reassessment (configurable timeout)
-
-#### ACS Process Flow:
-1. **Trigger Detection** - System identifies need for channel reassessment
-2. **Scan Request** - Controller requests fresh channel survey data:
-   - **Fast scan** - Limited to key channels (1,6,11 for 2.4GHz; PSC channels for 6GHz)
-   - **Full scan** - Complete channel sweep when no traffic detected
-3. **Preference Collection** - Nodes report updated channel preferences with:
-   - Current channel utilization measurements
-   - Noise floor readings  
-   - Detected BSS counts
-   - DFS status updates
-4. **Channel Selection Algorithm**:
-   - Filter out disabled/NOP channels
-   - Apply DFS and bandwidth constraints  
-   - Score channels based on preference values (0-15 scale)
-   - Randomly select from highest-scoring candidates
-5. **Channel Switch Request** - Controller sends channel selection command
-6. **Status Monitoring** - Track channel switch progress and completion
-
-**ACS Status States:**
-- `scan requested` - Channel survey initiated
-- `scan done` - Survey data collected  
-- `best_selected` - Optimal channel identified
-- `best_requested` - Channel switch command sent
-- `best_accepted` - Node confirmed switch request
-- `best_set` - Channel change completed successfully
-- `current_best` - No change needed, current channel optimal
-- `skipped - bsta connected` - Wireless backhaul prevents channel change
-- `insufficient_data` - Not enough preference data for decision
-
-## Additional Automatic Channel Selection options:
 ```
-    config channel_plan
-            option preclear_dfs '1'
-            option acs '1'
-            option acs_timeout '3h'
-            option acs_highest_bandwidth '0'
-            option acs_skip_dfs '0'
-            option acs_prevent_cac '1'
-            option acs_scan_before_recalc '1'
-            option acs_channels_2g '1 6 11'
-            option acs_channels_5g '36-64 100-112'
-            list acs_disable_chipset '0x14e4'
+ Agent (each node)                                  Controller
+ ─────────────────                                  ──────────
+ driver survey / scan                              ┌─────────────────────────┐
+        │                                          │ when to re-evaluate     │
+        ▼                                          │  (metrics, timers,      │
+ libwifi scoring  ── score 0..100 + DFS state      │   schedule, CAC, ubus)  │
+        │                                          ├─────────────────────────┤
+        ▼                                          │ merge downstream chain  │
+ map-agent  ── preference 0..15 + reason ────────► │ filter + rank           │
+                Channel Preference Report          │ keep or switch          │
+                                                   │ pick bw + ctrl channel  │
+ hostapd chan_switch (CSA)  ◄───────────────────── └─────────────────────────┘
+                Channel Selection Request
 ```
 
-### Advanced ACS Configuration Options
+- **The agent decides how good each channel is.** The controller does not
+  compute channel quality and does not read scan results when choosing a
+  channel.
+- **The controller decides when to change, and to what.** It combines the
+  preferences of all radios that must share the channel, applies policy
+  (DFS, CAC, channel lists), and sends a Channel Selection Request.
+- The agent performs the switch with a CSA. Repeaters connected over Wi-Fi
+  follow their parent's CSA through their bSTA.
 
-#### **`acs_timeout`** (default: disabled)
-- **Purpose**: Timer-based recalculation intervals
-- **Example**: `'3h'` triggers ACS every 3 hours regardless of metrics
-- **Use case**: Periodic reassessment in stable environments
+Because the controller plans channels centrally, nodes do not need to run
+their own local ACS: they can start quickly on a non-DFS channel and let the
+controller optimise afterwards.
 
-#### **`acs_time`** (default: unset)
-- **Purpose**: Run ACS at fixed times of day, e.g. overnight
-- **Format**: `HH:MM`, repeatable as a UCI list
-- **When set**: A recalculation starts at each configured time and runs to completion. The metric-driven trigger and `acs_timeout` are suppressed, so ACS runs only on schedule. An explicit `ubus call map.controller trigger_acs` still runs at any time
-- **Note**: Requires a synced clock — if the time is not set, the schedule is retried every 60s
+EasyMesh messages used:
 
-#### **`acs_disable_chipset`**
-- **Purpose**: Turn controller driven channel selection off for the whole
-  network when an agent whose chipset is listed joins, for cases where the
-  controller should not drive that agent's channel selection
-- **Format**: chipset vendor strings, repeatable as a UCI list, compared
-  case-insensitively against the vendor each agent reports per radio in the
-  Device Inventory TLV of its AP Capability Report
-- **When matched**: automatic ACS recalculation, channel selection requests
-  and background CAC are suppressed for **every** node, not just the matching
-  one
-- **Operator override**: an explicit `ubus call map.controller trigger_acs` or
-  `trigger_channel_clearing` still runs. Only the automatic triggers, the
-  periodic and scheduled recalculation, the metric-driven one and the
-  pref-report follow-up, are held back
-- **Default**: setting the list replaces the default; set it to `none` to match
-  nothing and keep ACS running regardless of who joins
-- **Note**: an agent that sends no Device Inventory TLV, or an empty chipset
-  vendor, cannot be matched and keeps ACS enabled
+| Purpose | CMDU |
+|---|---|
+| Fresh survey | Channel Scan Request / Report |
+| Fresh scores | Channel Preference Query / Report (+ CAC Status Report TLV on 5 GHz) |
+| Switch | Channel Selection Request / Response |
+| Confirmation | Operating Channel Report |
+| Trigger input | AP Metrics Response (Radio Metrics TLV) |
+| Background CAC | CAC Request / CAC Termination |
+| CAC result | CAC Completion Report, CAC Status Report |
 
-#### **`acs_prevent_bh_switch`** (default: 0)
-- **Purpose**: Keep a radio on its channel while it carries a downstream device
-- **When enabled**: A radio with a repeater associated to one of its backhaul BSSs is excluded from channel selection
-- **Use case**: Favour backhaul stability over interference avoidance
+---
 
-#### **`acs_highest_bandwidth`** (default: 0)
-- **Purpose**: Bandwidth optimization strategy  
-- **When enabled**: Controller selects maximum supported bandwidth when DFS channels are available
-- **Example**: Node starts with 80MHz but supports 160MHz → controller switches to 160MHz after CAC
-- **Implementation**: Uses `wifi_opclass_highest_bandwidth()` to determine maximum available bandwidth
+## 3. When ACS runs
 
-#### **`acs_skip_dfs`** (default: 0)
-- **Purpose**: DFS avoidance for latency-sensitive applications
-- **When enabled**: Filters out all DFS channels from selection algorithm
-- **Impact**: Limits channel options but ensures immediate availability
-- **Channel filtering**: Excludes `CHANNEL_PREF_REASON_DFS_AVAILABLE` and `CHANNEL_PREF_REASON_DFS_USABLE`
+ACS is **event driven**. Nothing runs unless one of the triggers below
+fires.
 
-#### **`acs_prevent_cac`** (default: 1)
-- **Purpose**: Prevents service disruption from regular CAC
-- **When enabled**: Skips channels requiring immediate CAC (only uses pre-cleared channels)
-- **Advantage**: Maintains AP service during channel switches
-- **Implementation**: Filters out `CHANNEL_PREF_REASON_DFS_USABLE` channels
+| Trigger | Default | Condition | Scope |
+|---|---|---|---|
+| **Metrics** | on | The current channel got noticeably worse (§3.1) | one radio |
+| **Periodic** (`acs_timeout`) | off | Every N seconds | all radios, staggered |
+| **Schedule** (`acs_time`) | off | At configured times of day | all radios, staggered |
+| **CAC completed** | on with `preclear_dfs` | A background CAC requested by the controller succeeded (§8.2) | one radio |
+| **Manual** (`trigger_acs`) | — | Operator ubus call | selected agent/band |
 
-#### **`acs_channels_2g`, `acs_channels_5g`, `acs_channels_6g`** (default: unset)
-- **Purpose**: Restrict ACS to an operator-defined set of channels per band
-- **Value**: A space separated list of single channels and inclusive ranges, e.g. `'1 6 11'` or `'36-64 100-112'`
-- **When set**: ACS only selects a channel from the list for that band; channels outside it are skipped during recalculation
-- **When unset (or empty)**: The band is unrestricted
-- **Note**: The list is a white list of control channels; the band is chosen by the option suffix, so channel numbers are never ambiguous between bands
+When `acs_time` is set, the metrics trigger and `acs_timeout` are
+**suppressed**: ACS then runs only on schedule (and on manual or CAC
+triggers).
 
-#### **`acs_scan_before_recalc`** (default: 1)  
-- **Purpose**: Fresh survey data collection before channel decisions
-- **Scan strategy**:
-  - **Smart scan selection**: Fast scan when radio has TX/RX traffic, full scan when idle
-  - **Channel coverage**: Band-specific optimized channel sets
-  - **Data freshness**: Ensures current environmental conditions
-- **When disabled**: Uses cached preference data (faster but potentially stale)
+For a staggered run (periodic or schedule), radio timers are armed at 10 s,
+70 s, 130 s, … so that no two radios scan or switch at the same time.
 
-### Scan Channel Selection Logic
-- **2.4GHz (Class 81)**: Channels 1, 6, 11
-- **5GHz Lower (Class 115)**: Channel 36  
-- **5GHz DFS (Class 118)**: Channel 52
-- **5GHz DFS Upper (Class 121)**: Channels 100, 116
-- **5GHz Upper (Class 124)**: Channel 149
-- **6GHz (Class 131)**: PSC channels 5,21,37,53,69,85,101,117,133,149,165,181,197
+### 3.1 Metrics trigger
 
+Each agent reports radio metrics every `report_metric_periodic` seconds
+(node policy, default 5 s). For each radio the controller tracks:
 
+| Metric | Source (Radio Metrics TLV) | Scale |
+|---|---|---|
+| OBSS busy | ReceiveOther | 0–255 = 0–100 % airtime used by other BSSs |
+| Noise | Noise (ANPI) | 0.5 dB steps, 0 = -110 dBm |
+| tx / rx | Transmit / ReceiveSelf | 0–255 airtime |
 
-## Monitoring and Debugging
+Processing:
 
-### Status Monitoring
-Monitor ACS and DFS operations using the controller status interface:
+1. Every sample updates an EWMA (`0.6 × new + 0.4 × previous`).
+2. Every **300 s** the EWMA is stored as a snapshot and compared with the
+   previous snapshot.
+3. A recalculation is requested when, on the **same channel and
+   bandwidth**:
+   - OBSS busy rose by **more than 30** (≈ 12 % airtime), or
+   - noise rose by **more than 20 ANPI units** (= 10 dB).
+4. A channel or bandwidth change resets the history. The first comparison
+   after a switch is skipped.
 
-```bash
-# ubus call map.controller status
+This is a **step-change detector on the current channel**. It reacts to
+sudden interference. It does not react to a channel that is steadily busy,
+and it does not notice that another channel has become better. Use
+`acs_timeout` or `acs_time` for regular reassessment.
+
+---
+
+## 4. The ACS cycle
+
+```
+trigger
+  │
+  ▼
+radio ACS timer ──► backoff?            → stop
+                ──► bSTA link? (§7.2)   → stop  "skipped - bsta connected"
+                ──► recalc pending?     → stop
+                │
+                ├─ acs_scan_before_recalc = 1 (default)
+                │      Channel Scan Request (short or full)   "scan requested"
+                │      Channel Scan Report                    "scan done"
+                │
+                ▼
+          Channel Preference Query
+          Channel Preference Report (+ CAC status)
+                │
+                ▼
+          channel decision (§5)        → "current_best" | "best_selected"
+                │
+                ▼
+          Channel Selection Request    → "best_requested"
+          Channel Selection Response   → "best_accepted" | "best_rejected" | "backoff"
+          Operating Channel Report     → "best_set" | "best_set timeout"
 ```
 
-#### DFS Cleanup Status Example
-```json
-{
-    "cleanup_request_age": 84,
-    "cleanup_request": [{
-        "status": "all clean",
-        "channel": 58, 
-        "opclass": 128,
-        "agent": "aa:bb:cc:dd:ee:ff",
-        "radio": "11:22:33:44:55:66"
-    }]
-}
+### 4.1 Short and full scan
+
+When the radio is carrying traffic (any tx/rx in its metrics), the
+controller asks for a **short scan** to limit off-channel time. On a live
+network this is the usual case. Otherwise it asks for a **full scan** of
+every 20 MHz channel the radio supports.
+
+| Band | Opclass | Short scan channels |
+|---|---|---|
+| 2.4 GHz | 81 | 1, 6, 11 |
+| 5 GHz lower | 115 | 36 |
+| 5 GHz DFS | 118 | 52 |
+| 5 GHz DFS upper | 121 | 100, 116 |
+| 5 GHz upper | 124 | 149 |
+| 6 GHz | 131 | PSC channels 5, 21, 37, 53, 69, 85, 101, 117, 133, 149, 165, 181, 197 |
+
+On 5 GHz this samples one 20 MHz channel per 80 MHz block.
+
+With `acs_scan_before_recalc 0`, the scan is skipped and the agent scores
+channels from whatever survey data it already has.
+
+---
+
+## 5. How a channel is chosen
+
+The decision runs per radio once the fresh Channel Preference Report
+arrives.
+
+### Step 1: Target bandwidth
+
+| Band | Target |
+|---|---|
+| **5 GHz** | Always the **widest bandwidth usable without a CAC**: the widest opclass with a channel that is non-DFS or DFS-available. When `acs_prevent_cac 0` and the radio supports background CAC, DFS-usable channels also count. |
+| 2.4 / 6 GHz | The highest supported bandwidth if `acs_highest_bandwidth 1`; otherwise any bandwidth. |
+
+If the target bandwidth differs from the current one, the current channel
+is not a "keep" candidate, so a switch follows whenever a valid channel
+exists at the target bandwidth.
+
+### Step 2: Common preferences
+
+The radio's preferences are merged with those of the downstream radios that
+will follow its channel (§7.1).
+
+### Step 3: Filter
+
+A channel is dropped if any of these apply:
+
+- reason **DFS NOP** or **regulatory disallowed**;
+- not in `acs_channels_2g` / `_5g` / `_6g` (when set);
+- `acs_skip_dfs 1` and the channel is DFS;
+- `acs_prevent_cac 1` (default) and the channel is **DFS usable**
+  (would need a CAC);
+- background CAC is supported and `preclear_dfs 1`, and the channel is DFS
+  usable (the controller waits for the background CAC to clear it instead).
+
+### Step 4: Rank
+
+1. `best` = the highest preference among the remaining candidates.
+2. `best_bw` = the widest bandwidth among the candidates with that
+   preference.
+3. **Keep**: if the current channel has preference `best` and the current
+   bandwidth is at least `best_bw`, nothing changes (status `current_best`).
+4. **Switch**: otherwise pick **at random** among the candidates with
+   preference `best` at `best_bw`. The random pick spreads neighbouring
+   networks across equally good channels.
+
+### Step 5: Control channel and request
+
+For bandwidths above 40 MHz, the control channel is the 20 MHz channel
+inside the block with the highest preference. The request carries the
+agent's own preference table with every channel lowered to "least
+preferred", and the chosen channel set to 15. Other channels therefore
+remain valid fallbacks for the agent.
+
+---
+
+## 6. How the agent scores channels
+
+The agent's scores are the only measure of channel quality ACS uses. They
+are produced by libwifi (`wifi_get_band_opclass_pref()`, `chlist.c`) and
+mapped to 0–15 by map-agent. Each report reads the driver's current survey
+and DFS state; nothing is cached per scan.
+
+The inputs are the channel's busy factor (survey airtime), noise (ANPI), the
+number of neighbouring BSSs, the maximum TX power, and the DFS state.
+
+### 6.1 20 MHz score
+
+From the driver survey of each channel:
+
+```
+busy  = (busy_time - rx_self_time) / active_time      # own BSS rx not counted
+score = 100 - busy%                                   # 0..100
 ```
 
-**Status Fields:**
-- `cleanup_request_age`: Seconds since last CAC request
-- `status`: Current CAC operation state (see CAC Status States above)
-- `channel`/`opclass`: Target channel and operating class
-- `mid`: Message ID for tracking CMDU responses (when status = "requested")
+When there is no survey data for a channel, the score is *unknown* (255).
+When the driver gives no noise value, noise defaults to -90 dBm.
 
-#### ACS Status Examples  
-```json
-{
-    "acs_request_age": 275,
-    "acs_request": [{
-        "status": "current_best",
-        "channel": 11,
-        "bandwidth": 20,
-        "agent": "aa:bb:cc:dd:ee:ff", 
-        "radio": "11:22:33:44:55:66"
-    }]
-}
+### 6.2 Opclass/channel score
+
+| Stage | 20 / 40 MHz | 80 / 160 MHz |
+|---|---|---|
+| Base | Average of subchannel scores | Average of **all** subchannel scores (4 or 8) |
+| Unknown | Any unknown subchannel makes the whole channel unknown | same |
+| Noise | `−(noise + 95)` if noise > -95 dBm, using the worst subchannel | same |
+| Neighbours | `−3 × BSS count` on overlapping channels | **not applied** |
+| Tx power | `−3 × (best max tx − channel max tx)` dB | same |
+
+On 2.4 GHz, channels other than 1/6/11 get score 1.
+
+### 6.3 Mapping to preference
+
 ```
+unknown (255)  → 14
+score 0..100   → score × 14 / 100   (minimum 1 if score > 0)
+```
+
+The agent never reports 15. Channels outside the agent's own UCI `channels`
+list are lowered to 1.
+
+---
+
+## 7. Multi-hop networks
+
+### 7.1 Shared channel across the Wi-Fi chain
+
+A repeater connected over Wi-Fi on the same band ends up on its parent's
+channel. ACS therefore chooses for the whole chain
+(`cntrl_acs_radio_common_opclass()`). For every node that reaches the radio
+over an unbroken chain of same-band Wi-Fi backhaul hops:
+
+- **Capability**: channels the downstream radio does not support (per its AP
+  Radio Basic Capabilities) are made non-operable.
+- **Preference**: if the downstream radio still runs ACS, each channel's
+  preference becomes `min(own, downstream)`. The result is the best worst
+  case across the chain. A downstream radio with ACS off (pinned) contributes
+  only its capability, so it cannot drag the pick down.
+
+Nodes behind an Ethernet hop or a hop on another band, nodes that are not
+downstream at all, and the radio's own node are not included.
+
+The width a repeater's bSTA negotiates on its link is not an input. A bSTA
+limited to 80 MHz can operate inside its parent's 160 MHz channel.
+
+### 7.2 Radios that are not switched
+
+| Case | Behaviour |
+|---|---|
+| The radio's own bSTA is connected upstream | Skipped; the radio follows its parent's CSA. |
+| `acs_prevent_bh_switch 1` and a repeater is associated to one of the radio's backhaul BSSs | Skipped; favours backhaul stability over interference avoidance. |
+| The agent reports at most one channel with preference > 1 | Treated as ACS disabled on the agent side (`backoff`). |
+| Channel Selection Response status 0x2 | `backoff`. |
+
+---
+
+## 8. DFS handling and background CAC
+
+### 8.1 DFS state
+
+- The controller **trusts the DFS state the agent reports**. It does not
+  track CAC timers itself.
+- A wide channel's DFS state is derived from its DFS subchannels:
+  1. any subchannel in NOP → NOP;
+  2. all available → available;
+  3. all in CAC → CAC;
+  4. otherwise usable.
+
+  For example, 50/160 (36–64) is available only when 52, 56, 60 and 64 are
+  all available.
+- Channels the radio is currently operating on, or has passed CAC on, are
+  *available*, so moving within or widening around them needs no new CAC.
+- With `acs_prevent_cac 1` (default), ACS never selects a channel that
+  needs a CAC.
+- If a CAC is ongoing or radar is hit after a switch, the status becomes
+  `best_set CAC ongoing` / `best_set CAC RADAR hit`.
+
+### 8.2 Background CAC (`preclear_dfs`)
+
+With `preclear_dfs 1`, the controller clears DFS channels in the background
+on radios that report background CAC support in their CAC capabilities. It
+runs on each Channel Preference Report from such a radio, when no clearing
+request is already pending:
+
+1. **Preconditions.** The controller must already know the radio's
+   preferences and current channel (`none` otherwise), the radio must support
+   background CAC (`not supported`), it must have AP interfaces (`no APs
+   iface`), and no CAC may already be running on it, including one the
+   device started itself (`CAC already ongoing`).
+2. **Pick a channel.** The first *usable* DFS channel at the radio's current
+   bandwidth, other than the current channel. When none is left at that
+   bandwidth, 20 MHz channels are tried. When nothing is left, the status is
+   `all clean`.
+3. **Pick a method.** Only background methods are used, in this order of
+   preference: MIMO dimension reduced, dedicated radio, time sliced.
+4. **Request.** A CAC Request is sent (`selected` → `requested`).
+5. **Track progress.** Each following Channel Preference Report updates the
+   state from the channel's DFS state: CAC running → `accepted`, available →
+   `done`, NOP → `radar`. A request that falls back to usable after being
+   accepted is `rejected`; one that never completes is `timeout`.
+6. **Recalculate.** A successful CAC triggers an ACS recalculation (§3), so
+   the newly available channel can be selected.
+
+The channel state moves `usable` → `CAC` → `available` (cleared) or `NOP`
+(radar detected).
+
+`trigger_channel_clearing` (§10) starts the same clearing on demand.
+
+---
+
+## 9. Configuration
+
+All options live in the `channel_plan` section of `/etc/config/mapcontroller`.
+
+```
+config channel_plan
+	option acs '1'
+	option acs_timeout '3h'
+	list   acs_time '03:00'
+	option acs_skip_dfs '0'
+	option acs_prevent_cac '1'
+	option acs_highest_bandwidth '0'
+	option acs_scan_before_recalc '1'
+	option acs_prevent_bh_switch '0'
+	option acs_channels_2g '1 6 11'
+	option acs_channels_5g '36-64 100-112'
+	option acs_channels_6g '5 21 37'
+	list   acs_disable_chipset '0x14e4'
+	option preclear_dfs '1'
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `acs` | `0` | Master switch for controller-driven ACS. |
+| `acs_timeout` | unset (off) | Periodic recalculation interval, e.g. `3h`. Ignored when `acs_time` is set. |
+| `acs_time` | unset | List of `HH:MM` times for scheduled recalculation (§9.1). |
+| `acs_skip_dfs` | `0` | Never select DFS channels. |
+| `acs_prevent_cac` | `1` | Never select a channel that would need a CAC (DFS usable). |
+| `acs_highest_bandwidth` | `0` | Target the highest bandwidth on 2.4/6 GHz. 5 GHz always targets the widest CAC-free bandwidth. |
+| `acs_scan_before_recalc` | `1` | Request a fresh scan before each recalculation. |
+| `acs_prevent_bh_switch` | `0` | Do not switch a radio that has a repeater associated to its backhaul BSS. |
+| `acs_channels_2g/5g/6g` | unset (all) | White list of channels per band: single channels and inclusive ranges, e.g. `'36-64 100-112'`. The band comes from the option suffix, so channel numbers are never ambiguous. For 80/160 MHz opclasses the list is matched against the **centre** channel number (§13). |
+| `acs_disable_chipset` | `0x14e4 brcm broadcom` | Chipset vendors that turn automatic ACS off for the whole network (§9.2). |
+| `preclear_dfs` | `0` | Background CAC of DFS channels (§8.2). |
+
+Related node policy: `report_metric_periodic` (default 5 s) sets how often
+agents send the radio metrics that feed the metrics trigger.
+
+### 9.1 `acs_time`
+
+A recalculation starts at each configured time and runs to completion. The
+metrics trigger and `acs_timeout` are suppressed, so ACS runs only on
+schedule. An explicit `trigger_acs` still runs at any time. The schedule
+needs a synced clock; while the time is not set, it is retried every 60 s.
+
+### 9.2 `acs_disable_chipset`
+
+- Values are chipset vendor strings, compared case-insensitively against the
+  vendor each agent reports per radio in the Device Inventory TLV of its AP
+  Capability Report.
+- When any agent matches, automatic ACS recalculation, channel selection
+  requests and background CAC are suppressed for **every** node, not just
+  the matching one.
+- An explicit `trigger_acs` or `trigger_channel_clearing` still runs. Only
+  the automatic triggers are held back: periodic, scheduled, metrics-driven
+  and the pref-report follow-up.
+- Setting the list replaces the default. Set it to `none` to match nothing
+  and keep ACS running regardless of who joins.
+- An agent that sends no Device Inventory TLV, or an empty chipset vendor,
+  cannot be matched and keeps ACS enabled.
+
+### 9.3 Typical profiles
+
+| Goal | Settings |
+|---|---|
+| React to interference at any time (default) | `acs 1` |
+| Change channels only at night | `acs 1`, `list acs_time '03:00'` |
+| Regular reassessment and interference reaction | `acs 1`, `acs_timeout '6h'` |
+| Never disturb a Wi-Fi backhaul | `acs 1`, `acs_prevent_bh_switch 1` (plus `acs_time` to still re-evaluate at night) |
+| Latency-sensitive, no DFS | `acs 1`, `acs_skip_dfs 1` |
+| Use DFS without an outage | `acs 1`, `preclear_dfs 1` (hardware with background CAC) |
+
+---
+
+## 10. ubus interface
+
+### Trigger a recalculation
+
+```sh
+ubus call map.controller trigger_acs '{"agent":"aa:bb:cc:dd:ee:ff","band":5}'
+```
+
+| Argument | Description |
+|---|---|
+| `agent` | AL MAC of the agent (default: all agents) |
+| `band` | 2, 5 or 6 (default: all bands) |
+| `opclass` | Restrict the choice to this opclass |
+| `bandwidth` | Restrict to this bandwidth; `0` = highest |
+| `skip_dfs` | Override `acs_skip_dfs` |
+| `prevent_cac` | Override `acs_prevent_cac` |
+
+`trigger_acs` decides **immediately from the last reported preferences**:
+there is no scan and no preference query. It runs even when `acs_time` or
+`acs_disable_chipset` would hold automatic ACS back. Run a scan first if
+fresh data is wanted. The reply lists the resulting per-radio status.
+
+### Trigger background CAC
+
+```sh
+ubus call map.controller trigger_channel_clearing '{"agent":"aa:bb:cc:dd:ee:ff"}'
+```
+
+### Inspect
+
+```sh
+ubus call map.controller status        # per-radio acs_request, cleanup_request
+ubus call map.controller timers        # acs_timeout: ms until next periodic run
+```
+
+ACS state per radio:
 
 ```json
 {
     "acs_request_age": 21,
     "acs_request": [{
-        "status": "best_set", 
+        "status": "best_set",
         "channel": 58,
         "bandwidth": 80,
         "agent": "aa:bb:cc:dd:ee:ff",
@@ -253,82 +500,153 @@ Monitor ACS and DFS operations using the controller status interface:
 }
 ```
 
-### Channel Preference Details
-Individual channel information includes:
-- `channel`: Channel number
-- `preference`: Score 0-15 (higher = better)  
-- `reason`: Status reason (`dfs-available`, `dfs-usable`, `non-dfs`, etc.)
-- `cac_methods`: Bitmask of supported CAC methods
-- `cac_time`: Required CAC duration in seconds
+Background CAC state per radio:
 
-### Shared channel across the downstream Wi-Fi chain
+```json
+{
+    "cleanup_request_age": 84,
+    "cleanup_request": [{
+        "status": "all clean",
+        "channel": 58,
+        "opclass": 128,
+        "agent": "aa:bb:cc:dd:ee:ff",
+        "radio": "11:22:33:44:55:66"
+    }]
+}
+```
 
-When recalculating a radio's channel, `cntrl_acs_radio_common_opclass()` does
-not use that radio's preferences alone. It also accounts for the downstream
-radios that end up on this radio's channel: those reachable over an unbroken run
-of Wi-Fi backhaul hops on this radio's band, so the chosen channel suits all of
-them. Radios reached across a non-Wi-Fi hop, over a hop on a different band, or
-not downstream at all, and this radio's own node, are excluded.
+`*_request_age` is the number of seconds since the last state change. `mid`
+is shown while a request is outstanding.
 
-Each such peer constrains the pick two ways. Its capability marks the channels
-it cannot operate on as non-operable. Its preference, when the peer still runs
-ACS, lowers the common score of each channel to the peer's own; ACS then picks
-the highest remaining score, the best worst case across the chain. A pinned peer
-(ACS off) contributes only its capability, so it cannot drag the pick down.
+Each radio's preferences are also listed per channel:
 
-### Logging Configuration
-Enable detailed channel planning logs:
-```bash
-# Enable channel-specific logging
+| Field | Meaning |
+|---|---|
+| `channel` | Channel number (centre channel for 80/160 MHz) |
+| `preference` | Score 0–15, higher is better |
+| `reason` | `non-dfs`, `dfs-usable`, `dfs-available`, … |
+| `cac_methods` | Bitmask of supported CAC methods |
+| `cac_time` | Required CAC duration in seconds |
+
+---
+
+## 11. Status values
+
+### 11.1 ACS (`acs_request`)
+
+| Status | Meaning |
+|---|---|
+| `skipped` | No recalculation has run yet |
+| `scan requested` / `scan done` | Fresh scan in progress / finished |
+| `insufficient_data` | No preferences known, or no valid candidate |
+| `current_best` | Current channel kept |
+| `best_selected` | Channel chosen, request not yet sent |
+| `best_requested` | Channel Selection Request sent (`mid` shown) |
+| `best_accepted` / `best_rejected` | Agent's Channel Selection Response |
+| `best_set` | Operating Channel Report confirms the new channel |
+| `best_set timeout` | No confirmation within 30 s + CAC time |
+| `best_set CAC ongoing` / `best_set CAC RADAR hit` | The target needed a CAC / radar was detected |
+| `skipped - bsta connected` | Radio follows its parent (§7.2) |
+| `backoff` | The agent declined controller ACS for this radio |
+
+### 11.2 Background CAC (`cleanup_request`)
+
+| Status | Meaning |
+|---|---|
+| `none` | Preferences or current channel not known yet |
+| `not supported` | The radio does not support background CAC |
+| `no APs iface` | The radio has no AP interfaces yet |
+| `CAC already ongoing` | A CAC is already running on the radio |
+| `selected` | Channel chosen for background CAC |
+| `requested` | CAC Request sent |
+| `accepted` | The radio is running the CAC |
+| `done` | CAC passed; the channel is available |
+| `radar` | Radar detected; the channel is in NOP |
+| `rejected` | The radio dropped or refused the CAC |
+| `timeout` | The CAC exceeded its expected duration |
+| `all clean` | No usable DFS channel is left to clear |
+
+---
+
+## 12. Logging and troubleshooting
+
+Enable channel logging:
+
+```sh
 ubus call map.controller log '{"feature":"-all, +channel", "level":3}'
-
-# View log output  
 cat /tmp/mapcontroller.log
 ```
 
-**Log Levels:**
-- Level 1: Errors only
-- Level 2: Warnings and errors  
-- Level 3: Info, warnings, and errors
-- Level 4: Debug information (verbose)
+Levels: 1 errors, 2 warnings, 3 info, 4 debug. `/tmp/mapcontroller.log` is a
+FIFO and blocks until something writes to it.
 
-### Key Log Messages
-- `acs radio channel recalc` - Channel selection algorithm execution
-- `dfs radio preCAC` - Background CAC operations  
-- `metrics` - Radio performance data updates
-- `best_set` - Successful channel changes
-- `skipped - bsta connected` - Backhaul-constrained decisions
+Key messages, in the order they appear during a cycle:
 
-## EasyMesh CMDU Messages
+| Message | Meaning |
+|---|---|
+| `metrics[i] radio (ch/bw vs ch/bw) … anpi X (ΔX) obss Y (ΔY) …` | 300 s metrics snapshot with deltas |
+| `issue ACS recalc due to metrics (request fresh pref)` | Metrics trigger fired; the preceding `metrics[i]` line shows why |
+| `acs setup recalc timer N seconds` | Periodic/scheduled run armed |
+| `acs node … scan request (short\|full)` | Scan sent |
+| `acs node channel recalc … skip_dfs … prevent_cac …` | Decision started, with effective policy |
+| `widest bandwidth N` | 5 GHz target bandwidth |
+| `acs common: peer … merged (capability + preference)` / `(capability only, pinned)` | Downstream radio included |
+| `current channel N is the best` | Kept |
+| `best chan C/BW opclass O` | Chosen |
+| `switch to best channel C/BW ctrl X mid M` | Request sent (info level) |
+| `skip switch - bsta link` | Radio follows its parent |
+| `CSA a/b -> c/d reset metrics` | Switch observed; metrics history reset |
+| `dfs radio preCAC …` / `preCAC run chan C opclass O` | Background CAC decision / request sent |
 
-The ACS implementation uses several standardized EasyMesh Control and Management Data Units (CMDUs) for communication between the controller and agents:
+Agent side: enable debug logging in map-agent and libwifi to see the
+`stage1…stage4` score breakdown per channel.
 
-### Channel Management CMDUs
+### Common questions
 
-- `Channel Scan Request/Report`
-- `Channel Preference Query/Report`
-- `Channel Selection Request/Response`
-- `Operating Channel Report`
+**The radio stays on a busy channel for a long time.** Expected without
+`acs_timeout` or `acs_time`: the metrics trigger only fires on a sudden
+worsening. Configure a schedule or a periodic interval.
 
-### DFS/CAC Management CMDUs
+**The channel changes during the day.** The metrics trigger is active.
+Set `acs_time` to restrict changes to a maintenance window.
 
-- `CAC Request`
-- `CAC Termination`
-- `CAC Completion Report`
-- `CAC Status Report`
+**ACS never moves the repeater's radio.** By design: a radio with a
+connected bSTA follows its parent.
 
-### Message Flow Examples
+**ACS widened 5 GHz to 160 MHz on the first recalculation.** By design: 5 GHz
+targets the widest CAC-free bandwidth, and a bandwidth change always
+switches.
 
-#### Typical ACS Cycle:
-1. **Trigger** → `CMDU_CHANNEL_SCAN_REQUEST` → Agent surveys channels
-2. **Scan complete** → `CMDU_CHANNEL_SCAN_REPORT` → Controller receives data  
-3. **Fresh preferences** → `CMDU_CHANNEL_PREFERENCE_QUERY` → Agent reports scores
-4. **Algorithm runs** → `CMDU_CHANNEL_SELECTION_REQ` → Agent switches channel
-5. **Confirmation** → `CMDU_OPERATING_CHANNEL_REPORT` → Process complete
+**ACS ignores DFS channels.** With `acs_prevent_cac 1`, only DFS channels that
+have already passed CAC are used. Enable `preclear_dfs` on hardware with
+background CAC, or set `acs_prevent_cac 0` to accept a CAC outage.
 
-#### Background CAC Flow:
-1. **DFS cleanup** → `CMDU_CAC_REQUEST` → Agent starts background CAC
-2. **CAC progress** → `CMDU_CHANNEL_PREFERENCE_REPORT` → Status updates  
-3. **CAC complete** → `CMDU_CHANNEL_PREFERENCE_REPORT` + CAC TLV → Channel available
-4. **ACS trigger** → Channel selection cycle begins with new available channel
+---
 
+## 13. Design properties and limitations
+
+- **Quality comes only from agent scores.** Preferences are integers from 0
+  to 14, about 7 score points per step. There is no hysteresis: any higher
+  preference wins.
+- **Bandwidth first on 5 GHz.** The widest CAC-free bandwidth is targeted
+  before channel quality is compared. A wider but busier block can win over
+  a quiet narrower one.
+- **The metrics trigger watches only the current channel**, and only for
+  worsening.
+- **Short scans and wide channels.** A short scan samples one 20 MHz channel
+  per 80 MHz block, while 80/160 MHz scores average all subchannels from
+  the driver's survey data. Subchannels that were not scanned use older
+  survey data. If any subchannel has no data at all, the block scores
+  *unknown*, which maps to preference 14, the highest the agent reports.
+- **No neighbour-count penalty for 80/160 MHz** channels.
+- **Noise has a small effect.** It only subtracts `noise + 95` points.
+  Drivers that report a constant noise floor (for example -92 dBm) give it
+  almost no weight.
+- **Channel white list and wide channels.** `acs_channels_5g` is matched
+  against the opclass channel number, which is the centre channel for
+  80/160 MHz. A list of control channels such as `36 40 44 48` excludes
+  42/80 and 50/160. Ranges such as `36-64` include the centres.
+- **The controller trusts the agent's DFS state** and has no CAC
+  bookkeeping of its own.
+- **Background CAC clears one channel at a time** per radio, and only at the
+  current bandwidth or 20 MHz.
