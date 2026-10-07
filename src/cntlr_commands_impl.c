@@ -1433,6 +1433,59 @@ int COMMAND(trigger_acs)(void *priv, void *args, void *out)
 	return 0;
 }
 
+int COMMAND(dump_acs_history)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_ACS_HISTORY];
+	uint8_t agent_mac[6] = {0};
+	uint8_t radio_mac[6] = {0};
+	struct node *node = NULL;
+	void *a, *t;
+	int ret;
+
+	ret = controller_command_parse("dump_acs_history", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	if (tb[ACS_HISTORY_ATTR_AGENT] &&
+	    !hwaddr_aton(blobmsg_data(tb[ACS_HISTORY_ATTR_AGENT]), agent_mac))
+		return -EINVAL;
+
+	if (tb[ACS_HISTORY_ATTR_RADIO] &&
+	    !hwaddr_aton(blobmsg_data(tb[ACS_HISTORY_ATTR_RADIO]), radio_mac))
+		return -EINVAL;
+
+	a = blobmsg_open_array(bb, "radios");
+	list_for_each_entry(node, &c->agentlist, list) {
+		struct netif_radio *r = NULL;
+
+		if (!hwaddr_is_zero(agent_mac) &&
+		    memcmp(agent_mac, node->almacaddr, 6))
+			continue;
+
+		list_for_each_entry(r, &node->radiolist, list) {
+			struct wifi_radio_element *re = r->radio_el;
+
+			if (!hwaddr_is_zero(radio_mac) &&
+			    memcmp(radio_mac, re->macaddr, 6))
+				continue;
+
+			t = blobmsg_open_table(bb, "");
+			blobmsg_add_macaddr(bb, "agent", node->almacaddr);
+			blobmsg_add_macaddr(bb, "radio", re->macaddr);
+			blobmsg_add_u32(bb, "band", wifi_band_to_freqband(re->band));
+			cntlr_acs_radio_history_info(bb, r);
+			blobmsg_close_table(bb, t);
+		}
+	}
+	blobmsg_close_array(bb, a);
+
+	return 0;
+}
+
 int COMMAND(steer)(void *priv, void *args, void *out)
 {
 #define MAXNUM_STA_IN_STEER_REQ		18

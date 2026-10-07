@@ -366,6 +366,23 @@ struct acs_metric_trigger {
 	int threshold;
 };
 
+/* One channel switch request, kept for dump_acs_history */
+struct acs_switch_req_entry {
+	struct timespec time;
+	enum acs_trigger trigger;
+	struct acs_metric_trigger metric;
+
+	uint8_t from_channel;
+	uint16_t from_bw;
+	uint8_t from_opclass;
+
+	uint8_t to_channel;
+	uint16_t to_bw;
+	uint8_t to_opclass;
+};
+
+#define ACS_HISTORY_LEN	16
+
 /* acs per radio structure */
 struct acs {
 	struct acs_params last_acs;
@@ -375,6 +392,14 @@ struct acs {
 	/* cause of the next recalc; every recalc clears last_acs */
 	enum acs_trigger trigger;
 	struct acs_metric_trigger metric;
+
+	uint32_t num_recalc;
+	uint32_t num_switch_req;
+	uint32_t num_switch_req_by[ACS_TRIGGER_NUM];
+
+	/* ring of the last switch requests; oldest is overwritten */
+	struct acs_switch_req_entry history[ACS_HISTORY_LEN];
+	uint8_t history_next;
 
 	struct controller *cntlr;
 	struct node *node;
@@ -574,6 +599,51 @@ static void cntlr_acs_metric_info(struct blob_buf *bb,
 	blobmsg_close_table(bb, t);
 }
 
+/* ACS counters and switch request history of a radio, oldest first */
+void cntlr_acs_radio_history_info(struct blob_buf *bb, struct netif_radio *r)
+{
+	struct acs *acs = r->radio_el->acs;
+	void *t, *s, *a;
+	int num;
+	int i;
+
+	if (!acs)
+		return;
+
+	t = blobmsg_open_table(bb, "stats");
+	blobmsg_add_u32(bb, "recalculations", acs->num_recalc);
+	blobmsg_add_u32(bb, "switch_requests", acs->num_switch_req);
+	s = blobmsg_open_table(bb, "switch_requests_by_trigger");
+	for (i = 0; i < ACS_TRIGGER_NUM; i++)
+		blobmsg_add_u32(bb, cntlr_acs_trigger_str(i),
+				acs->num_switch_req_by[i]);
+	blobmsg_close_table(bb, s);
+	blobmsg_close_table(bb, t);
+
+	num = acs->num_switch_req < ACS_HISTORY_LEN ?
+	      acs->num_switch_req : ACS_HISTORY_LEN;
+
+	a = blobmsg_open_array(bb, "history");
+	for (i = 0; i < num; i++) {
+		int idx = (acs->history_next + ACS_HISTORY_LEN - num + i) %
+			  ACS_HISTORY_LEN;
+		struct acs_switch_req_entry *e = &acs->history[idx];
+
+		t = blobmsg_open_table(bb, "");
+		blobmsg_add_u32(bb, "age", timestamp_elapsed_sec(&e->time));
+		blobmsg_add_string(bb, "trigger",
+				   cntlr_acs_trigger_str(e->trigger));
+		if (e->trigger == ACS_TRIGGER_METRICS && e->metric.name)
+			cntlr_acs_metric_info(bb, &e->metric);
+		cntlr_acs_channel_info(bb, "from", e->from_channel, e->from_bw,
+				       e->from_opclass);
+		cntlr_acs_channel_info(bb, "to", e->to_channel, e->to_bw,
+				       e->to_opclass);
+		blobmsg_close_table(bb, t);
+	}
+	blobmsg_close_array(bb, a);
+}
+
 void cntlr_acs_radio_info(struct blob_buf *bb, struct netif_radio *r)
 {
 	struct acs_params *acs;
@@ -640,9 +710,22 @@ static void cntlr_acs_notify_switch(struct node *n, struct netif_radio *r,
 	uint8_t cur_channel = ctrl_radio_cur_opclass_ctrl_chan(re);
 	uint16_t cur_bw = ctrl_radio_cur_opclass_max_bw(re);
 	uint8_t cur_opclass = ctrl_radio_cur_opclass_id(re);
+	struct acs_switch_req_entry *e;
 	struct blob_buf bb = {0};
 	char why[64] = {0};
 	void *d;
+
+	e = &acs->history[acs->history_next];
+	acs->history_next = (acs->history_next + 1) % ACS_HISTORY_LEN;
+	timestamp_update(&e->time);
+	e->trigger = trigger;
+	e->metric = acs->metric;
+	e->from_channel = cur_channel;
+	e->from_bw = cur_bw;
+	e->from_opclass = cur_opclass;
+	e->to_channel = ctrl_channel;
+	e->to_bw = res->best_bw;
+	e->to_opclass = res->best_opclass;
 
 	blob_buf_init(&bb, 0);
 	blobmsg_add_string(&bb, "event", CNTLR_EVENT_ACS_SWITCH_REQUEST);
@@ -683,7 +766,7 @@ static void cntlr_acs_trigger_clear(struct acs *acs)
 	memset(&acs->metric, 0, sizeof(acs->metric));
 }
 
-/* Report a radio's ACS decision when it requests a switch */
+/* Count a radio's ACS decision, and report it when it requests a switch */
 static void cntlr_acs_decision_done(struct node *n, struct netif_radio *r,
 				    struct acs_params *res,
 				    enum acs_trigger trigger,
@@ -691,8 +774,14 @@ static void cntlr_acs_decision_done(struct node *n, struct netif_radio *r,
 {
 	struct acs *acs = r->radio_el->acs;
 
-	if (res->status == ACS_RECALC_STATUS_BEST_REQUESTED)
+	acs->num_recalc++;
+
+	if (res->status == ACS_RECALC_STATUS_BEST_REQUESTED) {
+		acs->num_switch_req++;
+		acs->num_switch_req_by[trigger]++;
+
 		cntlr_acs_notify_switch(n, r, res, trigger, ctrl_channel);
+	}
 
 	/* A manual run leaves a pending automatic trigger in place */
 	if (trigger != ACS_TRIGGER_MANUAL)

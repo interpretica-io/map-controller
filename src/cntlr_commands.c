@@ -293,6 +293,25 @@ DEFINE_ATTR(send_channel_pref) = {
 	},
 };
 
+DEFINE_ATTR(dump_acs_history) = {
+	[ACS_HISTORY_ATTR_AGENT] = {
+		.optional = 1,
+		.pol = {
+			.name = "agent",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "AL-address of Agent whose radios are dumped",
+	},
+	[ACS_HISTORY_ATTR_RADIO] = {
+		.optional = 1,
+		.pol = {
+			.name = "radio",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "MAC address of the radio to dump",
+	},
+};
+
 DEFINE_ATTR(trigger_channel_clearing) = {
 	[CHANNEL_CLEARING_ATTR_AGENT] = {
 		.optional = 1,
@@ -1139,6 +1158,7 @@ DEFINE_ATTR(dump_topology) = {
  * @query_beacon_metrics: Send Beacon Metrics Query to STA.
  * @send_channel_sel: Send Channel Selection Request.
  * @trigger_channel_clearing: Perform DFS channel(s) clearing.
+ * @dump_acs_history: Dump ACS counters and channel switch requests per radio.
  * @steer: Send STA Steering Request for immediate steering of STA.
  * @steer_opt: Send STA Steering Request for opportunity steering.
  * @assoc_control: Send STA/bSTA Association Control Request.
@@ -1182,6 +1202,7 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(send_channel_pref, "Send Channel Preference Request to Agent"),
 	CNTLR_CMD(trigger_channel_clearing, "Trigger CAC Request in Agent for clearing DFS channels"),
 	CNTLR_CMD(trigger_acs, "Trigger ACS"),
+	CNTLR_CMD(dump_acs_history, "Dump ACS counters and channel switch requests per radio"),
 	CNTLR_CMD(steer, "Send STA steering request to Agent"),
 	CNTLR_CMD(steer_op, "Send STA steering opportunity request to Agent"),
 	CNTLR_CMD(dump_assoc_control, "Dump configured STA/bSTA association control entries"),

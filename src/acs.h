@@ -38,6 +38,7 @@ void cntlr_radio_acs_free(void *acs);
 void cntlr_acs_node_info(struct node *node, enum wifi_band band, struct blob_buf *bb);
 bool cntlr_acs_chip_is_allowed(struct controller *c, const char *vendor);
 void cntlr_acs_radio_info(struct blob_buf *bb, struct netif_radio *r);
+void cntlr_acs_radio_history_info(struct blob_buf *bb, struct netif_radio *r);
 void cntlr_acs_time_schedule(struct controller *cntlr);
 void cntlr_acs_time_init(struct controller *cntlr);
 void cntlr_dfs_radio_cleanup_info(struct node *n, struct netif_radio *r, struct blob_buf *bb);

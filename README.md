@@ -873,6 +873,7 @@ The Multi-AP Controller object along with the supported APIs is given below -
 	"send_channel_pref":{"agent":"String","radioid":"String","band":"Integer","opclass":"Array","channel":"Array","pref":"Array"}
 	"trigger_channel_clearing":{"agent":"String"}
 	"trigger_acs":{"agent":"String","band":"Integer","skip_dfs":"Integer","opclass":"Integer","bandwidth":"Integer","prevent_cac":"Integer"}
+	"dump_acs_history":{"agent":"String","radio":"String"}
 	"steer":{"agent":"String","sta":"String","target_agent":"String","target_band":"Integer","target_bssid":"String","src_bssid":"String","abridged":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
 	"steer_op":{"agent":"String","sta":"String","src_bssid":"String","abridged":"Integer","window":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
 	"dump_assoc_control":{}

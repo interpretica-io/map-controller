@@ -238,6 +238,21 @@ enum channel_clearing_attrs {
 };
 
 /**
+ * @enum acs_history_attrs
+ * @brief ACS history dump attributes
+ *
+ * @ingroup cmdattrs
+ * @ACS_HISTORY_ATTR_AGENT: Agent's AL-address.
+ * @ACS_HISTORY_ATTR_RADIO: Radio's MAC address.
+ * @NUM_ATTRS_ACS_HISTORY: Number of ACS history attributes.
+ */
+enum acs_history_attrs {
+	ACS_HISTORY_ATTR_AGENT,
+	ACS_HISTORY_ATTR_RADIO,
+	NUM_ATTRS_ACS_HISTORY,
+};
+
+/**
  * @enum channel_acs_attrs
  * @brief ACS Channel attributes
  *

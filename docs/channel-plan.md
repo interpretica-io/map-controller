@@ -530,6 +530,52 @@ Each radio's preferences are also listed per channel:
 | `cac_methods` | Bitmask of supported CAC methods |
 | `cac_time` | Required CAC duration in seconds |
 
+### ACS history
+
+```sh
+ubus call map.controller dump_acs_history '{"agent":"aa:bb:cc:dd:ee:ff","radio":"11:22:33:44:55:66"}'
+```
+
+Both arguments are optional; without them every radio of every agent is
+listed. For each radio it shows ACS counters and its last 16 channel switch
+requests, oldest first:
+
+```json
+{ "radios": [ {
+    "agent": "aa:bb:cc:dd:ee:ff",
+    "radio": "11:22:33:44:55:66",
+    "band": 5,
+    "stats": {
+        "recalculations": 14,
+        "switch_requests": 2,
+        "switch_requests_by_trigger": { "unknown": 0, "metrics": 1, "periodic": 0,
+                                        "schedule": 1, "cac": 0, "manual": 0 }
+    },
+    "history": [
+        { "age": 5120, "trigger": "schedule",
+          "from": { "channel": 52, "bandwidth": 80, "opclass": 128 },
+          "to": { "channel": 40, "bandwidth": 160, "opclass": 129 } },
+        { "age": 300, "trigger": "metrics",
+          "metric": { "name": "obss", "previous": 40, "current": 75, "threshold": 30 },
+          "from": { "channel": 40, "bandwidth": 160, "opclass": 129 },
+          "to": { "channel": 36, "bandwidth": 160, "opclass": 129 } }
+    ]
+} ] }
+```
+
+- `recalculations` counts how often ACS ran its channel decision for the
+  radio, including runs that keep the current channel or find no valid
+  candidate. A radio skipped beforehand, because of `backoff` or because
+  its current channel is not known yet, is not counted.
+- `switch_requests` counts the Channel Selection Requests sent. A request
+  is not a completed switch: the agent can decline it, the driver can hold
+  it for a CAC, or radar can cancel it.
+- Each `history` entry has the same fields as the `acs_switch_request`
+  event below, plus `age`, the seconds since the request.
+- Counters and history start empty when the controller starts, and again
+  when the radio is recreated, for example after its agent leaves and
+  rejoins.
+
 ### Switch request events
 
 Each channel switch ACS requests is published as a `map.controller` event,
