@@ -530,6 +530,47 @@ Each radio's preferences are also listed per channel:
 | `cac_methods` | Bitmask of supported CAC methods |
 | `cac_time` | Required CAC duration in seconds |
 
+### Switch request events
+
+Each channel switch ACS requests is published as a `map.controller` event,
+with what triggered it and what was chosen:
+
+```sh
+ubus listen map.controller
+```
+
+```json
+{ "map.controller": {
+    "event": "acs_switch_request",
+    "data": {
+        "agent": "aa:bb:cc:dd:ee:ff",
+        "radio": "11:22:33:44:55:66",
+        "band": 5,
+        "trigger": "metrics",
+        "metric": { "name": "obss", "previous": 40, "current": 75, "threshold": 30 },
+        "from": { "channel": 52, "bandwidth": 80, "opclass": 128 },
+        "to": { "channel": 40, "bandwidth": 160, "opclass": 129 }
+    } } }
+```
+
+| Field | Meaning |
+|---|---|
+| `trigger` | `metrics`, `periodic`, `schedule`, `cac`, `manual`, or `unknown` |
+| `metric` | Only for `metrics`: which metric rose, its previous and current 300 s snapshot, and the threshold the rise exceeded. `obss` is the airtime used by other BSSs, 0–255 for 0–100 %; `anpi` is the noise level in 0.5 dB steps (§3.1) |
+| `from` | The radio's control channel, bandwidth and opclass as last reported by its agent in an Operating Channel Report. The bandwidth is the widest opclass the agent reported, so it can be lower than the radio really uses if the agent leaves out the wider one |
+| `to` | The control channel, bandwidth and opclass requested |
+
+The same request is logged at info level on the `channel` log feature, so it
+appears wherever mapcontroller logs: in syslog when started with `-l`, or in
+`/tmp/mapcontroller.log`:
+
+```
+ACS: agent aa:bb:cc:dd:ee:ff radio 11:22:33:44:55:66 switch request 52/80 -> 40/160 (opclass 129) trigger metrics (obss 40 -> 75, > +30) mid 10648
+```
+
+Whether the switch then happens shows in the radio's `acs_request` status
+(§11.1) and in the `channel_changed` event.
+
 ---
 
 ## 11. Status values

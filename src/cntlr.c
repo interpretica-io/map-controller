@@ -1848,7 +1848,7 @@ static void cntlr_acs_run(atimer_t *t)
 
 	/* Run ACS recalc here */
 	dbg("acs timeout - run recalc\n");
-	cntlr_acs_recalc(c);
+	cntlr_acs_recalc(c, ACS_TRIGGER_PERIODIC);
 
 	if (c->cfg.acs && c->cfg.acs_timeout && !c->cfg.num_acs_time)
 		timer_set(&c->acs, c->cfg.acs_timeout * 1000);

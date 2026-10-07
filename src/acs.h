@@ -19,6 +19,17 @@ enum wifi_band;
 enum wifi_radio_opclass_dfs;
 struct blob_buf;
 
+/* What made ACS re-evaluate a radio's channel */
+enum acs_trigger {
+	ACS_TRIGGER_UNKNOWN,
+	ACS_TRIGGER_METRICS,
+	ACS_TRIGGER_PERIODIC,
+	ACS_TRIGGER_SCHEDULE,
+	ACS_TRIGGER_CAC,
+	ACS_TRIGGER_MANUAL,
+	ACS_TRIGGER_NUM,
+};
+
 /* Alloc free private storage */
 void *cntlr_radio_acs_alloc(struct controller *c, struct node *n, struct netif_radio *r);
 void cntlr_radio_acs_free(void *acs);
@@ -44,11 +55,11 @@ void cntlr_acs_scan_report(struct node *n, struct netif_radio *r, uint16_t mid);
 void cntlr_acs_dev_supp_opclass(struct node *n, struct netif_radio *r);
 
 /* Generic requests */
-void cntlr_acs_recalc(struct controller *c);
+void cntlr_acs_recalc(struct controller *c, enum acs_trigger trigger);
 void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band,
 				   uint8_t opclass, uint32_t bandwidth,
 				   bool skip_dfs, bool prevent_cac,
-				   bool highest_bandwidth);
+				   bool highest_bandwidth, bool manual);
 
 void cntlr_dfs_cleanup(struct controller *c);
 void cntlr_dfs_node_cleanup(struct node *node);

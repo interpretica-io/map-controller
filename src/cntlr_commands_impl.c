@@ -1423,7 +1423,8 @@ int COMMAND(trigger_acs)(void *priv, void *args, void *out)
 			continue;
 
 		/* Action here */
-		cntlr_acs_node_channel_recalc(node, band, opclass, bandwidth, skip_dfs, prevent_cac, highest_bandwidth);
+		cntlr_acs_node_channel_recalc(node, band, opclass, bandwidth, skip_dfs,
+					      prevent_cac, highest_bandwidth, true);
 
 		/* Show information about recalc */
 		cntlr_acs_node_info(node, band, bb);

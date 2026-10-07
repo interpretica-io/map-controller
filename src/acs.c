@@ -13,11 +13,13 @@
 #include <strings.h>
 #include <easy/easy.h>
 #include <libubox/list.h>
+#include <libubus.h>
 #include <wifidefs.h>
 #include <time.h>
 
 #include "cntlr.h"
 #include "cntlr_cmdu.h"
+#include "cntlr_events.h"
 #include "cntlr_map.h"
 #include "topology.h"
 #include "utils/debug.h"
@@ -356,11 +358,23 @@ struct acs_radio_metrics {
 	struct acs_radio_metrics_entry entry[16];
 };
 
+/* The metric change behind a metrics trigger */
+struct acs_metric_trigger {
+	const char *name;
+	int prev;
+	int cur;
+	int threshold;
+};
+
 /* acs per radio structure */
 struct acs {
 	struct acs_params last_acs;
 	struct acs_cac_data last_cac_data;
 	struct acs_radio_metrics radio_metrics;
+
+	/* cause of the next recalc; every recalc clears last_acs */
+	enum acs_trigger trigger;
+	struct acs_metric_trigger metric;
 
 	struct controller *cntlr;
 	struct node *node;
@@ -404,6 +418,11 @@ void cntlr_radio_acs_free(void *acs)
 }
 
 /* acs/cac/metrics - helpers */
+static struct acs *cntlr_radio_get_acs(struct netif_radio *r)
+{
+	return r->radio_el->acs;
+}
+
 static struct acs_params *cntlr_radio_get_last_acs(struct netif_radio *r)
 {
 	struct acs *acs;
@@ -466,6 +485,26 @@ static int cntlr_radio_acs_timer_set(struct netif_radio *r, uint32_t tmo_ms)
 	return timer_set(&acs->acs_timer, tmo_ms);
 }
 
+static const char *cntlr_acs_trigger_str(enum acs_trigger trigger)
+{
+	switch (trigger) {
+	case ACS_TRIGGER_METRICS:
+		return "metrics";
+	case ACS_TRIGGER_PERIODIC:
+		return "periodic";
+	case ACS_TRIGGER_SCHEDULE:
+		return "schedule";
+	case ACS_TRIGGER_CAC:
+		return "cac";
+	case ACS_TRIGGER_MANUAL:
+		return "manual";
+	default:
+		break;
+	}
+
+	return "unknown";
+}
+
 /* JSON status print - for UBUS radio status and trigger_acs/trigger_channel_clearing */
 static char *cntlr_acs_radio_status(enum acs_recalc_status status)
 {
@@ -507,6 +546,32 @@ static char *cntlr_acs_radio_status(enum acs_recalc_status status)
 	}
 
 	return "recalc_unknown";
+}
+
+static void cntlr_acs_channel_info(struct blob_buf *bb, const char *name,
+				   uint8_t channel, uint16_t bw,
+				   uint8_t opclass)
+{
+	void *t;
+
+	t = blobmsg_open_table(bb, name);
+	blobmsg_add_u32(bb, "channel", channel);
+	blobmsg_add_u32(bb, "bandwidth", bw);
+	blobmsg_add_u32(bb, "opclass", opclass);
+	blobmsg_close_table(bb, t);
+}
+
+static void cntlr_acs_metric_info(struct blob_buf *bb,
+				  struct acs_metric_trigger *m)
+{
+	void *t;
+
+	t = blobmsg_open_table(bb, "metric");
+	blobmsg_add_string(bb, "name", m->name);
+	blobmsg_add_u32(bb, "previous", m->prev);
+	blobmsg_add_u32(bb, "current", m->cur);
+	blobmsg_add_u32(bb, "threshold", m->threshold);
+	blobmsg_close_table(bb, t);
 }
 
 void cntlr_acs_radio_info(struct blob_buf *bb, struct netif_radio *r)
@@ -561,6 +626,77 @@ void cntlr_acs_node_info(struct node *node, enum wifi_band band, struct blob_buf
 
 		blobmsg_close_table(bb, t);
 	}
+}
+
+/* Publish and log a channel switch request and why it was made */
+static void cntlr_acs_notify_switch(struct node *n, struct netif_radio *r,
+				    struct acs_params *res,
+				    enum acs_trigger trigger,
+				    uint8_t ctrl_channel)
+{
+	struct wifi_radio_element *re = r->radio_el;
+	struct controller *c = n->cntlr;
+	struct acs *acs = re->acs;
+	uint8_t cur_channel = ctrl_radio_cur_opclass_ctrl_chan(re);
+	uint16_t cur_bw = ctrl_radio_cur_opclass_max_bw(re);
+	uint8_t cur_opclass = ctrl_radio_cur_opclass_id(re);
+	struct blob_buf bb = {0};
+	char why[64] = {0};
+	void *d;
+
+	blob_buf_init(&bb, 0);
+	blobmsg_add_string(&bb, "event", CNTLR_EVENT_ACS_SWITCH_REQUEST);
+	d = blobmsg_open_table(&bb, "data");
+	blobmsg_add_macaddr(&bb, "agent", n->almacaddr);
+	blobmsg_add_macaddr(&bb, "radio", re->macaddr);
+	blobmsg_add_u32(&bb, "band", wifi_band_to_freqband(re->band));
+	blobmsg_add_string(&bb, "trigger", cntlr_acs_trigger_str(trigger));
+
+	if (trigger == ACS_TRIGGER_METRICS && acs->metric.name) {
+		cntlr_acs_metric_info(&bb, &acs->metric);
+
+		snprintf(why, sizeof(why), " (%s %d -> %d, > +%d)",
+			 acs->metric.name, acs->metric.prev,
+			 acs->metric.cur, acs->metric.threshold);
+	}
+
+	cntlr_acs_channel_info(&bb, "from", cur_channel, cur_bw, cur_opclass);
+	cntlr_acs_channel_info(&bb, "to", ctrl_channel, res->best_bw,
+			       res->best_opclass);
+
+	blobmsg_close_table(&bb, d);
+	ubus_send_event(c->ubus_ctx, "map.controller", bb.head);
+	blob_buf_free(&bb);
+
+	cntlr_info(LOG_CHANNEL, "ACS: agent " MACFMT " radio " MACFMT
+		   " switch request %u/%u -> %u/%d (opclass %d) trigger %s%s mid %u\n",
+		   MAC2STR(n->almacaddr), MAC2STR(re->macaddr),
+		   cur_channel, cur_bw, ctrl_channel, res->best_bw,
+		   res->best_opclass, cntlr_acs_trigger_str(trigger), why,
+		   res->mid);
+}
+
+/* Forget why a recalc was requested once it is decided or dropped */
+static void cntlr_acs_trigger_clear(struct acs *acs)
+{
+	acs->trigger = ACS_TRIGGER_UNKNOWN;
+	memset(&acs->metric, 0, sizeof(acs->metric));
+}
+
+/* Report a radio's ACS decision when it requests a switch */
+static void cntlr_acs_decision_done(struct node *n, struct netif_radio *r,
+				    struct acs_params *res,
+				    enum acs_trigger trigger,
+				    uint8_t ctrl_channel)
+{
+	struct acs *acs = r->radio_el->acs;
+
+	if (res->status == ACS_RECALC_STATUS_BEST_REQUESTED)
+		cntlr_acs_notify_switch(n, r, res, trigger, ctrl_channel);
+
+	/* A manual run leaves a pending automatic trigger in place */
+	if (trigger != ACS_TRIGGER_MANUAL)
+		cntlr_acs_trigger_clear(acs);
 }
 
 static char *cntlr_acs_radio_cleanup_status(enum acs_cleanup_status status)
@@ -871,7 +1007,7 @@ static void cntlr_acs_time_run(atimer_t *t)
 {
 	struct controller *c = container_of(t, struct controller, acs_time);
 
-	cntlr_acs_recalc(c);
+	cntlr_acs_recalc(c, ACS_TRIGGER_SCHEDULE);
 	cntlr_acs_time_schedule(c);
 }
 
@@ -1269,7 +1405,7 @@ static int cntlr_get_current_acs_params(struct wifi_radio_element *radio, struct
 
 void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8_t opclass,
 				   uint32_t bandwidth, bool skip_dfs, bool prevent_cac,
-				   bool highest_bandwidth)
+				   bool highest_bandwidth, bool manual)
 {
 	struct acs_params cur_acs_params = {};
 	struct acs_params acs_params = {};
@@ -1286,6 +1422,7 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 	list_for_each_entry(r, &node->radiolist, list) {
 		struct wifi_radio_opclass req_opclass = {};
 		struct acs_params *last_acs;
+		enum acs_trigger trigger;
 		uint8_t ctrl_channel;
 
 		if (band && band != BAND_ANY && band != r->radio_el->band)
@@ -1295,9 +1432,14 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 		if (!last_acs)
 			continue;
 
+		trigger = manual ? ACS_TRIGGER_MANUAL :
+				   cntlr_radio_get_acs(r)->trigger;
+
 		if (last_acs->status == ACS_RECALC_STATUS_BACKOFF) {
 			cntlr_dbg(LOG_CHANNEL, "acs node radio channel recalc " MACFMT " - backoff - skip recalc\n",
 				  MAC2STR(r->radio_el->macaddr));
+			if (!manual)
+				cntlr_acs_trigger_clear(cntlr_radio_get_acs(r));
 			continue;
 		}
 
@@ -1339,6 +1481,8 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 			if (cntlr_get_current_acs_params(r->radio_el, &cur_acs_params)) {
 				cntlr_dbg(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " - current channel not known\n",
 					  MAC2STR(node->almacaddr), MAC2STR(r->radio_el->macaddr));
+				if (!manual)
+					cntlr_acs_trigger_clear(cntlr_radio_get_acs(r));
 				continue;
 			}
 
@@ -1348,8 +1492,10 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 		}
 
 		ret = cntlr_acs_radio_channel_recalc(node, r, &acs_params);
-		if (WARN_ON(ret))
+		if (WARN_ON(ret)) {
+			cntlr_acs_decision_done(node, r, last_acs, trigger, 0);
 			continue;
+		}
 
 		cntlr_trace(LOG_CHANNEL, "acs node " MACFMT " radio " MACFMT " new %d/%d opclass %d vs old %d/%d opclass %d cac_time %u\n",
 		    MAC2STR(node->almacaddr), MAC2STR(r->radio_el->macaddr), acs_params.best_channel,
@@ -1378,6 +1524,8 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 
 			cntlr_dbg(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " - update opclass failed\n",
 				  MAC2STR(node->almacaddr), MAC2STR(r->radio_el->macaddr));
+			cntlr_acs_decision_done(node, r, last_acs, trigger,
+						ctrl_channel);
 			continue;
 		}
 
@@ -1388,16 +1536,21 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 		if (ret == 0xffff) {
 			cntlr_warn(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " send channel switch request failed\n",
 				   MAC2STR(node->almacaddr), MAC2STR(r->radio_el->macaddr));
+			cntlr_acs_decision_done(node, r, last_acs, trigger,
+						ctrl_channel);
 			continue;
 		}
 
-		cntlr_info(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " switch to best channel %d/%d ctrl %d mid %u\n",
+		cntlr_dbg(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " switch to best channel %d/%d ctrl %d mid %u\n",
 			   MAC2STR(node->almacaddr), MAC2STR(r->radio_el->macaddr), acs_params.best_channel,
 			   acs_params.best_bw, ctrl_channel, ret);
 
 		last_acs->mid = ret;
 		last_acs->status = ACS_RECALC_STATUS_BEST_REQUESTED;
 		timestamp_update(&last_acs->entry_time);
+
+		cntlr_acs_decision_done(node, r, last_acs, trigger,
+					ctrl_channel);
 	}
 }
 
@@ -1413,13 +1566,16 @@ static void cntlr_radio_acs_timer(atimer_t *t)
 	if (!last_acs)
 		return;
 
-	if (!c->cfg.acs)
+	if (!c->cfg.acs) {
+		cntlr_acs_trigger_clear(acs);
 		return;
+	}
 
 	if (last_acs->status == ACS_RECALC_STATUS_BACKOFF) {
 		cntlr_dbg(LOG_CHANNEL, "acs timer recalc (backoff) " MACFMT " " MACFMT "\n",
 			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
 		timestamp_update(&last_acs->entry_time);
+		cntlr_acs_trigger_clear(acs);
 		return;
 	}
 
@@ -1428,6 +1584,7 @@ static void cntlr_radio_acs_timer(atimer_t *t)
 			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
 		last_acs->status = ACS_RECALC_STATUS_BSTA_CONNECTED;
 		timestamp_update(&last_acs->entry_time);
+		cntlr_acs_trigger_clear(acs);
 		return;
 	}
 
@@ -1468,7 +1625,7 @@ static void cntlr_radio_acs_timer(atimer_t *t)
 	}
 }
 
-void cntlr_acs_recalc(struct controller *c)
+void cntlr_acs_recalc(struct controller *c, enum acs_trigger trigger)
 {
 	struct node *n = NULL;
 	uint32_t delay = 10;
@@ -1481,6 +1638,9 @@ void cntlr_acs_recalc(struct controller *c)
 		list_for_each_entry(r, &n->radiolist, list) {
 			cntlr_dbg(LOG_CHANNEL, "acs setup recalc timer %u seconds " MACFMT " " MACFMT "\n",
 				  delay, MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
+
+			if (cntlr_radio_get_acs(r))
+				cntlr_radio_get_acs(r)->trigger = trigger;
 
 			/* In the future check more params - possible recalc postpond */
 			cntlr_radio_acs_timer_set(r, delay * 1000);
@@ -1803,8 +1963,10 @@ void cntlr_acs_cac_completion(struct netif_radio *r, uint8_t classid,
 		cac->status = ACS_CLEANUP_STATUS_DONE;
 
 		/* Kick ACS recalc - we have new available channel */
-		if (acs && acs->scan_mid == 0xffff)
+		if (acs && acs->scan_mid == 0xffff) {
+			cntlr_radio_get_acs(r)->trigger = ACS_TRIGGER_CAC;
 			cntlr_radio_acs_timer_set(r, 5 * 1000);
+		}
 		break;
 	case CAC_COMP_REPORT_STATUS_CAC_NOT_SUPPORTED:
 	case CAC_COMP_REPORT_STATUS_TOO_BUSY:
@@ -1933,7 +2095,7 @@ void cntlr_acs_channel_pref_report(struct node *n, struct netif_radio *r)
 		cntlr_acs_node_channel_recalc(n, r->radio_el->band, 0, 0,
 				n->cntlr->cfg.acs_skip_dfs,
 				n->cntlr->cfg.acs_prevent_cac,
-				n->cntlr->cfg.acs_highest_bandwidth);
+				n->cntlr->cfg.acs_highest_bandwidth, false);
 	}
 }
 
@@ -1950,7 +2112,8 @@ static uint8_t ewma(uint8_t cur, uint8_t prev, uint8_t alpha)
 }
 
 static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t anpi, uint8_t obss,
-						  uint8_t tx, uint8_t rx)
+						  uint8_t tx, uint8_t rx,
+						  struct acs_metric_trigger *mt)
 {
 	struct acs_radio_metrics *m;
 	struct acs_radio_metrics_entry *last, *next;
@@ -2035,12 +2198,22 @@ static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t
 			return false;
 
 		/* If other BSS busy increase - worth to check it (100% == 255) */
-		if (next->obss - last->obss > 30)
+		if (next->obss - last->obss > 30) {
+			mt->name = "obss";
+			mt->prev = last->obss;
+			mt->cur = next->obss;
+			mt->threshold = 30;
 			return true;
+		}
 
 		/* If noise level worst - worth to check it (0.5 dBm) */
-		if (next->anpi - last->anpi > 20)
+		if (next->anpi - last->anpi > 20) {
+			mt->name = "anpi";
+			mt->prev = last->anpi;
+			mt->cur = next->anpi;
+			mt->threshold = 20;
 			return true;
+		}
 	}
 
 	return false;
@@ -2050,6 +2223,7 @@ void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
 			     uint8_t anpi, uint8_t obss,
 			     uint8_t tx, uint8_t rx)
 {
+	struct acs_metric_trigger mt = {0};
 	struct acs_params *acs;
 	struct acs_cac_data *cac;
 
@@ -2080,7 +2254,7 @@ void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
 		return;
 
 	/* Store data for future use/compare */
-	if (!cntlr_acs_radio_add_and_check_metrics(r, anpi, obss, tx, rx))
+	if (!cntlr_acs_radio_add_and_check_metrics(r, anpi, obss, tx, rx, &mt))
 		return;
 
 	/* running on a schedule, ignore what the metrics say */
@@ -2088,8 +2262,12 @@ void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
 		return;
 
 	/* Smth changed in current channel noise/busy */
-	cntlr_dbg(LOG_CHANNEL, "issue ACS recalc due to metrics (request fresh pref) " MACFMT " radio " MACFMT "\n",
-		  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr));
+	cntlr_dbg(LOG_CHANNEL, "issue ACS recalc due to metrics (request fresh pref) " MACFMT " radio " MACFMT " %s %d -> %d (> +%d)\n",
+		  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr),
+		  mt.name, mt.prev, mt.cur, mt.threshold);
+
+	cntlr_radio_get_acs(r)->trigger = ACS_TRIGGER_METRICS;
+	cntlr_radio_get_acs(r)->metric = mt;
 
 	/* Trigger scan/pref_req and get fresh preference report */
 	cntlr_radio_acs_timer_set(r, 5 * 1000);
