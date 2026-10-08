@@ -2035,6 +2035,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	idx = 0;
 	while (tv[CHANNEL_PREF_REPORT_CAC_STATUS_REPORT_IDX][idx]) {
 		struct tlv *t = (struct tlv *)tv[CHANNEL_PREF_REPORT_CAC_STATUS_REPORT_IDX][idx++];
+		struct acs_nop_entry nop[UINT8_MAX];
 		uint8_t channel, opclassid;
 		uint16_t time;
 		uint8_t num;
@@ -2068,7 +2069,11 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 
 			cntlr_radio_pref_opclass_set_dfs_status(r->radio_el, opclassid, channel,
 							WIFI_RADIO_OPCLASS_CHANNEL_DFS_NOP);
+			nop[i].opclass = opclassid;
+			nop[i].channel = channel;
+			nop[i].remaining = time;
 		}
+		cntlr_acs_nop_report(r, nop, num);
 
 		/* CAC ongoing */
 		num = t->data[offset++];

@@ -384,6 +384,18 @@ struct acs_history_entry {
 
 #define ACS_HISTORY_LEN	16
 
+#define ACS_NOP_PERIOD		1800
+#define ACS_NOP_FRESH_MARGIN	120
+#define ACS_NOP_MAX		32
+
+/* A 20 MHz channel in non-occupancy after radar, as the agent reports it */
+struct acs_nop_channel {
+	uint8_t channel;
+	uint32_t remaining;
+	struct timespec reported;
+	bool fresh;
+};
+
 /* acs per radio structure */
 struct acs {
 	struct acs_params last_acs;
@@ -403,6 +415,9 @@ struct acs {
 	struct acs_history_entry history[ACS_HISTORY_LEN];
 	uint8_t history_next;
 	uint8_t history_len;
+
+	struct acs_nop_channel nop[ACS_NOP_MAX];
+	int num_nop;
 
 	struct controller *cntlr;
 	struct node *node;
@@ -526,6 +541,8 @@ static const char *cntlr_acs_trigger_str(enum acs_trigger trigger)
 		return "cac";
 	case ACS_TRIGGER_MANUAL:
 		return "manual";
+	case ACS_TRIGGER_RADAR:
+		return "radar";
 	default:
 		break;
 	}
@@ -2122,6 +2139,210 @@ void cntlr_acs_cac_completion(struct netif_radio *r, uint8_t classid,
 	}
 }
 
+static struct acs_nop_channel *cntlr_acs_nop_find(struct acs *acs, uint8_t channel)
+{
+	int i;
+
+	for (i = 0; i < acs->num_nop; i++) {
+		if (acs->nop[i].channel == channel)
+			return &acs->nop[i];
+	}
+
+	return NULL;
+}
+
+/* Drop channels whose non-occupancy period has run out */
+static void cntlr_acs_nop_expire(struct acs *acs)
+{
+	int i = 0;
+
+	while (i < acs->num_nop) {
+		struct acs_nop_channel *nop = &acs->nop[i];
+		uint32_t period = nop->remaining ? nop->remaining : ACS_NOP_PERIOD;
+
+		if (timestamp_elapsed_sec(&nop->reported) < period) {
+			i++;
+			continue;
+		}
+
+		acs->num_nop--;
+		if (i < acs->num_nop)
+			acs->nop[i] = acs->nop[acs->num_nop];
+	}
+}
+
+/*
+ * Track one 20 MHz channel in non-occupancy. A channel is a fresh radar hit
+ * when the agent's remaining time is close to the full period and the
+ * channel was either not in non-occupancy before or had less time left; a
+ * channel that shows up with little time left was hit before this
+ * controller heard of it, and one with no time left is not tracked at all.
+ */
+static void cntlr_acs_nop_add(struct netif_radio *r, struct acs *acs,
+			      uint8_t channel, uint16_t remaining)
+{
+	struct acs_nop_channel *nop;
+	bool hit;
+
+	/* a period that has run out, or an agent that gives no time */
+	if (!remaining)
+		return;
+
+	/* the remaining time is the age of the hit: only a recent one is news */
+	hit = (remaining >= (ACS_NOP_PERIOD - ACS_NOP_FRESH_MARGIN));
+
+	nop = cntlr_acs_nop_find(acs, channel);
+	if (!nop) {
+		if (acs->num_nop >= ACS_NOP_MAX) {
+			cntlr_dbg(LOG_CHANNEL, "radio " MACFMT " channel %u in non-occupancy not tracked, list full\n",
+				  MAC2STR(r->radio_el->macaddr), channel);
+			return;
+		}
+
+		nop = &acs->nop[acs->num_nop++];
+		nop->channel = channel;
+		nop->fresh = hit;
+	} else if (hit && remaining > nop->remaining) {
+		/* the period started over: radar hit the channel again */
+		nop->fresh = true;
+	}
+
+	nop->remaining = remaining;
+	timestamp_update(&nop->reported);
+
+	cntlr_dbg(LOG_CHANNEL, "radio " MACFMT " channel %u in non-occupancy, %u s left%s\n",
+		  MAC2STR(r->radio_el->macaddr), channel, remaining,
+		  nop->fresh ? " (new)" : "");
+}
+
+/* The 5 GHz channels that need radar detection, the same in every domain */
+static bool cntlr_acs_dfs_channel(uint8_t channel)
+{
+	return (channel >= 52 && channel <= 64) || (channel >= 100 && channel <= 144);
+}
+
+/* Bandwidth of one of the radio's operating classes, 0 when unknown */
+static int cntlr_acs_opclass_bandwidth(struct netif_radio *r, uint8_t opclass)
+{
+	struct wifi_radio_opclass_entry *entry;
+
+	entry = wifi_opclass_find_entry(&r->radio_el->supp_opclass, opclass);
+	if (!entry)
+		entry = wifi_opclass_find_entry(&r->radio_el->pref_opclass, opclass);
+
+	return entry ? entry->bandwidth : 0;
+}
+
+/* Put the DFS 20 MHz channels of a wide block into non-occupancy */
+static void cntlr_acs_nop_add_block(struct netif_radio *r, struct acs *acs,
+				    uint8_t opclass, uint8_t channel,
+				    uint16_t remaining)
+{
+	struct wifi_radio_opclass_channel *chan;
+	int k;
+
+	chan = wifi_opclass_get_channel(&r->radio_el->supp_opclass, opclass, channel);
+	if (!chan)
+		chan = wifi_opclass_get_channel(&r->radio_el->pref_opclass, opclass, channel);
+	if (!chan)
+		return;
+
+	for (k = 0; k < ARRAY_SIZE(chan->ctrl_channels) && chan->ctrl_channels[k]; k++) {
+		if (cntlr_acs_dfs_channel(chan->ctrl_channels[k]))
+			cntlr_acs_nop_add(r, acs, chan->ctrl_channels[k], remaining);
+	}
+}
+
+/*
+ * The non-occupancy list of a CAC Status Report. An agent lists a blocked
+ * channel once per operating class it supports, and the entry of a wide
+ * class carries the longest time of the channels it covers. The 20 MHz
+ * entries therefore say it all; the wide ones are only broken down for
+ * an agent that reports nothing else.
+ */
+void cntlr_acs_nop_report(struct netif_radio *r,
+			  const struct acs_nop_entry *entries, int num)
+{
+	struct acs *acs = cntlr_radio_get_acs(r);
+	bool narrow = false;
+	int i;
+
+	if (!acs)
+		return;
+
+	cntlr_acs_nop_expire(acs);
+
+	for (i = 0; i < num; i++) {
+		if (cntlr_acs_opclass_bandwidth(r, entries[i].opclass) != 20)
+			continue;
+
+		cntlr_acs_nop_add(r, acs, entries[i].channel, entries[i].remaining);
+		narrow = true;
+	}
+
+	if (narrow)
+		return;
+
+	for (i = 0; i < num; i++) {
+		if (cntlr_acs_opclass_bandwidth(r, entries[i].opclass) <= 20)
+			continue;
+
+		cntlr_acs_nop_add_block(r, acs, entries[i].opclass,
+					entries[i].channel, entries[i].remaining);
+	}
+}
+
+/* Channels the current report marked as fresh radar hits; clears the marks */
+static int cntlr_acs_nop_fresh(struct acs *acs, uint8_t *channels, int max)
+{
+	int i, num = 0;
+
+	for (i = 0; i < acs->num_nop; i++) {
+		if (!acs->nop[i].fresh)
+			continue;
+
+		acs->nop[i].fresh = false;
+		if (num < max)
+			channels[num++] = acs->nop[i].channel;
+	}
+
+	return num;
+}
+
+/* Re-evaluate a radio's channel when its agent reports a new radar hit */
+static void cntlr_acs_radar_check(struct node *n, struct netif_radio *r)
+{
+	struct acs *acs = cntlr_radio_get_acs(r);
+	uint8_t channels[ACS_NOP_MAX];
+	int num;
+
+	if (!acs || r->radio_el->band != BAND_5)
+		return;
+
+	num = cntlr_acs_nop_fresh(acs, channels, ARRAY_SIZE(channels));
+
+	if (!num || !n->cntlr->cfg.acs || !cntrl_radio_acs_enabled(r))
+		return;
+
+	/* a recalc already waiting for this report covers the radar */
+	if (acs->last_acs.recalc)
+		return;
+
+	/* running on a schedule, leave any move to the scheduled run */
+	if (n->cntlr->cfg.num_acs_time)
+		return;
+
+	cntlr_info(LOG_CHANNEL, "ACS: agent " MACFMT " radio " MACFMT " reports radar, channel %u in non-occupancy - recalc\n",
+		   MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr),
+		   channels[0]);
+
+	acs->trigger = ACS_TRIGGER_RADAR;
+	memset(&acs->metric, 0, sizeof(acs->metric));
+
+	/* Trigger scan/pref_req and get fresh preference report */
+	cntlr_radio_acs_timer_set(r, 5 * 1000);
+}
+
 void cntlr_acs_channel_pref_report(struct node *n, struct netif_radio *r)
 {
 	struct acs_params *acs;
@@ -2137,6 +2358,8 @@ void cntlr_acs_channel_pref_report(struct node *n, struct netif_radio *r)
 	acs = cntlr_radio_get_last_acs(r);
 	if (!acs)
 		return;
+
+	cntlr_acs_radar_check(n, r);
 
 	/* A pending recalc must not survive ACS being turned off. */
 	if (acs->recalc && !n->cntlr->cfg.acs) {

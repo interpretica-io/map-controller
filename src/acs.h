@@ -27,6 +27,7 @@ enum acs_trigger {
 	ACS_TRIGGER_SCHEDULE,
 	ACS_TRIGGER_CAC,
 	ACS_TRIGGER_MANUAL,
+	ACS_TRIGGER_RADAR,
 	ACS_TRIGGER_NUM,
 };
 
@@ -53,6 +54,14 @@ void cntlr_acs_unsolicited_change(struct node *n, struct netif_radio *r,
 void cntlr_acs_cac_completion(struct netif_radio *r, uint8_t classid,
 			      uint8_t channel, uint8_t status);
 void cntlr_acs_channel_pref_report(struct node *n, struct netif_radio *r);
+struct acs_nop_entry {
+	uint8_t opclass;
+	uint8_t channel;
+	uint16_t remaining;
+};
+
+void cntlr_acs_nop_report(struct netif_radio *r,
+			  const struct acs_nop_entry *entries, int num);
 void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
 			     uint8_t anpi, uint8_t obss, uint8_t tx, uint8_t rx);
 void cntlr_acs_scan_report(struct node *n, struct netif_radio *r, uint16_t mid);

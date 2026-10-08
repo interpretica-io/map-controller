@@ -100,10 +100,11 @@ fires.
 | **Periodic** (`acs_timeout`) | off | Every N seconds | all radios, staggered |
 | **Schedule** (`acs_time`) | off | At configured times of day | all radios, staggered |
 | **CAC completed** | on with `preclear_dfs` | A background CAC requested by the controller succeeded (§8.2) | one radio |
+| **Radar** | on | The agent's Channel Preference Report puts a 5 GHz channel into non-occupancy that was not in it before | one radio |
 | **Manual** (`trigger_acs`) | — | Operator ubus call | selected agent/band |
 
-When `acs_time` is set, the metrics trigger and `acs_timeout` are
-**suppressed**: ACS then runs only on schedule (and on manual or CAC
+When `acs_time` is set, the metrics and radar triggers and `acs_timeout`
+are **suppressed**: ACS then runs only on schedule (and on manual or CAC
 triggers).
 
 For a staggered run (periodic or schedule), radio timers are armed at 10 s,
@@ -344,6 +345,32 @@ limited to 80 MHz can operate inside its parent's 160 MHz channel.
   needs a CAC.
 - If a CAC is ongoing or radar is hit after a switch, the status becomes
   `best_set CAC ongoing` / `best_set CAC RADAR hit`.
+- When an agent reports a channel newly in NOP (radar), ACS re-evaluates
+  that radio about 5 s later (trigger `radar`). The driver has usually
+  moved off the radar channel already; the recalculation lets the
+  controller pick the radio's channel instead of leaving the driver's
+  choice in place. A channel counts as a new hit when the remaining time
+  the agent reports is close to the full period and the channel was not in
+  NOP before or had less time left (an agent that reports no remaining time
+  never triggers this); a channel stays known for its remaining time even
+  if a report leaves it out, and a late report still counts after the
+  controller has forgotten the agent.
+- When the radar-blocked channels cover the channel of the reporting
+  radio's Wi-Fi backhaul parent, the parent radio is re-evaluated instead,
+  with the children's radar-blocked channels excluded, so the repeater can
+  rejoin on this band (it follows the parent once it is back).
+- With `acs 0`: a radar report from an agent with a Wi-Fi backhaul moves
+  the gateway radio (and any other 5 GHz radio on the radar channels that
+  has no Wi-Fi uplink of its own) to the widest non-DFS channel, pinned or
+  not; agents behind a Wi-Fi uplink are never asked, they follow by CSA.
+  The reporting radio is moved as well unless its own backhaul STA still
+  has a link: after radar its driver picks a channel on its own, and the
+  5 GHz backhaul only comes back once that radio is on the parent's channel.
+  Agents on Ethernet backhaul are ignored. `acs_prevent_bh_switch 1` still
+  blocks the move.
+- Every new radar report raises the ubus event `radar_detected` (agent,
+  radio, band, the 20 MHz channels newly in NOP, and whether ACS is on); a
+  resulting switch raises `acs_switch_request` with trigger `radar`.
 
 ### 8.2 Background CAC (`preclear_dfs`)
 
@@ -550,7 +577,8 @@ requests and the channel changes ACS did not solicit, oldest first:
         "switch_requests": 2,
         "unsolicited_changes": 1,
         "switch_requests_by_trigger": { "unknown": 0, "metrics": 1, "periodic": 0,
-                                        "schedule": 1, "cac": 0, "manual": 0 }
+                                        "schedule": 1, "cac": 0, "manual": 0,
+                                        "radar": 0 }
     },
     "history": [
         { "age": 5120, "trigger": "schedule",
@@ -611,7 +639,7 @@ ubus listen map.controller
 
 | Field | Meaning |
 |---|---|
-| `trigger` | `metrics`, `periodic`, `schedule`, `cac`, `manual`, or `unknown` |
+| `trigger` | `metrics`, `periodic`, `schedule`, `cac`, `manual`, `radar`, or `unknown` |
 | `metric` | Only for `metrics`: which metric rose, its previous and current 300 s snapshot, and the threshold the rise exceeded. `obss` is the airtime used by other BSSs, 0–255 for 0–100 %; `anpi` is the noise level in 0.5 dB steps (§3.1) |
 | `from` | The radio's control channel, bandwidth and opclass as last reported by its agent in an Operating Channel Report. The bandwidth is the widest opclass the agent reported, so it can be lower than the radio really uses if the agent leaves out the wider one |
 | `to` | The control channel, bandwidth and opclass requested |
