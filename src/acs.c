@@ -1256,6 +1256,159 @@ static bool cntlr_node_downstream_of_radio(struct controller *cntlr,
 	return false;
 }
 
+/* The non-occupancy entry of a 20 MHz channel, if the radio has one */
+static struct acs_nop_channel *cntlr_acs_nop_find(struct acs *acs, uint8_t channel)
+{
+	int i;
+
+	for (i = 0; i < acs->num_nop; i++) {
+		if (acs->nop[i].channel == channel)
+			return &acs->nop[i];
+	}
+
+	return NULL;
+}
+
+/* Drop channels whose non-occupancy period has run out */
+static void cntlr_acs_nop_expire(struct acs *acs)
+{
+	int i = 0;
+
+	while (i < acs->num_nop) {
+		struct acs_nop_channel *nop = &acs->nop[i];
+
+		if (timestamp_elapsed_sec(&nop->reported) < nop->remaining) {
+			i++;
+			continue;
+		}
+
+		acs->num_nop--;
+		if (i < acs->num_nop)
+			acs->nop[i] = acs->nop[acs->num_nop];
+	}
+}
+
+/* Is any 20 MHz channel of 'chan' in the non-occupancy list of 'acs' */
+/* Is any 20 MHz channel of 'chan' in the non-occupancy list of 'acs' */
+static bool cntlr_acs_is_nop(struct acs *acs, struct wifi_radio_opclass_channel *chan)
+{
+	int k;
+
+	if (!chan->ctrl_channels[0])
+		return cntlr_acs_nop_find(acs, chan->channel) != NULL;
+
+	for (k = 0; k < ARRAY_SIZE(chan->ctrl_channels) && chan->ctrl_channels[k]; k++) {
+		if (cntlr_acs_nop_find(acs, chan->ctrl_channels[k]))
+			return true;
+	}
+
+	return false;
+}
+
+/* Does 'radio' operate on a channel in the non-occupancy list of 'acs' */
+static bool cntlr_acs_radio_on_nop(struct acs *acs, struct wifi_radio_element *radio)
+{
+	struct wifi_radio_opclass_channel *chan;
+	uint8_t id, channel;
+
+	if (!acs->num_nop)
+		return false;
+
+	if (wifi_opclass_get_attr(&radio->cur_opclass, NULL, NULL, &id, &channel))
+		return false;
+
+	chan = wifi_opclass_get_channel(&radio->pref_opclass, id, channel);
+	if (!chan)
+		chan = wifi_opclass_get_channel(&radio->supp_opclass, id, channel);
+	if (!chan)
+		return cntlr_acs_nop_find(acs, channel) != NULL;
+
+	return cntlr_acs_is_nop(acs, chan);
+}
+
+/* Mark every channel that overlaps the non-occupancy list as non-operable */
+static void cntlr_acs_opclass_mark_nop(struct wifi_radio_opclass *opclass,
+				       struct acs *acs)
+{
+	int i, j;
+
+	for (i = 0; i < opclass->num_opclass; i++) {
+		struct wifi_radio_opclass_entry *e = &opclass->opclass[i];
+
+		for (j = 0; j < e->num_channel; j++) {
+			struct wifi_radio_opclass_channel *c = &e->channel[j];
+
+			if (cntlr_acs_is_nop(acs, c))
+				c->preference = CHANNEL_PREF_REASON_DFS_NOP;
+		}
+	}
+}
+
+/*
+ * The same-band radio of n's Wi-Fi backhaul parent, when r can carry that
+ * backhaul. Its own interface may still be unknown right after a failover.
+ */
+static struct netif_radio *cntlr_acs_bh_parent_radio(struct controller *cntlr,
+						     struct node *n,
+						     struct netif_radio *r)
+{
+	const struct bh_topology_dev *dev;
+	struct node *pn;
+
+	if (hwaddr_is_zero(r->radio_el->bsta.macaddr) ||
+	    !is_topology_valid(&cntlr->topology))
+		return NULL;
+
+	dev = topology_find_device(&cntlr->topology, n->almacaddr);
+	if (!dev || !dev->bh.parent)
+		return NULL;
+
+	if (dev->bh.own_iface &&
+	    !topology_media_is_wifi(dev->bh.own_iface->media_type))
+		return NULL;
+
+	pn = cntlr_find_node(cntlr, (uint8_t *)dev->bh.parent->al_macaddr);
+	if (!pn)
+		return NULL;
+
+	return cntlr_find_radio_in_node_by_band(cntlr, pn, r->radio_el->band);
+}
+
+/*
+ * Mark the channels the Wi-Fi children of 'rd' have in non-occupancy as
+ * non-operable in 'opclass', so a child can rejoin on whatever 'rd' picks.
+ * A child that fell back to another band after radar still counts.
+ */
+static void cntlr_acs_exclude_children_nop(struct controller *cntlr,
+					   struct netif_radio *rd,
+					   struct wifi_radio_opclass *opclass)
+{
+	struct node *n = NULL;
+
+	list_for_each_entry(n, &cntlr->agentlist, list) {
+		struct netif_radio *r = NULL;
+
+		list_for_each_entry(r, &n->radiolist, list) {
+			struct acs *child = cntlr_radio_get_acs(r);
+
+			if (!child || !r->radio_el || r->radio_el->band != rd->radio_el->band)
+				continue;
+
+			if (cntlr_acs_bh_parent_radio(cntlr, n, r) != rd)
+				continue;
+
+			cntlr_acs_nop_expire(child);
+			if (!child->num_nop)
+				continue;
+
+			cntlr_acs_opclass_mark_nop(opclass, child);
+			cntlr_dbg(LOG_CHANNEL, "acs common: child " MACFMT
+				  " radar-blocked channels excluded\n",
+				  MAC2STR(r->radio_el->macaddr));
+		}
+	}
+}
+
 static void cntrl_acs_radio_common_opclass(struct controller *cntlr, struct netif_radio *rd,
 					   struct wifi_radio_opclass *opclass)
 {
@@ -1304,6 +1457,8 @@ static void cntrl_acs_radio_common_opclass(struct controller *cntlr, struct neti
 			}
 		}
 	}
+
+	cntlr_acs_exclude_children_nop(cntlr, rd, opclass);
 
 	wifi_opclass_dump(opclass, "acs common-opclass", rd->radio_el->macaddr);
 }
@@ -2139,38 +2294,6 @@ void cntlr_acs_cac_completion(struct netif_radio *r, uint8_t classid,
 	}
 }
 
-static struct acs_nop_channel *cntlr_acs_nop_find(struct acs *acs, uint8_t channel)
-{
-	int i;
-
-	for (i = 0; i < acs->num_nop; i++) {
-		if (acs->nop[i].channel == channel)
-			return &acs->nop[i];
-	}
-
-	return NULL;
-}
-
-/* Drop channels whose non-occupancy period has run out */
-static void cntlr_acs_nop_expire(struct acs *acs)
-{
-	int i = 0;
-
-	while (i < acs->num_nop) {
-		struct acs_nop_channel *nop = &acs->nop[i];
-		uint32_t period = nop->remaining ? nop->remaining : ACS_NOP_PERIOD;
-
-		if (timestamp_elapsed_sec(&nop->reported) < period) {
-			i++;
-			continue;
-		}
-
-		acs->num_nop--;
-		if (i < acs->num_nop)
-			acs->nop[i] = acs->nop[acs->num_nop];
-	}
-}
-
 /*
  * Track one 20 MHz channel in non-occupancy. A channel is a fresh radar hit
  * when the agent's remaining time is close to the full period and the
@@ -2313,6 +2436,8 @@ static int cntlr_acs_nop_fresh(struct acs *acs, uint8_t *channels, int max)
 static void cntlr_acs_radar_check(struct node *n, struct netif_radio *r)
 {
 	struct acs *acs = cntlr_radio_get_acs(r);
+	struct netif_radio *target = r;
+	struct netif_radio *parent;
 	uint8_t channels[ACS_NOP_MAX];
 	int num;
 
@@ -2321,7 +2446,22 @@ static void cntlr_acs_radar_check(struct node *n, struct netif_radio *r)
 
 	num = cntlr_acs_nop_fresh(acs, channels, ARRAY_SIZE(channels));
 
-	if (!num || !n->cntlr->cfg.acs || !cntrl_radio_acs_enabled(r))
+	if (!num || !n->cntlr->cfg.acs)
+		return;
+
+	/*
+	 * A child that lost its backhaul channel to radar can only get its
+	 * backhaul back on this band once the parent moves too.
+	 */
+	parent = cntlr_acs_bh_parent_radio(n->cntlr, n, r);
+	if (parent && cntlr_acs_radio_on_nop(acs, parent->radio_el)) {
+		target = parent;
+		acs = cntlr_radio_get_acs(parent);
+		if (!acs)
+			return;
+	}
+
+	if (!cntrl_radio_acs_enabled(target))
 		return;
 
 	/* a recalc already waiting for this report covers the radar */
@@ -2332,15 +2472,15 @@ static void cntlr_acs_radar_check(struct node *n, struct netif_radio *r)
 	if (n->cntlr->cfg.num_acs_time)
 		return;
 
-	cntlr_info(LOG_CHANNEL, "ACS: agent " MACFMT " radio " MACFMT " reports radar, channel %u in non-occupancy - recalc\n",
+	cntlr_info(LOG_CHANNEL, "ACS: agent " MACFMT " radio " MACFMT " reports radar, channel %u in non-occupancy - recalc radio " MACFMT "\n",
 		   MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr),
-		   channels[0]);
+		   channels[0], MAC2STR(target->radio_el->macaddr));
 
 	acs->trigger = ACS_TRIGGER_RADAR;
 	memset(&acs->metric, 0, sizeof(acs->metric));
 
 	/* Trigger scan/pref_req and get fresh preference report */
-	cntlr_radio_acs_timer_set(r, 5 * 1000);
+	cntlr_radio_acs_timer_set(target, 5 * 1000);
 }
 
 void cntlr_acs_channel_pref_report(struct node *n, struct netif_radio *r)
