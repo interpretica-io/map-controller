@@ -530,10 +530,10 @@ Each radio's preferences are also listed per channel:
 | `cac_methods` | Bitmask of supported CAC methods |
 | `cac_time` | Required CAC duration in seconds |
 
-### ACS history
+### Channel history
 
 ```sh
-ubus call map.controller dump_acs_history '{"agent":"aa:bb:cc:dd:ee:ff","radio":"11:22:33:44:55:66"}'
+ubus call map.controller dump_channel_history '{"agent":"aa:bb:cc:dd:ee:ff","radio":"11:22:33:44:55:66"}'
 ```
 
 Both arguments are optional; without them every radio of every agent is
@@ -630,7 +630,7 @@ Whether the switch then happens shows in the radio's `acs_request` status
 ### Unsolicited channel changes
 
 A channel change in an agent's Operating Channel Report that does not
-complete an ACS switch request is counted in `dump_acs_history` and logged
+complete an ACS switch request is counted in `dump_channel_history` and logged
 at info level:
 
 ```

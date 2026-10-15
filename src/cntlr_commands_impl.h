@@ -40,7 +40,7 @@ DECLARE_COMMAND(send_channel_sel);
 DECLARE_COMMAND(send_channel_pref);
 DECLARE_COMMAND(trigger_channel_clearing);
 DECLARE_COMMAND(trigger_acs);
-DECLARE_COMMAND(dump_acs_history);
+DECLARE_COMMAND(dump_channel_history);
 DECLARE_COMMAND(steer);
 DECLARE_COMMAND(steer_op);
 DECLARE_COMMAND(dump_assoc_control);

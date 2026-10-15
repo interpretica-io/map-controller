@@ -31,7 +31,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 	"send_channel_pref":{"agent":"String","radioid":"String","band":"Integer","opclass":"Array","channel":"Array","pref":"Array"}
 	"trigger_channel_clearing":{"agent":"String"}
 	"trigger_acs":{"agent":"String","band":"Integer","skip_dfs":"Integer","opclass":"Integer","bandwidth":"Integer","prevent_cac":"Integer"}
-	"dump_acs_history":{"agent":"String","radio":"String"}
+	"dump_channel_history":{"agent":"String","radio":"String"}
 	"steer":{"agent":"String","sta":"String","src_bssid":"String","target_agent":"String","target_bssid":"String","abridged":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
 	"steer_op":{"agent":"String","sta":"String","src_bssid":"String","abridged":"Integer","window":"Integer","disassoc_tmo":"Integer","mbo_reason":"Integer"}
 	"dump_assoc_control":{}
@@ -81,7 +81,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 |send_channel_pref | Channel Preference Query | Trigger query for an agent with defined channel preferences and opclasses |
 |trigger_channel_clearing | CAC Request | Initiate DFS channel clearing on an agent |
 |trigger_acs | N/A | Trigger automatic channel selection (ACS) with optional DFS control |
-|dump_acs_history | N/A | Dump per-radio ACS counters and the last channel switch requests |
+|dump_channel_history | N/A | Dump per-radio channel switch requests, unsolicited channel changes and ACS counters |
 |steer | Client Steering Request | Request to steer client to a different BSSID |
 |steer_op | Steering Opportunity Request | Notify agents of a time window to perform STA steering |
 |dump_assoc_control | N/A | Dump configured STA/bSTA association control entries |

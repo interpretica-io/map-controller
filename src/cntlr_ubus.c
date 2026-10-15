@@ -506,7 +506,7 @@ out:
 	return ret;
 }
 
-int cntlr_ubus_dump_acs_history(struct ubus_context *ctx,
+int cntlr_ubus_dump_channel_history(struct ubus_context *ctx,
 				struct ubus_object *obj,
 				struct ubus_request_data *req,
 				const char *method,
@@ -519,7 +519,7 @@ int cntlr_ubus_dump_acs_history(struct ubus_context *ctx,
 	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
 
-	ret = COMMAND(dump_acs_history)(c, msg, &bb);
+	ret = COMMAND(dump_channel_history)(c, msg, &bb);
 	if (ret) {
 		if (ret == -EINVAL)
 			ret = UBUS_STATUS_INVALID_ARGUMENT;
@@ -1411,7 +1411,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 		{ "send_channel_pref", cntlr_ubus_send_channel_pref },
 		{ "trigger_channel_clearing", cntlr_ubus_trigger_channel_clearing },
 		{ "trigger_acs", cntlr_ubus_trigger_acs },
-		{ "dump_acs_history", cntlr_ubus_dump_acs_history },
+		{ "dump_channel_history", cntlr_ubus_dump_channel_history },
 		{ "steer", cntlr_ubus_steer },
 		{ "steer_op", cntlr_ubus_steer_op },
 		{ "dump_assoc_control", cntlr_ubus_dump_assoc_control },

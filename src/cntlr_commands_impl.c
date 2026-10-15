@@ -1433,29 +1433,29 @@ int COMMAND(trigger_acs)(void *priv, void *args, void *out)
 	return 0;
 }
 
-int COMMAND(dump_acs_history)(void *priv, void *args, void *out)
+int COMMAND(dump_channel_history)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
 	struct blob_buf *bb = (struct blob_buf *)out;
-	struct blob_attr *tb[NUM_ATTRS_ACS_HISTORY];
+	struct blob_attr *tb[NUM_ATTRS_CHANNEL_HISTORY];
 	uint8_t agent_mac[6] = {0};
 	uint8_t radio_mac[6] = {0};
 	struct node *node = NULL;
 	void *a, *t;
 	int ret;
 
-	ret = controller_command_parse("dump_acs_history", args, tb);
+	ret = controller_command_parse("dump_channel_history", args, tb);
 	if (ret) {
 		err("%s: Error (ret = %d)\n", __func__, ret);
 		return -EINVAL;
 	}
 
-	if (tb[ACS_HISTORY_ATTR_AGENT] &&
-	    !hwaddr_aton(blobmsg_data(tb[ACS_HISTORY_ATTR_AGENT]), agent_mac))
+	if (tb[CHANNEL_HISTORY_ATTR_AGENT] &&
+	    !hwaddr_aton(blobmsg_data(tb[CHANNEL_HISTORY_ATTR_AGENT]), agent_mac))
 		return -EINVAL;
 
-	if (tb[ACS_HISTORY_ATTR_RADIO] &&
-	    !hwaddr_aton(blobmsg_data(tb[ACS_HISTORY_ATTR_RADIO]), radio_mac))
+	if (tb[CHANNEL_HISTORY_ATTR_RADIO] &&
+	    !hwaddr_aton(blobmsg_data(tb[CHANNEL_HISTORY_ATTR_RADIO]), radio_mac))
 		return -EINVAL;
 
 	a = blobmsg_open_array(bb, "radios");
