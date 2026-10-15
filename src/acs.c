@@ -1996,8 +1996,10 @@ void cntlr_acs_oper_channel_report(struct netif_radio *r)
 	if (!acs)
 		return;
 
+	/* a requested DFS channel completes after its CAC */
 	if (acs->status != ACS_RECALC_STATUS_BEST_REQUESTED &&
-	    acs->status != ACS_RECALC_STATUS_BEST_ACCEPTED)
+	    acs->status != ACS_RECALC_STATUS_BEST_ACCEPTED &&
+	    acs->status != ACS_RECALC_STATUS_BEST_CAC)
 		return;
 
 	cur = &r->radio_el->cur_opclass;
