@@ -302,6 +302,7 @@ struct acs_params {
 
 	bool skip_dfs;			/* Skip all DFS channels */
 	bool skip_dfs_not_available;	/* Prevent CAC */
+	bool metrics_trigger;
 	bool higest_bandwidth;		/* Use highest possible bandwidth */
 
 	/* Output params - for channel selection request */
@@ -326,6 +327,9 @@ struct acs_cac_data {
 	uint16_t mid;			/* CAC request mid */
 	uint32_t cac_time;		/* CAC time for current request */
 };
+
+/* Preference steps a metrics-triggered recalc must gain to move */
+#define ACS_METRICS_MIN_GAIN 2
 
 enum acs_metric {
 	ACS_METRIC_NONE,
@@ -1510,7 +1514,6 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 	if (!last_acs)
 		return -1;
 
-
 	memset(last_acs, 0, sizeof(*last_acs));
 	last_acs->scan_mid = 0xffff;
 
@@ -1584,6 +1587,9 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 			if (params->skip_dfs_not_available && reas == CHANNEL_PREF_REASON_DFS_USABLE)
 				continue;
 
+			if (params->metrics_trigger && reas == CHANNEL_PREF_REASON_DFS_USABLE)
+				continue;
+
 			/* If background CAC supported and enabled - wait background CAC complete */
 			if (radio->bgcac_supported &&
 			    reas == CHANNEL_PREF_REASON_DFS_USABLE &&
@@ -1630,6 +1636,19 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 	if (pref_cur == pref_best && params->best_bw >= bw_best) {
 		cntlr_dbg(LOG_CHANNEL, "acs node " MACFMT " " MACFMT " current channel %d is the best\n",
 			   MAC2STR(node->almacaddr), MAC2STR(radio->macaddr), params->best_channel);
+
+		params->status = ACS_RECALC_STATUS_BEST_ALREADY_SET;
+		goto out;
+	}
+
+	if (params->metrics_trigger && pref_cur &&
+	    ((pref_best - pref_cur) < ACS_METRICS_MIN_GAIN) &&
+	    (params->best_bw >= bw_best)) {
+		cntlr_dbg(LOG_CHANNEL, "acs node " MACFMT " " MACFMT
+			  " current channel %d pref %d, best pref %d: gain below %d, keep\n",
+			  MAC2STR(node->almacaddr), MAC2STR(radio->macaddr),
+			  params->best_channel, pref_cur, pref_best,
+			  ACS_METRICS_MIN_GAIN);
 
 		params->status = ACS_RECALC_STATUS_BEST_ALREADY_SET;
 		goto out;
@@ -1782,6 +1801,7 @@ static void cntlr_acs_node_radios_recalc(struct node *node, const struct netif_r
 		memset(&acs_params, 0, sizeof(acs_params));
 		acs_params.skip_dfs = skip_dfs;
 		acs_params.skip_dfs_not_available = prevent_cac;
+		acs_params.metrics_trigger = (trigger == ACS_TRIGGER_METRICS);
 
 		/* On 5 GHz, target the widest already-cleared bandwidth (bgcac
 		 * also counts DFS it clears in the background), or the widest
