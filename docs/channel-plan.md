@@ -538,7 +538,7 @@ ubus call map.controller dump_acs_history '{"agent":"aa:bb:cc:dd:ee:ff","radio":
 
 Both arguments are optional; without them every radio of every agent is
 listed. For each radio it shows ACS counters and its last 16 channel switch
-requests, oldest first:
+requests and the channel changes ACS did not solicit, oldest first:
 
 ```json
 { "radios": [ {
@@ -548,6 +548,7 @@ requests, oldest first:
     "stats": {
         "recalculations": 14,
         "switch_requests": 2,
+        "unsolicited_changes": 1,
         "switch_requests_by_trigger": { "unknown": 0, "metrics": 1, "periodic": 0,
                                         "schedule": 1, "cac": 0, "manual": 0 }
     },
@@ -558,7 +559,10 @@ requests, oldest first:
         { "age": 300, "trigger": "metrics",
           "metric": { "name": "obss", "previous": 40, "current": 75, "threshold": 30 },
           "from": { "channel": 40, "bandwidth": 160, "opclass": 129 },
-          "to": { "channel": 36, "bandwidth": 160, "opclass": 129 } }
+          "to": { "channel": 36, "bandwidth": 160, "opclass": 129 } },
+        { "age": 40, "trigger": "unsolicited",
+          "from": { "channel": 36, "bandwidth": 160, "opclass": 129 },
+          "to": { "channel": 100, "bandwidth": 160, "opclass": 129 } }
     ]
 } ] }
 ```
@@ -570,8 +574,14 @@ requests, oldest first:
 - `switch_requests` counts the Channel Selection Requests sent. A request
   is not a completed switch: the agent can decline it, the driver can hold
   it for a CAC, or radar can cancel it.
+- `unsolicited_changes` counts channel changes an agent reported that do
+  not complete an ACS switch request: driver moves after radar or at the
+  end of a non-occupancy period, the driver's own channel choice, a
+  zero-wait DFS stop on a non-DFS channel during a CAC, or a channel set
+  outside ACS. They are listed in `history` with trigger `unsolicited`
+  and are not counted in `switch_requests`.
 - Each `history` entry has the same fields as the `acs_switch_request`
-  event below, plus `age`, the seconds since the request.
+  event below, plus `age`, the seconds since the request or change.
 - Counters and history start empty when the controller starts, and again
   when the radio is recreated, for example after its agent leaves and
   rejoins.
@@ -616,6 +626,20 @@ ACS: agent aa:bb:cc:dd:ee:ff radio 11:22:33:44:55:66 switch request 52/80 -> 40/
 
 Whether the switch then happens shows in the radio's `acs_request` status
 (§11.1) and in the `channel_changed` event.
+
+### Unsolicited channel changes
+
+A channel change in an agent's Operating Channel Report that does not
+complete an ACS switch request is counted in `dump_acs_history` and logged
+at info level:
+
+```
+ACS: agent aa:bb:cc:dd:ee:ff radio 11:22:33:44:55:66 channel changed 36/160 -> 100/160 (opclass 129) not solicited by ACS
+```
+
+Every change is still published as a `channel_changed` event, whoever
+initiated it; one that follows an `acs_switch_request` for the same radio
+and channel was requested by ACS.
 
 ---
 

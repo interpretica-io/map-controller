@@ -366,9 +366,10 @@ struct acs_metric_trigger {
 	int threshold;
 };
 
-/* One channel switch request, kept for dump_acs_history */
-struct acs_switch_req_entry {
+/* One channel switch request or unsolicited channel change */
+struct acs_history_entry {
 	struct timespec time;
+	bool unsolicited;
 	enum acs_trigger trigger;
 	struct acs_metric_trigger metric;
 
@@ -396,10 +397,12 @@ struct acs {
 	uint32_t num_recalc;
 	uint32_t num_switch_req;
 	uint32_t num_switch_req_by[ACS_TRIGGER_NUM];
+	uint32_t num_unsolicited;
 
-	/* ring of the last switch requests; oldest is overwritten */
-	struct acs_switch_req_entry history[ACS_HISTORY_LEN];
+	/* ring of the last switch requests and unsolicited channel changes */
+	struct acs_history_entry history[ACS_HISTORY_LEN];
 	uint8_t history_next;
+	uint8_t history_len;
 
 	struct controller *cntlr;
 	struct node *node;
@@ -613,6 +616,7 @@ void cntlr_acs_radio_history_info(struct blob_buf *bb, struct netif_radio *r)
 	t = blobmsg_open_table(bb, "stats");
 	blobmsg_add_u32(bb, "recalculations", acs->num_recalc);
 	blobmsg_add_u32(bb, "switch_requests", acs->num_switch_req);
+	blobmsg_add_u32(bb, "unsolicited_changes", acs->num_unsolicited);
 	s = blobmsg_open_table(bb, "switch_requests_by_trigger");
 	for (i = 0; i < ACS_TRIGGER_NUM; i++)
 		blobmsg_add_u32(bb, cntlr_acs_trigger_str(i),
@@ -620,18 +624,18 @@ void cntlr_acs_radio_history_info(struct blob_buf *bb, struct netif_radio *r)
 	blobmsg_close_table(bb, s);
 	blobmsg_close_table(bb, t);
 
-	num = acs->num_switch_req < ACS_HISTORY_LEN ?
-	      acs->num_switch_req : ACS_HISTORY_LEN;
+	num = acs->history_len;
 
 	a = blobmsg_open_array(bb, "history");
 	for (i = 0; i < num; i++) {
 		int idx = (acs->history_next + ACS_HISTORY_LEN - num + i) %
 			  ACS_HISTORY_LEN;
-		struct acs_switch_req_entry *e = &acs->history[idx];
+		struct acs_history_entry *e = &acs->history[idx];
 
 		t = blobmsg_open_table(bb, "");
 		blobmsg_add_u32(bb, "age", timestamp_elapsed_sec(&e->time));
 		blobmsg_add_string(bb, "trigger",
+				   e->unsolicited ? "unsolicited" :
 				   cntlr_acs_trigger_str(e->trigger));
 		if (e->trigger == ACS_TRIGGER_METRICS && e->metric.name)
 			cntlr_acs_metric_info(bb, &e->metric);
@@ -698,6 +702,21 @@ void cntlr_acs_node_info(struct node *node, enum wifi_band band, struct blob_buf
 	}
 }
 
+static struct acs_history_entry *cntlr_acs_history_add(struct acs *acs)
+{
+	struct acs_history_entry *e;
+
+	e = &acs->history[acs->history_next];
+	acs->history_next = (acs->history_next + 1) % ACS_HISTORY_LEN;
+	if (acs->history_len < ACS_HISTORY_LEN)
+		acs->history_len++;
+
+	memset(e, 0, sizeof(*e));
+	timestamp_update(&e->time);
+
+	return e;
+}
+
 /* Publish and log a channel switch request and why it was made */
 static void cntlr_acs_notify_switch(struct node *n, struct netif_radio *r,
 				    struct acs_params *res,
@@ -710,14 +729,12 @@ static void cntlr_acs_notify_switch(struct node *n, struct netif_radio *r,
 	uint8_t cur_channel = ctrl_radio_cur_opclass_ctrl_chan(re);
 	uint16_t cur_bw = ctrl_radio_cur_opclass_max_bw(re);
 	uint8_t cur_opclass = ctrl_radio_cur_opclass_id(re);
-	struct acs_switch_req_entry *e;
+	struct acs_history_entry *e;
 	struct blob_buf bb = {0};
 	char why[64] = {0};
 	void *d;
 
-	e = &acs->history[acs->history_next];
-	acs->history_next = (acs->history_next + 1) % ACS_HISTORY_LEN;
-	timestamp_update(&e->time);
+	e = cntlr_acs_history_add(acs);
 	e->trigger = trigger;
 	e->metric = acs->metric;
 	e->from_channel = cur_channel;
@@ -1980,7 +1997,8 @@ void cntlr_acs_channel_sel_response(struct netif_radio *r, uint16_t mid, uint8_t
 	timestamp_update(&acs->entry_time);
 }
 
-void cntlr_acs_oper_channel_report(struct netif_radio *r)
+/* Returns true when the report completes a switch ACS requested */
+bool cntlr_acs_oper_channel_report(struct netif_radio *r)
 {
 	struct acs_params *acs;
 	struct wifi_radio_opclass_entry *entry;
@@ -1994,13 +2012,13 @@ void cntlr_acs_oper_channel_report(struct netif_radio *r)
 
 	acs = cntlr_radio_get_last_acs(r);
 	if (!acs)
-		return;
+		return false;
 
 	/* a requested DFS channel completes after its CAC */
 	if (acs->status != ACS_RECALC_STATUS_BEST_REQUESTED &&
 	    acs->status != ACS_RECALC_STATUS_BEST_ACCEPTED &&
 	    acs->status != ACS_RECALC_STATUS_BEST_CAC)
-		return;
+		return false;
 
 	cur = &r->radio_el->cur_opclass;
 	for (i = 0; i < cur->num_opclass; i++) {
@@ -2013,7 +2031,7 @@ void cntlr_acs_oper_channel_report(struct netif_radio *r)
 			if (entry->channel[j].channel == acs->best_channel) {
 				acs->status = ACS_RECALC_STATUS_BEST_SET;
 				timestamp_update(&acs->entry_time);
-				return;
+				return true;
 			}
 		}
 	}
@@ -2023,6 +2041,37 @@ void cntlr_acs_oper_channel_report(struct netif_radio *r)
 		acs->status = ACS_RECALC_STATUS_BEST_SET_TIMEOUT;
 		timestamp_update(&acs->entry_time);
 	}
+
+	return false;
+}
+
+void cntlr_acs_unsolicited_change(struct node *n, struct netif_radio *r,
+				  uint8_t from_channel, uint16_t from_bw,
+				  uint8_t from_opclass)
+{
+	struct wifi_radio_element *re = r->radio_el;
+	struct acs *acs = re->acs;
+	struct acs_history_entry *e;
+
+	if (!acs)
+		return;
+
+	acs->num_unsolicited++;
+
+	e = cntlr_acs_history_add(acs);
+	e->unsolicited = true;
+	e->from_channel = from_channel;
+	e->from_bw = from_bw;
+	e->from_opclass = from_opclass;
+	e->to_channel = ctrl_radio_cur_opclass_ctrl_chan(re);
+	e->to_bw = ctrl_radio_cur_opclass_max_bw(re);
+	e->to_opclass = ctrl_radio_cur_opclass_id(re);
+
+	cntlr_info(LOG_CHANNEL, "ACS: agent " MACFMT " radio " MACFMT
+		   " channel changed %u/%u -> %u/%u (opclass %u) not solicited by ACS\n",
+		   MAC2STR(n->almacaddr), MAC2STR(re->macaddr),
+		   e->from_channel, e->from_bw, e->to_channel, e->to_bw,
+		   e->to_opclass);
 }
 
 void cntlr_acs_cac_completion(struct netif_radio *r, uint8_t classid,

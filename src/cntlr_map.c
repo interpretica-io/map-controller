@@ -2158,6 +2158,10 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		uint8_t prev_channel = 0;
 		uint8_t new_opclass = 0;
 		uint8_t new_channel = 0;
+		uint8_t prev_ctrl_channel;
+		uint8_t prev_ctrl_opclass;
+		uint16_t prev_bw;
+		bool requested;
 
 		memcpy(mac, &p[offset], 6);
 		offset += 6;
@@ -2170,6 +2174,9 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		}
 
 		wifi_get_widest_opclass_and_channel(r->radio_el, &prev_opclass, &prev_channel);
+		prev_ctrl_channel = ctrl_radio_cur_opclass_ctrl_chan(r->radio_el);
+		prev_ctrl_opclass = ctrl_radio_cur_opclass_id(r->radio_el);
+		prev_bw = ctrl_radio_cur_opclass_max_bw(r->radio_el);
 
 		/* Reset current settings */
 		cntlr_radio_cur_opclass_reset(r->radio_el);
@@ -2198,7 +2205,7 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		cntlr_radio_cur_opclass_dump(r->radio_el);
 
 		/* kick acs code */
-		cntlr_acs_oper_channel_report(r);
+		requested = cntlr_acs_oper_channel_report(r);
 
 		wifi_get_widest_opclass_and_channel(r->radio_el, &new_opclass, &new_channel);
 
@@ -2210,6 +2217,11 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 					wifi_band_to_freqband(r->radio_el->band),
 					new_channel, new_opclass);
 			cntlr_notify_event(c, CNTLR_EVENT_CHANNEL_CHANGE, ev_data);
+
+			/* the first report of a radio is not a change */
+			if (prev_opclass && !requested)
+				cntlr_acs_unsolicited_change(n, r, prev_ctrl_channel,
+							     prev_bw, prev_ctrl_opclass);
 		}
 	}
 

@@ -46,7 +46,10 @@ void cntlr_acs_radio_cleanup_info(struct blob_buf *bb, struct netif_radio *r);
 
 /* CMDU info/event for ACS */
 void cntlr_acs_channel_sel_response(struct netif_radio *r, uint16_t mid, uint8_t status);
-void cntlr_acs_oper_channel_report(struct netif_radio *r);
+bool cntlr_acs_oper_channel_report(struct netif_radio *r);
+void cntlr_acs_unsolicited_change(struct node *n, struct netif_radio *r,
+				  uint8_t from_channel, uint16_t from_bw,
+				  uint8_t from_opclass);
 void cntlr_acs_cac_completion(struct netif_radio *r, uint8_t classid,
 			      uint8_t channel, uint8_t status);
 void cntlr_acs_channel_pref_report(struct node *n, struct netif_radio *r);
