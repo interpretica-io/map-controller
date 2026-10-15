@@ -327,6 +327,20 @@ struct acs_cac_data {
 	uint32_t cac_time;		/* CAC time for current request */
 };
 
+enum acs_metric {
+	ACS_METRIC_NONE,
+	ACS_METRIC_OBSS,
+	ACS_METRIC_ANPI,
+};
+
+/* The metric change behind a metrics trigger */
+struct acs_metric_trigger {
+	enum acs_metric metric;
+	int prev;
+	int cur;
+	int threshold;
+};
+
 struct acs_radio_metrics_entry {
 	struct timespec time;
 
@@ -356,14 +370,9 @@ struct acs_radio_metrics {
 	/* Ring buffer for more data */
 	uint8_t idx;
 	struct acs_radio_metrics_entry entry[16];
-};
 
-/* The metric change behind a metrics trigger */
-struct acs_metric_trigger {
-	const char *name;
-	int prev;
-	int cur;
-	int threshold;
+	/* rise seen at the last snapshot, waiting to be confirmed */
+	struct acs_metric_trigger pending;
 };
 
 /* One channel switch request or unsolicited channel change */
@@ -606,13 +615,25 @@ static void cntlr_acs_channel_info(struct blob_buf *bb, const char *name,
 	blobmsg_close_table(bb, t);
 }
 
+static const char *acs_metric_name(enum acs_metric metric)
+{
+	switch (metric) {
+	case ACS_METRIC_OBSS:
+		return "obss";
+	case ACS_METRIC_ANPI:
+		return "anpi";
+	default:
+		return "none";
+	}
+}
+
 static void cntlr_acs_metric_info(struct blob_buf *bb,
 				  struct acs_metric_trigger *m)
 {
 	void *t;
 
 	t = blobmsg_open_table(bb, "metric");
-	blobmsg_add_string(bb, "name", m->name);
+	blobmsg_add_string(bb, "name", acs_metric_name(m->metric));
 	blobmsg_add_u32(bb, "previous", m->prev);
 	blobmsg_add_u32(bb, "current", m->cur);
 	blobmsg_add_u32(bb, "threshold", m->threshold);
@@ -654,7 +675,7 @@ void cntlr_acs_radio_history_info(struct blob_buf *bb, struct netif_radio *r)
 		blobmsg_add_string(bb, "trigger",
 				   e->unsolicited ? "unsolicited" :
 				   cntlr_acs_trigger_str(e->trigger));
-		if (e->trigger == ACS_TRIGGER_METRICS && e->metric.name)
+		if (e->trigger == ACS_TRIGGER_METRICS && e->metric.metric != ACS_METRIC_NONE)
 			cntlr_acs_metric_info(bb, &e->metric);
 		cntlr_acs_channel_info(bb, "from", e->from_channel, e->from_bw,
 				       e->from_opclass);
@@ -769,11 +790,11 @@ static void cntlr_acs_notify_switch(struct node *n, struct netif_radio *r,
 	blobmsg_add_u32(&bb, "band", wifi_band_to_freqband(re->band));
 	blobmsg_add_string(&bb, "trigger", cntlr_acs_trigger_str(trigger));
 
-	if (trigger == ACS_TRIGGER_METRICS && acs->metric.name) {
+	if (trigger == ACS_TRIGGER_METRICS && acs->metric.metric != ACS_METRIC_NONE) {
 		cntlr_acs_metric_info(&bb, &acs->metric);
 
 		snprintf(why, sizeof(why), " (%s %d -> %d, > +%d)",
-			 acs->metric.name, acs->metric.prev,
+			 acs_metric_name(acs->metric.metric), acs->metric.prev,
 			 acs->metric.cur, acs->metric.threshold);
 	}
 
@@ -1488,6 +1509,7 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 	last_acs = cntlr_radio_get_last_acs(rd);
 	if (!last_acs)
 		return -1;
+
 
 	memset(last_acs, 0, sizeof(*last_acs));
 	last_acs->scan_mid = 0xffff;
@@ -2824,8 +2846,9 @@ static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t
 
 		m->last_tx = 0;
 		m->last_rx = 0;
+		m->pending.metric = ACS_METRIC_NONE;
 	}
- 
+
 	timestamp_update(&m->time);
 	m->anpi = ewma(anpi, m->anpi, 60);
 	m->obss = ewma(obss, m->obss, 60);
@@ -2869,29 +2892,53 @@ static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t
 			  next->rx, next->rx - last->rx);
 
 		/* Don't compare metrics for different channel/bandwidth */
-		if (last->channel != next->channel)
+		if (last->channel != next->channel ||
+		    last->bandwidth != next->bandwidth) {
+			m->pending.metric = ACS_METRIC_NONE;
 			return false;
+		}
 
-		if (last->bandwidth != next->bandwidth)
-			return false;
+		/* A rise seen at the previous snapshot must still hold
+		 * against the same baseline, or it was a short burst not
+		 * worth a channel change
+		 */
+		if (m->pending.metric != ACS_METRIC_NONE) {
+			int cur = (m->pending.metric == ACS_METRIC_OBSS) ?
+				  next->obss : next->anpi;
+
+			if (cur - m->pending.prev > m->pending.threshold) {
+				*mt = m->pending;
+				mt->cur = cur;
+				m->pending.metric = ACS_METRIC_NONE;
+				return true;
+			}
+
+			cntlr_dbg(LOG_CHANNEL, "metrics radio " MACFMT
+				  " %s rise %d -> %d not sustained (now %d)\n",
+				  MAC2STR(r->radio_el->macaddr), acs_metric_name(m->pending.metric),
+				  m->pending.prev, m->pending.cur, cur);
+			m->pending.metric = ACS_METRIC_NONE;
+		}
 
 		/* If other BSS busy increase - worth to check it (100% == 255) */
 		if (next->obss - last->obss > 30) {
-			mt->name = "obss";
-			mt->prev = last->obss;
-			mt->cur = next->obss;
-			mt->threshold = 30;
-			return true;
+			m->pending.metric = ACS_METRIC_OBSS;
+			m->pending.prev = last->obss;
+			m->pending.cur = next->obss;
+			m->pending.threshold = 30;
+		} else if (next->anpi - last->anpi > 20) {
+			/* If noise level worst - worth to check it (0.5 dBm) */
+			m->pending.metric = ACS_METRIC_ANPI;
+			m->pending.prev = last->anpi;
+			m->pending.cur = next->anpi;
+			m->pending.threshold = 20;
 		}
 
-		/* If noise level worst - worth to check it (0.5 dBm) */
-		if (next->anpi - last->anpi > 20) {
-			mt->name = "anpi";
-			mt->prev = last->anpi;
-			mt->cur = next->anpi;
-			mt->threshold = 20;
-			return true;
-		}
+		if (m->pending.metric != ACS_METRIC_NONE)
+			cntlr_dbg(LOG_CHANNEL, "metrics radio " MACFMT
+				  " %s rise %d -> %d (> +%d), confirm at next snapshot\n",
+				  MAC2STR(r->radio_el->macaddr), acs_metric_name(m->pending.metric),
+				  m->pending.prev, m->pending.cur, m->pending.threshold);
 	}
 
 	return false;
@@ -2942,7 +2989,7 @@ void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
 	/* Smth changed in current channel noise/busy */
 	cntlr_dbg(LOG_CHANNEL, "issue ACS recalc due to metrics (request fresh pref) " MACFMT " radio " MACFMT " %s %d -> %d (> +%d)\n",
 		  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr),
-		  mt.name, mt.prev, mt.cur, mt.threshold);
+		  acs_metric_name(mt.metric), mt.prev, mt.cur, mt.threshold);
 
 	cntlr_radio_get_acs(r)->trigger = ACS_TRIGGER_METRICS;
 	cntlr_radio_get_acs(r)->metric = mt;
