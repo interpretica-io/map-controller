@@ -4012,15 +4012,176 @@ int COMMAND(disassociate_sta)(void *priv, void *args, void *out)
 	return mid != 0xffff ? 0 : -1;
 }
 
+void cntlr_reset_clear(struct controller *c)
+{
+	struct reset_session *s = &c->reset;
+
+	if (s->deferred)
+		ubus_complete_deferred_request(c->ubus_ctx, &s->req,
+					       UBUS_STATUS_UNKNOWN_ERROR);
+
+	memset(s, 0, sizeof(*s));
+}
+
+static void cntlr_reset_reply(struct controller *c, bool timeout, bool config_restored)
+{
+	struct reset_session *s = &c->reset;
+	struct blob_buf bb = {0};
+	void *arr;
+	int i;
+
+	if (!s->deferred)
+		return;
+
+	blob_buf_init(&bb, 0);
+
+	blobmsg_add_string(&bb, "status", timeout ? "timeout" : "ok");
+	blobmsg_add_string(&bb, "scope", s->restore_config ? "network" : "agent");
+	if (s->restore_config)
+		blobmsg_add_u8(&bb, "config_restored", config_restored);
+	blobmsg_add_u32(&bb, "mid", s->mid);
+
+	arr = blobmsg_open_array(&bb, "agents");
+	for (i = 0; i < s->num_targets; i++) {
+		void *tt = blobmsg_open_table(&bb, "");
+
+		blobmsg_add_macaddr(&bb, "agent", s->targets[i].almacaddr);
+		blobmsg_add_u8(&bb, "acked", s->targets[i].acked);
+		blobmsg_close_table(&bb, tt);
+	}
+	blobmsg_close_array(&bb, arr);
+
+	ubus_send_reply(c->ubus_ctx, &s->req, bb.head);
+	ubus_complete_deferred_request(c->ubus_ctx, &s->req, UBUS_STATUS_OK);
+	blob_buf_free(&bb);
+
+	/* answered - cntlr_reset_clear() must not fault it as well */
+	s->deferred = false;
+}
+
+void cntlr_reset_timeout_cb(atimer_t *t)
+{
+	struct controller *c = container_of(t, struct controller, reset_timer);
+	struct reset_session *s = &c->reset;
+	bool config_restored = false;
+	int i;
+
+	for (i = 0; i < s->num_targets; i++) {
+		struct reset_target *t = &s->targets[i];
+		struct node *n;
+
+		if (!t->acked) {
+			warn("%s: no ack from " MACFMT "\n",
+			     __func__, MAC2STR(t->almacaddr));
+			continue;
+		}
+
+		n = cntlr_find_node(c, t->almacaddr);
+		if (n)
+			cntlr_remove_node(c, n);
+	}
+
+	if (s->restore_config) {
+		char buf[16] = {0};
+
+		chrCmd(buf, sizeof(buf), CNTLR_RESET_SCRIPT " 2>/dev/null");
+		config_restored = (buf[0] == '0');
+	}
+
+	cntlr_reset_reply(c, s->num_acked != s->num_targets, config_restored);
+	cntlr_reset_clear(c);
+}
+
+bool cntlr_handle_reset_ack(struct controller *c, uint16_t mid, uint8_t *origin)
+{
+	struct reset_session *s = &c->reset;
+	int i;
+
+	if (!s->active || s->mid != mid)
+		return false;
+
+	for (i = 0; i < s->num_targets; i++) {
+		struct reset_target *t = &s->targets[i];
+
+		if (t->acked || memcmp(t->almacaddr, origin, 6))
+			continue;
+
+		t->acked = true;
+		s->num_acked++;
+
+		dbg("%s: Agent " MACFMT " acknowledged reset\n",
+		    __func__, MAC2STR(t->almacaddr));
+
+		if (s->num_acked == s->num_targets)
+			timer_set(&c->reset_timer, 0);
+
+		return true;
+	}
+
+	return false;
+}
+
+static int cntlr_reset_start(struct controller *c, uint8_t agents[][6],
+			     int num_agents, uint16_t delay)
+{
+	struct reset_session *s = &c->reset;
+	bool restore_config = (num_agents == 0);
+	struct cmdu_buff *cmdu;
+	uint16_t mid;
+	int i;
+
+	cmdu = cntlr_gen_vendor_specific_reset_prepare(c, delay,
+			(uint8_t)num_agents, agents);
+	if (!cmdu)
+		return -1;
+
+	memcpy(cmdu->origin, MCAST_1905, 6);
+	CMDU_SET_RELAY_MCAST(cmdu->cdata);
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	if (mid == 0xffff) {
+		err("%s: failed to send the reset prepare\n", __func__);
+		return -1;
+	}
+
+	memset(s, 0, sizeof(*s));
+	s->active = true;
+	s->restore_config = restore_config;
+	s->mid = mid;
+
+	if (restore_config) {
+		struct node *n = NULL;
+
+		list_for_each_entry(n, &c->agentlist, list) {
+			if (s->num_targets >= RESET_MAX_AGENTS) {
+				warn("%s: more than %d agents, the rest are not tracked\n",
+				     __func__, RESET_MAX_AGENTS);
+				break;
+			}
+
+			memcpy(s->targets[s->num_targets++].almacaddr, n->almacaddr, 6);
+		}
+	} else {
+		for (i = 0; i < num_agents; i++)
+			memcpy(s->targets[s->num_targets++].almacaddr, agents[i], 6);
+	}
+
+	info("%s: Resetting %d agent(s) in %us%s\n", __func__, s->num_targets,
+	     delay, restore_config ? " and restoring mapcontroller config" : "");
+
+	timer_set(&c->reset_timer, RESET_ACK_TIMEOUT);
+
+	return 0;
+}
+
 int COMMAND(reset_agent)(void *priv, void *args, void *out)
 {
 	struct controller *c = (struct controller *)priv;
-	struct blob_buf *bb = (struct blob_buf *)out;
 	struct blob_attr *tb[NUM_ATTRS_RESET_AGENT];
-	struct cmdu_buff *cmdu;
-	uint8_t agent[6] = {0};
+	uint8_t agent[1][6] = {0};
 	char agentstr[18] = {0};
-	uint16_t mid = 0xffff;
 	int ret;
 
 	ret = controller_command_parse("reset_agent", args, tb);
@@ -4029,25 +4190,91 @@ int COMMAND(reset_agent)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
+	if (c->reset.active) {
+		err("%s: a reset is already in progress\n", __func__);
+		return -EBUSY;
+	}
+
 	strncpy(agentstr, blobmsg_data(tb[RESET_AGENT_ATTR_AGENT]), sizeof(agentstr) - 1);
-	if (!hwaddr_aton(agentstr, agent))
+	if (!hwaddr_aton(agentstr, agent[0]))
 		return -EINVAL;
 
-	cmdu = cntlr_gen_vendor_specific_reset_agent(c);
-	if (!cmdu)
-		return -1;
+	if (!cntlr_find_node(c, agent[0])) {
+		err("%s: unknown agent " MACFMT "\n", __func__, MAC2STR(agent[0]));
+		return -EINVAL;
+	}
 
-	memcpy(cmdu->origin, agent, 6);
+	return cntlr_reset_start(c, agent, 1, RESET_PREPARE_DEFAULT_DELAY);
+}
 
-	mid = send_cmdu(c, cmdu);
-	cmdu_free(cmdu);
+int COMMAND(reset)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	uint8_t agents[RESET_MAX_AGENTS][6] = {0};
+	struct blob_attr *tb[NUM_ATTRS_RESET];
+	uint16_t delay = RESET_PREPARE_DEFAULT_DELAY;
+	int num_agents = 0;
+	int ret;
 
-	/* reply with mid */
-	blobmsg_add_string(bb, "status", mid != 0xffff ? "ok" : "fail");
-	if (mid != 0xffff)
-		blobmsg_add_u32(bb, "mid", mid);
+	ret = controller_command_parse("reset", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
 
-	return mid != 0xffff ? 0 : -1;
+	if (c->reset.active) {
+		err("%s: a reset is already in progress\n", __func__);
+		return -EBUSY;
+	}
+
+	if (tb[RESET_ATTR_DELAY]) {
+		uint32_t val = blobmsg_get_u32(tb[RESET_ATTR_DELAY]);
+
+		if (!val || val > UINT16_MAX) {
+			err("%s: invalid delay %u\n", __func__, val);
+			return -EINVAL;
+		}
+
+		delay = (uint16_t)val;
+	}
+
+	if (tb[RESET_ATTR_AGENTS]) {
+		struct blob_attr *cur;
+		int rem;
+
+		blobmsg_for_each_attr(cur, tb[RESET_ATTR_AGENTS], rem) {
+			char agentstr[18] = {0};
+
+			if (blobmsg_type(cur) != BLOBMSG_TYPE_STRING) {
+				err("%s: agents must be AL-address strings\n", __func__);
+				return -EINVAL;
+			}
+
+			if (num_agents >= RESET_MAX_AGENTS) {
+				err("%s: at most %d agents may be reset at once\n",
+				    __func__, RESET_MAX_AGENTS);
+				return -EINVAL;
+			}
+
+			strncpy(agentstr, blobmsg_get_string(cur), sizeof(agentstr) - 1);
+
+			if (agentstr[0] == '\0')
+				continue;
+
+			if (!hwaddr_aton(agentstr, agents[num_agents]))
+				return -EINVAL;
+
+			if (!cntlr_find_node(c, agents[num_agents])) {
+				err("%s: unknown agent " MACFMT "\n",
+				    __func__, MAC2STR(agents[num_agents]));
+				return -EINVAL;
+			}
+
+			num_agents++;
+		}
+	}
+
+	return cntlr_reset_start(c, agents, num_agents, delay);
 }
 
 int COMMAND(reload_wifi)(void *priv, void *args, void *out)

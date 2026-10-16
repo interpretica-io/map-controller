@@ -1616,13 +1616,10 @@ static void cntlr_signal_periodic_run(atimer_t *t)
 	timer_set(&c->signal_handler, 1 * 1000);
 }
 
-static bool cntlr_clean_node(struct controller *c, struct node *n)
+void cntlr_remove_node(struct controller *c, struct node *n)
 {
 	struct netif_radio *r = NULL, *temp;
 	char ev_data[256] = {0};
-
-	if (!timestamp_expired(&n->last_tsp_seen, NODE_EXPIRE_TIME * 1000))
-		return false;
 
 	list_for_each_entry_safe(r, temp, &n->radiolist, list)
 		cntlr_config_del_radio(n->almacaddr);
@@ -1633,8 +1630,7 @@ static bool cntlr_clean_node(struct controller *c, struct node *n)
 	cntlr_clean_radiolist(c, n);
 	mactable_del_entry(c->mac_table, n->almacaddr, MAC_ENTRY_ALID);
 
-	info("%s: Node " MACFMT " removed due to ageout\n",
-	     __func__, MAC2STR(n->almacaddr));
+	info("%s: Node " MACFMT " removed\n", __func__, MAC2STR(n->almacaddr));
 
 	if (node_is_agent(n)) {
 		snprintf(ev_data, sizeof(ev_data), "{ \"agent\": \"" MACFMT "\"}",
@@ -1649,6 +1645,14 @@ static bool cntlr_clean_node(struct controller *c, struct node *n)
 
 	list_del(&n->list);
 	free(n);
+}
+
+static bool cntlr_clean_node(struct controller *c, struct node *n)
+{
+	if (!timestamp_expired(&n->last_tsp_seen, NODE_EXPIRE_TIME * 1000))
+		return false;
+
+	cntlr_remove_node(c, n);
 
 	return true;
 }
@@ -2277,6 +2281,9 @@ void run_controller(void *opts)
 	timer_init(&c->query_nodes, cntlr_query_nodes);
 	timer_init(&c->steer_sched_timer, cntlr_steer_sched_run);
 	timer_init(&c->son_timer, cntlr_son_timer_cb);
+#ifdef EASYMESH_VENDOR_EXT
+	timer_init(&c->reset_timer, cntlr_reset_timeout_cb);
+#endif
 
 	timer_set(&c->heartbeat, 1 * 1000);
 	timer_set(&c->start_timer, waitext ? 5 * 1000 : 0);
@@ -2307,6 +2314,10 @@ out_exit:
 #endif
 	cntlr_unload_steer_modules(c);
 	cntlr_son_exit(c);
+#ifdef EASYMESH_VENDOR_EXT
+	timer_del(&c->reset_timer);
+	cntlr_reset_clear(c);
+#endif
 	if (c->subscribed)
 		map_unsubscribe(c->ubus_ctx, c->subscriber);
 	cntlr_clean_mac_hashtable(c);

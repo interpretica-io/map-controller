@@ -935,6 +935,9 @@ int send_cmdu_ubus(struct controller *c, struct cmdu_buff *cmdu)
 	if (c->cfg.enable_ts && is_vid_valid(c->cfg.primary_vid))
 		blobmsg_add_u32(&b, "vid", (uint32_t)c->cfg.primary_vid);
 
+	if (IS_CMDU_RELAY_MCAST(cmdu->cdata))
+		blobmsg_add_u8(&b, "relay", 1);
+
 
 	trace("|%s:%d|cmdu:0x%04x|dst:%s|mid:%u|fid:%u|vid:%u|\n", __func__, __LINE__,
 			cmdu_get_type(cmdu), dst_addr, cmdu_get_mid(cmdu),
@@ -1545,6 +1548,12 @@ int handle_1905_ack(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	int idx;
 
 	trace("parsing 1905 ack |" MACFMT "|\n", MAC2STR(cmdu->origin));
+
+#ifdef EASYMESH_VENDOR_EXT
+	/* The node is removed on ack, nothing below may run for it */
+	if (cntlr_handle_reset_ack(c, mid, cmdu->origin))
+		return 0;
+#endif
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
 		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
@@ -4516,9 +4525,8 @@ int cntlr_handle_map_event(void *module, uint16_t cmdutype, uint16_t mid,
 		cntlr_notify_plugins(c, cmdu);
 	}
 
-	if (!n)
-		n = cntlr_find_node(c, origin);
-
+	/* Re-resolve the node because event handlers may add or remove it. */
+	n = cntlr_find_node(c, origin);
 	if (n)
 		timestamp_update(&n->last_cmdu);
 

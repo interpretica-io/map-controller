@@ -848,7 +848,8 @@ Map-controller offers a variety of UBUS APIs which can be categorized as:
 **Utility APIs**:
 * `help` and `log` - Debugging and assistance commands
 * `reconf` - Reload configuration and apply changes
-* `reset_agent` and `disassociate_sta` - Administrative operations
+* `reset` and `disassociate_sta` - Administrative operations
+* `reset_agent` - **Deprecated**, use `reset` instead
 
 The Multi-AP Controller object along with the supported APIs is given below -
 
@@ -900,6 +901,7 @@ The Multi-AP Controller object along with the supported APIs is given below -
 	"zerotouch_del_key":{"key":"String","alias":"String"}
 	"disassociate_sta":{"agent":"String","sta":"String","reason":"Integer"}
 	"reset_agent":{"agent":"String"}
+	"reset":{"agents":"Array","delay":"Integer"}
 	"dump_topology":{}
 
 ````

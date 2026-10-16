@@ -1231,25 +1231,34 @@ int cntlr_ubus_reset_agent(struct ubus_context *ctx, struct ubus_object *obj,
 		struct ubus_request_data *req, const char *method, struct blob_attr *msg)
 {
 	struct controller *c = container_of(obj, struct controller, obj);
-	struct blob_buf bb;
 	int ret;
 
-	memset(&bb, 0, sizeof(bb));
-	blob_buf_init(&bb, 0);
+	ret = COMMAND(reset_agent)(c, msg, NULL);
+	if (ret)
+		return ret == -EINVAL ? UBUS_STATUS_INVALID_ARGUMENT :
+					UBUS_STATUS_UNKNOWN_ERROR;
 
-	ret = COMMAND(reset_agent)(c, msg, &bb);
-	if (ret) {
-		if (ret == -EINVAL)
-			ret = UBUS_STATUS_INVALID_ARGUMENT;
+	ubus_defer_request(ctx, req, &c->reset.req);
+	c->reset.deferred = true;
 
-		goto out;
-	}
+	return UBUS_STATUS_OK;
+}
 
-	ubus_send_reply(ctx, req, bb.head);
-out:
-	blob_buf_free(&bb);
-	return ret;
+int cntlr_ubus_reset(struct ubus_context *ctx, struct ubus_object *obj,
+		struct ubus_request_data *req, const char *method, struct blob_attr *msg)
+{
+	struct controller *c = container_of(obj, struct controller, obj);
+	int ret;
 
+	ret = COMMAND(reset)(c, msg, NULL);
+	if (ret)
+		return ret == -EINVAL ? UBUS_STATUS_INVALID_ARGUMENT :
+					UBUS_STATUS_UNKNOWN_ERROR;
+
+	ubus_defer_request(ctx, req, &c->reset.req);
+	c->reset.deferred = true;
+
+	return UBUS_STATUS_OK;
 }
 
 int cntlr_ubus_reload_wifi(struct ubus_context *ctx, struct ubus_object *obj,
@@ -1447,6 +1456,7 @@ int cntlr_publish_object(struct controller *c, const char *objname)
 #ifdef EASYMESH_VENDOR_EXT
 		{ "disassociate_sta", cntlr_ubus_disassociate_sta },
 		{ "reset_agent", cntlr_ubus_reset_agent },
+		{ "reset", cntlr_ubus_reset },
 		{ "reload_wifi", cntlr_ubus_reload_wifi },
 #endif
 #endif

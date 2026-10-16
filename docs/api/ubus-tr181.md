@@ -56,6 +56,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 	"zerotouch_add_key":{"key":"String"}
 	"disassociate_sta":{"agent":"String","sta":"String","reason":"Integer"}
 	"reset_agent":{"agent":"String"}
+	"reset":{"agents":"Array","delay":"Integer"}
 	"reload_wifi":{"agent":"String"}
 	"dump_topology":{}
 ```
@@ -107,7 +108,8 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 |zerotouch_add_key | N/A | Configure Wi-Fi key used in zero-touch DPP onboarding |
 |zerotouch_del_key | N/A | Remove Wi-Fi key used in zero-touch DPP onboarding |
 |disassociate_sta | Vendor Specific | Command an agent to forcibly disconnect a client STA |
-|reset_agent | Vendor Specific | Reboot or reset the Multi-AP stack on a target agent |
+|reset_agent | Vendor Specific (Reset Prepare), 1905 ACK | **Deprecated**, use `reset`. Behaves as `reset` for a single Agent - same session, same 1s ack window, same deferred reply, and the Agent is dropped from the Controller's config and node list once it acknowledges. It differs only in taking a single `agent` instead of a list, and in always using the default delay |
+|reset | Vendor Specific (Reset Prepare), 1905 ACK | Announce a reset of the Agents listed in `agents`, or of every Agent when `agents` is absent or empty. The Reset Prepare goes out as a relayed multicast so it reaches Agents the Controller has not discovered. The reply is held back until every Agent has acknowledged or the 1s window closes, and reports `acked` per Agent; an Agent that stayed silent is reported with status `timeout`. The Controller drops the acknowledging Agents and restores its own configuration before replying, reporting whether that restore succeeded in `config_restored`; the Agents themselves reset `delay` seconds after the announcement (default 10) |
 |reload_wifi | Vendor Specific | Reload the Wi-Fi subsystem on a target agent |
 |dump_topology | 1905 Topology Response | Display hierarchical Multi-AP network structure |
 
@@ -163,6 +165,10 @@ Device.WiFi.DataElements.Network.SetTrafficSeparation() input:Enable
 Device.WiFi.DataElements.Network.SetTrafficSeparation() input:SSIDtoVIDMapping.{i}.SSID
 Device.WiFi.DataElements.Network.SetTrafficSeparation() input:SSIDtoVIDMapping.{i}.VID
 Device.WiFi.DataElements.Network.SetTrafficSeparation() output:Status
+Device.WiFi.DataElements.Network.X_IOWRT_EU_Reset()
+Device.WiFi.DataElements.Network.X_IOWRT_EU_Reset() output:Status
+Device.WiFi.DataElements.Network.Device.{i}.X_IOWRT_EU_Reset()
+Device.WiFi.DataElements.Network.Device.{i}.X_IOWRT_EU_Reset() output:Status
 ```
 
 
@@ -179,3 +185,5 @@ Device.WiFi.DataElements.Network.SetTrafficSeparation() output:Status
 |Device.WiFi.DataElements.Network.Device.{i}.SetSTASteeringState() | UCI | STA Steering State | Set steer_disallow per 'node' section |
 |Device.WiFi.DataElements.Network.SetSSID() | UCI | AP-Autoconfiguration Renew, AP-Autoconfiguration WSC | Set SSID, key etc. per 'ap' section |
 |Device.WiFi.DataElements.Network.SetTrafficSeparation() | UCI | Multi-AP Policy Config Request | Enable, disable (via 'controller' section) or set SSID-to-VID mapping (via 'ap' sections) |
+|Device.WiFi.DataElements.Network.X_IOWRT_EU_Reset() | UBUS | Vendor Specific | ubus call map.controller reset - resets every agent and restores the Controller configuration to defaults. `Status` is `Success` only when all agents acknowledged, otherwise `Error_Timeout` |
+|Device.WiFi.DataElements.Network.Device.{i}.X_IOWRT_EU_Reset() | UBUS | Vendor Specific | ubus call map.controller reset '{"agents":[ALID]"}' - resets that device only and removes it from the network |

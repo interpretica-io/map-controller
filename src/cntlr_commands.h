@@ -695,6 +695,21 @@ enum reset_agent_attrs {
 };
 
 /**
+ * @enum reset_attrs
+ * @brief Reset attributes
+ *
+ * @ingroup cmdattrs
+ * @RESET_ATTR_AGENTS: AL-addresses of the Agents to reset.
+ * @RESET_ATTR_DELAY: Seconds before the Agents start resetting.
+ * @NUM_ATTRS_RESET: Number of reset attributes.
+ */
+enum reset_attrs {
+	RESET_ATTR_AGENTS,
+	RESET_ATTR_DELAY,
+	NUM_ATTRS_RESET,
+};
+
+/**
  * @enum reload_wifi_attrs
  * @brief Reload Wi-Fi attributes
  *

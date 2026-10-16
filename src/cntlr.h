@@ -216,6 +216,28 @@ enum cntlr_state {
 #define STA_HASHTABLE_SIZE	256
 #endif
 
+#ifdef EASYMESH_VENDOR_EXT
+#define CNTLR_RESET_SCRIPT	"/lib/wifi/mapcontroller_reset"
+#define RESET_ACK_TIMEOUT	1000
+#define RESET_MAX_AGENTS	64
+
+struct reset_target {
+	uint8_t almacaddr[6];
+	bool acked;
+};
+
+struct reset_session {
+	struct ubus_request_data req;	/** answered once the ack window closes */
+	struct reset_target targets[RESET_MAX_AGENTS];
+	int num_targets;		/** agents expected to acknowledge */
+	int num_acked;			/** agents that acknowledged so far */
+	uint16_t mid;			/** mid of the Reset Prepare CMDU */
+	bool active;			/** a reset is in progress */
+	bool deferred;			/** req holds a deferred ubus request */
+	bool restore_config;		/** restore mapcontroller config */
+};
+#endif
+
 struct controller {
 	struct log_options log;
 	uint64_t uptime; /* uptime in seconds */
@@ -277,6 +299,11 @@ struct controller {
 
 	struct bh_topology_data topology;
 
+#ifdef EASYMESH_VENDOR_EXT
+	struct reset_session reset;	/** ongoing reset, idle when !active */
+	atimer_t reset_timer;		/** ack window of the ongoing reset */
+#endif
+
 	void *son;
 	son_func_t son_doit;
 
@@ -313,6 +340,13 @@ void cntlr_mark_agent(struct controller *c, struct node *n);
 struct node *cntlr_find_node(struct controller *c, uint8_t *almacaddr);
 struct node *cntlr_find_node_with_bssid(struct controller *c, uint8_t *bssid);
 struct node *cntlr_find_node_with_sta(struct controller *c, uint8_t *stamacaddr);
+void cntlr_remove_node(struct controller *c, struct node *n);
+
+#ifdef EASYMESH_VENDOR_EXT
+bool cntlr_handle_reset_ack(struct controller *c, uint16_t mid, uint8_t *origin);
+void cntlr_reset_clear(struct controller *c);
+void cntlr_reset_timeout_cb(atimer_t *t);
+#endif
 
 struct netif_radio *cntlr_node_add_radio(struct controller *c, struct node *n,
 		uint8_t *macaddr);

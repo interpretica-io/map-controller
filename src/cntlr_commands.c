@@ -1127,6 +1127,25 @@ DEFINE_ATTR(reset_agent) = {
 	}
 };
 
+DEFINE_ATTR(reset) = {
+	[RESET_ATTR_AGENTS] = {
+		.optional = 1,
+		.pol = {
+			.name = "agents",
+			.type = BLOBMSG_TYPE_ARRAY,
+		},
+		.help = "Array of AL-addresses of the Agents to reset. Without it the whole network is reset and the Controller configuration restored to defaults",
+	},
+	[RESET_ATTR_DELAY] = {
+		.optional = 1,
+		.pol = {
+			.name = "delay",
+			.type = BLOBMSG_TYPE_INT32,
+		},
+		.help = "Seconds the Agents wait before starting their reset sequence (default 10)",
+	}
+};
+
 DEFINE_ATTR(reload_wifi) = {
 	[RELOAD_WIFI_ATTR_AGENT] = {
 		.optional = 0,
@@ -1185,6 +1204,8 @@ DEFINE_ATTR(dump_topology) = {
  * @dpp_advertise_cce: Inform an agent to start or stop advertising CCE,
  * @zerotouch_add_key: Add Wi-Fi key of extender for DPP bootstrapping,
  * @zerotouch_del_key: Del Wi-Fi key of extender for DPP bootstrapping,
+ * @reset_agent: Deprecated, use @reset instead.
+ * @reset: Reset the given agent(s), or the whole Multi-AP network.
  * @dump_topology: Show topology tree of the Multi-AP network.
  */
 static struct controller_command cntlr_commandlist[] = {
@@ -1243,7 +1264,8 @@ static struct controller_command cntlr_commandlist[] = {
 #endif
 #ifdef EASYMESH_VENDOR_EXT
 	CNTLR_CMD(disassociate_sta, "Tell an agent to disassociate a STA"),
-	CNTLR_CMD(reset_agent, "Reset the multiap stack of an agent"),
+	CNTLR_CMD(reset_agent, "(deprecated, use 'reset') Reset the multiap stack of an agent"),
+	CNTLR_CMD(reset, "Reset the given agent(s), or the whole Multi-AP network"),
 	CNTLR_CMD(reload_wifi, "Reload the Wi-Fi subsystem on an agent"),
 #endif
 	CNTLR_CMD(dump_topology, "Show tree topology of the Multi-AP network"),
