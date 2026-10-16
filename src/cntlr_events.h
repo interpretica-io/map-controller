@@ -28,6 +28,7 @@
 #define CNTLR_EVENT_TOPOLOGY_CHANGE       "backhaul_changed"
 #define CNTLR_EVENT_CHANNEL_CHANGE        "channel_changed"
 #define CNTLR_EVENT_ACS_SWITCH_REQUEST    "acs_switch_request"
+#define CNTLR_EVENT_RADAR_DETECTED        "radar_detected"
 #define CNTLR_EVENT_CLIENT_CONNECT        "connected"
 #define CNTLR_EVENT_CLIENT_DISCONNECT     "disconnected"
 #define CNTLR_EVENT_CLIENT_STEER_REQUEST  "client_steer_request"

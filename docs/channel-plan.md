@@ -100,7 +100,7 @@ fires.
 | **Periodic** (`acs_timeout`) | off | Every N seconds | all radios, staggered |
 | **Schedule** (`acs_time`) | off | At configured times of day | all radios, staggered |
 | **CAC completed** | on with `preclear_dfs` | A background CAC requested by the controller succeeded (§8.2) | one radio |
-| **Radar** | on | The agent's Channel Preference Report puts a 5 GHz channel into non-occupancy that was not in it before | one radio |
+| **Radar** | on, also with `acs 0` | The agent's Channel Preference Report puts a 5 GHz channel into non-occupancy that was not in it before (§8.1) | the radio, or its backhaul parent |
 | **Manual** (`trigger_acs`) | — | Operator ubus call | selected agent/band |
 
 When `acs_time` is set, the metrics and radar triggers and `acs_timeout`

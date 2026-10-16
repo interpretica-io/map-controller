@@ -1681,9 +1681,40 @@ static int cntlr_get_current_acs_params(struct wifi_radio_element *radio, struct
 	return 0;
 }
 
-void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8_t opclass,
-				   uint32_t bandwidth, bool skip_dfs, bool prevent_cac,
-				   bool highest_bandwidth, bool manual)
+/* Widest bandwidth with a usable non-DFS channel */
+static uint32_t cntlr_acs_widest_non_dfs(struct wifi_radio_opclass *opclass)
+{
+	uint32_t bandwidth = 0;
+	int i, j;
+
+	for (i = 0; i < opclass->num_opclass; i++) {
+		struct wifi_radio_opclass_entry *entry = &opclass->opclass[i];
+
+		if (entry->bandwidth <= bandwidth)
+			continue;
+
+		for (j = 0; j < entry->num_channel; j++) {
+			struct wifi_radio_opclass_channel *chan = &entry->channel[j];
+			uint8_t reas = chan->preference & CHANNEL_PREF_REASON;
+
+			if (!(chan->preference & CHANNEL_PREF_MASK))
+				continue;
+			if (reas != CHANNEL_PREF_REASON_UNSPEC)
+				continue;
+
+			bandwidth = entry->bandwidth;
+			break;
+		}
+	}
+
+	return bandwidth;
+}
+
+/* Recalc the node's radios of 'band', or just 'only' when given */
+static void cntlr_acs_node_radios_recalc(struct node *node, const struct netif_radio *only,
+					 enum wifi_band band, uint8_t opclass,
+					 uint32_t bandwidth, bool skip_dfs, bool prevent_cac,
+					 bool highest_bandwidth, bool manual)
 {
 	struct acs_params cur_acs_params = {};
 	struct acs_params acs_params = {};
@@ -1703,6 +1734,9 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 		enum acs_trigger trigger;
 		uint8_t ctrl_channel;
 
+		if (only && r != only)
+			continue;
+
 		if (band && band != BAND_ANY && band != r->radio_el->band)
 			continue;
 
@@ -1713,7 +1747,9 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 		trigger = manual ? ACS_TRIGGER_MANUAL :
 				   cntlr_radio_get_acs(r)->trigger;
 
-		if (last_acs->status == ACS_RECALC_STATUS_BACKOFF) {
+		/* With ACS off a radar report overrides a pinned channel */
+		if (last_acs->status == ACS_RECALC_STATUS_BACKOFF &&
+		    trigger != ACS_TRIGGER_RADAR) {
 			cntlr_dbg(LOG_CHANNEL, "acs node radio channel recalc " MACFMT " - backoff - skip recalc\n",
 				  MAC2STR(r->radio_el->macaddr));
 			if (!manual)
@@ -1726,11 +1762,16 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 		acs_params.skip_dfs_not_available = prevent_cac;
 
 		/* On 5 GHz, target the widest already-cleared bandwidth (bgcac
-		 * also counts DFS it clears in the background). */
+		 * also counts DFS it clears in the background), or the widest
+		 * non-DFS one when DFS is excluded.
+		 */
 		if (!bandwidth && !opclass && r->radio_el->band == BAND_5) {
 			bool available_only = prevent_cac || !r->radio_el->bgcac_supported;
 
-			bw = wifi_opclass_highest_bandwidth(&r->radio_el->pref_opclass, available_only);
+			if (skip_dfs)
+				bw = cntlr_acs_widest_non_dfs(&r->radio_el->pref_opclass);
+			else
+				bw = wifi_opclass_highest_bandwidth(&r->radio_el->pref_opclass, available_only);
 			cntlr_dbg(LOG_CHANNEL, "acs node channel recalc " MACFMT " radio " MACFMT " widest bandwidth %d\n",
 				  MAC2STR(node->almacaddr), MAC2STR(r->radio_el->macaddr), bw);
 		} else if (highest_bandwidth && !bandwidth && !opclass) {
@@ -1830,6 +1871,14 @@ void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8
 		cntlr_acs_decision_done(node, r, last_acs, trigger,
 					ctrl_channel);
 	}
+}
+
+void cntlr_acs_node_channel_recalc(struct node *node, enum wifi_band band, uint8_t opclass,
+				   uint32_t bandwidth, bool skip_dfs, bool prevent_cac,
+				   bool highest_bandwidth, bool manual)
+{
+	cntlr_acs_node_radios_recalc(node, NULL, band, opclass, bandwidth,
+				     skip_dfs, prevent_cac, highest_bandwidth, manual);
 }
 
 static void cntlr_radio_acs_timer(atimer_t *t)
@@ -2432,10 +2481,129 @@ static int cntlr_acs_nop_fresh(struct acs *acs, uint8_t *channels, int max)
 	return num;
 }
 
+/*
+ * A radar report matters when the reporting radio carries, or just lost,
+ * a Wi-Fi backhaul. An agent on Ethernet keeps its uplink whatever its
+ * radio does, so nothing has to move for it.
+ */
+static bool cntlr_acs_radar_on_wifi_bh(struct controller *cntlr, struct node *n,
+				       struct netif_radio *r)
+{
+	const struct bh_topology_dev *dev;
+
+	if (hwaddr_is_zero(r->radio_el->bsta.macaddr))
+		return false;
+
+	if (!is_topology_valid(&cntlr->topology))
+		return true;
+
+	dev = topology_find_device(&cntlr->topology, n->almacaddr);
+	if (!dev)
+		return true;
+
+	/* the root of the tree has no uplink to lose; an orphan may have one */
+	if (dev->bh.depth == 0)
+		return false;
+
+	if (!dev->bh.own_iface)
+		return true;
+
+	return topology_media_is_wifi(dev->bh.own_iface->media_type);
+}
+
+/* A radio on the radar channels that no CSA will move: a root radio or the reporter */
+static bool cntlr_acs_radar_needs_move(struct controller *c, struct node *node,
+				       struct netif_radio *radio,
+				       struct netif_radio *reporter_radio,
+				       struct acs *reporter)
+{
+	if (radio->radio_el->band != BAND_5 || !cntlr_radio_get_acs(radio))
+		return false;
+
+	if (cntlr_acs_radio_has_bsta_link(c, radio))
+		return false;
+
+	if (radio == reporter_radio)
+		return true;
+
+	if (cntlr_acs_radar_on_wifi_bh(c, node, radio))
+		return false;
+
+	return cntlr_acs_radio_on_nop(reporter, radio->radio_el);
+}
+
+static void cntlr_acs_radar_move_radio(struct node *n, struct netif_radio *r,
+				       uint8_t channel, struct node *node,
+				       struct netif_radio *radio)
+{
+	struct acs *acs = cntlr_radio_get_acs(radio);
+
+	cntlr_info(LOG_CHANNEL, "ACS: agent " MACFMT " radio " MACFMT " reports radar, channel %u in non-occupancy - ACS off, move radio " MACFMT " to a non-DFS channel\n",
+		   MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr),
+		   channel, MAC2STR(radio->radio_el->macaddr));
+
+	acs->trigger = ACS_TRIGGER_RADAR;
+	memset(&acs->metric, 0, sizeof(acs->metric));
+	cntlr_acs_node_radios_recalc(node, radio, BAND_5, 0, 0,
+				     true, true, false, false);
+}
+
+/*
+ * With ACS off, move every 5 GHz radio on the radar channels that has no
+ * Wi-Fi uplink to the widest non-DFS channel; the others follow by CSA.
+ */
+static void cntlr_acs_radar_leave_dfs(struct node *n, struct netif_radio *r,
+				      struct acs *reporter, uint8_t channel)
+{
+	struct controller *c = n->cntlr;
+	struct node *node = NULL;
+
+	if (!cntlr_acs_radar_on_wifi_bh(c, n, r)) {
+		cntlr_dbg(LOG_CHANNEL, "agent " MACFMT " radio " MACFMT " reports radar, channel %u in non-occupancy - no Wi-Fi backhaul, nothing to move\n",
+			  MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr),
+			  channel);
+		return;
+	}
+
+	list_for_each_entry(node, &c->agentlist, list) {
+		struct netif_radio *radio = NULL;
+
+		list_for_each_entry(radio, &node->radiolist, list) {
+			if (cntlr_acs_radar_needs_move(c, node, radio, r, reporter))
+				cntlr_acs_radar_move_radio(n, r, channel, node, radio);
+		}
+	}
+}
+
+static void cntlr_acs_notify_radar(struct node *n, struct netif_radio *r,
+				   uint8_t *channels, int num)
+{
+	struct controller *c = n->cntlr;
+	struct blob_buf bb = {};
+	void *d, *a;
+	int i;
+
+	blob_buf_init(&bb, 0);
+	blobmsg_add_string(&bb, "event", CNTLR_EVENT_RADAR_DETECTED);
+	d = blobmsg_open_table(&bb, "data");
+	blobmsg_add_macaddr(&bb, "agent", n->almacaddr);
+	blobmsg_add_macaddr(&bb, "radio", r->radio_el->macaddr);
+	blobmsg_add_u32(&bb, "band", wifi_band_to_freqband(r->radio_el->band));
+	a = blobmsg_open_array(&bb, "channels");
+	for (i = 0; i < num; i++)
+		blobmsg_add_u32(&bb, NULL, channels[i]);
+	blobmsg_close_array(&bb, a);
+	blobmsg_add_u8(&bb, "acs", c->cfg.acs);
+	blobmsg_close_table(&bb, d);
+	ubus_send_event(c->ubus_ctx, "map.controller", bb.head);
+	blob_buf_free(&bb);
+}
+
 /* Re-evaluate a radio's channel when its agent reports a new radar hit */
 static void cntlr_acs_radar_check(struct node *n, struct netif_radio *r)
 {
-	struct acs *acs = cntlr_radio_get_acs(r);
+	struct acs *reporter = cntlr_radio_get_acs(r);
+	struct acs *acs = reporter;
 	struct netif_radio *target = r;
 	struct netif_radio *parent;
 	uint8_t channels[ACS_NOP_MAX];
@@ -2446,15 +2614,22 @@ static void cntlr_acs_radar_check(struct node *n, struct netif_radio *r)
 
 	num = cntlr_acs_nop_fresh(acs, channels, ARRAY_SIZE(channels));
 
-	if (!num || !n->cntlr->cfg.acs)
+	if (!num)
 		return;
+
+	cntlr_acs_notify_radar(n, r, channels, num);
+
+	if (!n->cntlr->cfg.acs) {
+		cntlr_acs_radar_leave_dfs(n, r, reporter, channels[0]);
+		return;
+	}
 
 	/*
 	 * A child that lost its backhaul channel to radar can only get its
 	 * backhaul back on this band once the parent moves too.
 	 */
 	parent = cntlr_acs_bh_parent_radio(n->cntlr, n, r);
-	if (parent && cntlr_acs_radio_on_nop(acs, parent->radio_el)) {
+	if (parent && cntlr_acs_radio_on_nop(reporter, parent->radio_el)) {
 		target = parent;
 		acs = cntlr_radio_get_acs(parent);
 		if (!acs)
