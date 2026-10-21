@@ -2124,6 +2124,8 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			    __func__, tb[CRED_HIDDEN]->v.string);
 			return -1;
 		}
+	} else if (ap->multi_ap == 0x01) {
+		ap->hidden = true;
 	}
 #endif
 	return 0;
