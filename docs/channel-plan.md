@@ -126,17 +126,30 @@ Processing:
 1. Every sample updates an EWMA (`0.6 × new + 0.4 × previous`).
 2. Every **300 s** the EWMA is stored as a snapshot and compared with the
    previous snapshot.
-3. A recalculation is requested when, on the **same channel and
-   bandwidth**:
+3. A rise is noted when, on the **same channel and bandwidth**:
    - OBSS busy rose by **more than 30** (≈ 12 % airtime), or
    - noise rose by **more than 20 ANPI units** (= 10 dB).
-4. A channel or bandwidth change resets the history. The first comparison
+4. The recalculation is requested only when the next snapshot, 300 s
+   later, still shows the rise against the same baseline. A rise that is
+   gone by then was a burst; it is logged and dropped.
+5. An OBSS rise is ignored when the mesh's own radios on the same channel
+   raised their own airtime by at least half of it over the same two
+   snapshots: a repeater's clients are "other BSS" traffic for the parent,
+   and the repeater follows a channel change, so moving would not help.
+6. A channel or bandwidth change resets the history. The first comparison
    after a switch is skipped.
 
 This is a **step-change detector on the current channel**. It reacts to
-sudden interference. It does not react to a channel that is steadily busy,
-and it does not notice that another channel has become better. Use
-`acs_timeout` or `acs_time` for regular reassessment.
+interference that lasts at least two snapshots (5 to 10 min), not to a
+short burst such as a download on a neighbouring BSS. It does not react to
+a channel that is steadily busy, and it does not notice that another
+channel has become better. Use `acs_timeout` or `acs_time` for regular
+reassessment.
+
+A recalculation from this trigger is also more conservative than the
+others: it skips DFS channels that still need a CAC, and it
+keeps the current channel unless the best candidate is at least **2
+preference steps** better (§5).
 
 ---
 
@@ -222,7 +235,9 @@ A channel is dropped if any of these apply:
 - `acs_prevent_cac 1` (default) and the channel is **DFS usable**
   (would need a CAC);
 - background CAC is supported and `preclear_dfs 1`, and the channel is DFS
-  usable (the controller waits for the background CAC to clear it instead).
+  usable (the controller waits for the background CAC to clear it instead);
+- the run was started by the metrics trigger and the channel is DFS
+  usable: a reaction to interference is not worth a CAC first.
 
 ### Step 4: Rank
 
@@ -231,6 +246,8 @@ A channel is dropped if any of these apply:
    preference.
 3. **Keep**: if the current channel has preference `best` and the current
    bandwidth is at least `best_bw`, nothing changes (status `current_best`).
+   For a metrics-triggered run the current channel is also kept when
+   `best` exceeds its preference by less than 2 steps.
 4. **Switch**: otherwise pick **at random** among the candidates with
    preference `best` at `best_bw`. The random pick spreads neighbouring
    networks across equally good channels.

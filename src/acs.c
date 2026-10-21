@@ -2964,6 +2964,67 @@ static bool cntlr_acs_radio_add_and_check_metrics(struct netif_radio *r, uint8_t
 	return false;
 }
 
+/* tx+rx airtime of a radio 'back' snapshots before its latest one, or -1 */
+static int cntlr_acs_radio_airtime_at(struct acs_radio_metrics *m, int back,
+				      uint8_t channel)
+{
+	int idx = (m->idx + ARRAY_SIZE(m->entry) - back) % ARRAY_SIZE(m->entry);
+	struct acs_radio_metrics_entry *e = &m->entry[idx];
+
+	if (!e->time.tv_sec || e->channel != channel)
+		return -1;
+
+	return e->tx + e->rx;
+}
+
+/* A repeater's clients count as other BSS traffic on the parent radio, and
+ * the repeater follows a channel change, so moving away from the mesh's own
+ * airtime does not help. Only the mesh airtime added over the same two
+ * snapshots as the rise can explain it; what was there before is in prev.
+ */
+static bool cntlr_acs_rise_is_mesh_traffic(struct controller *c,
+					   struct netif_radio *r,
+					   struct acs_metric_trigger *mt)
+{
+	struct acs_radio_metrics *m = cntlr_radio_get_metrics(r);
+	struct netif_radio *other = NULL;
+	struct node *n = NULL;
+	int now, before;
+	int mesh = 0;
+
+	if (!m || mt->metric != ACS_METRIC_OBSS)
+		return false;
+
+	list_for_each_entry(n, &c->agentlist, list) {
+		list_for_each_entry(other, &n->radiolist, list) {
+			struct acs_radio_metrics *om;
+
+			if (other == r || other->radio_el->band != r->radio_el->band)
+				continue;
+
+			om = cntlr_radio_get_metrics(other);
+			if (!om || om->channel != m->channel)
+				continue;
+
+			now = cntlr_acs_radio_airtime_at(om, 0, m->channel);
+			before = cntlr_acs_radio_airtime_at(om, 2, m->channel);
+			if (now < 0 || before < 0)
+				continue;
+
+			mesh += now - before;
+		}
+	}
+
+	if (mesh * 2 < mt->cur - mt->prev)
+		return false;
+
+	cntlr_dbg(LOG_CHANNEL, "metrics radio " MACFMT
+		  " obss rise %d -> %d matches a mesh airtime rise of %d on channel %u, keep\n",
+		  MAC2STR(r->radio_el->macaddr), mt->prev, mt->cur, mesh, m->channel);
+
+	return true;
+}
+
 void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
 			     uint8_t anpi, uint8_t obss,
 			     uint8_t tx, uint8_t rx)
@@ -3000,6 +3061,9 @@ void cntlr_acs_radio_metrics(struct node *n, struct netif_radio *r,
 
 	/* Store data for future use/compare */
 	if (!cntlr_acs_radio_add_and_check_metrics(r, anpi, obss, tx, rx, &mt))
+		return;
+
+	if (cntlr_acs_rise_is_mesh_traffic(n->cntlr, r, &mt))
 		return;
 
 	/* running on a schedule, ignore what the metrics say */
