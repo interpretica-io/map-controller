@@ -918,7 +918,7 @@ map.controller | {"event":"autoconfiguration_renew","data":{"agent":"aa:bb:cc:dd
 map.controller | {"event":"agent_ageout","data":{"agent":"aa:bb:cc:dd:ee:ff"}} |
 map.controller | {"event":"agent_onboarded","data":{"agent":"aa:bb:cc:dd:ee:ff","backhaulsta":"11:22:33:44:55:66","backhaulmac":"aa:bb:cc:11:22:xx","backhaulalid":"aa:bb:cc:11:22:33"}} |
 map.controller | {"event":"backhaul_changed","data":{"agent":"aa:bb:cc:dd:ee:ff","backhaulsta":"11:22:33:44:55:66","backhaulmac":"aa:bb:cc:11:22:xx","backhaulalid":"aa:bb:cc:11:22:33"}} |
-map.controller | {"event":"channel_changed","data":{"agent":"aa:bb:cc:dd:ee:ff","radio":"22:33:44:55:66:77","band":5,"channel":42,"opclass":128}} |
+map.controller | {"event":"channel_changed","data":{"agent":"aa:bb:cc:dd:ee:ff","radio":"22:33:44:55:66:77","band":5,"channel":42,"opclass":128,"ctrl_channel":36,"bandwidth":80}} |
 map.controller | {"event":"connected","data":{"sta":"11:22:33:44:55:66","agent":"aa:bb:cc:dd:ee:ff","bssid":"77:88:99:aa:bb:cc"}} |
 map.controller | {"event":"disconnected","data":{"sta":"11:22:33:44:55:66","agent":"aa:bb:cc:dd:ee:ff","bssid":"77:88:99:aa:bb:cc"}} |
 map.controller | {"event":"client_steer_request","data":{"bssid":"aa:bb:cc:dd:ee:ff","sta_mac":"11:22:33:44:55:66","target_bssid":"77:88:99:aa:bb:cc"}} |

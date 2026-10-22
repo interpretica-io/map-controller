@@ -2175,6 +2175,8 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		uint8_t prev_ctrl_channel;
 		uint8_t prev_ctrl_opclass;
 		uint16_t prev_bw;
+		uint8_t new_ctrl_channel;
+		uint16_t new_bw;
 		bool requested;
 
 		memcpy(mac, &p[offset], 6);
@@ -2222,14 +2224,19 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		requested = cntlr_acs_oper_channel_report(r);
 
 		wifi_get_widest_opclass_and_channel(r->radio_el, &new_opclass, &new_channel);
+		new_ctrl_channel = ctrl_radio_cur_opclass_ctrl_chan(r->radio_el);
+		new_bw = ctrl_radio_cur_opclass_max_bw(r->radio_el);
 
+		/* a move inside a wide block keeps the centre channel */
 		if (new_opclass && new_channel &&
-				(new_opclass != prev_opclass || new_channel != prev_channel)) {
+				(new_opclass != prev_opclass || new_channel != prev_channel ||
+				 new_ctrl_channel != prev_ctrl_channel || new_bw != prev_bw)) {
 			snprintf(ev_data, sizeof(ev_data), "{ \"agent\":\"" MACFMT "\", \"radio\":\""
-					MACFMT "\", \"band\":%u, \"channel\":%u, \"opclass\":%u }",
+					MACFMT "\", \"band\":%u, \"channel\":%u, \"opclass\":%u, "
+					"\"ctrl_channel\":%u, \"bandwidth\":%u }",
 					MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr),
 					wifi_band_to_freqband(r->radio_el->band),
-					new_channel, new_opclass);
+					new_channel, new_opclass, new_ctrl_channel, new_bw);
 			cntlr_notify_event(c, CNTLR_EVENT_CHANNEL_CHANGE, ev_data);
 
 			/* the first report of a radio is not a change */

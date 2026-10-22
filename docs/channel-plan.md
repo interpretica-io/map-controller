@@ -684,7 +684,10 @@ ACS: agent aa:bb:cc:dd:ee:ff radio 11:22:33:44:55:66 channel changed 36/160 -> 1
 
 Every change is still published as a `channel_changed` event, whoever
 initiated it; one that follows an `acs_switch_request` for the same radio
-and channel was requested by ACS.
+and channel was requested by ACS. The event carries the widest opclass with
+its `channel` (the centre channel for 80 and 160 MHz) and the primary as
+`ctrl_channel` with the `bandwidth`, so a move inside a block, such as
+56/160 to 36/160 with the centre staying at 50, is reported too.
 
 ---
 
