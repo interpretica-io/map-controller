@@ -225,6 +225,7 @@ void sta_free_assoc_frame(struct sta *s)
 	}
 
 	free(s->de_sta->reassoc_frame);
+	s->de_sta->reassoc_frame = NULL;
 	s->de_sta->reassoc_framelen = 0;
 }
 
@@ -309,18 +310,46 @@ static bool reassoc_multiband_capable(uint8_t *ies, int ies_len)
 	return band_count >= 2;
 }
 
+/* Check for well-formed IEs starting with SSID IE */
+static bool assoc_req_ies_valid(uint8_t *ies, size_t ies_len)
+{
+	uint8_t *end = ies + ies_len;
+	uint8_t *ie = ies;
+
+	if (ies_len < 2 || ies[0] != 0 || ies[1] > 32)
+		return false;
+
+	while (end - ie >= 2) {
+		if (ie + 2 + ie[1] > end)
+			return false;
+
+		ie += 2 + ie[1];
+	}
+
+	return ie == end;
+}
+
+static bool assoc_req_ssid_match(struct sta *s, uint8_t *ies)
+{
+	return s->ssidlen > 0 && ies[1] == s->ssidlen &&
+	       !memcmp(&ies[2], s->ssid, s->ssidlen);
+}
+
 void sta_update_capabilities(struct sta *s)
 {
-	struct wifi_caps caps;
-	uint8_t cbitmap[32];
-	struct assoc_frame {
+	struct assoc_reassoc_frame {
 		uint16_t cap_info;
 		uint16_t listen_int;
-		uint8_t tagged[0];
+		uint8_t var[];
 	} __attribute__((packed)) *af;
-	bool has_beacon_modes;
-	uint8_t *af_ies;
-	size_t fix_len;
+
+	size_t fixed_len = sizeof(*af);
+	bool is_reassoc_frame = false;
+	bool is_assoc_frame = false;
+	struct wifi_caps caps = {0};
+	bool supp_bcnreport = false;
+	uint8_t cbitmap[32] = {0};
+	uint8_t *ies;
 	int ies_len;
 	int ret;
 
@@ -332,53 +361,70 @@ void sta_update_capabilities(struct sta *s)
 	s->sta_caps.multiband = false;
 	s->sta_caps.agile_multiband = false;
 
-	if (!s->de_sta->reassoc_framelen || !s->de_sta->reassoc_frame)
+	if (!s->de_sta->reassoc_frame || s->de_sta->reassoc_framelen < fixed_len + 2)
 		return;
 
-	af = (struct assoc_frame *)s->de_sta->reassoc_frame;
-	fix_len = sizeof(af->cap_info) + sizeof(af->listen_int);
-	ies_len = s->de_sta->reassoc_framelen - fix_len;
+	/*
+	 * The frame body does not say whether it is Assoc/Reassoc Request.
+	 * Parse for both types and pick the one which is valid.
+	 */
+	af = (struct assoc_reassoc_frame *)s->de_sta->reassoc_frame;
+	is_assoc_frame = assoc_req_ies_valid(&af->var[0],
+					     s->de_sta->reassoc_framelen - fixed_len);
 
-	if (ies_len <= 0)
-		return;
+	if (s->de_sta->reassoc_framelen >= fixed_len + 6 + 2)
+		is_reassoc_frame = assoc_req_ies_valid(&af->var[6],
+						       s->de_sta->reassoc_framelen - fixed_len - 6);
 
-	af_ies = af->tagged;
-
-	/* Parse WiFi capabilities */
-	memset(&caps, 0, sizeof(caps));
-	memset(cbitmap, 0, 32);
-	ret = wifi_caps_from_ies(af_ies, ies_len, &caps, cbitmap);
-
-	if (ret >= 0) {
-		/* Extract RM capabilities */
-		if (caps.valid & WIFI_CAP_RM_VALID) {
-			if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_BCN_ACTIVE))
-				s->sta_caps.rm_caps |= RM_CAP_BCN_ACTIVE;
-			if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_BCN_PASSIVE))
-				s->sta_caps.rm_caps |= RM_CAP_BCN_PASSIVE;
-			if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_BCN_TABLE))
-				s->sta_caps.rm_caps |= RM_CAP_BCN_TABLE;
-			if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_NBR_REPORT))
-				s->sta_caps.rm_caps |= RM_CAP_NBR_REPORT;
-		}
-
-		/* 1. Extract BTM support */
-		s->sta_caps.btm_support = wifi_cap_isset(cbitmap, WIFI_CAP_11V_BSS_TRANS);
+	if (is_assoc_frame && is_reassoc_frame) {
+		if (assoc_req_ssid_match(s, &af->var[0]) && !assoc_req_ssid_match(s, &af->var[6]))
+			is_reassoc_frame = false;
+		else
+			is_assoc_frame = false;
 	}
 
+	if (!is_assoc_frame && !is_reassoc_frame)
+		return;
+
+	if (is_reassoc_frame)
+		fixed_len += 6;	/* skip Current AP Address */
+
+	ies_len = s->de_sta->reassoc_framelen - fixed_len;
+	ies = &af->var[is_reassoc_frame ? 6 : 0];
+
+	/* Parse WiFi capabilities */
+	ret = wifi_caps_from_ies(ies, ies_len, &caps, cbitmap);
+	if (ret < 0)
+		return;
+
+	/* Extract RM capabilities */
+	if (caps.valid & WIFI_CAP_RM_VALID) {
+		if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_BCN_ACTIVE))
+			s->sta_caps.rm_caps |= RM_CAP_BCN_ACTIVE;
+		if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_BCN_PASSIVE))
+			s->sta_caps.rm_caps |= RM_CAP_BCN_PASSIVE;
+		if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_BCN_TABLE))
+			s->sta_caps.rm_caps |= RM_CAP_BCN_TABLE;
+		if (wifi_cap_isset(cbitmap, WIFI_CAP_RM_NBR_REPORT))
+			s->sta_caps.rm_caps |= RM_CAP_NBR_REPORT;
+	}
+
+	/* 1. Extract BTM support */
+	s->sta_caps.btm_support = wifi_cap_isset(cbitmap, WIFI_CAP_11V_BSS_TRANS);
+
 	/* 2. Check for MBO IE */
-	s->sta_caps.mbo_ie_cdc_attr = reassoc_mbo_cell_attr_present(af_ies, ies_len);
+	s->sta_caps.mbo_ie_cdc_attr = reassoc_mbo_cell_attr_present(ies, ies_len);
 
 	/* 3. Check if STA advertises support of operation in multiple bands */
-	s->sta_caps.multiband = reassoc_multiband_capable(af_ies, ies_len);
+	s->sta_caps.multiband = reassoc_multiband_capable(ies, ies_len);
 
 	/* 4. Check if at least one beacon mode is supported (beacon metrics supported) */
-	has_beacon_modes = (s->sta_caps.rm_caps &
-			(RM_CAP_BCN_ACTIVE | RM_CAP_BCN_PASSIVE | RM_CAP_BCN_TABLE));
+	supp_bcnreport = (s->sta_caps.rm_caps &
+			  (RM_CAP_BCN_ACTIVE | RM_CAP_BCN_PASSIVE | RM_CAP_BCN_TABLE));
 
 	/* Agile multiband STA requires ALL 4 above conditions */
 	s->sta_caps.agile_multiband = s->sta_caps.btm_support &&
-				      has_beacon_modes &&
+				      supp_bcnreport &&
 				      s->sta_caps.mbo_ie_cdc_attr &&
 				      s->sta_caps.multiband;
 
