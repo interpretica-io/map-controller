@@ -19,6 +19,7 @@
 #include <libubox/list.h>
 #include <easy/easy.h>
 #include <errno.h>
+#include <net/if.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1996,7 +1997,10 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_BRIDGE]) {
 		const char *bridge = tb[CRED_BRIDGE]->v.string;
 
-		if (bridge[0] != '\0' && ap->num_ven_ies < VEN_IES_MAX) {
+		if (strlen(bridge) > IFNAMSIZ - 1) {
+			warn("%s: ignore bridge '%s', longer than %d characters\n",
+			     __func__, bridge, IFNAMSIZ - 1);
+		} else if (bridge[0] != '\0' && ap->num_ven_ies < VEN_IES_MAX) {
 			const uint8_t vendor_oui[4] = {0};
 			uint8_t attr_len = strlen(bridge);
 			struct wsc_vendor_ie *ext;
