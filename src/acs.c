@@ -2630,12 +2630,10 @@ static void cntlr_acs_notify_radar(struct node *n, struct netif_radio *r,
 	d = blobmsg_open_table(&bb, "data");
 	blobmsg_add_macaddr(&bb, "agent", n->almacaddr);
 	blobmsg_add_macaddr(&bb, "radio", r->radio_el->macaddr);
-	blobmsg_add_u32(&bb, "band", wifi_band_to_freqband(r->radio_el->band));
 	a = blobmsg_open_array(&bb, "channels");
 	for (i = 0; i < num; i++)
 		blobmsg_add_u32(&bb, NULL, channels[i]);
 	blobmsg_close_array(&bb, a);
-	blobmsg_add_u8(&bb, "acs", c->cfg.acs);
 	blobmsg_close_table(&bb, d);
 	ubus_send_event(c->ubus_ctx, "map.controller", bb.head);
 	blob_buf_free(&bb);

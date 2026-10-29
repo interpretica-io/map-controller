@@ -386,8 +386,8 @@ limited to 80 MHz can operate inside its parent's 160 MHz channel.
   Agents on Ethernet backhaul are ignored. `acs_prevent_bh_switch 1` still
   blocks the move.
 - Every new radar report raises the ubus event `radar_detected` (agent,
-  radio, band, the 20 MHz channels newly in NOP, and whether ACS is on); a
-  resulting switch raises `acs_switch_request` with trigger `radar`.
+  radio and the 20 MHz channels newly in NOP); a resulting switch raises
+  `acs_switch_request` with trigger `radar`.
 
 ### 8.2 Background CAC (`preclear_dfs`)
 
