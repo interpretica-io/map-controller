@@ -1961,7 +1961,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		/* add iopsys vendor_ies for ap->enabled option */
 		struct wsc_vendor_ie *ext;
 		uint8_t offset = 0;
-		uint8_t attr = 0x4c;
+		uint8_t attr = WSC_VENDOR_SUBELEM_ENABLED;
 		uint8_t attr_len = 0x01;
 		const uint8_t vendor_oui[4] = {0};
 		uint32_t oui = 0;
@@ -2005,7 +2005,7 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 			uint8_t attr_len = strlen(bridge);
 			struct wsc_vendor_ie *ext;
 			uint8_t offset = 0;
-			uint8_t attr = 0x4d;
+			uint8_t attr = WSC_VENDOR_SUBELEM_BRIDGE;
 			uint32_t oui = 0;
 
 			BUF_PUT_BE24(vendor_oui, EASYMESH_VENDOR_EXT_OUI_DEFAULT);

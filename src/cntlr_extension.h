@@ -10,6 +10,10 @@
 
 #define RESET_PREPARE_DEFAULT_DELAY	10
 
+/* Subelements of the IOPSYS vendor extension in WSC M2 */
+#define WSC_VENDOR_SUBELEM_ENABLED	0x4c
+#define WSC_VENDOR_SUBELEM_BRIDGE	0x4d
+
 /* Vendor TLV types supported by our implementation */
 enum tlv_vendor_type_impl {
 	TLV_VENDOR_TYPE_IMPL_UNSPEC = 0,

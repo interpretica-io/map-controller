@@ -154,8 +154,6 @@ int cntlr_gen_wsc(struct controller *c, struct cmdu_buff *frm,
 	uint8_t *m2;
 	int ret;
 
-#define ATTR_ENABLED (0x4C) /* IOPSYS m2 vendor extension */
-
 	t = cmdu_reserve_tlv(frm, 1000);
 	if (!t)
 		return -1;
