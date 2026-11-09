@@ -254,7 +254,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				memcpy(s->de_sta->bssid, ev->bssid, 6);
 				node_add_sta(n, s);
 
-				txcmdu = cntlr_gen_client_caps_query(c, c->almacaddr, s->macaddr, s->bssid);
+				txcmdu = cntlr_gen_client_caps_query(c, n->almacaddr, s->macaddr, s->bssid);
 				if (txcmdu) {
 					send_cmdu(c, txcmdu);
 					cmdu_free(txcmdu);
@@ -291,7 +291,7 @@ int handle_topology_notification(void *cntlr, struct cmdu_buff *cmdu,
 				memcpy(s->de_sta->bssid, ev->bssid, 6);
 				node_add_sta(n, s);
 
-				txcmdu = cntlr_gen_client_caps_query(c, c->almacaddr, s->macaddr, s->bssid);
+				txcmdu = cntlr_gen_client_caps_query(c, n->almacaddr, s->macaddr, s->bssid);
 				if (txcmdu) {
 					send_cmdu(c, txcmdu);
 					cmdu_free(txcmdu);
@@ -717,7 +717,7 @@ int handle_topology_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 						   MAC2STR(n->almacaddr));
 
 					txcmdu = cntlr_gen_client_caps_query(c,
-								c->almacaddr,
+								n->almacaddr,
 								s->macaddr,
 								s->bssid);
 					if (txcmdu) {
