@@ -2135,6 +2135,24 @@ int handle_channel_sel_response(void *cntlr, struct cmdu_buff *cmdu, struct node
        return 0;
 }
 
+int cntlr_send_1905_acknowledge(void *cntlr,
+	struct cmdu_buff *rx_cmdu,
+	struct sta_error_response *sta_resp, uint32_t sta_count)
+{
+	trace("%s: --->\n", __func__);
+
+	struct cmdu_buff *response;
+	struct controller *c = (struct controller *) cntlr;
+
+	response = cntlr_gen_cmdu_1905_ack(c, rx_cmdu, sta_resp, sta_count);
+	if (!response)
+		return -1;
+
+	send_cmdu(c, response);
+	cmdu_free(response);
+	return 0;
+}
+
 int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
@@ -2153,6 +2171,8 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		     n->map_profile, map_error, map_strerror(map_error));
 		return -1;
 	}
+
+	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
 
 	while (idx < TLV_MAXNUM && tv[OPER_CHANNEL_REPORT_OPERATING_CHANNEL_IDX][idx]) {
 		int i;
@@ -2917,24 +2937,6 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 
 	timer_set(&c->steer_sched_timer, 0);
 
-	return 0;
-}
-
-int cntlr_send_1905_acknowledge(void *cntlr,
-	struct cmdu_buff *rx_cmdu,
-	struct sta_error_response *sta_resp, uint32_t sta_count)
-{
-	trace("%s: --->\n", __func__);
-
-	struct cmdu_buff *response;
-	struct controller *c = (struct controller *) cntlr;
-
-	response = cntlr_gen_cmdu_1905_ack(c, rx_cmdu, sta_resp, sta_count);
-	if (!response)
-		return -1;
-
-	send_cmdu(c, response);
-	cmdu_free(response);
 	return 0;
 }
 
