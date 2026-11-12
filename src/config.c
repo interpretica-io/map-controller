@@ -1724,6 +1724,46 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 	return 0;
 }
 
+#if defined(EASYMESH_VENDOR_EXT) && defined(PROVISION_WPS)
+/* Add a one octet 0/1 subelement to the IOPSYS vendor extension in WSC M2 */
+static void cntlr_ap_add_bool_subelem(struct iface_credential *ap, uint8_t attr,
+				      const char *name, const char *value)
+{
+	const uint8_t vendor_oui[4] = {0};
+	struct wsc_vendor_ie *ext;
+	uint32_t oui = 0;
+
+	if (strcmp(value, "0") && strcmp(value, "1")) {
+		warn("%s: ignore %s '%s', not 0 or 1\n", __func__, name, value);
+		return;
+	}
+
+	if (ap->num_ven_ies >= VEN_IES_MAX)
+		return;
+
+	BUF_PUT_BE24(vendor_oui, EASYMESH_VENDOR_EXT_OUI_DEFAULT);
+#ifdef EASYMESH_VENDOR_EXT_OUI
+	oui = EASYMESH_VENDOR_EXT_OUI;
+	BUF_PUT_BE24(vendor_oui, oui);
+#endif
+	ext = &ap->ven_ies[ap->num_ven_ies];
+
+	memcpy(ext->oui, vendor_oui, 3);
+	ext->len = 1 + 1 + 1;
+	ext->payload = calloc(1, ext->len);
+	if (!ext->payload) {
+		warn("%s: no memory for %s\n", __func__, name);
+		return;
+	}
+
+	/* <attr:8><len:8><data> */
+	ext->payload[0] = attr;
+	ext->payload[1] = 1;
+	ext->payload[2] = (value[0] == '1');
+	ap->num_ven_ies++;
+}
+#endif
+
 static int cntlr_config_get_credentials(struct controller_config *c,
 						struct uci_section *s)
 {
@@ -1740,6 +1780,10 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 #ifdef EASYMESH_VENDOR_EXT
 #ifdef PROVISION_BRIDGE
 		CRED_BRIDGE,
+#endif
+#ifdef PROVISION_WPS
+		CRED_WPS,
+		CRED_WPS_INDEPENDENT,
 #endif
 #endif
 #if (EASYMESH_VERSION >= 6)
@@ -1762,6 +1806,10 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 #ifdef EASYMESH_VENDOR_EXT
 #ifdef PROVISION_BRIDGE
 		[CRED_BRIDGE] = { .name = "bridge", .type = UCI_TYPE_STRING },
+#endif
+#ifdef PROVISION_WPS
+		[CRED_WPS] = { .name = "wps", .type = UCI_TYPE_STRING },
+		[CRED_WPS_INDEPENDENT] = { .name = "wps_independent", .type = UCI_TYPE_STRING },
 #endif
 #endif
 #if (EASYMESH_VERSION >= 6)
@@ -2031,6 +2079,27 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 		}
 	}
 #endif /* PROVISION_BRIDGE */
+
+#ifdef PROVISION_WPS
+	if (!(ap->multi_ap & 0x02)) {
+		if (tb[CRED_WPS] || tb[CRED_WPS_INDEPENDENT]) {
+			warn("%s: ignore wps options of non-fronthaul ap %s\n",
+			     __func__, s->e.name);
+		}
+	} else {
+		if (tb[CRED_WPS]) {
+			cntlr_ap_add_bool_subelem(ap,
+					WSC_VENDOR_SUBELEM_WPS, "wps",
+					tb[CRED_WPS]->v.string);
+		}
+		if (tb[CRED_WPS_INDEPENDENT]) {
+			cntlr_ap_add_bool_subelem(ap,
+					WSC_VENDOR_SUBELEM_WPS_INDEPENDENT,
+					"wps_independent",
+					tb[CRED_WPS_INDEPENDENT]->v.string);
+		}
+	}
+#endif /* PROVISION_WPS */
 #endif /* EASYMESH_VENDOR_EXT */
 
 	if (tb[CRED_VENDOR_IE]) {

@@ -386,6 +386,20 @@
                     "description": "Bridge interface name. Requires vendor extension CFLAG to be passed in the Multi-AP IE"
                 },
                 {
+                    "name": "wps",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": null,
+                    "description": "Enable (1) or disable (0) WPS push button on a fronthaul AP. When not set the agent decides. Requires the vendor extension CFLAG PROVISION_WPS"
+                },
+                {
+                    "name": "wps_independent",
+                    "type": "boolean",
+                    "required": "no",
+                    "default": null,
+                    "description": "Run WPS on a fronthaul AP independently (1) of, or together (0) with, the other WPS interfaces of the agent. When not set the agent decides. Requires the vendor extension CFLAG PROVISION_WPS"
+                },
+                {
                     "name": "mld_id",
                     "type": "integer",
                     "required": "no",
