@@ -580,6 +580,18 @@ enum dump_mlo_caps_attrs {
 	NUM_ATTRS_MLO_CAPS_DUMP,
 };
 
+/**
+ * @enum query_oper_channel_attrs
+ * @brief Operating Channel Query attributes
+ *
+ * @ingroup cmdattrs
+ * @OPER_CHANNEL_QUERY_ATTR_AGENT: Target Agent's AL-address.
+ * @NUM_ATTRS_OPER_CHANNEL_QUERY: Number of Operating Channel Query attributes.
+ */
+enum query_oper_channel_attrs {
+	OPER_CHANNEL_QUERY_ATTR_AGENT,
+	NUM_ATTRS_OPER_CHANNEL_QUERY,
+};
 #endif
 
 #if (EASYMESH_VERSION > 2)

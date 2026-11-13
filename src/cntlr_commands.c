@@ -968,6 +968,17 @@ DEFINE_ATTR(dump_mlo_caps) = {
 		.help = "AL-address of Agent of which MLO capabilities are to be displayed",
 	},
 };
+
+DEFINE_ATTR(query_oper_channel) = {
+	[OPER_CHANNEL_QUERY_ATTR_AGENT] = {
+		.optional = 0,
+		.pol = {
+			.name = "agent",
+			.type = BLOBMSG_TYPE_STRING,
+		},
+		.help = "AL-address of Agent to which Operating Channel Query is to be sent",
+	},
+};
 #endif
 
 DEFINE_ATTR(status) = {
@@ -1244,6 +1255,7 @@ static struct controller_command cntlr_commandlist[] = {
 	CNTLR_CMD(dump_policy, "Dump policies"),
 #if (EASYMESH_VERSION >= 6)
 	CNTLR_CMD(dump_mlo_caps, "Dump MLO caps from Agents in the network"),
+	CNTLR_CMD(query_oper_channel, "Send Operating Channel Query to Agent"),
 #endif
 	CNTLR_CMD(status, "Show status"),
 	CNTLR_CMD(status_full, "Show verbose status"),

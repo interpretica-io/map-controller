@@ -50,6 +50,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 	"dump_steer_summary":{"sta":"String"}
 	"dump_steer_history":{"sta":"String"}
 	"dump_mlo_caps":{"agent":"String"}
+	"query_oper_channel":{"agent":"String"}
 	"dump_dpp_uri":{}
 	"dpp_enrollee_uri":{"uri":"String","type":"String"}
 	"dpp_advertise_cce":{"agent":"String","enable":"Integer"}
@@ -101,6 +102,7 @@ root@Aura-E755-943f0cbca820:~# ubus -v list map.controller
 |dump_beacon_metrics | Beacon Metrics Response | Show information passively gathered from beacon metrics responses |
 |dump_policy | N/A | Display applied controller policy per agent |
 |dump_mlo_caps | Wi-Fi 7 Agent Capabilities | Display Multi-Link Operation capability information from agents |
+|query_oper_channel | Operating Channel Query | Request the current operating channel of every radio of an agent. The agent answers with an Operating Channel Report, or with an Error Response (reason 0x0F) when no radio is in operation |
 |dump_dpp_uri | N/A | Dump configured DPP enrollee URIs |
 |dpp_add_uri | N/A | Add DPP Enrollee URI |
 |dpp_del_uri | N/A | Remove DPP Enrollee URI |

@@ -205,6 +205,8 @@ int cntlr_gen_bss_advanced_config_tlv(struct controller *c, struct cmdu_buff *fr
 int cntlr_gen_rsn_parameters_config_tlv(struct controller *c,
 					 struct cmdu_buff *frm,
 					 struct node *n);
+int cntlr_gen_oper_channel_report_tlv(struct controller *c, struct cmdu_buff *frm,
+				      struct wifi_radio_element *radio);
 #endif
 struct cmdu_buff *cntlr_gen_channel_sel_request(struct controller *c,
 						uint8_t *agent,

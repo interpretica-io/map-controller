@@ -565,6 +565,7 @@ struct node *cntlr_add_node(struct controller *c, uint8_t *almacaddr)
 
 	send_cmdu(c, cmdu);
 	cmdu_free(cmdu);
+
 	return n;
 }
 
@@ -1059,6 +1060,10 @@ void cntlr_mark_agent(struct controller *c, struct node *n)
 	snprintf(ev_data, sizeof(ev_data), "{ \"agent\": \"" MACFMT "\"}",
 			MAC2STR(n->almacaddr));
 	cntlr_notify_event(c, CNTLR_EVENT_AGENT_JOINED, ev_data);
+
+#if (EASYMESH_VERSION >= 6)
+	cntlr_send_operating_channel_query(c, n->almacaddr);
+#endif
 }
 
 int cntlr_estimate_max_throughput_for_node(struct controller *c, uint8_t *node_almacaddr)
@@ -2008,6 +2013,8 @@ static int cntlr_subscribe_for_cmdus(struct controller *c)
 #if (EASYMESH_VERSION > 5)
 			CMDU_EARLY_AP_CAPABILITY_REPORT,
 			CMDU_BSS_CONFIG_EXTENDED_REPORT,
+			CMDU_OPERATING_CHANNEL_QUERY,
+			CMDU_ERROR_RESPONSE,
 #endif
 			-1);
 	memcpy(c->cmdu_mask, cmdu_mask, sizeof(c->cmdu_mask));

@@ -2941,4 +2941,49 @@ int cntlr_gen_rsn_parameters_config_tlv(struct controller *c,
 
 	return 0;
 }
+
+int cntlr_gen_oper_channel_report_tlv(struct controller *c, struct cmdu_buff *frm,
+				      struct wifi_radio_element *radio)
+{
+	struct tlv *t;
+	uint8_t *num_opclass_ptr;
+	int offset = 0, i;
+	uint8_t txpower = 0;
+
+	t = cmdu_reserve_tlv(frm, 256);
+	if (!t)
+		return -1;
+
+	t->type = MAP_TLV_OPERATING_CHANNEL_REPORT;
+
+	memcpy(&t->data[offset], radio->macaddr, 6);
+	offset += 6;
+
+	num_opclass_ptr = &t->data[offset];
+	t->data[offset++] = 0;
+
+	for (i = 0; i < radio->cur_opclass.num_opclass; i++) {
+		struct wifi_radio_opclass_entry *e = &radio->cur_opclass.opclass[i];
+
+		if (e->num_channel < 1)
+			continue;
+
+		t->data[offset++] = e->id;
+		t->data[offset++] = e->channel[0].channel;
+		(*num_opclass_ptr)++;
+	}
+
+	if (radio->cur_opclass.num_opclass > 0)
+		txpower = (uint8_t)radio->cur_opclass.opclass[0].max_txpower;
+
+	t->data[offset++] = txpower;
+	t->len = offset;
+
+	if (cmdu_put_tlv(frm, t)) {
+		err("%s: error: cmdu_put_tlv()\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
 #endif

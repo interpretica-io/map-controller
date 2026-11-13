@@ -494,6 +494,19 @@ enum cmdu_bss_config_extended_report_tlvs_order {
 
 	BSS_CFG_EXT_RPT_NUM_OF_TLV_TYPES
 };
+
+enum cmdu_operating_channel_query_tlvs_order {
+	OPER_CHANNEL_QUERY_AL_MAC_IDX = 0,
+
+	OPER_CHANNEL_QUERY_NUM_OF_TLV_TYPES
+};
+
+enum cmdu_oper_channel_change_notification_tlvs_order {
+	OPER_CHAN_CHANGE_NOTIF_AL_MAC_IDX = 0,
+	OPER_CHAN_CHANGE_NOTIF_OPER_CHANNEL_REPORT_IDX,
+
+	OPER_CHAN_CHANGE_NOTIF_NUM_OF_TLV_TYPES
+};
 #endif
 
 int send_dpp_cce_indication(struct controller *c, uint8_t *agent,

@@ -853,6 +853,12 @@ static inline uint16_t c_cmdu_expect_response(uint16_t req_type)
 			return CMDU_BACKHAUL_STA_CAPABILITY_REPORT;
 		case CMDU_FAILED_CONNECTION:
 			return CMDU_TYPE_NONE;
+#if (EASYMESH_VERSION >= 6)
+		case CMDU_OPER_CHANNEL_CHANGE_NOTIFICATION:
+			return CMDU_1905_ACK;
+		case CMDU_OPERATING_CHANNEL_QUERY:
+			return CMDU_OPERATING_CHANNEL_REPORT;
+#endif
 #if (EASYMESH_VERSION > 2)
 		case CMDU_BSS_CONFIG_RESPONSE:
 			return CMDU_BSS_CONFIG_RESULT;
@@ -2160,11 +2166,9 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 	int idx = 0;
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[OPER_CHANNEL_REPORT_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
-	/*
-	 * [0] MAP_TLV_OPERATING_CHANNEL_REPORT
-	 * todo:
-	 * [1] MAP_TLV_SPATIAL_REUSE_REPORT
-	 */
+#if (EASYMESH_VERSION >= 6)
+	bool changed = false;
+#endif
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
 		warn("%s: map_cmdu_validate_parse ( ..,EMP=%d) failed,  err = (%d) '%s'\n", __func__,
@@ -2263,8 +2267,17 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 			if (prev_opclass && !requested)
 				cntlr_acs_unsolicited_change(n, r, prev_ctrl_channel,
 							     prev_bw, prev_ctrl_opclass);
+
+#if (EASYMESH_VERSION >= 6)
+			changed = true;
+#endif
 		}
 	}
+
+#if (EASYMESH_VERSION >= 6)
+	if (changed)
+		cntlr_notify_oper_channel_change(c, n);
+#endif
 
 	return 0;
 }
@@ -3655,6 +3668,23 @@ int handle_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu,
 	return 0;
 }
 
+int handle_error_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
+{
+	trace("%s: --->\n", __func__);
+
+#if (EASYMESH_VERSION >= 6)
+	struct controller *c = (struct controller *)cntlr;
+	void *cookie;
+
+	/* an Error Response also answers our Operating Channel Query */
+	if (!cmdu_ackq_dequeue(&c->cmdu_ack_q, CMDU_OPERATING_CHANNEL_REPORT,
+			       cmdu_get_mid(cmdu), cmdu->origin, &cookie))
+		cmdu_free((struct cmdu_buff *)cookie);
+#endif
+
+	return 0;
+}
+
 static inline int cntlr_tunneled_msg_event(struct controller *c,
 		uint8_t msg_type, uint8_t *data, int data_len)
 {
@@ -4306,6 +4336,50 @@ int handle_bss_config_extended_report(void *cntlr, struct cmdu_buff *cmdu, struc
 	return 0;
 }
 
+int handle_operating_channel_query(void *cntlr, struct cmdu_buff *cmdu,
+				   struct node *n)
+{
+	trace("%s:--->\n", __func__);
+
+	struct controller *c = (struct controller *)cntlr;
+	struct tlv *tv[OPER_CHANNEL_QUERY_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
+	struct tlv_aladdr *al;
+	struct node *target;
+	struct cmdu_buff *resp;
+	uint16_t qmid;
+
+	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
+		warn("%s: map_cmdu_validate_parse failed, err = (%d) '%s'\n",
+		     __func__, map_error, map_strerror(map_error));
+		return -1;
+	}
+
+	al = (struct tlv_aladdr *) tv[OPER_CHANNEL_QUERY_AL_MAC_IDX][0]->data;
+	qmid = cmdu_get_mid(cmdu);
+
+	target = cntlr_find_node(c, al->macaddr);
+	if (target)
+		resp = cntlr_gen_oper_channel_change_notification(c,
+				cmdu->origin, target);
+	else
+		resp = NULL;
+
+	if (!resp) {
+		dbg("%s: no Op Channel Report cached for " MACFMT "\n",
+		    __func__, MAC2STR(al->macaddr));
+		resp = cntlr_gen_error_response_profile2(c, cmdu->origin, qmid,
+				TLV_PROFILE2_ERR_CODE_REASON_NO_OPER_CHANNEL_REPORT);
+		if (!resp)
+			return -1;
+	} else {
+		cmdu_set_mid(resp, qmid);
+	}
+
+	send_cmdu(c, resp);
+	cmdu_free(resp);
+	return 0;
+}
+
 #endif
 
 //#define CMDU_TYPE_1905_START	0x0001
@@ -4402,6 +4476,9 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 	[0x22] = {
 		.handle = handle_sta_disassoc_stats,
 	},
+	[0x24] = {
+		.handle = handle_error_response,
+	},
 	[0x25] = {
 		.handle = handle_assoc_status_notification,
 	},
@@ -4439,6 +4516,9 @@ static const struct map_cmdu_calltable_t cntlr_mapftable[] = {
 #if (EASYMESH_VERSION > 5)
 	[0x43] = {
 		.handle = handle_early_ap_cap_report,
+	},
+	[0x4b] = {
+		.handle = handle_operating_channel_query,
 	},
 	[0x4d] = {
 		.handle = handle_bss_config_extended_report,

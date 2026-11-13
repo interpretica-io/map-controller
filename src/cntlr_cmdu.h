@@ -76,6 +76,16 @@ struct cmdu_buff *cntlr_gen_ap_mld_configuration_request(struct controller *c,
 int cntlr_send_ap_mld_configuration_request(struct controller *c, struct node *n);
 struct cmdu_buff *cntlr_gen_bss_config_extended_request(struct controller *c, struct node *n);
 int cntlr_send_bss_config_extended_request(struct controller *c, struct node *n);
+struct cmdu_buff *cntlr_gen_oper_channel_change_notification(struct controller *c,
+		uint8_t *dst_almac, struct node *peer);
+int cntlr_send_oper_channel_change_notification(struct controller *c,
+		uint8_t *dst_almac, struct node *peer);
+struct cmdu_buff *cntlr_gen_operating_channel_query(struct controller *c,
+		uint8_t *almac);
+int cntlr_send_operating_channel_query(struct controller *c, uint8_t *almac);
+int cntlr_notify_oper_channel_change(struct controller *c, struct node *src);
+struct cmdu_buff *cntlr_gen_error_response_profile2(struct controller *c,
+		uint8_t *dst_almac, uint16_t mid, uint8_t reason);
 #endif
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
 		uint8_t *origin);

@@ -61,6 +61,7 @@ DECLARE_COMMAND(dump_beacon_metrics);
 DECLARE_COMMAND(dump_policy);
 #if (EASYMESH_VERSION >= 6)
 DECLARE_COMMAND(dump_mlo_caps);
+DECLARE_COMMAND(query_oper_channel);
 #endif
 DECLARE_COMMAND(status);
 DECLARE_COMMAND(status_full);

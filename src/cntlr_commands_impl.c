@@ -3958,6 +3958,36 @@ int COMMAND(dump_mlo_caps)(void *priv, void *args, void *out)
 	blobmsg_close_array(bb, a);
 	return 0;
 }
+
+int COMMAND(query_oper_channel)(void *priv, void *args, void *out)
+{
+	struct controller *c = (struct controller *)priv;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_ATTRS_OPER_CHANNEL_QUERY];
+	uint8_t agent_mac[6] = { 0 };
+	char agent[18] = { 0 };
+	int ret;
+
+	ret = controller_command_parse("query_oper_channel", args, tb);
+	if (ret) {
+		err("%s: Error (ret = %d)\n", __func__, ret);
+		return -EINVAL;
+	}
+
+	strncpy(agent, blobmsg_data(tb[OPER_CHANNEL_QUERY_ATTR_AGENT]), sizeof(agent) - 1);
+	if (!hwaddr_aton(agent, agent_mac)) {
+		err("%s: agent_mac error\n", __func__);
+		return -EINVAL;
+	}
+
+	ret = cntlr_send_operating_channel_query(c, agent_mac);
+
+	blobmsg_add_string(bb, "status", ret >= 0 ? "ok" : "fail");
+	if (ret >= 0)
+		blobmsg_add_u32(bb, "mid", ret);
+
+	return ret >= 0 ? 0 : -1;
+}
 #endif
 
 

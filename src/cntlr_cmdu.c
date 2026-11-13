@@ -854,6 +854,159 @@ out:
 	return NULL;
 }
 
+struct cmdu_buff *cntlr_gen_oper_channel_change_notification(struct controller *c,
+		uint8_t *dst_almac, struct node *peer)
+{
+	struct cmdu_buff *frm;
+	struct netif_radio *r = NULL;
+	uint16_t mid = 0;
+	int num_reports = 0;
+
+	frm = cmdu_alloc_simple(CMDU_OPER_CHANNEL_CHANGE_NOTIFICATION, &mid);
+	if (!frm) {
+		err("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	memcpy(frm->origin, dst_almac, 6);
+
+	if (cntlr_gen_al_mac(c, frm, peer->almacaddr))
+		goto error;
+
+	list_for_each_entry(r, &peer->radiolist, list) {
+		if (!r->radio_el ||
+				r->radio_el->cur_opclass.num_opclass == 0)
+			continue;
+
+		if (cntlr_gen_oper_channel_report_tlv(c, frm, r->radio_el))
+			goto error;
+
+		num_reports++;
+	}
+
+	if (num_reports == 0)
+		goto error;
+
+	cmdu_put_eom(frm);
+	return frm;
+
+error:
+	cmdu_free(frm);
+	return NULL;
+}
+
+int cntlr_send_oper_channel_change_notification(struct controller *c,
+		uint8_t *dst_almac, struct node *peer)
+{
+	struct cmdu_buff *cmdu;
+	uint16_t mid;
+
+	if (!peer)
+		return -1;
+
+	cmdu = cntlr_gen_oper_channel_change_notification(c, dst_almac, peer);
+	if (!cmdu)
+		return -1;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return (mid == 0xffff) ? -1 : 0;
+}
+
+struct cmdu_buff *cntlr_gen_operating_channel_query(struct controller *c,
+		uint8_t *almac)
+{
+	struct cmdu_buff *resp;
+	uint16_t mid = 0;
+
+	resp = cmdu_alloc_simple(CMDU_OPERATING_CHANNEL_QUERY, &mid);
+	if (!resp) {
+		err("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	memcpy(resp->origin, almac, 6);
+
+	if (cntlr_gen_al_mac(c, resp, almac))
+		goto error;
+
+	cmdu_put_eom(resp);
+	return resp;
+
+error:
+	cmdu_free(resp);
+	return NULL;
+}
+
+int cntlr_send_operating_channel_query(struct controller *c, uint8_t *almac)
+{
+	struct cmdu_buff *cmdu;
+	uint16_t mid;
+
+	cmdu = cntlr_gen_operating_channel_query(c, almac);
+	if (!cmdu)
+		return -1;
+
+	mid = send_cmdu(c, cmdu);
+	cmdu_free(cmdu);
+
+	return (mid == 0xffff) ? -1 : mid;
+}
+
+struct cmdu_buff *cntlr_gen_error_response_profile2(struct controller *c,
+		uint8_t *dst_almac, uint16_t mid, uint8_t reason)
+{
+	struct cmdu_buff *frm;
+	struct tlv *t;
+
+	frm = cmdu_alloc_simple(CMDU_ERROR_RESPONSE, &mid);
+	if (!frm) {
+		err("%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	memcpy(frm->origin, dst_almac, 6);
+
+	t = cmdu_reserve_tlv(frm, 8);
+	if (!t)
+		goto error;
+
+	t->type = MAP_TLV_PROFILE2_ERR_CODE;
+	t->data[0] = reason;
+	t->len = 1;
+
+	if (cmdu_put_tlv(frm, t)) {
+		err("%s: error: cmdu_put_tlv()\n", __func__);
+		goto error;
+	}
+
+	cmdu_put_eom(frm);
+	return frm;
+error:
+	cmdu_free(frm);
+	return NULL;
+}
+
+int cntlr_notify_oper_channel_change(struct controller *c, struct node *src)
+{
+	struct node *n = NULL;
+	int sent = 0;
+
+	if (!src)
+		return -1;
+
+	list_for_each_entry(n, &c->agentlist, list) {
+		if (n == src)
+			continue;
+
+		if (cntlr_send_oper_channel_change_notification(c, n->almacaddr, src) == 0)
+			sent++;
+	}
+
+	return sent;
+}
+
 #endif
 
 struct cmdu_buff *cntlr_gen_topology_query(struct controller *c,
