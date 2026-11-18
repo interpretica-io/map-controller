@@ -68,6 +68,31 @@ struct bh_topology_dev *topology_find_device(struct bh_topology_data *topology, 
 	return NULL;
 }
 
+bool topology_is_descendant_of(struct bh_topology_data *topology,
+			       const uint8_t *downstream_almac,
+			       const uint8_t *upstream_almac)
+{
+	const struct bh_topology_dev *dev;
+	uint32_t hops = 0;
+
+	if (!is_topology_valid(topology))
+		return false;
+
+	dev = topology_find_device(topology, downstream_almac);
+	if (!dev)
+		return false;
+
+	/* cap the walk at num_devs hops so a corrupt tree whose parent
+	 * pointers form a cycle cannot loop here forever */
+	while (dev->bh.parent && hops++ <= topology->num_devs) {
+		dev = dev->bh.parent;
+		if (hwaddr_equal(dev->al_macaddr, upstream_almac))
+			return true;
+	}
+
+	return false;
+}
+
 struct bh_topology_dev *topology_add_device(struct bh_topology_data *topology, const uint8_t *al_macaddr)
 {
 	struct bh_topology_dev *bh_topo_dev =

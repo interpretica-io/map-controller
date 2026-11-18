@@ -86,6 +86,12 @@ uint32_t topology_num_devs(struct bh_topology_data *topology);
 /** Returns backhaul topology device if exists in the model, NULL otherwise. */
 struct bh_topology_dev *topology_find_device(struct bh_topology_data *topology, const uint8_t *al_macaddr);
 
+/** True if downstream_almac sits below upstream_almac in the backhaul tree.
+ *  False for an invalid tree or unknown node. */
+bool topology_is_descendant_of(struct bh_topology_data *topology,
+			       const uint8_t *downstream_almac,
+			       const uint8_t *upstream_almac);
+
 /** True if the 1905 media type is a Wi-Fi (802.11) variant. */
 bool topology_media_is_wifi(uint16_t media_type);
 

@@ -351,6 +351,15 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 			    !memcmp(n->almacaddr, s->bsta_agent_almacaddr, 6)) {
 				continue;
 			}
+
+			if (topology_is_descendant_of(&c->topology, n->almacaddr,
+						      s->bsta_agent_almacaddr)) {
+				cntlr_dbg(LOG_BSTEER,
+					  "%s: skip " MACFMT " (descendant of bSTA node " MACFMT ")\n",
+					  __func__, MAC2STR(n->almacaddr),
+					  MAC2STR(s->bsta_agent_almacaddr));
+				continue;
+			}
 		}
 
 		list_for_each_entry(r, &n->radiolist, list) {
@@ -488,6 +497,17 @@ void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rx
 				cntlr_info(LOG_STEER, "%s", fmt);
 
 				if (s->is_bsta) {
+					/* steer only to a target not below the bSTA in the tree */
+					if (!is_topology_valid(&c->topology) ||
+					    topology_is_descendant_of(&c->topology,
+								      ss->target.agent,
+								      s->bsta_agent_almacaddr)) {
+						cntlr_dbg(LOG_BSTEER, "%s: skip steer, target "
+							  MACFMT " not verified clear of bSTA node\n",
+							  __func__, MAC2STR(ss->target.agent));
+						return;
+					}
+
 					cntlr_steer_bsta(c,
 							 s->macaddr,
 							 ss->target.bssid,
