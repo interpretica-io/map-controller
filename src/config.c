@@ -1764,6 +1764,92 @@ static void cntlr_ap_add_bool_subelem(struct iface_credential *ap, uint8_t attr,
 }
 #endif
 
+#define OUI_IEEE80211	0x000fac
+#define OUI_WFA		0x506f9a
+
+#define WFA_AKM_DPP	2
+
+/* WFA DPP AKM, on a bit reserved for IEEE suite types */
+#define WIFI_AKM_DPP	30
+
+#define AKM_SUITE(oui, type)	(((uint32_t)(oui) << 8) | (type))
+
+/* AKM suites supported by the controller */
+static const struct {
+	uint32_t suite;
+	int akm;
+} cntlr_akm_suites_supported[] = {
+	{ AKM_SUITE(OUI_IEEE80211, WIFI_AKM_PSK), WIFI_AKM_PSK },
+	{ AKM_SUITE(OUI_IEEE80211, WIFI_AKM_SAE), WIFI_AKM_SAE },
+	{ AKM_SUITE(OUI_IEEE80211, WIFI_AKM_OWE), WIFI_AKM_OWE },
+	{ AKM_SUITE(OUI_WFA, WFA_AKM_DPP), WIFI_AKM_DPP },
+};
+
+static int cntlr_config_akm_suite_lookup(const char *sel)
+{
+	uint32_t suite = strtoul(sel, NULL, 16);
+	size_t i;
+
+	for (i = 0; i < ARRAY_SIZE(cntlr_akm_suites_supported); i++) {
+		if (cntlr_akm_suites_supported[i].suite == suite)
+			return cntlr_akm_suites_supported[i].akm;
+	}
+
+	return -1;
+}
+
+static bool cntlr_config_is_valid_akm_suite(const char *sec)
+{
+	const char *pos;
+
+	for (pos = sec; strspn(pos, "0123456789abcdefABCDEF") == 8; pos += 9) {
+		if (pos[8] == '\0')
+			return true;
+
+		if (pos[8] != '+')
+			break;
+	}
+
+	return false;
+}
+
+static const char *cntlr_config_akm_to_encryption(const char *sec)
+{
+	static const struct {
+		uint32_t akms;
+		const char *encryption;
+	} encryptions[] = {
+		{ BIT(WIFI_AKM_PSK), "psk2" },
+		{ BIT(WIFI_AKM_SAE), "sae" },
+		{ BIT(WIFI_AKM_OWE), "owe" },
+		{ BIT(WIFI_AKM_PSK) | BIT(WIFI_AKM_SAE), "sae-mixed" },
+		{ BIT(WIFI_AKM_DPP), "dpp" },
+		{ BIT(WIFI_AKM_DPP) | BIT(WIFI_AKM_SAE), "dpp+sae" },
+		{ BIT(WIFI_AKM_DPP) | BIT(WIFI_AKM_PSK) | BIT(WIFI_AKM_SAE), "dpp+sae-mixed" },
+	};
+	uint32_t akms = 0;
+	const char *pos;
+	size_t i;
+
+	for (pos = sec; ; pos += 9) {
+		int akm = cntlr_config_akm_suite_lookup(pos);
+
+		if (akm < 0)
+			return NULL;
+
+		akms |= BIT(akm);
+		if (pos[8] == '\0')
+			break;
+	}
+
+	for (i = 0; i < ARRAY_SIZE(encryptions); i++) {
+		if (encryptions[i].akms == akms)
+			return encryptions[i].encryption;
+	}
+
+	return NULL;
+}
+
 static int cntlr_config_get_credentials(struct controller_config *c,
 						struct uci_section *s)
 {
@@ -1876,12 +1962,23 @@ static int cntlr_config_get_credentials(struct controller_config *c,
 	if (tb[CRED_SEC]) {
 		const char *sec = tb[CRED_SEC]->v.string;
 
+		if (cntlr_config_is_valid_akm_suite(sec)) {
+			sec = cntlr_config_akm_to_encryption(sec);
+			if (!sec) {
+				err("%s: cred:%s sec:%s is not supported\n",
+				    __func__, ap->cred.ssid,
+				    tb[CRED_SEC]->v.string);
+				free(ap);
+				return -1;
+			}
+		}
+
 		if (ap->band == BAND_6 &&
 		    strcmp(sec, "sae") && strcmp(sec, "dpp") &&
 		    strcmp(sec, "dpp+sae") && strcmp(sec, "sae+dpp") &&
 		    strcmp(sec, "owe")) {
 			err("%s: cred:%s sec:%s is not valid\n",
-			    __func__, ap->cred.ssid, sec);
+			    __func__, ap->cred.ssid, tb[CRED_SEC]->v.string);
 			free(ap);
 			return -1;
 		}
@@ -2799,6 +2896,17 @@ int cntlr_config_get_mld(struct controller_config *c,
 	if (tb[MLD_SEC]) {
 		const char *sec = tb[MLD_SEC]->v.string;
 
+		if (cntlr_config_is_valid_akm_suite(sec)) {
+			sec = cntlr_config_akm_to_encryption(sec);
+			if (!sec) {
+				err("%s: mld:%s sec:%s is not supported\n",
+				    __func__, mld->cred.ssid,
+				    tb[MLD_SEC]->v.string);
+				free(mld);
+				return -1;
+			}
+		}
+
 		if (!strncmp(sec, "sae-mixed", 9)) {
 			mld->sec |= BIT(WIFI_SECURITY_WPA3PSK);
 			mld->sec |= BIT(WIFI_SECURITY_WPA3PSK_T);
@@ -2828,6 +2936,8 @@ int cntlr_config_get_mld(struct controller_config *c,
 			mld->sec |= BIT(WIFI_SECURITY_NONE);
 		} else if (!strncmp(sec, "open", 4)) {
 			mld->sec |= BIT(WIFI_SECURITY_NONE);
+		} else if (!strncmp(sec, "owe", 3)) {
+			mld->sec |= BIT(WIFI_SECURITY_OWE);
 		} else {
 			free(mld);
 			return -1;

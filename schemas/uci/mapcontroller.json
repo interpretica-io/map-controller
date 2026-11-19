@@ -334,7 +334,7 @@
                     "type": "string",
                     "required": "no",
                     "default": "sae-mixed",
-                    "description": "Encryption for the credentials. Defaults to sae-mixed for fronthauls and sae for backhauls"
+                    "description": "Encryption for the credentials. Defaults to sae-mixed for fronthauls and sae for backhauls. Also accepts AKM suite selectors in hex, joined with '+': 000FAC02 (psk2), 000FAC08 (sae), 000FAC12 (owe), 506F9A02 (dpp), e.g. 000FAC02+000FAC08 (sae-mixed)"
                 },
                 {
                     "name": "key",
