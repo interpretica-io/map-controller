@@ -588,9 +588,12 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_response(struct controller *c,
 #endif /* USE_LIBDPP */
 
 #if (EASYMESH_VERSION > 5)
-		ret = cntlr_gen_cntlr_capability(c, resp, CONTROLLER_EARLY_AP_CAP_SUPPORTED);
+		ret = cntlr_gen_cntlr_capability(c, resp,
+						 CONTROLLER_KIBMIB_COUNTER_SUPPORTED |
+						 CONTROLLER_EARLY_AP_CAP_SUPPORTED);
 #elif (EASYMESH_VERSION >= 4)
-		ret = cntlr_gen_cntlr_capability(c, resp, 0x00);
+		ret = cntlr_gen_cntlr_capability(c, resp,
+						 CONTROLLER_KIBMIB_COUNTER_SUPPORTED);
 #endif
 		if (ret)
 			goto out;

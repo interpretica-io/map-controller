@@ -1746,6 +1746,28 @@ static int cntlr_parse_radio_cac_caps(struct controller *c, struct node *n, stru
 	return 0;
 }
 
+/* The agent encodes its byte counters in the unit it advertised */
+static uint64_t byte_counter_to_bytes(struct node *n, uint32_t counter)
+{
+	if (n->byte_counter_unit == COUNTER_UNIT_MB)
+		return (uint64_t)counter << 20;
+
+	if (n->byte_counter_unit == COUNTER_UNIT_KB)
+		return (uint64_t)counter << 10;
+
+	return counter;
+}
+
+static void node_update_byte_counter_unit(struct node *n, struct tlv *t)
+{
+	struct tlv_profile2_ap_cap *cap = (struct tlv_profile2_ap_cap *)t->data;
+#if (EASYMESH_VERSION > 2)
+	n->byte_counter_unit = (cap->caps & STATS_UNIT_MASK) >> 6;
+#else
+	n->byte_counter_unit = (cap->unit & STATS_UNIT_MASK) >> 6;
+#endif
+}
+
 int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
@@ -1771,6 +1793,11 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	 *
 	 *  debug_ap_caps_report() does this.
 	 */
+
+	if (tv[AP_CAPABILITY_REPORT_PROFILE2_AP_CAPABILITY_IDX][0]) {
+		node_update_byte_counter_unit(n,
+				tv[AP_CAPABILITY_REPORT_PROFILE2_AP_CAPABILITY_IDX][0]);
+	}
 
 	/* AP Capability TLV */
 	if (tv[AP_CAPABILITY_REPORT_AP_CAPABILITY_IDX][0]) {
@@ -2406,8 +2433,10 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 
 		s = cntlr_find_sta(c->sta_table, p->macaddr);
 		if (s) {
-			s->de_sta->tx_bytes = BUF_GET_BE32(p->tx_bytes);
-			s->de_sta->rx_bytes = BUF_GET_BE32(p->rx_bytes);
+			s->de_sta->tx_bytes = byte_counter_to_bytes(n,
+						BUF_GET_BE32(p->tx_bytes));
+			s->de_sta->rx_bytes = byte_counter_to_bytes(n,
+						BUF_GET_BE32(p->rx_bytes));
 			s->de_sta->tx_pkts = BUF_GET_BE32(p->tx_packets);
 			s->de_sta->rx_pkts = BUF_GET_BE32(p->rx_packets);
 			s->de_sta->tx_errors = BUF_GET_BE32(p->tx_err_packets);
@@ -2475,12 +2504,18 @@ int handle_ap_metrics_response(void *cntlr, struct cmdu_buff *cmdu, struct node 
 
 		bss = cntlr_find_bss(c, p->bssid);
 		if (bss) {
-			bss->bss->tx_ucast_bytes = BUF_GET_BE32(p->tx_bytes_ucast);
-			bss->bss->rx_ucast_bytes = BUF_GET_BE32(p->rx_bytes_ucast);
-			bss->bss->tx_mcast_bytes = BUF_GET_BE32(p->tx_bytes_mcast);
-			bss->bss->rx_mcast_bytes = BUF_GET_BE32(p->rx_bytes_mcast);
-			bss->bss->tx_bcast_bytes = BUF_GET_BE32(p->tx_bytes_bcast);
-			bss->bss->rx_bcast_bytes = BUF_GET_BE32(p->rx_bytes_bcast);
+			bss->bss->tx_ucast_bytes = byte_counter_to_bytes(n,
+							BUF_GET_BE32(p->tx_bytes_ucast));
+			bss->bss->rx_ucast_bytes = byte_counter_to_bytes(n,
+							BUF_GET_BE32(p->rx_bytes_ucast));
+			bss->bss->tx_mcast_bytes = byte_counter_to_bytes(n,
+							BUF_GET_BE32(p->tx_bytes_mcast));
+			bss->bss->rx_mcast_bytes = byte_counter_to_bytes(n,
+							BUF_GET_BE32(p->rx_bytes_mcast));
+			bss->bss->tx_bcast_bytes = byte_counter_to_bytes(n,
+							BUF_GET_BE32(p->tx_bytes_bcast));
+			bss->bss->rx_bcast_bytes = byte_counter_to_bytes(n,
+							BUF_GET_BE32(p->rx_bytes_bcast));
 		}
 	}
 
@@ -3604,8 +3639,10 @@ int handle_sta_disassoc_stats(void *cntlr, struct cmdu_buff *cmdu,
 	}
 
 	/* Update STA stats */
-	s->de_sta->tx_bytes = BUF_GET_BE32(stats->tx_bytes);
-	s->de_sta->rx_bytes = BUF_GET_BE32(stats->rx_bytes);
+	s->de_sta->tx_bytes = byte_counter_to_bytes(n,
+					BUF_GET_BE32(stats->tx_bytes));
+	s->de_sta->rx_bytes = byte_counter_to_bytes(n,
+					BUF_GET_BE32(stats->rx_bytes));
 	s->de_sta->tx_pkts = BUF_GET_BE32(stats->tx_packets);
 	s->de_sta->rx_pkts = BUF_GET_BE32(stats->rx_packets);
 	s->de_sta->tx_errors = BUF_GET_BE32(stats->tx_err_packets);
@@ -4140,6 +4177,11 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		warn("%s: map_cmdu_validate_parse failed,  err = (%d) '%s'\n",
 		     __func__, map_error, map_strerror(map_error));
 		return -1;
+	}
+
+	if (tv[EARLY_AP_CAP_REPORT_PROFILE2_AP_CAPABILITY_IDX][0]) {
+		node_update_byte_counter_unit(n,
+				tv[EARLY_AP_CAP_REPORT_PROFILE2_AP_CAPABILITY_IDX][0]);
 	}
 
 	if (tv[EARLY_AP_CAP_REPORT_AP_CAPABILITY_IDX][0]) {

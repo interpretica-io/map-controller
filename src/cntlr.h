@@ -168,6 +168,7 @@ struct node {
 	//struct agent_policy *ap;
 	struct node_policy *np;
 	uint8_t ap_cap;
+	uint8_t byte_counter_unit;
 	bool is_agent;
 	uint8_t map_profile;		   /** profile info of agent node */
 	uint32_t sta_count;
