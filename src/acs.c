@@ -2683,10 +2683,6 @@ static void cntlr_acs_radar_check(struct node *n, struct netif_radio *r)
 	if (acs->last_acs.recalc)
 		return;
 
-	/* running on a schedule, leave any move to the scheduled run */
-	if (n->cntlr->cfg.num_acs_time)
-		return;
-
 	cntlr_info(LOG_CHANNEL, "ACS: agent " MACFMT " radio " MACFMT " reports radar, channel %u in non-occupancy - recalc radio " MACFMT "\n",
 		   MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr),
 		   channels[0], MAC2STR(target->radio_el->macaddr));

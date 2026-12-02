@@ -103,9 +103,9 @@ fires.
 | **Radar** | on, also with `acs 0` | The agent's Channel Preference Report puts a 5 GHz channel into non-occupancy that was not in it before (§8.1) | the radio, or its backhaul parent |
 | **Manual** (`trigger_acs`) | — | Operator ubus call | selected agent/band |
 
-When `acs_time` is set, the metrics and radar triggers and `acs_timeout`
-are **suppressed**: ACS then runs only on schedule (and on manual or CAC
-triggers).
+When `acs_time` is set, the metrics trigger and `acs_timeout` are
+**suppressed**: ACS then runs only on schedule (and on manual, CAC or
+radar triggers).
 
 For a staggered run (periodic or schedule), radio timers are armed at 10 s,
 70 s, 130 s, … so that no two radios scan or switch at the same time.
@@ -464,8 +464,9 @@ agents send the radio metrics that feed the metrics trigger.
 
 A recalculation starts at each configured time and runs to completion. The
 metrics trigger and `acs_timeout` are suppressed, so ACS runs only on
-schedule. An explicit `trigger_acs` still runs at any time. The schedule
-needs a synced clock; while the time is not set, it is retried every 60 s.
+schedule. A manual `trigger_acs` and a radar report still start a
+recalculation at any time. The schedule needs a synced clock; while the
+time is not set, it is retried every 60 s.
 
 ### 9.2 `acs_disable_chipset`
 
