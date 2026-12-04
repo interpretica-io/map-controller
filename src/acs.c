@@ -1370,43 +1370,12 @@ static void cntlr_acs_opclass_mark_nop(struct wifi_radio_opclass *opclass,
 }
 
 /*
- * The same-band radio of n's Wi-Fi backhaul parent, when r can carry that
- * backhaul. Its own interface may still be unknown right after a failover.
+ * Mark the channels any other radio of the mesh has in non-occupancy as
+ * non-operable in 'opclass': no radio moves to a channel radar was seen on.
  */
-static struct netif_radio *cntlr_acs_bh_parent_radio(struct controller *cntlr,
-						     struct node *n,
-						     struct netif_radio *r)
-{
-	const struct bh_topology_dev *dev;
-	struct node *pn;
-
-	if (hwaddr_is_zero(r->radio_el->bsta.macaddr) ||
-	    !is_topology_valid(&cntlr->topology))
-		return NULL;
-
-	dev = topology_find_device(&cntlr->topology, n->almacaddr);
-	if (!dev || !dev->bh.parent)
-		return NULL;
-
-	if (dev->bh.own_iface &&
-	    !topology_media_is_wifi(dev->bh.own_iface->media_type))
-		return NULL;
-
-	pn = cntlr_find_node(cntlr, (uint8_t *)dev->bh.parent->al_macaddr);
-	if (!pn)
-		return NULL;
-
-	return cntlr_find_radio_in_node_by_band(cntlr, pn, r->radio_el->band);
-}
-
-/*
- * Mark the channels the Wi-Fi children of 'rd' have in non-occupancy as
- * non-operable in 'opclass', so a child can rejoin on whatever 'rd' picks.
- * A child that fell back to another band after radar still counts.
- */
-static void cntlr_acs_exclude_children_nop(struct controller *cntlr,
-					   struct netif_radio *rd,
-					   struct wifi_radio_opclass *opclass)
+static void cntlr_acs_exclude_mesh_nop(struct controller *cntlr,
+				       struct netif_radio *rd,
+				       struct wifi_radio_opclass *opclass)
 {
 	struct node *n = NULL;
 
@@ -1414,20 +1383,20 @@ static void cntlr_acs_exclude_children_nop(struct controller *cntlr,
 		struct netif_radio *r = NULL;
 
 		list_for_each_entry(r, &n->radiolist, list) {
-			struct acs *child = cntlr_radio_get_acs(r);
+			struct acs *acs = cntlr_radio_get_acs(r);
 
-			if (!child || !r->radio_el || r->radio_el->band != rd->radio_el->band)
+			if (!acs || !r->radio_el || r->radio_el->band != rd->radio_el->band)
 				continue;
 
-			if (cntlr_acs_bh_parent_radio(cntlr, n, r) != rd)
+			if (r == rd)
 				continue;
 
-			cntlr_acs_nop_expire(child);
-			if (!child->num_nop)
+			cntlr_acs_nop_expire(acs);
+			if (!acs->num_nop)
 				continue;
 
-			cntlr_acs_opclass_mark_nop(opclass, child);
-			cntlr_dbg(LOG_CHANNEL, "acs common: child " MACFMT
+			cntlr_acs_opclass_mark_nop(opclass, acs);
+			cntlr_dbg(LOG_CHANNEL, "acs common: radio " MACFMT
 				  " radar-blocked channels excluded\n",
 				  MAC2STR(r->radio_el->macaddr));
 		}
@@ -1483,7 +1452,7 @@ static void cntrl_acs_radio_common_opclass(struct controller *cntlr, struct neti
 		}
 	}
 
-	cntlr_acs_exclude_children_nop(cntlr, rd, opclass);
+	cntlr_acs_exclude_mesh_nop(cntlr, rd, opclass);
 
 	wifi_opclass_dump(opclass, "acs common-opclass", rd->radio_el->macaddr);
 }
@@ -2639,59 +2608,71 @@ static void cntlr_acs_notify_radar(struct node *n, struct netif_radio *r,
 	blob_buf_free(&bb);
 }
 
-/* Re-evaluate a radio's channel when its agent reports a new radar hit */
-static void cntlr_acs_radar_check(struct node *n, struct netif_radio *r)
+static bool cntlr_acs_radar_recalc(struct node *n, struct netif_radio *r,
+				   uint8_t channel, struct netif_radio *target)
 {
-	struct acs *reporter = cntlr_radio_get_acs(r);
-	struct acs *acs = reporter;
-	struct netif_radio *target = r;
-	struct netif_radio *parent;
-	uint8_t channels[ACS_NOP_MAX];
-	int num;
-
-	if (!acs || r->radio_el->band != BAND_5)
-		return;
-
-	num = cntlr_acs_nop_fresh(acs, channels, ARRAY_SIZE(channels));
-
-	if (!num)
-		return;
-
-	cntlr_acs_notify_radar(n, r, channels, num);
-
-	if (!n->cntlr->cfg.acs) {
-		cntlr_acs_radar_leave_dfs(n, r, reporter, channels[0]);
-		return;
-	}
-
-	/*
-	 * A child that lost its backhaul channel to radar can only get its
-	 * backhaul back on this band once the parent moves too.
-	 */
-	parent = cntlr_acs_bh_parent_radio(n->cntlr, n, r);
-	if (parent && cntlr_acs_radio_on_nop(reporter, parent->radio_el)) {
-		target = parent;
-		acs = cntlr_radio_get_acs(parent);
-		if (!acs)
-			return;
-	}
-
-	if (!cntrl_radio_acs_enabled(target))
-		return;
+	struct acs *acs = cntlr_radio_get_acs(target);
 
 	/* a recalc already waiting for this report covers the radar */
-	if (acs->last_acs.recalc)
-		return;
+	if (!cntrl_radio_acs_enabled(target) || acs->last_acs.recalc)
+		return false;
 
 	cntlr_info(LOG_CHANNEL, "ACS: agent " MACFMT " radio " MACFMT " reports radar, channel %u in non-occupancy - recalc radio " MACFMT "\n",
 		   MAC2STR(n->almacaddr), MAC2STR(r->radio_el->macaddr),
-		   channels[0], MAC2STR(target->radio_el->macaddr));
+		   channel, MAC2STR(target->radio_el->macaddr));
 
 	acs->trigger = ACS_TRIGGER_RADAR;
 	memset(&acs->metric, 0, sizeof(acs->metric));
 
 	/* Trigger scan/pref_req and get fresh preference report */
 	cntlr_radio_acs_timer_set(target, 5 * 1000);
+	return true;
+}
+
+/* Re-evaluate a radio's channel when its agent reports a new radar hit */
+static void cntlr_acs_radar_check(struct node *n, struct netif_radio *r)
+{
+	struct acs *reporter = cntlr_radio_get_acs(r);
+	struct controller *c = n->cntlr;
+	uint8_t channels[ACS_NOP_MAX];
+	struct node *node = NULL;
+	bool moved = false;
+	int num;
+
+	if (!reporter || r->radio_el->band != BAND_5)
+		return;
+
+	num = cntlr_acs_nop_fresh(reporter, channels, ARRAY_SIZE(channels));
+
+	if (!num)
+		return;
+
+	cntlr_acs_notify_radar(n, r, channels, num);
+
+	if (!c->cfg.acs) {
+		cntlr_acs_radar_leave_dfs(n, r, reporter, channels[0]);
+		return;
+	}
+
+	/* move every radio on a channel that has hit radar, a bSTA follows its parent */
+	list_for_each_entry(node, &c->agentlist, list) {
+		struct netif_radio *radio = NULL;
+
+		list_for_each_entry(radio, &node->radiolist, list) {
+			if (radio == r || !radio->radio_el ||
+			    radio->radio_el->band != BAND_5 || !cntlr_radio_get_acs(radio))
+				continue;
+
+			if (cntlr_acs_radio_has_bsta_link(c, radio))
+				continue;
+
+			if (cntlr_acs_radio_on_nop(reporter, radio->radio_el))
+				moved |= cntlr_acs_radar_recalc(n, r, channels[0], radio);
+		}
+	}
+
+	if (!moved)
+		cntlr_acs_radar_recalc(n, r, channels[0], r);
 }
 
 void cntlr_acs_channel_pref_report(struct node *n, struct netif_radio *r)
