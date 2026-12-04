@@ -1107,10 +1107,36 @@ uint8_t cntrl_acs_radio_ctrl_channel(struct controller_config *cfg,
 	return cntlr_acs_listed_ctrl_channel(cfg, radio, chan);
 }
 
+#define FNV1A_OFFSET_BASIS	2166136261u
+#define FNV1A_PRIME		16777619u
+
+static unsigned int cntlr_hash_almac(const uint8_t *almac)
+{
+	unsigned int h = FNV1A_OFFSET_BASIS;
+	int i;
+
+	for (i = 0; i < 6; i++) {
+		h ^= almac[i];
+		h *= FNV1A_PRIME;
+	}
+
+	return h;
+}
+
+/* per-controller offset in [0, acs_time_jitter], keeps meshes out of lockstep */
+int cntlr_acs_time_jitter(struct controller *cntlr)
+{
+	if (cntlr->cfg.acs_time_jitter <= 0)
+		return 0;
+
+	return cntlr_hash_almac(cntlr->almacaddr) % (cntlr->cfg.acs_time_jitter + 1);
+}
+
 static int cntlr_acs_secs_to_next(struct controller *cntlr)
 {
 	time_t now = time(NULL);
 	struct tm tm = {};
+	int offset = cntlr_acs_time_jitter(cntlr);
 	int best = -1;
 	int secs;
 	int i;
@@ -1121,7 +1147,7 @@ static int cntlr_acs_secs_to_next(struct controller *cntlr)
 	secs = tm.tm_hour * 3600 + tm.tm_min * 60 + tm.tm_sec;
 
 	for (i = 0; i < cntlr->cfg.num_acs_time; i++) {
-		int delta = cntlr->cfg.acs_time[i] * 60 - secs;
+		int delta = (cntlr->cfg.acs_time[i] * 60 + offset) % (24 * 60 * 60) - secs;
 
 		if (delta <= 0)
 			delta += 24 * 60 * 60;

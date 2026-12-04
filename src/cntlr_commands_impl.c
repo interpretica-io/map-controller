@@ -3618,6 +3618,8 @@ int COMMAND(timers)(void *priv, void *args, void *out)
 
 	t = blobmsg_open_table(bb, "channel_planning");
 	blobmsg_add_u32(bb, "acs_timeout", timer_remaining_ms(&c->acs));
+	blobmsg_add_u32(bb, "acs_time", timer_remaining_ms(&c->acs_time));
+	blobmsg_add_u32(bb, "acs_time_jitter", cntlr_acs_time_jitter(c));
 	blobmsg_close_table(bb, t);
 
 	return 0;

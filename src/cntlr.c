@@ -2251,6 +2251,8 @@ void run_controller(void *opts)
 		goto out_exit;
 	memcpy(c->cfg.id, c->almacaddr, 6);
 
+	cntlr_acs_time_schedule(c);
+
 	cmdu_ackq_init(&c->cmdu_ack_q);
 	c->cmdu_ack_q.timeout_cb = cntlr_ackq_timeout_cb;
 	c->cmdu_ack_q.delete_cb = cntlr_ackq_delete_cb;

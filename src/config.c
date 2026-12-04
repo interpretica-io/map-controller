@@ -1489,6 +1489,7 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 	enum {
 		CNTLR_CHANNEL_PLAN_ACS,
 		CNTLR_CHANNEL_PLAN_ACS_RECALC_TIMEOUT,
+		CNTLR_CHANNEL_PLAN_ACS_TIME_JITTER,
 		CNTLR_CHANNEL_PLAN_ACS_SKIP_DFS,
 		CNTLR_CHANNEL_PLAN_ACS_PREVENT_CAC,
 		CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH,
@@ -1505,6 +1506,7 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 	const struct uci_parse_option opts[NUM_CNTLR_CHANNEL_PLAN_ATTRS] = {
 		[CNTLR_CHANNEL_PLAN_ACS] = { .name = "acs", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_RECALC_TIMEOUT] = { .name = "acs_timeout", .type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_TIME_JITTER] = { .name = "acs_time_jitter", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_SKIP_DFS] = { .name = "acs_skip_dfs", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_PREVENT_CAC] = { .name = "acs_prevent_cac", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH] = { .name = "acs_highest_bandwidth", .type = UCI_TYPE_STRING },
@@ -1559,6 +1561,27 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		}
 	} else {
 		c->acs_timeout = 0;
+	}
+
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_TIME_JITTER]) {
+		const char *val = tb[CNTLR_CHANNEL_PLAN_ACS_TIME_JITTER]->v.string;
+
+		if (!strcmp(val, "1"))
+			c->acs_time_jitter = ACS_TIME_JITTER_DEFAULT;
+		else
+			c->acs_time_jitter = time_str_to_sec(val);
+		if (c->acs_time_jitter < 0) {
+			err("%s: Invalid channel_plan acs_time_jitter value: %s\n",
+			    __func__, val);
+			return -1;
+		}
+		if (c->acs_time_jitter > ACS_TIME_JITTER_MAX) {
+			warn("%s: acs_time_jitter %d capped to %d\n",
+			     __func__, c->acs_time_jitter, ACS_TIME_JITTER_MAX);
+			c->acs_time_jitter = ACS_TIME_JITTER_MAX;
+		}
+	} else {
+		c->acs_time_jitter = 0;
 	}
 
 	if (tb[CNTLR_CHANNEL_PLAN_ACS_SKIP_DFS]) {

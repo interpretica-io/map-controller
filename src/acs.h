@@ -42,6 +42,7 @@ void cntlr_acs_radio_info(struct blob_buf *bb, struct netif_radio *r);
 void cntlr_acs_radio_history_info(struct blob_buf *bb, struct netif_radio *r);
 void cntlr_acs_time_schedule(struct controller *cntlr);
 void cntlr_acs_time_init(struct controller *cntlr);
+int cntlr_acs_time_jitter(struct controller *cntlr);
 void cntlr_dfs_radio_cleanup_info(struct node *n, struct netif_radio *r, struct blob_buf *bb);
 void cntlr_acs_radio_cleanup_info(struct blob_buf *bb, struct netif_radio *r);
 
