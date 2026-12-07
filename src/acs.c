@@ -1123,20 +1123,20 @@ static unsigned int cntlr_hash_almac(const uint8_t *almac)
 	return h;
 }
 
-/* per-controller offset in [0, acs_time_jitter], keeps meshes out of lockstep */
-int cntlr_acs_time_jitter(struct controller *cntlr)
+/* per-controller offset in [0, acs_time_window], so meshes do not replan together */
+int cntlr_acs_time_offset(struct controller *cntlr)
 {
-	if (cntlr->cfg.acs_time_jitter <= 0)
+	if (cntlr->cfg.acs_time_window <= 0)
 		return 0;
 
-	return cntlr_hash_almac(cntlr->almacaddr) % (cntlr->cfg.acs_time_jitter + 1);
+	return cntlr_hash_almac(cntlr->almacaddr) % (cntlr->cfg.acs_time_window + 1);
 }
 
 static int cntlr_acs_secs_to_next(struct controller *cntlr)
 {
 	time_t now = time(NULL);
 	struct tm tm = {};
-	int offset = cntlr_acs_time_jitter(cntlr);
+	int offset = cntlr_acs_time_offset(cntlr);
 	int best = -1;
 	int secs;
 	int i;

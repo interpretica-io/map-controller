@@ -276,9 +276,8 @@ struct controller_config {
 	int num_apolicy;
 	bool acs;
 	int acs_timeout;
-#define ACS_TIME_JITTER_DEFAULT 3600
-#define ACS_TIME_JITTER_MAX (24 * 60 * 60)
-	int acs_time_jitter;
+#define ACS_TIME_WINDOW_MAX (24 * 60 * 60)
+	int acs_time_window;
 	bool acs_skip_dfs;
 	bool acs_prevent_cac;
 	bool acs_highest_bandwidth;

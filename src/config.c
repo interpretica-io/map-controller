@@ -1489,7 +1489,7 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 	enum {
 		CNTLR_CHANNEL_PLAN_ACS,
 		CNTLR_CHANNEL_PLAN_ACS_RECALC_TIMEOUT,
-		CNTLR_CHANNEL_PLAN_ACS_TIME_JITTER,
+		CNTLR_CHANNEL_PLAN_ACS_TIME_WINDOW,
 		CNTLR_CHANNEL_PLAN_ACS_SKIP_DFS,
 		CNTLR_CHANNEL_PLAN_ACS_PREVENT_CAC,
 		CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH,
@@ -1506,7 +1506,7 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 	const struct uci_parse_option opts[NUM_CNTLR_CHANNEL_PLAN_ATTRS] = {
 		[CNTLR_CHANNEL_PLAN_ACS] = { .name = "acs", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_RECALC_TIMEOUT] = { .name = "acs_timeout", .type = UCI_TYPE_STRING },
-		[CNTLR_CHANNEL_PLAN_ACS_TIME_JITTER] = { .name = "acs_time_jitter", .type = UCI_TYPE_STRING },
+		[CNTLR_CHANNEL_PLAN_ACS_TIME_WINDOW] = { .name = "acs_time_window", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_SKIP_DFS] = { .name = "acs_skip_dfs", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_PREVENT_CAC] = { .name = "acs_prevent_cac", .type = UCI_TYPE_STRING },
 		[CNTLR_CHANNEL_PLAN_ACS_HIGHEST_BANDWIDTH] = { .name = "acs_highest_bandwidth", .type = UCI_TYPE_STRING },
@@ -1563,23 +1563,23 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 		c->acs_timeout = 0;
 	}
 
-	if (tb[CNTLR_CHANNEL_PLAN_ACS_TIME_JITTER]) {
-		const char *val = tb[CNTLR_CHANNEL_PLAN_ACS_TIME_JITTER]->v.string;
+	if (tb[CNTLR_CHANNEL_PLAN_ACS_TIME_WINDOW]) {
+		const char *val = tb[CNTLR_CHANNEL_PLAN_ACS_TIME_WINDOW]->v.string;
 
 		errno = 0;
-		c->acs_time_jitter = strtol(val, &endptr, 10);
-		if (errno || *endptr != '\0' || c->acs_time_jitter < 0) {
-			err("%s: Invalid channel_plan acs_time_jitter value: %s\n",
+		c->acs_time_window = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0' || c->acs_time_window < 0) {
+			err("%s: Invalid channel_plan acs_time_window value: %s\n",
 			    __func__, val);
 			return -1;
 		}
-		if (c->acs_time_jitter > ACS_TIME_JITTER_MAX) {
-			warn("%s: acs_time_jitter %d capped to %d\n",
-			     __func__, c->acs_time_jitter, ACS_TIME_JITTER_MAX);
-			c->acs_time_jitter = ACS_TIME_JITTER_MAX;
+		if (c->acs_time_window > ACS_TIME_WINDOW_MAX) {
+			warn("%s: acs_time_window %d capped to %d\n",
+			     __func__, c->acs_time_window, ACS_TIME_WINDOW_MAX);
+			c->acs_time_window = ACS_TIME_WINDOW_MAX;
 		}
 	} else {
-		c->acs_time_jitter = ACS_TIME_JITTER_DEFAULT;
+		c->acs_time_window = 0;
 	}
 
 	if (tb[CNTLR_CHANNEL_PLAN_ACS_SKIP_DFS]) {

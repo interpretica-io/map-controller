@@ -152,11 +152,11 @@
                     "description": "Times of day to run ACS, as HH:MM. May be repeated. When set, ACS runs only at these times"
                 },
                 {
-                    "name": "acs_time_jitter",
+                    "name": "acs_time_window",
                     "type": "integer",
                     "required": "no",
-                    "default": "3600",
-                    "description": "Per-controller offset added to each acs_time slot so independent meshes do not replan in lockstep. The offset is derived from the controller AL MAC, fixed per device, in the range [0, value]. Width of the window in seconds; 0 disables it. Capped at 24 h"
+                    "default": "0",
+                    "description": "Per-controller offset added to each acs_time slot so independent meshes do not replan at the same time. The offset is derived from the controller AL MAC, fixed per device, in the range [0, value]. Width of the window in seconds; 0 disables it. Capped at 24 h"
                 },
                 {
                     "name": "acs_disable_chipset",
