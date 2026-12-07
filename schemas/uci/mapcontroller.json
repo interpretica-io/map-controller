@@ -153,10 +153,10 @@
                 },
                 {
                     "name": "acs_time_jitter",
-                    "type": "string",
+                    "type": "integer",
                     "required": "no",
-                    "default": "0",
-                    "description": "Per-controller offset added to each acs_time slot so independent meshes do not replan in lockstep. The offset is derived from the controller AL MAC, fixed per device, in the range [0, value]. Accepts a duration such as 30m, the shorthand 1 for a one hour window, or 0 to disable. Capped at 24 h"
+                    "default": "3600",
+                    "description": "Per-controller offset added to each acs_time slot so independent meshes do not replan in lockstep. The offset is derived from the controller AL MAC, fixed per device, in the range [0, value]. Width of the window in seconds; 0 disables it. Capped at 24 h"
                 },
                 {
                     "name": "acs_disable_chipset",

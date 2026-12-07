@@ -448,7 +448,7 @@ config channel_plan
 | `acs` | `0` | Master switch for controller-driven ACS. |
 | `acs_timeout` | unset (off) | Periodic recalculation interval, e.g. `3h`. Ignored when `acs_time` is set. |
 | `acs_time` | unset | List of `HH:MM` times for scheduled recalculation (§9.1). |
-| `acs_time_jitter` | `0` (off) | Spread the `acs_time` slots across deployments (§9.1). `1` enables a one hour window; or give an explicit duration, e.g. `30m`. Capped at 24 h. |
+| `acs_time_jitter` | `3600` | Spread the `acs_time` slots across deployments (§9.1). Width of the offset window in seconds; `0` disables it. Capped at 24 h. |
 | `acs_skip_dfs` | `0` | Never select DFS channels. |
 | `acs_prevent_cac` | `1` | Never select a channel that would need a CAC (DFS usable). |
 | `acs_highest_bandwidth` | `0` | Target the highest bandwidth on 2.4/6 GHz. 5 GHz always targets the widest CAC-free bandwidth. |
@@ -474,8 +474,8 @@ area many identically configured meshes would otherwise replan at the same
 minute and race for the same channel. The offset is derived from the
 controller AL MAC, so it is fixed for a given device (the same time every
 night) but differs between neighbours. The value is the width of the
-window: `30m` offsets each slot by a stable amount in `[0, 30m]`, `1`
-is shorthand for a one hour window, `0` (the default) disables it.
+window in seconds: `3600` (the default) offsets each slot by a stable
+amount in `[0, 3600]`, `0` disables it.
 
 ### 9.2 `acs_disable_chipset`
 

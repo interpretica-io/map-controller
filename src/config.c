@@ -1566,11 +1566,9 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 	if (tb[CNTLR_CHANNEL_PLAN_ACS_TIME_JITTER]) {
 		const char *val = tb[CNTLR_CHANNEL_PLAN_ACS_TIME_JITTER]->v.string;
 
-		if (!strcmp(val, "1"))
-			c->acs_time_jitter = ACS_TIME_JITTER_DEFAULT;
-		else
-			c->acs_time_jitter = time_str_to_sec(val);
-		if (c->acs_time_jitter < 0) {
+		errno = 0;
+		c->acs_time_jitter = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0' || c->acs_time_jitter < 0) {
 			err("%s: Invalid channel_plan acs_time_jitter value: %s\n",
 			    __func__, val);
 			return -1;
@@ -1581,7 +1579,7 @@ static int cntlr_config_get_channel_plan(struct controller_config *c,
 			c->acs_time_jitter = ACS_TIME_JITTER_MAX;
 		}
 	} else {
-		c->acs_time_jitter = 0;
+		c->acs_time_jitter = ACS_TIME_JITTER_DEFAULT;
 	}
 
 	if (tb[CNTLR_CHANNEL_PLAN_ACS_SKIP_DFS]) {
