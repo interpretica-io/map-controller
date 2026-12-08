@@ -2632,7 +2632,7 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		uci_foreach_element(&tb[RADIO_DIS_OPCLASS]->v.list, x) {
 			struct wifi_radio_opclass_entry *entry;
 			const char *ptr = x->name;
-			char *endp = NULL;
+			char *num_end = NULL;
 			long val;
 
 			if (rp->dis_opclass.num_opclass >= 64) {
@@ -2645,14 +2645,14 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 			memset(entry, 0, sizeof(*entry));
 
 			errno = 0;
-			val = strtol(ptr, &endp, 10);
-			if (errno || endp == ptr || val <= 0 || val > 255) {
+			val = strtol(ptr, &num_end, 10);
+			if (errno || num_end == ptr || val <= 0 || val > 255) {
 				warn("Invalid opclass value: %s", x->name);
 				continue;
 			}
 
 			entry->id = (uint8_t)val;
-			ptr = endp;
+			ptr = num_end;
 
 			if (*ptr == '\0') {
 				entry->num_channel = 0;
@@ -2674,8 +2674,8 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 				}
 
 				errno = 0;
-				val = strtol(ptr, &endp, 10);
-				if (errno || endp == ptr || val <= 0 || val > 255) {
+				val = strtol(ptr, &num_end, 10);
+				if (errno || num_end == ptr || val <= 0 || val > 255) {
 					warn("Invalid channel in: %s", x->name);
 					break;
 				}
@@ -2683,7 +2683,7 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 				entry->channel[entry->num_channel].channel = (uint8_t)val;
 				entry->num_channel++;
 
-				ptr = endp;
+				ptr = num_end;
 
 				if (*ptr == ',')
 					ptr++;      /* next channel */
@@ -3958,6 +3958,31 @@ static uint32_t cntlr_btm_exclude_diff(struct controller_config *cfg,
 	return diff;
 }
 
+/* compare the fields the disallowed opclass config sets */
+static bool dis_opclass_equal(const struct wifi_radio_opclass *a,
+			      const struct wifi_radio_opclass *b)
+{
+	int i, j;
+
+	if (a->num_opclass != b->num_opclass)
+		return false;
+
+	for (i = 0; i < a->num_opclass; i++) {
+		const struct wifi_radio_opclass_entry *ea = &a->opclass[i];
+		const struct wifi_radio_opclass_entry *eb = &b->opclass[i];
+
+		if (ea->id != eb->id || ea->num_channel != eb->num_channel)
+			return false;
+
+		for (j = 0; j < ea->num_channel; j++) {
+			if (ea->channel[j].channel != eb->channel[j].channel)
+				return false;
+		}
+	}
+
+	return true;
+}
+
 static uint32_t cntlr_disallowed_opc_diff(struct controller_config *cfg,
 		struct controller_config *prev)
 {
@@ -3967,8 +3992,7 @@ static uint32_t cntlr_disallowed_opc_diff(struct controller_config *cfg,
 
 	list_for_multiple_entry(prev_n, curr_n, &prev->nodelist, &cfg->nodelist, list, list) {
 		list_for_multiple_entry(prev_rp, curr_rp, &prev_n->radiolist, &curr_n->radiolist, list, list) {
-			if (memcmp(&prev_rp->dis_opclass, &curr_rp->dis_opclass,
-				   sizeof(struct wifi_radio_opclass)))
+			if (!dis_opclass_equal(&prev_rp->dis_opclass, &curr_rp->dis_opclass))
 				diff |= CONFIG_DIFF_DISALLOWED_OPC;
 		}
 	}
@@ -4094,7 +4118,7 @@ void cntlr_check_disallow_opclass(struct controller *c, struct controller_config
 			if (!rp)
 				continue;
 
-			if (!memcmp(&p->dis_opclass, &rp->dis_opclass, sizeof(struct wifi_radio_opclass)))
+			if (dis_opclass_equal(&p->dis_opclass, &rp->dis_opclass))
 				continue;
 
 
