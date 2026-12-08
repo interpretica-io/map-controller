@@ -16,6 +16,7 @@
 #include <cntlrsync.h>
 #endif
 #include <errno.h>
+#include <net/ethernet.h>
 #include <string.h>
 #include <time.h>
 #include <stdio.h>
@@ -1196,8 +1197,8 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	bool hash_known = false;
 	uint8_t hashlen;
 	uint8_t *hash;
-#endif
 	bool hash_validity;
+#endif
 #endif
 	struct tlv *tv[7][TLV_MAXNUM] = {0};
 	uint8_t almacaddr[6] = {0};
@@ -1297,26 +1298,18 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 	}
 
 #if (EASYMESH_VERSION >= 3)
+#ifdef USE_LIBDPP
 	if (tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]
 			&& c->cfg.map_profile >= 3) {
 		int offset = 0;
-		uint8_t flag = 0;
-		bool mac_present;
-		uint8_t *mac;
+		uint8_t flag;
 
 		flag = tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]->data[offset++];
-
-		mac_present = (flag & DPP_CHIRP_ENROLLEE_MAC_PRESENT);
 		hash_validity = (flag & DPP_CHIRP_HASH_VALIDITY);
-		UNUSED(hash_validity);
 
-		if (mac_present) {
-			mac = &tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]->data[offset];
-			UNUSED(mac);
-			offset += 6;
-		}
+		if (flag & DPP_CHIRP_ENROLLEE_MAC_PRESENT)
+			offset += ETH_ALEN;
 
-#ifdef USE_LIBDPP
 		hashlen = tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]->data[offset++];
 		hash = &tv[AP_AUTOCONFIGURATION_SEARCH_DPP_CHIRP_VALUE_IDX][0]->data[offset];
 		hash_known = dpp_is_peer_bootstrap_hash_known(c->dpp, hash, NULL);
@@ -1340,8 +1333,8 @@ int handle_ap_autoconfig_search(void *cntlr, struct cmdu_buff *rx_cmdu,
 					  __func__);
 			}
 		}
-#endif
 	}
+#endif
 #endif
 
 	cntlr_dbg(LOG_APCFG, "%s: sending AP-autoconfig response for band = %d to node %p\n",
@@ -1968,7 +1961,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 {
 	trace("%s: --->\n", __func__);
 
-	int idx, offset = 0;
+	int idx, offset;
 	int i, j;
 	struct tlv *tv[CHANNEL_PREF_REPORT_NUM_OF_TLV_TYPES][TLV_MAXNUM] = { 0 };
 	struct netif_radio *r;
@@ -2113,8 +2106,7 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		for (i = 0; i < num; i++) {
 			opclassid = t->data[offset++];
 			channel = t->data[offset++];
-			time = BUF_GET_BE24(t->data[offset]);
-			offset += 3;
+			offset += 3;	/* 3-octet countdown, not used */
 
 			cntlr_radio_pref_opclass_set_dfs_status(r->radio_el, opclassid, channel,
 							WIFI_RADIO_OPCLASS_CHANNEL_DFS_CAC);
@@ -2256,7 +2248,6 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 			if (WARN_ON(cntlr_radio_cur_opclass_add(r->radio_el, opclass, channel, txpower)))
 				continue;
 		}
-		offset++;
 
 		/* setup band */
 		band = wifi_opclass_get_band(r->radio_el->cur_opclass.opclass[0].id);
@@ -2998,7 +2989,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[UNASTA_LINK_METRICS_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	int iidx = 0;
-	int i = 0;
+	int i;
 
 	if (!cntlr || !cmdu)
 		return -1;
@@ -3823,7 +3814,6 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	struct tlv_1905_encap_dpp *encap;
 	bool mac_present;
 	//bool is_dpp_frame;
-	int offset = 0;
 #ifdef USE_LIBDPP
 	struct encap_dpp_frame *frm;
 	struct controller *c = (struct controller *)cntlr;
@@ -3846,18 +3836,14 @@ int handle_proxied_encap_dpp(void *cntlr, struct cmdu_buff *cmdu,
 	mac_present = (encap->dst.flag & ENCAP_DPP_ENROLLEE_MAC_PRESENT);
 	//is_dpp_frame = (encap->dst.flag & ENCAP_DPP_FRAME_INDICATOR);
 
-	offset += sizeof(encap->dst);
-
 	/* Destination STA MAC Address */
 	if (!mac_present) {
 		cntlr_err(LOG_DPP, "DPP: Proxied encap are expected to contain enrollee MAC\n");
 		return -1;
 	}
 
-	offset += 6;
-
 #ifdef USE_LIBDPP
-	frm = (struct encap_dpp_frame *) &t->data[offset];
+	frm = (struct encap_dpp_frame *) &t->data[sizeof(encap->dst) + ETH_ALEN];
 	enrollee = (uint8_t *) encap->dst.addr;
 	/* Encapsulated frame length */
 	frame = frm->frame;

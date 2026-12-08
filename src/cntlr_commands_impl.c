@@ -1949,7 +1949,6 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 	struct blob_attr *tb[NUM_ATTRS_BSTA_STEER];
 	struct netif_iface *tbss = NULL;
 	struct cmdu_buff *cmdu = NULL;
-	uint32_t timeout = 0;
 	char tbssidstr[18] = {0};
 	char agentstr[18] = {0};
 	char bstastr[18] = {0};
@@ -1959,8 +1958,6 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 	uint16_t mid = 0xffff;
 	int ret;
 	enum wifi_band band = BAND_UNKNOWN;
-
-	UNUSED(timeout);
 
 	ret = controller_command_parse("steer_backhaul", args, tb);
 	if (ret) {
@@ -2056,9 +2053,7 @@ int COMMAND(steer_backhaul)(void *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	if (tb[BSTA_STEER_ATTR_TIMEOUT])
-		timeout = (int)blobmsg_get_u32(tb[BSTA_STEER_ATTR_TIMEOUT]);
-
+	/* TODO: BSTA_STEER_ATTR_TIMEOUT is accepted but not used yet */
 	if (!hwaddr_is_zero(tbssid) && !hwaddr_is_zero(bsta)) {
 		uint8_t opclass = 0;	//TODO
 		uint8_t channel = 0;	//TODO

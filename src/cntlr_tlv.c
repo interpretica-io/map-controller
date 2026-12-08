@@ -1537,7 +1537,6 @@ int cntlr_gen_cac_tlv(struct controller *c, struct cmdu_buff *frm,
 	t->type = tlv_type;
 	t->data[offset++] = num_data;
 	for (i = 0; i < num_data; i++) {
-		uint8_t mode = 0x00;
 		uint8_t cac_method, cac_action;
 
 		memcpy(&t->data[offset], cac_data[i].radio, 6);
@@ -1548,6 +1547,8 @@ int cntlr_gen_cac_tlv(struct controller *c, struct cmdu_buff *frm,
 		cac_action = cac_data[i].cac_action;
 
 		if (tlv_type == MAP_TLV_CAC_REQ) {
+			uint8_t mode;
+
 			mode = (cac_method << 5) & CAC_REQUEST_METHOD;
 			mode |= (cac_action << 3) & CAC_REQUEST_COMPLETE_ACTION;
 			t->data[offset++] = mode;

@@ -160,10 +160,10 @@ void cntlr_load_steer_modules(struct controller *c)
 	}
 
 	list_for_each_entry(e, &c->cfg.steerplugins, list) {
-		int ret = 0;
-
 		sc = cntlr_lookup_steer_module(c, e->name);
 		if (!sc) {
+			int ret;
+
 			info("Loading steer module '%s'\n", e->name);
 			ret = cntlr_load_steer_module(c, e->name, &sc);
 			if (!ret) {

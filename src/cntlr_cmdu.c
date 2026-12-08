@@ -485,7 +485,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_search(struct controller *c,
 	struct cmdu_buff *frm = NULL;
 	int ret = 0;
 	uint16_t mid = 0;
-	uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
+	const uint8_t origin[6] = {0x01, 0x80, 0xc2, 0x00, 0x00, 0x13};
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH, &mid);
 	if (!frm) {

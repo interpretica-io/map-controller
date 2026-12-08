@@ -1143,7 +1143,7 @@ static int cntlr_config_get_wsc_attributes(struct controller_config *cfg)
 		struct uci_section *s = uci_to_section(e);
 
 		if (!strcmp(s->type, "ieee1905")) {
-			uint8_t default_dev_type[8] = { 0x00, 0x06, 0x00, 0x50, 0xf2, 0x04, 0x00, 0x01 }; /* default WPS oui */
+			const uint8_t default_dev_type[8] = { 0x00, 0x06, 0x00, 0x50, 0xf2, 0x04, 0x00, 0x01 }; /* default WPS oui */
 			const char *manufacturer, *model_name, *device_name;
 			const char *model_number, *serial_number, *device_type;
 
@@ -2632,7 +2632,7 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 		uci_foreach_element(&tb[RADIO_DIS_OPCLASS]->v.list, x) {
 			struct wifi_radio_opclass_entry *entry;
 			const char *ptr = x->name;
-			char *endptr = NULL;
+			char *endp = NULL;
 			long val;
 
 			if (rp->dis_opclass.num_opclass >= 64) {
@@ -2645,14 +2645,14 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 			memset(entry, 0, sizeof(*entry));
 
 			errno = 0;
-			val = strtol(ptr, &endptr, 10);
-			if (errno || endptr == ptr || val <= 0 || val > 255) {
+			val = strtol(ptr, &endp, 10);
+			if (errno || endp == ptr || val <= 0 || val > 255) {
 				warn("Invalid opclass value: %s", x->name);
 				continue;
 			}
 
 			entry->id = (uint8_t)val;
-			ptr = endptr;
+			ptr = endp;
 
 			if (*ptr == '\0') {
 				entry->num_channel = 0;
@@ -2674,8 +2674,8 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 				}
 
 				errno = 0;
-				val = strtol(ptr, &endptr, 10);
-				if (errno || endptr == ptr || val <= 0 || val > 255) {
+				val = strtol(ptr, &endp, 10);
+				if (errno || endp == ptr || val <= 0 || val > 255) {
 					warn("Invalid channel in: %s", x->name);
 					break;
 				}
@@ -2683,7 +2683,7 @@ static int cntlr_config_get_agent_radio(struct controller_config *cc,
 				entry->channel[entry->num_channel].channel = (uint8_t)val;
 				entry->num_channel++;
 
-				ptr = endptr;
+				ptr = endp;
 
 				if (*ptr == ',')
 					ptr++;      /* next channel */
