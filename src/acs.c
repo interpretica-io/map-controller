@@ -1794,6 +1794,7 @@ static void cntlr_acs_node_radios_recalc(struct node *node, const struct netif_r
 		}
 
 		memset(&acs_params, 0, sizeof(acs_params));
+		bw = bandwidth;
 		acs_params.skip_dfs = skip_dfs;
 		acs_params.skip_dfs_not_available = prevent_cac;
 		acs_params.metrics_trigger = (trigger == ACS_TRIGGER_METRICS);
