@@ -383,7 +383,9 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 				if (!p->bss)
 					continue;
 
-				if (s->ssidlen > 0 && memcmp(p->bss->ssid, s->ssid, s->ssidlen))
+				if (s->ssidlen > 0 &&
+				    (p->bss->ssidlen != s->ssidlen ||
+				     memcmp(p->bss->ssid, s->ssid, s->ssidlen)))
 					continue;
 
 				//if (!p->bss->sta_assoc_allowed)
