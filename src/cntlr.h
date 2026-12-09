@@ -362,6 +362,8 @@ struct netif_iface *cntlr_find_iface(struct controller *c, uint8_t *macaddr);
 struct netif_iface *cntlr_find_iface_type(struct controller *c, uint8_t *macaddr, uint32_t type);
 struct netif_iface *cntlr_find_fbss(struct controller *c, uint8_t *macaddr);
 struct netif_iface *cntlr_find_bbss(struct controller *c, uint8_t *macaddr);
+struct netif_iface *cntlr_node_find_fbss_by_ssid(struct node *n, enum wifi_band band,
+						 const uint8_t *ssid, uint8_t ssidlen);
 struct netif_iface *cntlr_find_bss(struct controller *c, uint8_t *macaddr);
 
 int cntlr_radio_add_bsta(struct controller *c, struct netif_radio *r, uint8_t *macaddr);

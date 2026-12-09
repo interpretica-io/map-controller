@@ -3019,7 +3019,6 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 				(struct unassoc_sta_link_metrics_sta *)&tv_data[offset];
 			struct unassoc_sta_metrics *u;
 			struct netif_iface *fh = NULL;
-			struct netif_radio *r = NULL;
 			struct sta *s;
 
 			s = cntlr_find_sta(c->sta_table, b->macaddr);
@@ -3034,6 +3033,21 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 				cntlr_dbg(LOG_STA,
 					  "%s: Skip Unassoc-STA Metrics Response with invalid opclass/channel {%u/%u}\n",
 					  __func__, resp->opclass, b->channel);
+				continue;
+			}
+
+			/* the STA can only be steered to a BSS of the SSID it is on */
+			if (s->ssidlen > 0) {
+				fh = cntlr_node_find_fbss_by_ssid(n,
+						wifi_opclass_get_band(resp->opclass),
+						s->ssid, s->ssidlen);
+			}
+
+			if (!fh) {
+				cntlr_dbg(LOG_STA,
+					  "%s: Skip Unassoc-STA metric for " MACFMT ": no BSS with its SSID on " MACFMT "\n",
+					  __func__, MAC2STR(b->macaddr), MAC2STR(n->almacaddr));
+				offset += sizeof(*b);
 				continue;
 			}
 
@@ -3053,17 +3067,7 @@ int handle_unassoc_sta_link_metrics_response(void *cntlr,
 				memcpy(u->agent_macaddr, cmdu->origin, 6);
 			}
 
-			node_for_each_bss(fh, r, n) {
-				if (wifi_opclass_get_band(resp->opclass) != r->radio_el->band)
-					continue;
-
-				if (fh->bss->is_fbss) {
-					/* TODO: also check vlanid */
-					memcpy(u->bssid, fh->bss->bssid, 6);
-					break;
-				}
-			}
-
+			memcpy(u->bssid, fh->bss->bssid, 6);
 			u->channel = b->channel;
 			u->time_delta = BUF_GET_BE32(b->time_delta);
 			u->ul_rcpi = b->ul_rcpi;

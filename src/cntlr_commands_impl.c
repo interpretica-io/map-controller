@@ -1571,7 +1571,6 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 	} else if (tb[STEER_ATTR_TARGET_AGENT]) {
 		/* Auto-determine target_bssid from target_agent + band */
 		struct node *target_node;
-		struct netif_radio *r;
 		struct netif_iface *iface;
 		enum wifi_band target_band;
 		bool found = false;
@@ -1618,27 +1617,12 @@ int COMMAND(steer)(void *priv, void *args, void *out)
 				return -EINVAL;
 			}
 
-			list_for_each_entry(r, &target_node->radiolist, list) {
-				if (r->radio_el->band != target_band)
-					continue;
-
-				list_for_each_entry(iface, &r->iflist, list) {
-					if (!iface->bss || !iface->bss->is_fbss)
-						continue;
-
-					/* Match SSID if STA is connected */
-					if (s->ssidlen > 0 &&
-					    (iface->bss->ssidlen != s->ssidlen ||
-					     memcmp(iface->bss->ssid, s->ssid, s->ssidlen)))
-						continue;
-
-					/* Found a matching fronthaul BSS */
-					memcpy(target_bssid, iface->bss->bssid, 6);
-					found = true;
-					break;
-				}
-				if (found)
-					break;
+			/* Match SSID if STA is connected */
+			iface = cntlr_node_find_fbss_by_ssid(target_node, target_band,
+							     s->ssid, s->ssidlen);
+			if (iface) {
+				memcpy(target_bssid, iface->bss->bssid, 6);
+				found = true;
 			}
 		}
 

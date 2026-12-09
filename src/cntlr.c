@@ -105,6 +105,33 @@ struct netif_iface *cntlr_find_fbss(struct controller *c, uint8_t *macaddr)
 	return NULL;
 }
 
+/* fronthaul BSS of the node on the band with the SSID; any SSID when ssidlen is 0 */
+struct netif_iface *cntlr_node_find_fbss_by_ssid(struct node *n, enum wifi_band band,
+						 const uint8_t *ssid, uint8_t ssidlen)
+{
+	struct netif_radio *r = NULL;
+
+	list_for_each_entry(r, &n->radiolist, list) {
+		struct netif_iface *p = NULL;
+
+		if (r->radio_el->band != band)
+			continue;
+
+		list_for_each_entry(p, &r->iflist, list) {
+			if (!p->bss || !p->bss->is_fbss)
+				continue;
+
+			if (ssidlen > 0 && (p->bss->ssidlen != ssidlen ||
+					    memcmp(p->bss->ssid, ssid, ssidlen)))
+				continue;
+
+			return p;
+		}
+	}
+
+	return NULL;
+}
+
 struct netif_iface *cntlr_find_bbss(struct controller *c, uint8_t *macaddr)
 {
 	// return cntlr_find_iface_type(c, macaddr, MAC_ENTRY_BBSS);	//FIXME
