@@ -929,6 +929,6 @@ map.controller | {"event":"backhaul_steer_result","data":{"agent":"aa:bb:cc:dd:e
 map.controller | {"event":"probe-req","data":{"macaddr":"aa:bb:cc:dd:ee:ff","almacaddr":"11:22:33:44:55:66","bssid":"77:88:99:aa:bb:cc","rcpi":42}} |
 map.controller | {"event":"multiple_controllers","data":{"remote_almac":"aa:bb:cc:dd:ee:ff"}} |
 map.controller | {"event":"higher_layer_data", "data":{"protocol":5,"data":"12ab34"}} |
-map.controller | {"event":"tunneled_message", "data":{"protocol":10,"data":"12ab3456"}} |
+map.controller | {"event":"tunneled_message","data":{"agent":"aa:bb:cc:dd:ee:ff","sta":"11:22:33:44:55:66","protocol":0,"data":"12ab3456"}} |
 ||
 ---------------

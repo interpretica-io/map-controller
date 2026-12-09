@@ -3717,20 +3717,41 @@ int handle_error_response(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 	return 0;
 }
 
-static inline int cntlr_tunneled_msg_event(struct controller *c,
-		uint8_t msg_type, uint8_t *data, int data_len)
+static int cntlr_tunneled_msg_event(struct controller *c, uint8_t *agent,
+				    uint8_t *sta, uint8_t type,
+				    uint8_t *frame, int len)
 {
-	return cntlr_data_event(c, (void *)CNTLR_EVENT_TUNNELED_MSG, msg_type, data, data_len);
+	const int sz = len * 2 + 128;
+	char *str;
+	int idx;
+
+	str = calloc(sz, sizeof(char));
+	if (!str)
+		return -1;
+
+	/* {"agent": <almac>, "sta": <sta>, "protocol": <type>, "data": <hex>} */
+	idx = snprintf(str, sz,
+		       "{\"agent\":\"" MACFMT "\",\"sta\":\"" MACFMT "\","
+		       "\"protocol\":%d,\"data\":\"",
+		       MAC2STR(agent), MAC2STR(sta), type);
+	btostr(frame, len, str + idx);
+	idx += len * 2;
+	snprintf(str + idx, sz - idx, "\"}");
+
+	cntlr_notify_event(c, (void *)CNTLR_EVENT_TUNNELED_MSG, str);
+	free(str);
+
+	return 0;
 }
 
 int handle_tunneled_message(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s: --->\n", __func__);
 	struct tlv *tv[TUNNELED_MESSAGE_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
-	struct tlv_tunnel_msg_type *tuntype;
-	struct tlv_tunneled *tunframe;
-	int num = 0;
 	struct controller *c = (struct controller *) cntlr;
+	struct tlv_tunnel_msg_type *tuntype;
+	struct tlv_source_info *src;
+	int num = 0;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
 		err("%s: map_cmdu_validate_parse( ..,EMP=%d) failed,  err = (%d) '%s'\n", __func__,
@@ -3738,19 +3759,17 @@ int handle_tunneled_message(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 		return -1;
 	}
 
-	tuntype = (struct tlv_tunnel_msg_type *)tv[TUNNELED_MESSAGE_TUNNELED_MSG_TYPE_IDX][0];
+	cntlr_send_1905_acknowledge(c, cmdu, NULL, 0);
+
+	src = (struct tlv_source_info *)tv[TUNNELED_MESSAGE_SOURCE_INFO_IDX][0]->data;
+	tuntype = (struct tlv_tunnel_msg_type *)
+			tv[TUNNELED_MESSAGE_TUNNELED_MSG_TYPE_IDX][0]->data;
+
 	while (num < TLV_MAXNUM && tv[TUNNELED_MESSAGE_TUNNELED_MSG_IDX][num]) {
-		struct tlv *tlv;
-		uint8_t *frame = NULL;
-		uint16_t framelen = 0;
+		struct tlv *t = tv[TUNNELED_MESSAGE_TUNNELED_MSG_IDX][num];
 
-		tlv = (struct tlv *)tv[TUNNELED_MESSAGE_TUNNELED_MSG_IDX][num];
-		tunframe = (struct tlv_tunneled *)tlv->data;
-		framelen = BUF_GET_BE16(tv[TUNNELED_MESSAGE_TUNNELED_MSG_IDX][num]->len);
-		frame = tunframe->frame;
-
-		cntlr_tunneled_msg_event(c, tuntype->type, frame, framelen);
-
+		cntlr_tunneled_msg_event(c, cmdu->origin, src->macaddr,
+					 tuntype->type, t->data, tlv_length(t));
 		num++;
 	}
 
