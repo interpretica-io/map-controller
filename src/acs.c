@@ -1543,8 +1543,10 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 		if (params->opclass && params->opclass != entry->id)
 			continue;
 
-		/* Next check if bandwidth set */
-		if (params->bw && params->bw != entry->bandwidth)
+		/* Next check if bandwidth set, as a ceiling when the widest is wanted */
+		if (params->bw && (params->higest_bandwidth ?
+				   entry->bandwidth > params->bw :
+				   entry->bandwidth != params->bw))
 			continue;
 
 		for (j = 0; j < entry->num_channel; j++) {
@@ -1605,6 +1607,23 @@ int cntlr_acs_radio_channel_recalc(struct node *node, struct netif_radio *rd, st
 			acs_params[acs_params_num].best_cac_time = cac_time;
 
 			acs_params_num++;
+		}
+	}
+
+	/* The widest bandwidth left decides first, then the preference within it */
+	if (params->higest_bandwidth) {
+		int bw_top = 0;
+
+		for (i = 0; i < acs_params_num; i++) {
+			if (acs_params[i].best_pref && acs_params[i].best_bw > bw_top)
+				bw_top = acs_params[i].best_bw;
+		}
+
+		pref_best = 0;
+		for (i = 0; i < acs_params_num; i++) {
+			if (acs_params[i].best_bw == bw_top &&
+			    acs_params[i].best_pref > pref_best)
+				pref_best = acs_params[i].best_pref;
 		}
 	}
 
@@ -1829,6 +1848,8 @@ static void cntlr_acs_node_radios_recalc(struct node *node, const struct netif_r
 		} else if (bw) {
 			cntlr_get_current_acs_params(r->radio_el, &cur_acs_params);
 			acs_params.bw = bw;
+			/* exclusions can leave nothing at bw: take the widest that is left */
+			acs_params.higest_bandwidth = !bandwidth;
 
 			if (cur_acs_params.bw == bw) {
 				acs_params.best_channel = cur_acs_params.best_channel;
