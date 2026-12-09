@@ -608,6 +608,7 @@ out:
 	return NULL;
 }
 
+#if (EASYMESH_VERSION >= 6)
 static bool akm_in_list(uint8_t list[][4], uint8_t num,
 			const uint8_t *oui, uint8_t akm_type)
 {
@@ -699,6 +700,7 @@ static bool node_supports_cipher(struct node *n, uint16_t enc_type)
 	}
 	return false;
 }
+#endif /* EASYMESH_VERSION >= 6 */
 
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		struct node *n, struct cmdu_buff *rx_cmdu, uint8_t *radio_id,
@@ -790,6 +792,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		    ap->sec == BIT(WIFI_SECURITY_OWE))
 			continue;
 
+#if (EASYMESH_VERSION >= 6)
 		if (!node_supports_akm(n, ap->cred.auth_type, ap->multi_ap)) {
 			dbg("%s: skip '%.*s': auth 0x%04x not advertised\n",
 			    __func__, (int)ap->cred.ssidlen, ap->cred.ssid,
@@ -803,6 +806,7 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 			    ap->cred.enc_type);
 			continue;
 		}
+#endif
 
 		memcpy(&cred, &ap->cred, sizeof(cred));
 
