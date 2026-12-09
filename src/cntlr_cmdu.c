@@ -608,6 +608,98 @@ out:
 	return NULL;
 }
 
+static bool akm_in_list(uint8_t list[][4], uint8_t num,
+			const uint8_t *oui, uint8_t akm_type)
+{
+	int i;
+
+	for (i = 0; i < num; i++) {
+		if (!memcmp(list[i], oui, 3) && list[i][3] == akm_type)
+			return true;
+	}
+	return false;
+}
+
+static bool akm_list_supports(uint8_t akms[][4], uint8_t num,
+			      uint16_t auth_type)
+{
+	static const uint8_t rsn_oui[3] = { 0x00, 0x0f, 0xac };
+	static const uint8_t wfa_oui[3] = { 0x50, 0x6f, 0x9a };
+
+	if (!num)
+		return true;
+
+	if ((auth_type & WPS_AUTH_WPA2PSK) &&
+	    akm_in_list(akms, num, rsn_oui, WIFI_AKM_PSK))
+		return true;
+	if ((auth_type & WPS_AUTH_SAE) &&
+	    akm_in_list(akms, num, rsn_oui, WIFI_AKM_SAE))
+		return true;
+	/* OWE uses WPS_AUTH_0x0200; RSN AKM OWE */
+	if ((auth_type & WPS_AUTH_0x0200) &&
+	    akm_in_list(akms, num, rsn_oui, WIFI_AKM_OWE))
+		return true;
+	/* DPP uses the WFA OUI (50:6f:9a), suite type 2 */
+	if ((auth_type & WPS_AUTH_DPP) &&
+	    akm_in_list(akms, num, wfa_oui, 0x02))
+		return true;
+
+	/* allow an AKM we don't recognise rather than wrongly skip it */
+	if (!(auth_type & (WPS_AUTH_WPA2PSK | WPS_AUTH_SAE | WPS_AUTH_0x0200 |
+			   WPS_AUTH_DPP)))
+		return true;
+
+	return false;
+}
+
+static bool node_supports_akm(struct node *n, uint16_t auth_type,
+			      uint8_t multi_ap)
+{
+	if (!(multi_ap & 0x03))
+		return true;
+
+	/* a BSS serving both roles passes if either list allows it */
+	if ((multi_ap & 0x01) &&
+	    akm_list_supports(n->bbss_akms, n->num_bbss_akms, auth_type))
+		return true;
+
+	if ((multi_ap & 0x02) &&
+	    akm_list_supports(n->fbss_akms, n->num_fbss_akms, auth_type))
+		return true;
+
+	return false;
+}
+
+static bool node_supports_cipher(struct node *n, uint16_t enc_type)
+{
+	static const uint8_t rsn_oui[3] = { 0x00, 0x0f, 0xac };
+	int i;
+
+	if (!n->num_cipher_suites)
+		return true;
+
+	/* no known RSN cipher bits, can't check, allow through */
+	if (!(enc_type & (WPS_ENCR_AES | WPS_ENCR_TKIP)))
+		return true;
+
+	for (i = 0; i < n->num_cipher_suites; i++) {
+		uint8_t type = n->cipher_suites[i][3];
+
+		if (memcmp(n->cipher_suites[i], rsn_oui, 3))
+			continue;
+
+		if ((enc_type & WPS_ENCR_AES) &&
+		    (type == WIFI_CIPHER_CCMP128 ||
+		     type == WIFI_CIPHER_CCMP256 ||
+		     type == WIFI_CIPHER_GCMP128 ||
+		     type == WIFI_CIPHER_GCMP256))
+			return true;
+		if ((enc_type & WPS_ENCR_TKIP) && type == WIFI_CIPHER_TKIP)
+			return true;
+	}
+	return false;
+}
+
 struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		struct node *n, struct cmdu_buff *rx_cmdu, uint8_t *radio_id,
 		struct tlv *wsc, uint16_t mid)
@@ -697,6 +789,20 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 		if (!(e_auth & WPS_AUTH_0x0200) &&
 		    ap->sec == BIT(WIFI_SECURITY_OWE))
 			continue;
+
+		if (!node_supports_akm(n, ap->cred.auth_type, ap->multi_ap)) {
+			dbg("%s: skip '%.*s': auth 0x%04x not advertised\n",
+			    __func__, (int)ap->cred.ssidlen, ap->cred.ssid,
+			    ap->cred.auth_type);
+			continue;
+		}
+
+		if (!node_supports_cipher(n, ap->cred.enc_type)) {
+			dbg("%s: skip '%.*s': cipher 0x%04x not advertised\n",
+			    __func__, (int)ap->cred.ssidlen, ap->cred.ssid,
+			    ap->cred.enc_type);
+			continue;
+		}
 
 		memcpy(&cred, &ap->cred, sizeof(cred));
 

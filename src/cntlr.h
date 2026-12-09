@@ -117,8 +117,10 @@ struct netif_iface {
 	struct list_head list;
 };
 
-#define MAX_NUM_RADIO	8	/* maximum number of radios per node */
-#define MAX_NUM_BSSID	16	/* maximum number of BSSs per radio */
+#define MAX_NUM_RADIO		8	/* maximum number of radios per node */
+#define MAX_NUM_BSSID		16	/* maximum number of BSSs per radio */
+#define MAX_AKM_SUITES		16
+#define MAX_CIPHER_SUITES	16
 
 struct netif_radio {
 	struct node *agent;
@@ -184,6 +186,14 @@ struct node {
 
 	uint16_t bstamldconf_mid;
 	struct timespec	last_bstamld_ack; /** timestamp of most-recent BSTA MLD Config request ACK received by the agent */
+
+	uint8_t num_bbss_akms;
+	uint8_t bbss_akms[MAX_AKM_SUITES][4];
+	uint8_t num_fbss_akms;
+	uint8_t fbss_akms[MAX_AKM_SUITES][4];
+
+	uint8_t num_cipher_suites;
+	uint8_t cipher_suites[MAX_CIPHER_SUITES][4];
 #endif
 
 	struct timespec last_tsp_seen;     /** last seen tsp */

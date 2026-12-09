@@ -4175,6 +4175,35 @@ int handle_failed_connection_msg(void *cntlr, struct cmdu_buff *cmdu,
 }
 
 #if (EASYMESH_VERSION >= 6)
+/* Parse a count-prefixed list of 4-octet selectors bounded by 'end'. Returns
+ * the end of the list, or NULL on overrun; too many to store sets *num = 0. */
+static const uint8_t *parse_suite_list(const uint8_t *p, const uint8_t *end,
+				       uint8_t out[][4], uint8_t *num,
+				       uint8_t max)
+{
+	uint8_t cnt;
+	int i;
+
+	if (p + 1 > end)
+		return NULL;
+
+	cnt = *p;
+	if (p + 1 + (size_t)cnt * 4 > end)
+		return NULL;
+
+	if (cnt > max) {
+		warn("%s: %u selectors exceed the %u we can store, ignoring\n",
+		     __func__, cnt, max);
+		*num = 0;
+	} else {
+		for (i = 0; i < cnt; i++)
+			memcpy(out[i], p + 1 + i * 4, 4);
+		*num = cnt;
+	}
+
+	return p + 1 + cnt * 4;
+}
+
 int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 {
 	trace("%s:--->\n", __func__);
@@ -4285,6 +4314,28 @@ int handle_early_ap_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		}
 	}
 #undef NUM_MLO_MODES
+
+	if (tv[EARLY_AP_CAP_REPORT_AKM_SUITE_CAPS_IDX][0]) {
+		struct tlv *t = tv[EARLY_AP_CAP_REPORT_AKM_SUITE_CAPS_IDX][0];
+		const uint8_t *p = t->data;
+		const uint8_t *end = p + tlv_length(t);
+
+		/* Backhaul AKM list followed by fronthaul AKM list */
+		p = parse_suite_list(p, end, n->bbss_akms,
+				     &n->num_bbss_akms, MAX_AKM_SUITES);
+		if (p)
+			parse_suite_list(p, end, n->fbss_akms,
+					 &n->num_fbss_akms, MAX_AKM_SUITES);
+	}
+
+	if (tv[EARLY_AP_CAP_REPORT_SUPPORTED_CIPHER_SUITES_IDX][0]) {
+		struct tlv *t;
+
+		t = tv[EARLY_AP_CAP_REPORT_SUPPORTED_CIPHER_SUITES_IDX][0];
+		parse_suite_list(t->data, t->data + tlv_length(t),
+				 n->cipher_suites, &n->num_cipher_suites,
+				 MAX_CIPHER_SUITES);
+	}
 
 	return 0;
 }
