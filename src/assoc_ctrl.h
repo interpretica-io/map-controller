@@ -8,6 +8,7 @@
 #define CNTLR_ASSOC_CTRL_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 struct controller;
 
@@ -16,5 +17,10 @@ struct controller;
 int cntlr_update_assoc_ctrl_file(struct controller *c, uint8_t *bssid,
 		uint8_t mode, uint16_t validity_period,
 		uint8_t sta_count, uint8_t *stalist);
+
+void cntlr_assoc_ctrl_load(struct controller *c);
+void cntlr_assoc_ctrl_free(struct controller *c);
+bool cntlr_sta_assoc_blocked(struct controller *c, const uint8_t *sta,
+		const uint8_t *bssid);
 
 #endif /* CNTLR_ASSOC_CTRL_H */

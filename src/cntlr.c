@@ -37,6 +37,7 @@
 #endif
 
 #include "acs.h"
+#include "assoc_ctrl.h"
 #include "cntlr_cmdu.h"
 #include "cntlr_map.h"
 #include "cntlr_ubus.h"
@@ -2213,6 +2214,7 @@ void run_controller(void *opts)
 	INIT_LIST_HEAD(&c->bcnreqlist);
 	INIT_LIST_HEAD(&c->sclist);
 	INIT_LIST_HEAD(&c->plugins);
+	INIT_LIST_HEAD(&c->assoc_ctrl_list);
 
 #if (EASYMESH_VERSION > 2)
 	{
@@ -2239,6 +2241,7 @@ void run_controller(void *opts)
 	cntlr_acs_time_init(c);
 	cntlr_config_defaults(c, &c->cfg);
 	cntlr_resync_config(c, false);
+	cntlr_assoc_ctrl_load(c);
 
 	if (c->log.level == LOGLEVEL_UNSET &&
 	    c->log.level != c->cfg.debug_level) {
@@ -2349,6 +2352,7 @@ out_exit:
 #endif
 #endif
 	cntlr_unload_steer_modules(c);
+	cntlr_assoc_ctrl_free(c);
 	cntlr_son_exit(c);
 #ifdef EASYMESH_VENDOR_EXT
 	timer_del(&c->reset_timer);

@@ -259,6 +259,7 @@ struct controller {
 	struct ubus_object obj_dbg; /* ubus debug object */
 	struct ubus_context *ubus_ctx;
 	struct ubus_event_handler evh;
+	struct list_head assoc_ctrl_list;
 	atimer_t heartbeat;
 	atimer_t acs;
 	atimer_t acs_time;
