@@ -1866,6 +1866,13 @@ int COMMAND(assoc_control)(void *priv, void *args, void *out)
 	if (tb[ASSOC_CONTROL_ATTR_VALIDITY_TIME])
 		validity_period = (int)blobmsg_get_u32(tb[ASSOC_CONTROL_ATTR_VALIDITY_TIME]);
 
+	if (validity_period > UINT16_MAX)
+		return -EINVAL;
+
+	/* a timed block of zero seconds blocks nothing */
+	if ((mode == ASSOC_CTRL_BLOCK || mode == ASSOC_CTRL_TIMED_BLOCK) &&
+	    !validity_period)
+		return -EINVAL;
 
 	if (tb[ASSOC_CONTROL_ATTR_STA]) {
 		char stastr[18] = {0};
@@ -1873,6 +1880,9 @@ int COMMAND(assoc_control)(void *priv, void *args, void *out)
 		int rem = 0, l = 0;
 
 		num_sta = blobmsg_check_array(tb[ASSOC_CONTROL_ATTR_STA], BLOBMSG_TYPE_STRING);
+		if (num_sta < 0 || num_sta > UINT8_MAX)
+			return -EINVAL;
+
 		if (num_sta > 0) {
 			stalist = calloc(num_sta, 6 * sizeof(uint8_t));
 			if (!stalist)
@@ -1881,7 +1891,10 @@ int COMMAND(assoc_control)(void *priv, void *args, void *out)
 
 		blobmsg_for_each_attr(cur, tb[ASSOC_CONTROL_ATTR_STA], rem) {
 			strncpy(stastr, blobmsg_get_string(cur), sizeof(stastr) - 1);
-			hwaddr_aton(stastr, &stalist[l * 6]);
+			if (!hwaddr_aton(stastr, &stalist[l * 6])) {
+				free(stalist);
+				return -EINVAL;
+			}
 			l++;
 		}
 
@@ -1902,13 +1915,6 @@ int COMMAND(assoc_control)(void *priv, void *args, void *out)
 			ret = -EINVAL;
 			goto error;
 		}
-
-		cntlr_update_assoc_ctrl_file(c, bssid, (uint8_t)mode,
-					     (uint16_t)validity_period,
-					     (uint8_t)num_sta, stalist);
-
-		for (i = 0; i < num_sta; i++)
-			cntlr_update_bsta_steer_data(c, &stalist[i * 6]);
 	} else {
 		/* apply stalist for all BSSs in Agent */
 		//TODO
@@ -1917,6 +1923,15 @@ int COMMAND(assoc_control)(void *priv, void *args, void *out)
 	if (cmdu) {
 		mid = send_cmdu(c, cmdu);
 		cmdu_free(cmdu);
+	}
+
+	if (mid != 0xffff) {
+		cntlr_update_assoc_ctrl_file(c, bssid, (uint8_t)mode,
+					     (uint16_t)validity_period,
+					     (uint8_t)num_sta, stalist);
+
+		for (i = 0; i < num_sta; i++)
+			cntlr_update_bsta_steer_data(c, &stalist[i * 6]);
 	}
 
 error:
