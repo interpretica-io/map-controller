@@ -19,6 +19,7 @@
 #include "cntlr_cmdu.h"
 #include "cntlr_ubus.h"
 #include "config.h"
+#include "assoc_ctrl.h"
 #include "sta.h"
 #include "steer_module.h"
 #include "timer.h"
@@ -393,6 +394,15 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 
 				if (s->is_bsta) {
 					if (p->bss->is_bbss) {
+						/* it cannot join a BSS it is blocked on */
+						if (p->bh_hop_limited ||
+						    cntlr_sta_assoc_blocked(c, s->macaddr, p->bss->bssid)) {
+							cntlr_dbg(LOG_STEER | LOG_BSTEER,
+								  "%s: skip blocked bss " MACFMT "\n",
+								  __func__, MAC2STR(p->bss->bssid));
+							continue;
+						}
+
 						cntlr_dbg(LOG_STEER | LOG_BSTEER,
 							  "%s: bss " MACFMT" fBSS = %d, bBSS = %d\n", __func__,
 							  MAC2STR(p->bss->bssid), p->bss->is_fbss, p->bss->is_bbss);
@@ -424,6 +434,28 @@ void cntlr_update_sta_steer_data(struct controller *c, struct sta *s)
 					}
 				}
 			}
+		}
+	}
+}
+
+/* rebuild the steer data of one bsta, or of all for a broadcast address */
+void cntlr_update_bsta_steer_data(struct controller *c, const uint8_t *macaddr)
+{
+	struct node *n = NULL;
+
+	if (!macaddr)
+		return;
+
+	list_for_each_entry(n, &c->agentlist, list) {
+		struct sta *s = NULL;
+
+		list_for_each_entry(s, &n->stalist, list) {
+			if (!s->is_bsta)
+				continue;
+
+			if (hwaddr_is_bcast(macaddr) ||
+			    !memcmp(s->macaddr, macaddr, 6))
+				cntlr_update_sta_steer_data(c, s);
 		}
 	}
 }

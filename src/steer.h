@@ -46,6 +46,7 @@ int cntlr_steer_bsta(struct controller *c, uint8_t *bsta,
 		     uint8_t *tbssid, uint8_t opclass, uint8_t channel);
 
 void cntlr_update_sta_steer_data(struct controller *c, struct sta *s);
+void cntlr_update_bsta_steer_data(struct controller *c, const uint8_t *macaddr);
 void cntlr_inform_bsteer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type);
 void cntlr_inform_steer_modules(struct controller *c, struct sta *s, uint16_t rxcmdu_type);
 

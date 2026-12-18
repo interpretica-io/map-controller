@@ -1838,6 +1838,7 @@ int COMMAND(assoc_control)(void *priv, void *args, void *out)
 	int num_sta = 0;
 	int mode = 0;
 	int ret;
+	int i;
 
 
 	ret = controller_command_parse("assoc_control", args, tb);
@@ -1905,6 +1906,9 @@ int COMMAND(assoc_control)(void *priv, void *args, void *out)
 		cntlr_update_assoc_ctrl_file(c, bssid, (uint8_t)mode,
 					     (uint16_t)validity_period,
 					     (uint8_t)num_sta, stalist);
+
+		for (i = 0; i < num_sta; i++)
+			cntlr_update_bsta_steer_data(c, &stalist[i * 6]);
 	} else {
 		/* apply stalist for all BSSs in Agent */
 		//TODO

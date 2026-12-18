@@ -114,6 +114,7 @@ struct netif_iface {
 	struct netif_radio *radio;
 	struct wifi_bss_element *bss;
 	enum wifi_band band;
+	bool bh_hop_limited;
 	struct list_head list;
 };
 

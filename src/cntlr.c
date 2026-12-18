@@ -609,8 +609,18 @@ static void cntlr_log_nodes(struct controller *c)
 	}
 }
 
+static bool cntlr_bbss_is_closed(struct controller *c,
+				 struct netif_iface *iface,
+				 const uint8_t *all_bstas)
+{
+	/* an operator block of every bsta stays in place */
+	return iface->bh_hop_limited ||
+	       cntlr_sta_assoc_blocked(c, all_bstas, iface->bss->bssid);
+}
+
 void cntlr_send_max_wifi_bh_hops_policy(struct controller *c)
 {
+	uint8_t ALL_BSTAS[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 	struct node *node = NULL;
 
 	if (c->cfg.max_node_bh_hops == 0)
@@ -646,27 +656,33 @@ void cntlr_send_max_wifi_bh_hops_policy(struct controller *c)
 			list_for_each_entry(iface, &radio->iflist, list) {
 				if (iface->bss->is_bbss) {
 					const uint8_t NO_VALIDITY_PERIOD = 0;
-					uint8_t ALL_BSTAS[6] = {
-						0xff, 0xff, 0xff, 0xff, 0xff, 0xff
-					};
+					enum bh_control mode = UNBLOCK;
 					uint16_t mid;
+
+					iface->bh_hop_limited =
+						bh_control == BLOCK;
+					if (cntlr_bbss_is_closed(c, iface,
+								 ALL_BSTAS))
+						mode = BLOCK;
 
 					trace("%s: sending BH assoc_mode %s, node al_mac: " MACFMT
 					      ", wifi_hops_from_root: %d, bssid: " MACFMT"\n",
 					      __func__,
-					      bh_control ? "UNBLOCK" : "BLOCK",
+					      mode ? "UNBLOCK" : "BLOCK",
 					      MAC2STR(node->almacaddr),
 					      topo_dev->bh.wifi_hops_from_root,
 					      MAC2STR(iface->bss->bssid));
 
 					cntlr_send_client_assoc_ctrl_request(
 						c, node->almacaddr, iface->bss->bssid,
-						bh_control, NO_VALIDITY_PERIOD, 1,
+						mode, NO_VALIDITY_PERIOD, 1,
 						ALL_BSTAS, &mid);
 				}
 			}
 		}
 	}
+
+	cntlr_update_bsta_steer_data(c, ALL_BSTAS);
 }
 
 void cntlr_bcn_metrics_timer_cb(atimer_t *t)
