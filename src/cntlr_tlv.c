@@ -769,7 +769,7 @@ int cntlr_gen_tlv_assoc_ctrl_request(struct controller *c,
 	if (!stalist)
 		return -1;
 
-	t = cmdu_reserve_tlv(frm, 256);
+	t = cmdu_reserve_tlv(frm, sizeof(*data) + 6 * sta_nr);
 	if (!t)
 		return -1;
 
