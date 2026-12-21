@@ -728,12 +728,14 @@ struct cmdu_buff *cntlr_gen_ap_autoconfig_wsc(struct controller *c,
 	msglen = tlv_length(wsc);
 	msg = wsc->data;
 
+	attrlen = sizeof(e_band);
 	ret = wsc_msg_get_attr(msg, msglen, ATTR_RF_BANDS, &e_band, &attrlen);
 	if (ret) {
 		warn("Error getting band from wsc msg\n");
 		goto out;
 	}
 
+	attrlen = sizeof(e_auth);
 	ret = wsc_msg_get_attr(msg, msglen, ATTR_AUTH_TYPE_FLAGS,
 			       (uint8_t *) &e_auth, &attrlen);
 	if (ret) {
