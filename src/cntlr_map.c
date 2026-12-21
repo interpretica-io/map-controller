@@ -2328,7 +2328,11 @@ int handle_client_cap_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n
 		return -1;
 	}
 
-	/* One Client Capability Report TLV */
+	/* One Client Capability Report TLV, at least its result code */
+	if (tlv_length(tv[1][0]) < sizeof(*r)) {
+		dbg("%s: client capability report too short\n", __func__);
+		return -1;
+	}
 	r = (struct tlv_client_cap_report *)tv[1][0]->data;
 
 	if (r->result != 0x00) {
