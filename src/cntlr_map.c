@@ -4154,11 +4154,13 @@ int handle_dpp_chirp_notification(void *cntlr, struct cmdu_buff *cmdu,
 		mac_present = (flag & DPP_CHIRP_ENROLLEE_MAC_PRESENT);
 		if (!mac_present) {
 			cntlr_warn(LOG_DPP, "%s: [%d] missing enrollee mac, skip\n", __func__, num);
+			num++;
 			continue;
 		}
 		hash_validity = (flag & DPP_CHIRP_HASH_VALIDITY);
 		if (!hash_validity) {
 			cntlr_warn(LOG_DPP, "%s: [%d] hash validity not set, skip\n", __func__, num);
+			num++;
 			continue;
 		}
 
