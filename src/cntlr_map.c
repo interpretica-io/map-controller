@@ -3379,6 +3379,11 @@ int handle_hld_message(void *cntlr, struct cmdu_buff *rx_cmdu, struct node *n)
 		return -1;
 	}
 
+	if (tlv_length(t) < 1) {
+		warn("%s: higher layer data TLV without protocol\n", __func__);
+		return -1;
+	}
+
 	data_len = tlv_length(t) - 1;
 	proto = t->data[0];
 	data = t->data + 1;
