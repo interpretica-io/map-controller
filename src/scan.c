@@ -60,7 +60,12 @@ int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 		caps.impact = !!(csr->cap & SCAN_CAP_IMPACT);
 		caps.interval = csr->min_scan_interval;
 
+		/* the TLV allows more opclasses and channels than caps holds:
+		 * walk all of them, keep the ones that fit
+		 */
 		caps.opclass.num_opclass = csr->num_opclass;
+		if (caps.opclass.num_opclass > ARRAY_SIZE(caps.opclass.opclass))
+			caps.opclass.num_opclass = ARRAY_SIZE(caps.opclass.opclass);
 
 		offset += sizeof(*csr); /* radio, cap, min_scan_interval, num_opclass */
 
@@ -68,13 +73,18 @@ int cntlr_parse_radio_scan_caps(struct controller *c, struct node *n,
 			struct channel_scan_capability_opclass *opc =
 				(struct channel_scan_capability_opclass *)&tv_data[offset];
 
-			caps.opclass.opclass[j].id = opc->classid;
-			caps.opclass.opclass[j].num_channel = opc->num_channel;
-
 			offset += sizeof(*opc); /* classid & num_channel */
 
-			for (k = 0; k < opc->num_channel; k++) {
-				caps.opclass.opclass[j].channel[k].channel = opc->channel[k];
+			if (j < caps.opclass.num_opclass) {
+				int num = opc->num_channel;
+
+				if (num > ARRAY_SIZE(caps.opclass.opclass[j].channel))
+					num = ARRAY_SIZE(caps.opclass.opclass[j].channel);
+
+				caps.opclass.opclass[j].id = opc->classid;
+				caps.opclass.opclass[j].num_channel = num;
+				for (k = 0; k < num; k++)
+					caps.opclass.opclass[j].channel[k].channel = opc->channel[k];
 			}
 
 			offset += opc->num_channel;
