@@ -180,6 +180,7 @@ int add_scanres_element(struct controller *c,
 	trace("%s: --->\n", __func__);
 
 	struct wifi_scanres_element *el = NULL;
+	struct netif_radio *r;
 	struct wifi_scanres_opclass_element *op = NULL, *otmp = NULL;
 	struct wifi_scanres_channel_element *ch = NULL, *ctmp = NULL;
 	uint8_t *tv_data = NULL;
@@ -317,7 +318,9 @@ int add_scanres_element(struct controller *c,
 
 error:
 	err("%s: hit error condition\n", __func__);
-	cntlr_radio_clean_scanlist_el(el);
+	r = cntlr_find_radio(c, tlv->radio);
+	if (!cntlr_radio_clean_scanlist_el(el) && r)
+		r->radio_el->num_scanresult--;
 	return -1;
 }
 
