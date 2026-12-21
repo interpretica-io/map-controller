@@ -1925,7 +1925,10 @@ int handle_ap_caps_report(void *cntlr, struct cmdu_buff *cmdu, struct node *n)
 		if (!r)
 			continue;
 
-		offset += sizeof(he_caps->radio);
+		if (he_caps->hemcs.len > sizeof(r->radio_el->caps.he) - 3)
+			continue;
+
+		offset = sizeof(he_caps->radio);
 
 		/* TODO: update when caps.he is defined as separate fields */
 		r->radio_el->caps.he[0] = he_caps->hemcs.len;
