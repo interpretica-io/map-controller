@@ -2201,7 +2201,8 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		int i;
 		int offset = 0;
 		uint8_t mac[6] = {0};
-		uint8_t *p = (uint8_t *)tv[OPER_CHANNEL_REPORT_OPERATING_CHANNEL_IDX][idx++]->data;
+		struct tlv *t = tv[OPER_CHANNEL_REPORT_OPERATING_CHANNEL_IDX][idx++];
+		uint8_t *p = (uint8_t *)t->data;
 		struct netif_radio *r;
 		struct netif_iface *fh = NULL;
 		enum wifi_band band = BAND_UNKNOWN;
@@ -2221,6 +2222,10 @@ int handle_oper_channel_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		uint8_t new_ctrl_channel;
 		uint16_t new_bw;
 		bool requested;
+
+		/* radio, num_opclass, 2 bytes per opclass, txpower */
+		if (tlv_length(t) < 7 || tlv_length(t) < 8 + 2 * p[6])
+			continue;
 
 		memcpy(mac, &p[offset], 6);
 		offset += 6;
@@ -2867,13 +2872,17 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 	}
 
 	while (tv[ASSOC_STA_LINK_METRICS_RESP_ASSOCIATED_STA_LINK_METRICS_IDX][idx]) {
-		uint8_t *tv_data =
-			(uint8_t *)tv[ASSOC_STA_LINK_METRICS_RESP_ASSOCIATED_STA_LINK_METRICS_IDX][idx]->data;
+		struct tlv *t =
+			tv[ASSOC_STA_LINK_METRICS_RESP_ASSOCIATED_STA_LINK_METRICS_IDX][idx];
+		uint8_t *tv_data = (uint8_t *)t->data;
 		struct tlv_assoc_sta_link_metrics *p =
 			(struct tlv_assoc_sta_link_metrics *)tv_data;
 		struct sta *s;
 
 		idx++;
+
+		if (tlv_length(t) < sizeof(*p))
+			continue;
 
 		s = cntlr_find_sta(c->sta_table, p->macaddr);
 		if (!s)
@@ -2884,6 +2893,9 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			struct assoc_sta_link_metrics_bss *b =
 				(struct assoc_sta_link_metrics_bss *)&tv_data[offset];
 			struct netif_iface *fh = NULL;
+
+			if (offset + sizeof(*b) > tlv_length(t))
+				break;
 
 			fh = cntlr_find_iface(c, b->bssid);
 			if (!fh) {
@@ -2919,11 +2931,15 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 
 	idx = 0;
 	while (tv[ASSOC_STA_LINK_METRICS_RESP_ASSOCIATED_STA_EXT_LINK_METRICS_IDX][idx]) {
-		uint8_t *tv_data = (uint8_t *)
-			tv[ASSOC_STA_LINK_METRICS_RESP_ASSOCIATED_STA_EXT_LINK_METRICS_IDX][idx]->data;
+		struct tlv *t =
+			tv[ASSOC_STA_LINK_METRICS_RESP_ASSOCIATED_STA_EXT_LINK_METRICS_IDX][idx];
+		uint8_t *tv_data = (uint8_t *)t->data;
 		struct tlv_sta_ext_link_metric *p =
 			(struct tlv_sta_ext_link_metric *)tv_data;
 		struct sta *s;
+
+		if (tlv_length(t) < sizeof(*p))
+			return -1;
 
 		s = cntlr_find_sta(c->sta_table, p->macaddr);
 		if (!s)
@@ -2937,6 +2953,9 @@ int handle_sta_link_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			struct sta_ext_link_metric_bss *b =
 				(struct sta_ext_link_metric_bss *)&tv_data[offset];
 			struct netif_iface *fh;
+
+			if (offset + sizeof(*b) > tlv_length(t))
+				break;
 
 			fh = cntlr_find_iface(c, b->bssid);
 			if (!fh) {
@@ -3107,6 +3126,8 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv_beacon_metrics_resp *resp;
 	struct tlv *tv[BEACON_METRICS_RESP_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
+	struct tlv *t;
+	uint8_t *end;
 	uint8_t *ppos;
 	struct sta *s;
 	int i = 0;
@@ -3125,8 +3146,12 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 	 */
 	cntlr_send_1905_acknowledge(cntlr, cmdu, NULL, 0);
 
-	resp = (struct tlv_beacon_metrics_resp *)
-		tv[BEACON_METRICS_RESP_BEACON_METRICS_IDX][0]->data;
+	t = tv[BEACON_METRICS_RESP_BEACON_METRICS_IDX][0];
+	if (tlv_length(t) < sizeof(*resp))
+		return -1;
+
+	resp = (struct tlv_beacon_metrics_resp *)t->data;
+	end = t->data + tlv_length(t);
 
 	s = cntlr_find_sta(c->sta_table, resp->sta_macaddr);
 	if (!s) {
@@ -3145,6 +3170,9 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 		struct wifi_sta_meas_report *b;
 
 		elem = (struct bcn_meas_element *)ppos;
+		if (ppos + 2 > end || ppos + 2 + elem->tag_length > end)
+			break;
+
 		if (elem->tag_number != 0x27) {
 			cntlr_dbg(LOG_STA,
 				  "%s: Skip meas-report element != 0x27\n", __func__);
@@ -3152,7 +3180,8 @@ int handle_beacon_metrics_response(void *cntlr, struct cmdu_buff *cmdu,
 			continue;
 		}
 
-		if (hwaddr_is_zero(elem->bssid)) {
+		if (elem->tag_length + 2 < sizeof(*elem) ||
+		    hwaddr_is_zero(elem->bssid)) {
 			ppos = ppos + elem->tag_length + 2;
 			continue;
 		}
@@ -3669,6 +3698,7 @@ int handle_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu,
 	struct controller *c = (struct controller *) cntlr;
 	struct tlv *tv[ASSOC_STATUS_NOTIF_NUM_OF_TLV_TYPES][TLV_MAXNUM] = {0};
 	struct tlv_assoc_status_notif *notif;
+	struct tlv *t;
 	int i;
 
 	if (!map_cmdu_validate_parse(cmdu, tv, ARRAY_SIZE(tv), n->map_profile)) {
@@ -3678,8 +3708,11 @@ int handle_assoc_status_notification(void *cntlr, struct cmdu_buff *cmdu,
 	}
 
 	/* One Association Status TLV */
-	notif = (struct tlv_assoc_status_notif *)
-		tv[ASSOC_STATUS_NOTIF_ASSOCIATION_STATUS_IDX][0]->data;
+	t = tv[ASSOC_STATUS_NOTIF_ASSOCIATION_STATUS_IDX][0];
+	notif = (struct tlv_assoc_status_notif *)t->data;
+	if (tlv_length(t) < sizeof(*notif) ||
+	    tlv_length(t) < sizeof(*notif) + notif->num_bss * sizeof(notif->bss[0]))
+		return -1;
 
 	for (i = 0; i < notif->num_bss; i++) {
 		struct netif_iface *ap = NULL;
