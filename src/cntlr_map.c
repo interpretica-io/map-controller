@@ -1978,6 +1978,10 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		uint8_t mac[6] = { 0 };
 		int num_opclass;
 
+		/* radio, num_opclass */
+		if (tlv_length(t) < 7)
+			continue;
+
 		offset = 0;
 		memcpy(mac, &t->data[offset], 6);
 		offset += 6;
@@ -1995,6 +1999,10 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 			uint8_t num_channel;
 			uint8_t preference;
 			uint8_t channel;
+
+			/* opclass, k, k channels, preference */
+			if (offset + 3 + t->data[offset + 1] > tlv_length(t))
+				break;
 
 			opclass = t->data[offset++];
 			num_channel = t->data[offset++];		/* k */
@@ -2029,12 +2037,20 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		uint8_t num_radio;
 		uint8_t num_pairs;
 
+		if (tlv_length(t) < 1)
+			break;
+
 		offset = 0;
 		num_radio = t->data[offset++];
 
 		for (i = 0; i < num_radio; i++) {
 			uint8_t mac[6] = { 0 };
 			uint8_t opclass, channel, status;
+
+			/* radio, opclass, channel, status, num_pairs, pairs */
+			if (offset + 10 > tlv_length(t) ||
+			    offset + 10 + 2 * t->data[offset + 9] > tlv_length(t))
+				break;
 
 			memcpy(mac, &t->data[offset], 6);
 			offset += 6;
@@ -2073,6 +2089,9 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		offset = 0;
 
 		/* CAC completed */
+		if (offset + 1 > tlv_length(t) ||
+		    offset + 1 + 4 * t->data[offset] > tlv_length(t))
+			break;
 		num = t->data[offset++];
 		for (i = 0; i < num; i++) {
 			opclassid = t->data[offset++];
@@ -2086,6 +2105,9 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		}
 
 		/* NOP */
+		if (offset + 1 > tlv_length(t) ||
+		    offset + 1 + 4 * t->data[offset] > tlv_length(t))
+			break;
 		num = t->data[offset++];
 		for (i = 0; i < num; i++) {
 			opclassid = t->data[offset++];
@@ -2102,6 +2124,9 @@ int handle_channel_pref_report(void *cntlr, struct cmdu_buff *cmdu, struct node 
 		cntlr_acs_nop_report(r, nop, num);
 
 		/* CAC ongoing */
+		if (offset + 1 > tlv_length(t) ||
+		    offset + 1 + 5 * t->data[offset] > tlv_length(t))
+			break;
 		num = t->data[offset++];
 		for (i = 0; i < num; i++) {
 			opclassid = t->data[offset++];
